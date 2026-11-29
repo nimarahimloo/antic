@@ -27,7 +27,7 @@ The application uses **PostgreSQL + Prisma**. SQLite is retained only as a legac
    ```bash
    cd backend
    bun install --frozen-lockfile
-   bun run db:setup
+   bun run db:setup  # generate client, migrate deploy, seed
    ```
 
 The PostgreSQL Compose port is bound to localhost only. Do not expose port 5432 publicly.
@@ -65,8 +65,8 @@ The script:
 - validates SQLite integrity and PostgreSQL connectivity;
 - creates SQLite and PostgreSQL safety backups;
 - stops the API during the import window;
-- prepares the PostgreSQL schema without `--accept-data-loss`;
-- refuses a non-empty PostgreSQL target;
+- applies the versioned PostgreSQL baseline using `prisma migrate deploy`;
+- requires the target application tables to be empty before importing rows;
 - refuses to silently omit populated source-only tables or required target columns without source/default values;
 - imports rows in foreign-key dependency order and verifies row counts;
 - restarts the API and checks its health.
@@ -99,7 +99,9 @@ The generic `full-restore.sh` intentionally does not restore a SQLite file into 
 
 ## Operational rules
 
-- Never use `prisma db push --accept-data-loss` in production.
+- Create every schema change as a reviewed, committed Prisma migration.
+- Use `prisma migrate deploy` in CI, Docker, release bundles and production; never use `prisma db push` in production.
+- An existing db-push schema is adopted only after Prisma confirms zero drift; mismatches stop the cutover.
 - Keep PostgreSQL credentials in `backend/.env` or the deployment secret manager; never commit them.
 - Use a separate disposable PostgreSQL database for integration tests.
 - Do not remove SQLite backups until the production cutover has been verified and the retention window has elapsed.
