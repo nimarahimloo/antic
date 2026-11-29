@@ -117,4 +117,23 @@ export default {
     }
     return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
   },
+
+  async scheduled(controller, env) {
+    if (!env.CATALOG_REFRESH) {
+      throw new Error("CATALOG_REFRESH Workflow binding is not configured");
+    }
+    const instance = await env.CATALOG_REFRESH.create({
+      id: `catalog-refresh-${controller.scheduledTime}`,
+      params: {
+        trigger: "scheduled",
+        cron: controller.cron,
+        scheduledTime: controller.scheduledTime,
+      },
+    });
+    console.info("Catalog refresh Workflow started", {
+      instanceId: instance.id,
+      cron: controller.cron,
+      scheduledTime: controller.scheduledTime,
+    });
+  },
 };
