@@ -36,5 +36,5 @@ fi
 
 mkdir -p /app/data /app/uploads "${AI_PRIVATE_DIR:-/app/data/ai}"
 bunx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
-npx tsx prisma/seed.ts
-exec node dist/src/index.js
+bun run db:seed
+exec bun run start
