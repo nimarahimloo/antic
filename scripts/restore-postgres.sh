@@ -46,7 +46,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "==> Restoring $DUMP"
-pg_restore --clean --if-exists --no-owner --no-acl --exit-on-error \
+pg_restore --clean --if-exists --no-owner --no-acl --exit-on-error --single-transaction \
   --dbname "$DATABASE_URL" "$DUMP"
 
 if [[ "$API_WAS_RUNNING" == "1" ]]; then
