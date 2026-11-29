@@ -54,10 +54,13 @@ cleanup() {
 trap cleanup EXIT
 
 echo "==> Verifying source and destination"
-sqlite3 "$SOURCE" "PRAGMA integrity_check;" 2>/dev/null | grep -qx "ok" || {
-  echo "SQLite integrity check failed or sqlite3 is missing." >&2
-  exit 1
-}
+python3 - "$SOURCE" <<'PY'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    result = db.execute("PRAGMA integrity_check").fetchone()[0]
+    if result != "ok":
+        raise SystemExit(f"SQLite integrity check failed: {result}")
+PY
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT 1" >/dev/null
 
 echo "==> Creating independent backups before stopping the API"
@@ -85,11 +88,20 @@ echo "==> Verifying PostgreSQL connectivity and core table counts"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
   "SELECT 'users=' || count(*) FROM \"User\"; SELECT 'curtain_models=' || count(*) FROM \"CurtainModel\"; SELECT 'projects=' || count(*) FROM \"Project\";"
 
-MIGRATION_OK=1
 restart_api
-trap - EXIT
-
-echo "PostgreSQL cutover data copy completed."
+for attempt in {1..20}; do
+  if curl -fsS http://127.0.0.1:3001/api/health >/dev/null; then
+    MIGRATION_OK=1
+    trap - EXIT
+    echo "PostgreSQL cutover data copy completed."
+    break
+  fi
+  sleep 2
+done
+if [[ "$MIGRATION_OK" != "1" ]]; then
+  echo "Backend health check failed after cutover; inspect pm2 logs antic-api." >&2
+  exit 1
+fi
 echo "SQLite source retained at: $SOURCE"
 echo "SQLite backup: $BACKUP_DIR/sqlite-source-$STAMP.db"
 echo "PostgreSQL safety dump: $BACKUP_DIR/postgres-before-$STAMP.dump"
