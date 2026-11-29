@@ -1,7 +1,9 @@
 import Layout from "@/components/Layout";
 import ScrollToTop from "@/components/ScrollToTop";
 
-export const dynamic = "force-static";
+// Keep the shared public layout in automatic rendering mode. Database-backed
+// child pages can opt into request-time rendering with connection() or route config;
+// pages without dynamic dependencies remain eligible for static prerendering.
 
 export default function PublicLayout({
   children,
