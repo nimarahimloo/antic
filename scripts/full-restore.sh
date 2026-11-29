@@ -118,17 +118,37 @@ RESTORED_ENV=0
 
 echo "==> دیتابیس"
 mkdir -p "$ROOT/backend/prisma"
-if [[ -f "$SRC/db/dev.db" ]]; then
-  rm -f "$ROOT/backend/prisma/dev.db-wal" "$ROOT/backend/prisma/dev.db-shm" "$ROOT/backend/prisma/dev.db-journal" || true
-  cp -a "$SRC/db/dev.db" "$ROOT/backend/prisma/dev.db"
-  for ext in -wal -shm -journal; do
-    [[ -f "$SRC/db/dev.db${ext}" ]] && cp -a "$SRC/db/dev.db${ext}" "$ROOT/backend/prisma/" || true
-  done
-  RESTORED_DB=1
-  echo "    OK dev.db"
-else
-  echo "    رد شد (در این zip دیتابیس نبود)"
+if [[ -f "$ROOT/backend/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT/backend/.env"
+  set +a
 fi
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*)
+    if [[ -f "$SRC/db/postgres.dump" ]]; then
+      echo "    PostgreSQL dump موجود است؛ برای restore صریح اجرا کن:"
+      echo "    $ROOT/scripts/restore-postgres.sh $SRC/db/postgres.dump --confirm"
+    fi
+    if [[ -f "$SRC/db/dev.db" ]]; then
+      echo "    SQLite backup نادیده گرفته شد؛ PostgreSQL دیتابیس فعال است."
+    fi
+    RESTORED_DB=0
+    ;;
+  *)
+    if [[ -f "$SRC/db/dev.db" ]]; then
+      rm -f "$ROOT/backend/prisma/dev.db-wal" "$ROOT/backend/prisma/dev.db-shm" "$ROOT/backend/prisma/dev.db-journal" || true
+      cp -a "$SRC/db/dev.db" "$ROOT/backend/prisma/dev.db"
+      for ext in -wal -shm -journal; do
+        [[ -f "$SRC/db/dev.db${ext}" ]] && cp -a "$SRC/db/dev.db${ext}" "$ROOT/backend/prisma/" || true
+      done
+      RESTORED_DB=1
+      echo "    OK dev.db"
+    else
+      echo "    رد شد (در این zip دیتابیس نبود)"
+    fi
+    ;;
+esac
 
 echo "==> uploads"
 if [[ -d "$SRC/uploads" ]] && [[ -n "$(ls -A "$SRC/uploads" 2>/dev/null || true)" ]]; then
@@ -170,9 +190,16 @@ fi
 
 echo "==> Prisma + وابستگی"
 cd "$ROOT/backend"
-bun install --frozen-lockfile >/dev/null 2>&1 || true
-bunx prisma generate
-bunx prisma db push --accept-data-loss >/dev/null 2>&1 || true
+bun install --frozen-lockfile
+bunx prisma generate --schema=prisma/schema.prisma
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*)
+    echo "    PostgreSQL schema/data are not modified by this generic restore."
+    ;;
+  *)
+    bunx prisma db push --schema=prisma/schema.prisma --skip-generate
+    ;;
+esac
 
 echo "==> روشن کردن API"
 if [[ -f "$ROOT/backend/ecosystem.config.cjs" ]]; then
