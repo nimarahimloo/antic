@@ -22,14 +22,24 @@ export default function AccountLayout({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
-  const { user, isAuthenticated, logout } = useAuth();
+  const { user, isAuthenticated, isLoadingAuth, authChecked, logout } = useAuth();
+  // Wait for auth restoration so we do not race with login navigation (same class of bug as AdminLayout).
   const isUser = Boolean(isAuthenticated && user && user.role !== "admin");
 
   useEffect(() => {
+    if (!authChecked || isLoadingAuth) return;
     if (!isUser) {
-      router.push("/login?returnTo=/account");
+      router.replace(`/login?returnTo=${encodeURIComponent(pathname || "/account")}`);
     }
-  }, [isUser, router]);
+  }, [authChecked, isLoadingAuth, isUser, pathname, router]);
+
+  if (!authChecked || isLoadingAuth) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-background">
+        <div className="w-8 h-8 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
 
   if (!isUser) {
     return (
