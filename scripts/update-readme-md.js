@@ -54,7 +54,7 @@ lines.push("cd backend");
 lines.push("cp .env.example .env");
 lines.push("bun install");
 lines.push("# PostgreSQL must be running; configure DATABASE_URL in backend/.env");
-lines.push("bun run db:setup   # prisma generate + safe schema sync + seed");
+lines.push("bun run db:setup   # prisma generate + migrate deploy + seed");
 lines.push("bun run dev        # http://localhost:3001");
 lines.push("");
 lines.push("# ترمینال ۲ — فرانت");
