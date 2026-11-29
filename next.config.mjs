@@ -179,16 +179,33 @@ const withPWA = (await import('next-pwa')).default({
       },
     },
     {
-      urlPattern: /\.(?:jpg|jpeg|png|gif|webp|svg|avif|ico)$/i,
+      // Cache only first-party public site imagery. Uploaded source originals
+      // can use JPG/PNG/SVG extensions, so they must not enter the image cache.
+      urlPattern: /^https:\/\/pardehantic\.ir\/(?:images|brand)\/.*\.(?:jpg|jpeg|png|gif|webp|svg|avif|ico)$/i,
       handler: 'CacheFirst',
       options: {
-        cacheName: 'static-images',
+        cacheName: 'public-static-images',
         expiration: {
           maxEntries: 100,
           maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
         },
         cacheableResponse: {
-          statuses: [0, 200],
+          statuses: [200],
+        },
+      },
+    },
+    {
+      // The media API publishes WebP derivatives; do not cache source originals.
+      urlPattern: /^https:\/\/pardehantic\.ir\/uploads\/.*\.webp$/i,
+      handler: 'CacheFirst',
+      options: {
+        cacheName: 'public-upload-webp',
+        expiration: {
+          maxEntries: 100,
+          maxAgeSeconds: 60 * 60 * 24 * 30, // 30 days
+        },
+        cacheableResponse: {
+          statuses: [200],
         },
       },
     },
