@@ -108,6 +108,27 @@ function isRecord(value: unknown): value is ProblemInput {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+/** GET /api/diagnostic/overview — live content statistics (admin only). */
+router.get("/overview", requireAdmin, async (_req, res) => {
+  const [totalUsers, totalProducts, totalModels, totalCategories, totalRequests] =
+    await Promise.all([
+      prisma.user.count({ where: { role: { not: "admin" } } }),
+      prisma.product.count(),
+      prisma.curtainModel.count(),
+      prisma.curtainCategory.count({ where: { inCatalog: true } }),
+      prisma.consultationRequest.count(),
+    ]);
+
+  res.set("Cache-Control", "private, no-store");
+  res.json({
+    totalUsers,
+    totalProducts,
+    totalModels,
+    totalCategories,
+    totalRequests,
+  });
+});
+
 /** GET /api/diagnostic/problems — list problems (admin only). */
 router.get("/problems", requireAdmin, async (req: AuthedRequest, res) => {
   const query = req.query as Record<string, unknown>;
