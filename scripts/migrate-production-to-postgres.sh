@@ -66,7 +66,17 @@ PY
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT 1" >/dev/null
 
 echo "==> Creating independent pre-cutover backups"
-cp -a "$SOURCE" "$BACKUP_DIR/sqlite-source-$STAMP.db"
+python3 - "$SOURCE" "$BACKUP_DIR/sqlite-source-$STAMP.db" <<'PY'
+import sqlite3, sys
+source_path, backup_path = sys.argv[1:3]
+with sqlite3.connect(source_path) as source:
+    with sqlite3.connect(backup_path) as backup:
+        source.backup(backup)
+with sqlite3.connect(backup_path) as backup:
+    result = backup.execute("PRAGMA integrity_check").fetchone()[0]
+    if result != "ok":
+        raise SystemExit(f"Pre-cutover SQLite backup integrity check failed: {result}")
+PY
 pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$BACKUP_DIR/postgres-before-$STAMP.dump"
 [[ -s "$BACKUP_DIR/postgres-before-$STAMP.dump" ]] || { echo "PostgreSQL safety dump is empty." >&2; exit 1; }
 
