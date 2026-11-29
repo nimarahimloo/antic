@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
+import { randomUUID } from "node:crypto";
 import { prisma } from "../src/lib/prisma.js";
 
-const testId = `prob-test-${crypto.randomUUID()}`;
+const testId = `prob-test-${randomUUID()}`;
 
 test("diagnostic problems support create, filter, group and update on PostgreSQL", async () => {
   const created = await prisma.diagnosticProblem.create({
