@@ -69,12 +69,10 @@ test('GET and DELETE on /mcp return 405 with Allow header', async () => {
   }
 });
 
-test('POST fails closed when MCP_WORKER_TOKEN is missing', async () => {
-  await withFetchMock(async () => { throw new Error('upstream must not be called'); }, async () => {
-    const { response, payload } = await invoke({ jsonrpc: '2.0', id: 1, method: 'ping' }, { env: {} });
-    assert.equal(response.status, 503);
-    assert.equal(payload.error.code, -32603);
-  });
+test('POST does not require an internal Backend credential for public catalog tools', async () => {
+  const { response, payload } = await invoke({ jsonrpc: '2.0', id: 1, method: 'ping' }, { env: {} });
+  assert.equal(response.status, 200);
+  assert.deepEqual(payload.result, {});
 });
 
 test('invalid JSON returns HTTP 400 parse error', async () => {
@@ -152,13 +150,20 @@ test('unknown tool names and non-object arguments are rejected without upstream 
   });
 });
 
-test('tools/call forwards tool arguments and Worker credential to backend', async () => {
+test('tools/call uses the public API and returns only the model projection', async () => {
   await withFetchMock(async (url, init) => {
-    assert.equal(url, 'https://pardehantic.ir/api/mcp/tools/search_models');
-    assert.equal(init.method, 'POST');
-    assert.equal(init.headers['x-mcp-worker-token'], TOKEN);
-    assert.deepEqual(JSON.parse(init.body), { query: 'linen', limit: 8 });
-    return Response.json({ content: { items: [{ id: 'model-1' }] } });
+    const parsed = new URL(url);
+    assert.equal(parsed.origin + parsed.pathname, 'https://pardehantic.ir/api/entities/CurtainModel');
+    assert.equal(init.method, 'GET');
+    assert.equal(init.headers['x-mcp-worker-token'], undefined);
+    assert.equal(parsed.searchParams.get('limit'), '500');
+    assert.equal(parsed.searchParams.get('sort_by'), '-updated_date');
+    assert.equal(parsed.searchParams.get('category_slug'), undefined);
+    return Response.json([{
+      id: 'model-1', code: 'M-1', name: 'Linen curtain', category_slug: 'linen',
+      color: 'Natural', fabric: 'Linen', description: 'Natural linen', image: '/linen.jpg',
+      color_code: '#ddd', install_image: '/install.jpg'
+    }]);
   }, async () => {
     const { response, payload } = await invoke({
       jsonrpc: '2.0', id: 8, method: 'tools/call',
@@ -166,7 +171,11 @@ test('tools/call forwards tool arguments and Worker credential to backend', asyn
     });
     assert.equal(response.status, 200);
     assert.equal(payload.result.isError, false);
-    assert.deepEqual(JSON.parse(payload.result.content[0].text), { items: [{ id: 'model-1' }] });
+    assert.deepEqual(JSON.parse(payload.result.content[0].text), [{
+      id: 'model-1', code: 'M-1', name: 'Linen curtain', category_slug: 'linen',
+      subcategory: null, color: 'Natural', fabric: 'Linen', description: 'Natural linen',
+      image: '/linen.jpg', url: '/curtain/model-1'
+    }]);
   });
 });
 
@@ -189,7 +198,7 @@ test('public catalog list tools use KV cache with a short TTL', async () => {
 
   await withFetchMock(async () => {
     upstreamCalls += 1;
-    return Response.json({ content: [{ id: 'category-1', slug: 'curtains' }] });
+    return Response.json([{ id: 'category-1', name: 'Curtains', slug: 'curtains', order: 0, in_catalog: true, subcategories: [] }]);
   }, async () => {
     const message = {
       jsonrpc: '2.0', id: 40, method: 'tools/call',
@@ -206,7 +215,7 @@ test('public catalog list tools use KV cache with a short TTL', async () => {
     assert.equal(second.payload.result.isError, false);
     assert.deepEqual(
       JSON.parse(second.payload.result.content[0].text),
-      [{ id: 'category-1', slug: 'curtains' }]
+      [{ id: 'category-1', name: 'Curtains', slug: 'curtains', description: null, mechanism: null, image: null, in_catalog: true, subcategories: [] }]
     );
   });
 
@@ -216,7 +225,7 @@ test('public catalog list tools use KV cache with a short TTL', async () => {
 });
 
 
-test('KV read and write failures fail open to the Backend', async () => {
+test('KV read and write failures fail open to the public API', async () => {
   let upstreamCalls = 0;
   const brokenKv = {
     async get() { throw new Error('KV read unavailable'); },
@@ -225,7 +234,7 @@ test('KV read and write failures fail open to the Backend', async () => {
 
   await withFetchMock(async () => {
     upstreamCalls += 1;
-    return Response.json({ content: [{ id: 'project-1' }] });
+    return Response.json([{ id: 'project-1', title: 'Project one', category_slug: 'modern' }]);
   }, async () => {
     const { response, payload } = await invoke({
       jsonrpc: '2.0', id: 42, method: 'tools/call',
@@ -236,7 +245,7 @@ test('KV read and write failures fail open to the Backend', async () => {
 
     assert.equal(response.status, 200);
     assert.equal(payload.result.isError, false);
-    assert.deepEqual(JSON.parse(payload.result.content[0].text), [{ id: 'project-1' }]);
+    assert.deepEqual(JSON.parse(payload.result.content[0].text), [{ id: 'project-1', title: 'Project one', category_slug: 'modern', subcategory: null, description: null, cover_image: null, images: null }]);
   });
 
   assert.equal(upstreamCalls, 1);
@@ -252,7 +261,7 @@ test('search_models bypasses KV so search results remain fresh', async () => {
 
   await withFetchMock(async () => {
     upstreamCalls += 1;
-    return Response.json({ content: [{ id: 'model-' + upstreamCalls }] });
+    return Response.json([{ id: 'model-' + upstreamCalls, name: 'Linen' }]);
   }, async () => {
     for (const id of [43, 44]) {
       const { response, payload } = await invoke({
@@ -270,7 +279,7 @@ test('search_models bypasses KV so search results remain fresh', async () => {
   assert.equal(kvCalls, 0);
 });
 
-test('backend 404 is returned as an MCP tool error', async () => {
+test('public API 404 is returned as an MCP tool error', async () => {
   await withFetchMock(async () => new Response(JSON.stringify({ error: 'not found' }), { status: 404 }), async () => {
     const { payload } = await invoke({
       jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: 'get_model', arguments: { id: 'missing' } }
@@ -282,7 +291,7 @@ test('backend 404 is returned as an MCP tool error', async () => {
   });
 });
 
-test('malformed backend payload becomes a safe MCP tool error', async () => {
+test('malformed public API payload becomes a safe MCP tool error', async () => {
   await withFetchMock(async () => new Response('not-json', { status: 200 }), async () => {
     const { payload } = await invoke({
       jsonrpc: '2.0', id: 10, method: 'tools/call', params: { name: 'list_categories' }
@@ -292,7 +301,7 @@ test('malformed backend payload becomes a safe MCP tool error', async () => {
   });
 });
 
-test('upstream network failures become safe MCP tool errors', async () => {
+test('public API network failures become safe MCP tool errors', async () => {
   await withFetchMock(async () => { throw new Error('private upstream details'); }, async () => {
     const { payload } = await invoke({
       jsonrpc: '2.0', id: 11, method: 'tools/call', params: { name: 'list_projects' }
