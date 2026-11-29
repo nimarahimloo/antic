@@ -95,7 +95,10 @@ if [[ -d "$ROOT/backend/uploads" ]]; then
 fi
 
 WORKDIR="$(mktemp -d /tmp/antic-restore-XXXXXX)"
-cleanup() { rm -rf "$WORKDIR"; }
+cleanup() {
+  rm -rf "$WORKDIR"
+  restart_api_on_exit
+}
 trap cleanup EXIT
 
 echo "==> باز کردن zip"
@@ -173,7 +176,7 @@ RESTORED_ENV=0
 
 if [[ -n "${POSTGRES_DUMP:-}" ]]; then
   echo "==> PostgreSQL restore with pre-restore safety backup"
-  "$ROOT/scripts/restore-postgres.sh" "$POSTGRES_DUMP" --confirm
+  ANTIC_RESTORE_SUPPRESS_RESTART=1 "$ROOT/scripts/restore-postgres.sh" "$POSTGRES_DUMP" --confirm
 fi
 
 # nginx / cron اختیاری — فقط کپی گزارش، اعمال خودکار خطرناک است
