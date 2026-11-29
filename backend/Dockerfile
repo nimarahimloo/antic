@@ -18,7 +18,6 @@ WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl && addgroup -S -g 1001 app && adduser -S -u 1001 -G app app
 ENV NODE_ENV=production
 ENV PORT=3001
-ENV DATABASE_URL="file:/app/data/dev.db"
 COPY --from=builder --chown=app:app /app/node_modules ./node_modules
 COPY --from=builder --chown=app:app /app/dist ./dist
 COPY --from=builder --chown=app:app /app/prisma ./prisma
