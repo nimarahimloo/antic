@@ -87,3 +87,6 @@ bash scripts/auto-fix-and-update.sh
 
 مجازی — پروژه شخصی /_self-hosted_.
 
+
+
+> راهنمای PostgreSQL، راه‌اندازی محلی و مهاجرت امن دیتابیس عملیاتی: [`docs/database-postgresql-migration.md`](docs/database-postgresql-migration.md).
