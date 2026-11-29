@@ -90,7 +90,7 @@ async function makeAvifBuffer() {
 }
 
 async function setup() {
-  const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+  const testDatabaseUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
   if (!testDatabaseUrl || !/\/(?:[^/?]+(?:_test|_ci|test|ci))(?:\?|$)/i.test(testDatabaseUrl)) {
     throw new Error("TEST_DATABASE_URL must point to a disposable database with a test/ci name");
   }
@@ -110,9 +110,10 @@ async function setup() {
   console.log("  ℹ Prisma schema pushed to isolated PostgreSQL test database");
 
   const prismaModule = await import("../src/lib/prisma.ts");
-  prisma = prismaModule.prisma;
+  const db = prismaModule.prisma;
+  prisma = db;
   const adminPasswordHash = await bcrypt.hash("admin123", 10);
-  await prisma.user.upsert({
+  await db.user.upsert({
     where: { email: "admin@antic.local" },
     update: {},
     create: {
