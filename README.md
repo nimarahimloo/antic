@@ -1,6 +1,6 @@
 # پرده آنتیک (antic)
 
-فرانت **Next.js 16 (App Router) + React 19 + Tailwind** با Bun برای نصب وابستگی‌ها و اجرای اسکریپت‌ها و بک‌اند **Express/Prisma/SQLite** — **بدون Base44 / Wix / CDN خارجی.**
+فرانت **Next.js 16 (App Router) + React 19 + Tailwind** با Bun برای نصب وابستگی‌ها و اجرای اسکریپت‌ها و بک‌اند **Express/Bun/Prisma/PostgreSQL** — **بدون Base44 / Wix / CDN خارجی.**
 
 ## دامنه داده
 
@@ -28,7 +28,7 @@ git pull origin main
 cd backend
 cp .env.example .env
 bun install
-bun run db:setup   # prisma generate + db push + seed
+bun run db:setup   # نیازمند PostgreSQL و DATABASE_URL
 bun run dev        # http://localhost:3001
 
 # ترمینال ۲ — فرانت
@@ -39,7 +39,7 @@ bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
 
 ادمین توسعه: `admin@antic.local` / `admin123` → `/login` → `/admin` (در محیط عملیاتی حتماً رمز را تغییر دهید). دکمهٔ ثبت سفارش محصولات فقط تماس تلفنی با ادمین را باز می‌کند.
 
-> دیتابیس فقط در `backend/` مدیریت می‌شود. اسکیمای یکتا: `backend/prisma/schema.prisma`.
+ > دیتابیس PostgreSQL فقط از طریق Prisma مدیریت می‌شود. اسکیمای یکتا: `backend/prisma/schema.prisma`.
 > هیچ کپی دومی از اسکیما در روت وجود ندارد.
 
 ### بررسی سلامت
