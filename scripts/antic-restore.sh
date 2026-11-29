@@ -94,6 +94,23 @@ if [[ -z "$ZIP" || ! -f "$ZIP" ]]; then
   exit 1
 fi
 
+# This script predates the PostgreSQL cutover and only knows how to restore dev.db.
+# Never let it replace environment files or copy SQLite data into a PostgreSQL deployment.
+if [[ -f "$ROOT/backend/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT/backend/.env"
+  set +a
+fi
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*)
+    echo "ERROR: antic-restore.sh is the legacy SQLite restore path and cannot restore PostgreSQL."
+    echo "Use scripts/full-restore.sh with a backup containing db/postgres.dump, or:"
+    echo "  scripts/restore-postgres.sh /absolute/path/to/postgres.dump --confirm"
+    exit 2
+    ;;
+esac
+
 echo "========================================"
 echo " بازیابی از: $ZIP"
 echo "========================================"
