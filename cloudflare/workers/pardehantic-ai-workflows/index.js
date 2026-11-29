@@ -54,8 +54,8 @@ async function callCatalogTool(toolName, env) {
   }
 
   const text = rpc?.result?.content?.find((part) => part.type === "text")?.text;
-  if (typeof text !== "string" || rpc?.result?.isError) {
-    throw new Error(`MCP tool ${toolName} did not return a successful catalog result`);
+  if (typeof text !== "string") {
+    throw new Error(`MCP tool ${toolName} returned no text content`);
   }
 
   let content;
@@ -64,7 +64,7 @@ async function callCatalogTool(toolName, env) {
   } catch {
     throw new Error(`MCP tool ${toolName} returned invalid JSON content`);
   }
-  if (content && typeof content === "object" && content.error) {
+  if (rpc?.result?.isError || (content && typeof content === "object" && content.error)) {
     const status = Number(content.status || 0);
     const message = `MCP backend rejected ${toolName}${status ? ` (HTTP ${status})` : ""}`;
     if ([400, 401, 403, 404].includes(status)) throw new NonRetryableError(message);
