@@ -86,7 +86,7 @@ function parseProblemInput(body: ProblemInput, partial = false): ProblemData {
 
   for (const [inputKey, outputKey, maxLength] of fields) {
     if (Object.hasOwn(body, inputKey)) {
-      (data as Record<string, string | null>)[outputKey] = parseString(body[inputKey], inputKey, maxLength);
+      Object.assign(data, { [outputKey]: parseString(body[inputKey], inputKey, maxLength) });
     }
   }
 
