@@ -38,7 +38,7 @@ lines.push("# AGENTS.md — پرده آنتیک (local)");
 lines.push("");
 lines.push("دستورالعمل‌های عملیاتی برای ایجنت‌های این ریپو. هر سطر فقط چیزی است که احتمالاً یک ایجنت بدون راهنمایی از دست می‌دهد، یا چیزی که باعث اشتباه می‌شود.");
 lines.push("");
-lines.push("استک (self-hosted): Next.js 16 App Router + React 19 (`:3000`) و Express/Prisma/SQLite (`:3001`) + زرین‌پال. دو دامنه از هم جدا: **کاتالوگ پرده** (`CurtainCategory`) و **فروشگاه اکدرسوری** (`ShopCategory`) — هرگز مخلوط نشوند.");
+lines.push("استک (self-hosted): Next.js 16 App Router + React 19 (`:3000`) و Express/Bun/Prisma/PostgreSQL (`:3001`). دو دامنه از هم جدا: **کاتالوگ پرده** (`CurtainCategory`) و **فروشگاه اکسسوری** (`ShopCategory`) — هرگز مخلوط نشوند.");
 lines.push("");
 lines.push("## راه‌اندازی لوکال (دو ترمینال، اجباری قبل از تست)");
 lines.push("");
@@ -110,7 +110,7 @@ lines.push("CI (`.github/workflows/typescript-checks.yml`): typecheck فرانت
 lines.push("");
 lines.push("## دیتابیس");
 lines.push("");
-lines.push("اسکیمای واحد: `backend/prisma/schema.prisma` (کپی در روت وجود ندارد و ایجاد نکنید). دیتابیس local SQLite: `backend/dev.db`. بعد از تغییر مدل: `cd backend && bun run db:generate && bun run db:push` (یا `bun run db:setup`).");
+lines.push("اسکیمای واحد: `backend/prisma/schema.prisma`. دیتابیس توسعه و تولید PostgreSQL است؛ `DATABASE_URL` را فقط در `backend/.env` نگه دارید. برای تست، PostgreSQL مجزا لازم است. مهاجرت SQLite تولیدی فقط با `scripts/migrate-production-to-postgres.sh` و پس از شناسایی فایل authoritative انجام می‌شود؛ منبع SQLite تا پایان اعتبارسنجی حذف نشود.");
 lines.push("");
 lines.push("## دو دامنه دسته (هرگز مخلوط نکنید)");
 lines.push("");
