@@ -191,7 +191,7 @@ function projectProject(row) {
 }
 
 async function fetchPublicEntity(env, entity, query = {}, id = null) {
-  const base = (env.MCP_PUBLIC_API_URL || PUBLIC_ENTITY_API).replace(/\\/+$/, "");
+  const base = (env.MCP_PUBLIC_API_URL || PUBLIC_ENTITY_API).replace(/\/+$/, "");
   const url = new URL(id === null ? `${base}/${entity}` : `${base}/${entity}/${encodeURIComponent(id)}`);
   for (const [key, value] of Object.entries(query)) {
     if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
