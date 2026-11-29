@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     locale: "fa_IR",
     url: siteUrl,
     siteName: "پرده آنتیک",
-    title: "پرده آنتیک | فروشگاه آنلاین پرده و آکسسوری",
+    title: "پرده آنتیک | کاتالوگ پرده و آکسسوری",
     description: "معرفی مجموعه پرده و آکسسوری پرده آنتیک",
     images: [
       {
@@ -36,7 +36,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary_large_image",
     title: "پرده آنتیک",
-    description: "مرجع خرید پرده و آکسسوری پرده",
+    description: "معرفی مجموعه پرده و آکسسوری پرده آنتیک",
     images: ["/og-image.jpg"],
   },
   verification: {

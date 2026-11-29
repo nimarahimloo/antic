@@ -25,7 +25,7 @@ install_image ذخیره روی CurtainModel → بازبینی ادمین → a
 
 1. برای هر سبک (`drape`, `zebra`, `roman`, ...) یک **RenderTemplate** با عکس سبز آپلود کنید (پنل ادمین).
 2. هر `CurtainModel` باید فیلد `image` (پارچه) داشته باشد.
-3. `npm install` در backend تا `sharp` نصب شود.
+3. `bun install` در backend تا `sharp` نصب شود.
 
 ## API
 

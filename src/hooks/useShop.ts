@@ -72,9 +72,6 @@ export function useShop({
     pageSize,
     activeCategory?.id ?? null,
     sort,
-    filters.minPrice ?? null,
-    filters.maxPrice ?? null,
-    !!filters.inStockOnly,
     filters.search ?? "",
     attempt,
   ]);
@@ -103,8 +100,8 @@ export function useShop({
     let alive = true;
     pendingMore.current = null;
     setPage({ key, products: null, cursor: null, error: null, loadingMore: false });
-    const [limit, categoryId, selectedSort, minPrice, maxPrice, inStockOnly, search] = JSON.parse(key);
-    searchProducts({ limit, categoryId, sort: selectedSort, minPrice, maxPrice, inStockOnly, search })
+    const [limit, categoryId, selectedSort, search] = JSON.parse(key);
+    searchProducts({ limit, categoryId, sort: selectedSort, search })
       .then((res) => {
         if (alive && generation.current === id && currentKey.current === key) {
           setPage({ key, products: res.products, cursor: res.nextCursor ?? null, error: null, loadingMore: false });

@@ -64,7 +64,7 @@ export async function pageMarkdown(path: string): Promise<string | null> {
     const row = await prisma.product
       .findUnique({
         where: { slug },
-        select: { name: true, description: true, price: true, currency: true },
+        select: { name: true, description: true },
       })
       .catch(() => null);
     if (row) {
@@ -73,10 +73,6 @@ export async function pageMarkdown(path: string): Promise<string | null> {
         md(row.name) +
         "\n\n" +
         (row.description || "") +
-        "\n\nقیمت: " +
-        Number(row.price || 0).toLocaleString("fa-IR") +
-        " " +
-        row.currency +
         "\n\n[مشاهده محصول](" +
         BASE +
         "/product/" +

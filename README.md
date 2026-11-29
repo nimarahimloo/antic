@@ -1,6 +1,6 @@
 # پرده آنتیک (antic)
 
-فرانت **Next.js 16 (App Router) + React 19 + Tailwind** و بک‌اند **Express/Prisma/SQLite** — **بدون Base44 / Wix / CDN خارجی.**
+فرانت **Next.js 16 (App Router) + React 19 + Tailwind** با Bun برای نصب وابستگی‌ها و اجرای اسکریپت‌ها و بک‌اند **Express/Prisma/SQLite** — **بدون Base44 / Wix / CDN خارجی.**
 
 ## دامنه داده
 
@@ -13,11 +13,9 @@
 
 ## قابلیت‌ها
 
-- فروشگاه اکسسوری و سبد محلی
-- **پنل ادمین:** محصولات فروشگاه + سفارش‌ها + دسته‌های پرده
+- کاتالوگ محصولات اکسسوری؛ بدون سبد خرید، پرداخت آنلاین یا ثبت سفارش اینترنتی
+- **پنل ادمین:** مدیریت محصولات کاتالوگ، تصاویر، دسته‌ها، مجموعه‌ها و درخواست‌های تماس
 - **فضای کاری هوش مصنوعی (`/admin/workspace`):** گفتگوی streaming و پایدار، ابزار کاتالوگ/پروژه، فایل خصوصی و تولید/ویرایش تصویر
-- **پرداخت زرین‌پال** (پرداخت نمایشی فقط با فعال‌سازی صریح در محیط توسعه)
-- صفحات `/checkout` و `/checkout/result`
 - **بازیابی رمز عبور** با توکن یک‌بارمصرف (`/forgot-password` → `/reset-password`)
 - **سرور MCP** برای کلاینت‌های هوش مصنوعی (`/connect` → `https://mcp.pardehantic.ir/mcp`)
 
@@ -39,7 +37,7 @@ bun install
 bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
 ```
 
-ادمین: `admin@antic.local` / `admin123` → `/login` → `/admin`
+ادمین توسعه: `admin@antic.local` / `admin123` → `/login` → `/admin` (در محیط عملیاتی حتماً رمز را تغییر دهید). دکمهٔ ثبت سفارش محصولات فقط تماس تلفنی با ادمین را باز می‌کند.
 
 > دیتابیس فقط در `backend/` مدیریت می‌شود. اسکیمای یکتا: `backend/prisma/schema.prisma`.
 > هیچ کپی دومی از اسکیما در روت وجود ندارد.
@@ -50,7 +48,7 @@ bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
 bun run lint        # ESLint (flat config)
 bun run typecheck   # tsc --noEmit
 cd backend && bun run test  # backend smoke + functional
-npx playwright test --workers=1 --project=chromium  # E2E tests
+bunx playwright test --workers=1 --project=chromium  # E2E tests
 ```
 
 ## تست

@@ -23,7 +23,7 @@ mkdir -p "$WORK"
 
 echo "==> build فرانت (Next.js standalone)"
 rm -rf .next
-NEXT_OUTPUT_STANDALONE=true NEXT_TELEMETRY_DISABLED=1 npm run build
+NEXT_OUTPUT_STANDALONE=true NEXT_TELEMETRY_DISABLED=1 bun run build
 
 mkdir -p "$WORK/web"
 cp -r .next/standalone/. "$WORK/web/"
@@ -33,9 +33,9 @@ cp -r public "$WORK/web/public"
 
 echo "==> build بک‌اند (tsc → dist)"
 cd "$ROOT/backend"
-npm ci --no-audit --no-fund
-npx prisma generate
-rm -rf dist && npm run build
+bun install --frozen-lockfile
+bunx prisma generate
+rm -rf dist && bun run build
 
 cd "$ROOT"
 mkdir -p "$WORK/api"
@@ -43,7 +43,7 @@ cp -r backend/dist "$WORK/api/dist"
 mkdir -p "$WORK/api/prisma"
 cp backend/prisma/schema.prisma "$WORK/api/prisma/"
 cp backend/prisma/seed.ts "$WORK/api/prisma/"
-cp -r backend/package.json backend/package-lock.json "$WORK/api/"
+cp -r backend/package.json backend/bun.lock "$WORK/api/"
 cp -r backend/node_modules "$WORK/api/node_modules"
 # دیتابیس هرگز نباید داخل بستهٔ انتشار برود
 mkdir -p "$WORK/api/uploads"
@@ -64,7 +64,7 @@ rsync -a --delete "$HERE/web/" "$TARGET/web/"
 rsync -a --delete "$HERE/api/dist/" "$TARGET/backend/dist/"
 cp "$HERE/api/prisma/schema.prisma" "$TARGET/backend/prisma/schema.prisma"
 cp "$HERE/api/prisma/seed.ts" "$TARGET/backend/prisma/seed.ts"
-cp "$HERE/api/package.json" "$HERE/api/package-lock.json" "$TARGET/backend/"
+cp "$HERE/api/package.json" "$HERE/api/bun.lock" "$TARGET/backend/"
 rsync -a "$HERE/api/node_modules/" "$TARGET/backend/node_modules/"
 mkdir -p "$TARGET/backend/uploads"
 
@@ -72,7 +72,7 @@ echo "==> اسکیمای دیتابیس"
 cd "$TARGET/backend"
 # مسیر نسبی SQLite نسبت به فایل schema حساب می‌شود:
 #   file:./dev.db  ->  $TARGET/backend/prisma/dev.db
-DATABASE_URL="${DATABASE_URL:-file:./dev.db}" npx prisma db push --skip-generate
+DATABASE_URL="${DATABASE_URL:-file:./dev.db}" bunx prisma db push --skip-generate --accept-data-loss
 
 echo "==> nginx"
 if [ -f "$HERE/nginx/antic.conf" ]; then

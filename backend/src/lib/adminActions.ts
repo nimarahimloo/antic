@@ -226,7 +226,6 @@ export async function executeAdminCommand(
       `می‌توانی آزاد حرف بزنی — مثال‌ها:\n` +
         `• «مدل ZB-001 رو پاک کن» → پیش‌نمایش → تایید\n` +
         `• «یه مدل جدید با کد TEST و نام تست و دسته zebra بساز»\n` +
-        `• «قیمت محصول قلاب رو بکن 200000»\n` +
         `حذف / افزودن / ویرایش فقط بعد از دکمه **تایید اجرا** اعمال می‌شود.`
     );
   }
@@ -326,7 +325,7 @@ export async function executeAdminCommand(
     if (!found) return pack(`${labelEntity(entity)} با «${target}» پیدا نشد.`);
     if (Object.keys(fields).length === 0) {
       return pack(
-        `**${found.label}** پیدا شد. بگو چه فیلدی عوض شود — مثلاً «رنگش کرم باشه» یا «قیمت: 200000».`
+        `**${found.label}** پیدا شد. بگو چه فیلدی عوض شود — مثلاً «رنگش کرم باشه» یا «توضیحات محصول را اصلاح کن».`
       );
     }
     pendingMutations.set(conversationId, {
@@ -430,7 +429,7 @@ function createHelp(e: EntityKind) {
     model: "مثال: یه مدل با کد ZB-10 و نام زبرا و دسته zebra بساز",
     category: "مثال: دسته جدید نام پذیرایی شناسه living-room اضافه کن",
     project: "مثال: نمونه اجرا با عنوان ویلا شمال و دسته living-room ثبت کن",
-    product: "مثال: محصول قلاب با قیمت 150000 اضافه کن",
+    product: "مثال: محصول قلاب با توضیحات و تصویر معرفی کن",
     shop_category: "مثال: دسته فروشگاه اکسسوری با شناسه accessories بساز",
     request: "درخواست را با نام یا id پیدا کن و وضعیتش را عوض کن",
     template: "قالب نیاز به style و تصویر دارد",
@@ -501,7 +500,7 @@ async function listEntity(entity: EntityKind, search?: string | null): Promise<A
       });
       return pack(
         rows
-          .map((r) => `• **${r.name}** — ${r.price.toLocaleString("fa-IR")} ت`)
+          .map((r) => `• **${r.name}**`)
           .join("\n") || "خالی",
         [{ type: "link_buttons", items: adminLink("product") }]
       );
@@ -623,7 +622,6 @@ async function createEntity(
           name,
           slug,
           description: f.description || null,
-          price: f.price ? Number(f.price) : 0,
           image: f.image || null,
           visible: true,
         },
@@ -695,7 +693,6 @@ async function updateEntity(
       if (f.name) data.name = f.name;
       if (f.slug) data.slug = f.slug;
       if (f.description) data.description = f.description;
-      if (f.price) data.price = Number(f.price);
       if (f.image) data.image = f.image;
       const row = await prisma.product.update({ where: { id }, data });
       return { id: row.id, label: row.name };

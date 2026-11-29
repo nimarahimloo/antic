@@ -58,6 +58,7 @@ function toStoreProduct(row: {
     visible: row.visible,
     productType: "PHYSICAL",
     mainCategoryId: row.categoryId || undefined,
+    categoryId: row.categoryId || undefined,
     plainDescription: row.description || "",
     collectionIds: row.collectionIds || [],
     media: {

@@ -12,9 +12,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "bun dist/src/index.js",
     "db:generate": "bunx prisma generate",
-    "db:push": "bunx prisma db push",
+    "db:push": "prisma db push --accept-data-loss",
     "db:seed": "bun prisma/seed.ts",
-    "db:setup": "bunx prisma generate && bunx prisma db push && bun prisma/seed.ts",
+    "db:setup": "bunx prisma generate && bunx prisma db push --accept-data-loss && bun prisma/seed.ts",
     "db:import-woo": "bun scripts/import-woocommerce-sql.ts",
     "db:import-curtains": "bun scripts/import-curtains-csv.ts",
     "db:import-accessories": "bun scripts/import-accessories-csv.ts",
@@ -67,5 +67,6 @@
     "@types/multer": "^1.4.12",
     "@types/node": "^22.13.10",
     "typescript": "^5.8.2"
-  }
+  },
+  "packageManager": "bun@1.4.5"
 }

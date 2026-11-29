@@ -68,14 +68,12 @@ const SAMPLE_ACCESSORY_PRODUCTS = [
     name: "فینیال دکوراتیو طلایی",
     slug: "decorative-finial",
     categorySlug: "finial",
-    price: 450000,
     description: "سرمیله دکوراتیو طلایی برای پرده کلاسیک",
   },
   {
     name: "نوار حاشیه مخمل",
     slug: "decorative-border",
     categorySlug: "border",
-    price: 280000,
     description: "نوار حاشیه مخملی برای لبه‌دوزی پرده",
   },
 ];
@@ -225,12 +223,8 @@ async function seedAccessoryProducts(slugToId: Map<string, string>) {
         name: p.name,
         slug: p.slug,
         description: p.description,
-        price: p.price,
-        currency: "IRR",
         categoryId,
         visible: true,
-        inStock: true,
-        stock: 50,
         sortOrder: created + 1,
       },
     });
