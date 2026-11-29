@@ -28,13 +28,14 @@
     "test:ai-provider-gating": "bun test scripts/ai-provider-gating.test.ts",
     "test:media:validation": "bun test scripts/media-validation.test.ts",
     "test:media:routes": "BASE=http://localhost:3001 bun scripts/media-routes.test.ts",
-    "test:database": "bun test tests/collection-relations.test.ts tests/diagnostic-problems.test.ts && bun tests/ai-quota.test.ts",
+    "test:database": "bun test tests/collection-relations.test.ts tests/diagnostic-problems.test.ts tests/dashboard-overview.test.ts && bun tests/ai-quota.test.ts",
     "test:api": "bun run smoke && bun run test:functional",
     "db:migrate:sqlite-to-postgres": "python3 scripts/migrate-sqlite-to-postgres.py",
     "db:migrate": "bunx prisma migrate deploy --schema=prisma/schema.prisma",
     "db:migrate:status": "bunx prisma migrate status --schema=prisma/schema.prisma",
     "db:migrate:dev": "bunx prisma migrate dev --schema=prisma/schema.prisma",
-    "db:migrate:create": "bunx prisma migrate dev --create-only --schema=prisma/schema.prisma"
+    "db:migrate:create": "bunx prisma migrate dev --create-only --schema=prisma/schema.prisma",
+    "admin:create": "bun scripts/create-admin.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.124",

@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Auto-fix and update script — runs when main branch is updated.
-# Executes all project fix agents (lint, typecheck, tests) and updates
-# AGENTS.md and README.md if anything changed.
+# Executes project checks and updates AGENTS.md and README.md if anything changed.
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -72,23 +71,9 @@ else
   exit 1
 fi
 
-# --- 6. Run E2E tests (requires servers) ---
+# --- 6. Run E2E tests (Playwright manages backend and frontend servers) ---
 echo "[6/6] Running E2E tests (Playwright Chromium)..."
-# Start backend if not running
-if ! curl -s http://localhost:3001/api/health >/dev/null 2>&1; then
-  echo "   Starting backend server..."
-  (cd backend && bun run dev > /tmp/backend-dev.log 2>&1 &)
-  # Wait for backend to be ready
-  for i in $(seq 1 30); do
-    if curl -s http://localhost:3001/api/health >/dev/null 2>&1; then
-      echo "   ✓ Backend is ready"
-      break
-    fi
-    sleep 2
-  done
-fi
-
-if npx playwright test --workers=1 --project=chromium > /tmp/e2e-tests.txt 2>&1; then
+if bunx playwright test --workers=1 --project=chromium > /tmp/e2e-tests.txt 2>&1; then
   echo "   ✓ E2E tests passed"
 else
   echo "   ✗ E2E tests failed:"
