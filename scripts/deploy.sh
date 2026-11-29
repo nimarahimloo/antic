@@ -39,14 +39,66 @@ cp -a "$ROOT/backend/.env" "$BACKUP_DIR/backend.env.$STAMP"
 pm2 save >/dev/null 2>&1 || true
 [[ ! -f /root/.pm2/dump.pm2 ]] || cp -a /root/.pm2/dump.pm2 "$BACKUP_DIR/dump.pm2.$STAMP"
 
+echo "==> Fetch target branch before reconciling local Git state"
+git fetch origin "$BRANCH"
+TARGET_REF="origin/$BRANCH"
+CURRENT_BRANCH="$(git branch --show-current)"
+
 if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Working tree is not clean; refusing to deploy over local changes." >&2
+  # A server-side edit is only safe to reconcile when it is byte-for-byte
+  # identical to the requested remote commit. Never discard staged changes.
+  if [[ "$CURRENT_BRANCH" != "$BRANCH" ]]; then
+    echo "Working tree is dirty on '$CURRENT_BRANCH', not target branch '$BRANCH'; refusing to switch branches." >&2
+    git status --short
+    exit 1
+  fi
+
+  if [[ -n "$(git diff --cached --name-only)" ]]; then
+    echo "Staged changes detected; refusing to reconcile the working tree." >&2
+    git status --short
+    exit 1
+  fi
+
+  if ! git merge-base --is-ancestor HEAD "$TARGET_REF"; then
+    echo "Local branch is not behind $TARGET_REF; refusing a non-fast-forward reconciliation." >&2
+    git status --short
+    exit 1
+  fi
+
+  mapfile -t tracked_changes < <(git diff --name-only)
+  mapfile -t untracked_files < <(git ls-files --others --exclude-standard)
+
+  for file in "${tracked_changes[@]}"; do
+    if [[ ! -f "$ROOT/$file" ]] ||
+      ! git cat-file -e "$TARGET_REF:$file" 2>/dev/null ||
+      ! cmp -s -- "$ROOT/$file" <(git show "$TARGET_REF:$file"); then
+      echo "Local tracked file differs from $TARGET_REF: $file" >&2
+      git status --short
+      exit 1
+    fi
+  done
+
+  for file in "${untracked_files[@]}"; do
+    if [[ ! -f "$ROOT/$file" ]] ||
+      ! git cat-file -e "$TARGET_REF:$file" 2>/dev/null ||
+      ! cmp -s -- "$ROOT/$file" <(git show "$TARGET_REF:$file"); then
+      echo "Untracked file is not identical to a file in $TARGET_REF: $file" >&2
+      git status --short
+      exit 1
+    fi
+  done
+
+  echo "Local changes exactly match $TARGET_REF; aligning Git metadata without changing working files."
+  git reset --mixed "$TARGET_REF"
+fi
+
+if [[ -n "$(git status --porcelain)" ]]; then
+  echo "Working tree is still not clean after safe reconciliation; refusing deployment." >&2
   git status --short
   exit 1
 fi
 
-echo "==> Fetch and checkout $BRANCH"
-git fetch origin "$BRANCH"
+echo "==> Checkout and update $BRANCH"
 git checkout "$BRANCH"
 git pull --ff-only origin "$BRANCH"
 
