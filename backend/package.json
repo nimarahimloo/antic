@@ -12,9 +12,9 @@
     "build": "tsc -p tsconfig.json",
     "start": "bun dist/src/index.js",
     "db:generate": "bunx prisma generate",
-    "db:push": "prisma db push --accept-data-loss",
+    "db:push": "bunx prisma db push --schema=prisma/schema.prisma",
     "db:seed": "bun prisma/seed.ts",
-    "db:setup": "bunx prisma generate && bunx prisma db push --accept-data-loss && bun prisma/seed.ts",
+    "db:setup": "bunx prisma generate --schema=prisma/schema.prisma && bun run db:push && bun prisma/seed.ts",
     "db:import-woo": "bun scripts/import-woocommerce-sql.ts",
     "db:import-curtains": "bun scripts/import-curtains-csv.ts",
     "db:import-accessories": "bun scripts/import-accessories-csv.ts",
@@ -29,8 +29,9 @@
     "test:ai-provider-gating": "bun test scripts/ai-provider-gating.test.ts",
     "test:media:validation": "bun test scripts/media-validation.test.ts",
     "test:media:routes": "BASE=http://localhost:3001 bun scripts/media-routes.test.ts",
-    "test:database": "bun test tests/collection-relations.test.ts && bun tests/ai-quota.test.ts",
-    "test:api": "bun run smoke && bun run test:functional"
+    "test:database": "bun test tests/collection-relations.test.ts tests/diagnostic-problems.test.ts && bun tests/ai-quota.test.ts",
+    "test:api": "bun run smoke && bun run test:functional",
+    "db:migrate:sqlite-to-postgres": "bun run db:push && python3 scripts/migrate-sqlite-to-postgres.py"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.124",
