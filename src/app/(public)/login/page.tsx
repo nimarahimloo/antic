@@ -23,9 +23,16 @@ function LoginForm() {
     setLoading(true);
     try {
       const res = await login(email, password);
-      const userRole = (res as { user?: { role?: string } })?.user?.role;
-      // ادمین به پنل مدیریت و کاربر عادی به مسیر مقصد (پیش‌فرض page اصلی) هدایت می‌شود.
-      router.push(userRole === "admin" ? "/admin" : returnTo);
+      // AuthContext.login already flushed the authenticated user into context
+      // (flushSync). Prefer role from the response; fall back safely.
+      const userRole =
+        (res as { user?: { role?: string } })?.user?.role ??
+        (typeof res === "object" && res && "role" in res
+          ? (res as { role?: string }).role
+          : undefined);
+      // ادمین به پنل مدیریت و کاربر عادی به مسیر مقصد (پیش‌فرض صفحه اصلی) هدایت می‌شود.
+      const destination = userRole === "admin" ? "/admin" : returnTo;
+      router.replace(destination);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "ورود ناموفق بود");
