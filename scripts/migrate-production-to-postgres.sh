@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# One-time production cutover from the authoritative SQLite file to PostgreSQL.
+# Usage: sudo ./scripts/migrate-production-to-postgres.sh /absolute/path/to/dev.db
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+SOURCE="${1:-}"
+BACKUP_DIR="${ANTIC_BACKUP_DIR:-/var/backups/antic-migration}"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+API_WAS_RUNNING=0
+MIGRATION_OK=0
+
+if [[ -z "$SOURCE" || ! -f "$SOURCE" ]]; then
+  echo "Usage: $0 /absolute/path/to/the-authoritative-SQLite-file" >&2
+  exit 2
+fi
+SOURCE="$(realpath "$SOURCE")"
+[[ "$SOURCE" != "$ROOT/backend/prisma/dev.db-wal" ]] || { echo "Pass the main SQLite DB file, not a WAL file." >&2; exit 2; }
+[[ -f "$ROOT/backend/.env" ]] || { echo "Missing backend/.env; provision PostgreSQL first." >&2; exit 1; }
+
+set -a
+# shellcheck disable=SC1091
+source "$ROOT/backend/.env"
+set +a
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*) ;;
+  *) echo "backend/.env DATABASE_URL must point to PostgreSQL." >&2; exit 1 ;;
+esac
+
+command -v bun >/dev/null || { echo "Bun is required." >&2; exit 1; }
+command -v pm2 >/dev/null || { echo "PM2 is required for a safe cutover." >&2; exit 1; }
+command -v pg_dump >/dev/null || { echo "Install postgresql-client (pg_dump)." >&2; exit 1; }
+command -v psql >/dev/null || { echo "Install postgresql-client (psql)." >&2; exit 1; }
+
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+umask 077
+if pm2 describe antic-api >/dev/null 2>&1; then
+  API_WAS_RUNNING=1
+fi
+
+restart_api() {
+  if [[ "$API_WAS_RUNNING" == "1" ]]; then
+    pm2 restart antic-api --update-env || pm2 start "$ROOT/backend/ecosystem.config.cjs"
+    pm2 save >/dev/null 2>&1 || true
+  fi
+}
+cleanup() {
+  if [[ "$MIGRATION_OK" != "1" ]]; then
+    echo "Migration did not complete. The original SQLite file and its backup were retained." >&2
+    restart_api || true
+  fi
+}
+trap cleanup EXIT
+
+echo "==> Verifying source and destination"
+sqlite3 "$SOURCE" "PRAGMA integrity_check;" 2>/dev/null | grep -qx "ok" || {
+  echo "SQLite integrity check failed or sqlite3 is missing." >&2
+  exit 1
+}
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT 1" >/dev/null
+
+echo "==> Creating independent backups before stopping the API"
+cp -a "$SOURCE" "$BACKUP_DIR/sqlite-source-$STAMP.db"
+if command -v sqlite3 >/dev/null 2>&1; then
+  sqlite3 "$SOURCE" ".backup '$BACKUP_DIR/sqlite-online-$STAMP.db'"
+fi
+pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$BACKUP_DIR/postgres-before-$STAMP.dump"
+[[ -s "$BACKUP_DIR/postgres-before-$STAMP.dump" ]] || { echo "PostgreSQL safety dump is empty." >&2; exit 1; }
+
+echo "==> Stopping API for a consistent SQLite snapshot"
+if [[ "$API_WAS_RUNNING" == "1" ]]; then pm2 stop antic-api; fi
+
+echo "==> Preparing the PostgreSQL schema (no --accept-data-loss)"
+cd "$ROOT/backend"
+bun install --frozen-lockfile
+bunx prisma validate --schema=prisma/schema.prisma
+bunx prisma generate --schema=prisma/schema.prisma
+bunx prisma db push --schema=prisma/schema.prisma --skip-generate
+
+echo "==> Importing SQLite rows into the empty PostgreSQL schema"
+python3 scripts/migrate-sqlite-to-postgres.py --source "$SOURCE"
+
+echo "==> Verifying PostgreSQL connectivity and core table counts"
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+  "SELECT 'users=' || count(*) FROM \"User\"; SELECT 'curtain_models=' || count(*) FROM \"CurtainModel\"; SELECT 'projects=' || count(*) FROM \"Project\";"
+
+MIGRATION_OK=1
+restart_api
+trap - EXIT
+
+echo "PostgreSQL cutover data copy completed."
+echo "SQLite source retained at: $SOURCE"
+echo "SQLite backup: $BACKUP_DIR/sqlite-source-$STAMP.db"
+echo "PostgreSQL safety dump: $BACKUP_DIR/postgres-before-$STAMP.dump"
+echo "Now verify admin login, catalog, uploads and API health before changing any cleanup/retention policy."
