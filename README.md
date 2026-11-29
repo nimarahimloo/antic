@@ -39,7 +39,7 @@ bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
 
 ادمین توسعه: `admin@antic.local` / `admin123` → `/login` → `/admin` (در محیط عملیاتی حتماً رمز را تغییر دهید). دکمهٔ ثبت سفارش محصولات فقط تماس تلفنی با ادمین را باز می‌کند.
 
- > دیتابیس PostgreSQL فقط از طریق Prisma مدیریت می‌شود. اسکیمای یکتا: `backend/prisma/schema.prisma`.
+> دیتابیس PostgreSQL فقط از طریق Prisma مدیریت می‌شود. اسکیمای یکتا: `backend/prisma/schema.prisma`.
 > هیچ کپی دومی از اسکیما در روت وجود ندارد.
 
 ### بررسی سلامت
