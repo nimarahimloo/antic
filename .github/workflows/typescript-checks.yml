@@ -30,11 +30,25 @@ jobs:
   backend:
     name: Bun backend checks
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: antic
+          POSTGRES_PASSWORD: antic-ci-password
+          POSTGRES_DB: antic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U antic -d antic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     defaults:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: file:/tmp/antic-backend-checks.db
+      DATABASE_URL: postgresql://antic:antic-ci-password@127.0.0.1:5432/antic?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -62,11 +76,25 @@ jobs:
   mcp-integration:
     name: MCP client-to-backend integration
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: antic
+          POSTGRES_PASSWORD: antic-ci-password
+          POSTGRES_DB: antic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U antic -d antic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     defaults:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: file:/tmp/antic-mcp-integration.db
+      DATABASE_URL: postgresql://antic:antic-ci-password@127.0.0.1:5432/antic?schema=public
       MCP_WORKER_TOKEN: ci-integration-only-credential
     steps:
       - uses: actions/checkout@v4
@@ -89,6 +117,10 @@ jobs:
       FRONTEND_URL: http://localhost:3000
       PUBLIC_BASE_URL: http://localhost:3001
       MCP_WORKER_TOKEN: ci-only-mcp-worker-token-0123456789-abcdef
+      POSTGRES_DB: antic
+      POSTGRES_USER: antic
+      POSTGRES_PASSWORD: antic-ci-password
+      DATABASE_URL: postgresql://antic:antic-ci-password@postgres:5432/antic?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
