@@ -5,7 +5,7 @@ RUN apk add --no-cache libc6-compat openssl
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 
-FROM oven/bun:1-alpine AS builder
+FROM oven/bun:1.4.5-alpine AS builder
 WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl
 COPY --from=deps /app/node_modules ./node_modules
@@ -13,7 +13,7 @@ COPY . .
 RUN bunx prisma generate --schema=prisma/schema.prisma
 RUN bun run build
 
-FROM oven/bun:1-alpine AS runner
+FROM oven/bun:1.4.5-alpine AS runner
 WORKDIR /app
 RUN apk add --no-cache libc6-compat openssl && addgroup -S -g 1001 app && adduser -S -u 1001 -G app app
 ENV NODE_ENV=production
