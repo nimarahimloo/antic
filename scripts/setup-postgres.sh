@@ -19,7 +19,7 @@ fi
 
 echo "==> Installing PostgreSQL server and client"
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql postgresql-client python3
+DEBIAN_FRONTEND=noninteractive apt-get install -y postgresql postgresql-client python3 openssl
 systemctl enable --now postgresql
 
 DB_PASSWORD="$(openssl rand -hex 32)"
@@ -44,7 +44,7 @@ if [[ ! -f "$ENV_FILE" ]]; then
   cp "$ROOT/backend/.env.example" "$ENV_FILE"
   chmod 600 "$ENV_FILE"
 fi
-DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@127.0.0.1:5432/$DB_NAME?schema=public"
+DATABASE_URL="postgresql://$DB_USER:$DB_PASSWORD@127.0.0.1:5432/$DB_NAME"
 python3 - "$ENV_FILE" "$DATABASE_URL" <<'PY'
 import pathlib, sys
 path = pathlib.Path(sys.argv[1])
