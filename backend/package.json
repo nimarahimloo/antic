@@ -12,7 +12,6 @@
     "build": "tsc -p tsconfig.json",
     "start": "bun dist/src/index.js",
     "db:generate": "bunx prisma generate",
-    "db:push": "bunx prisma db push --schema=prisma/schema.prisma",
     "db:seed": "bun prisma/seed.ts",
     "db:setup": "bunx prisma generate --schema=prisma/schema.prisma && bun run db:migrate && bun run db:seed",
     "db:import-woo": "bun scripts/import-woocommerce-sql.ts",
@@ -33,7 +32,9 @@
     "test:api": "bun run smoke && bun run test:functional",
     "db:migrate:sqlite-to-postgres": "python3 scripts/migrate-sqlite-to-postgres.py",
     "db:migrate": "bunx prisma migrate deploy --schema=prisma/schema.prisma",
-    "db:migrate:status": "bunx prisma migrate status --schema=prisma/schema.prisma"
+    "db:migrate:status": "bunx prisma migrate status --schema=prisma/schema.prisma",
+    "db:migrate:dev": "bunx prisma migrate dev --schema=prisma/schema.prisma",
+    "db:migrate:create": "bunx prisma migrate dev --create-only --schema=prisma/schema.prisma"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.124",
