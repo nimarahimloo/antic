@@ -73,6 +73,7 @@ test("admin overview is protected and returns live PostgreSQL counts", async () 
   assert.equal(regularResponse.status, 403);
   assert.equal(adminResponse.status, 200);
   assert.equal(adminResponse.headers.get("cache-control"), "private, no-store");
+  await Promise.all([anonymousResponse.text(), regularResponse.text()]);
 
   const [totalUsers, totalProducts, totalModels, totalCategories, totalRequests] =
     await Promise.all([
