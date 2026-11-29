@@ -1,14 +1,13 @@
 /**
  * Media routes integration tests.
- * Self-contained: starts the backend API against a temporary SQLite database
- * and isolated upload directory, runs all route tests, then cleans up.
+ * Starts the backend API against an isolated PostgreSQL test database and
+ * temporary upload directory. TEST_DATABASE_URL must point to a disposable DB.
  *
  * Run with: npx tsx backend/scripts/media-routes.test.ts
  */
 import assert from "node:assert/strict";
 import sharp from "sharp";
 import { createServer } from "http";
-import { prisma } from "../src/lib/prisma.ts";
 import fs from "fs";
 import path from "path";
 import os from "os";
@@ -20,7 +19,7 @@ let server: ReturnType<typeof createServer> | null = null;
 let baseUrl: string | null = null;
 let adminToken: string | null = null;
 let uploadedMediaId: string | null = null;
-let tempDbPath: string | null = null;
+let prisma: (typeof import("../src/lib/prisma.ts"))["prisma"] | null = null;
 let tempUploadDir: string | null = null;
 
 let passed = 0;
@@ -91,28 +90,27 @@ async function makeAvifBuffer() {
 }
 
 async function setup() {
-  // Create temp directories
-  tempUploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "antic-media-test-"));
-  tempDbPath = path.join(os.tmpdir(), `antic-media-test-${Date.now()}.db`);
+  const testDatabaseUrl = process.env.TEST_DATABASE_URL;
+  if (!testDatabaseUrl || !/\/(?:[^/?]+(?:_test|_ci|test|ci))(?:\?|$)/i.test(testDatabaseUrl)) {
+    throw new Error("TEST_DATABASE_URL must point to a disposable database with a test/ci name");
+  }
 
-  // Set env vars BEFORE importing the app module
-  process.env.DATABASE_URL = `file:${tempDbPath}`;
+  tempUploadDir = fs.mkdtempSync(path.join(os.tmpdir(), "antic-media-test-"));
+  process.env.DATABASE_URL = testDatabaseUrl;
   process.env.UPLOAD_DIR = tempUploadDir;
   process.env.PORT = "0";
   process.env.NODE_ENV = "test";
-
-  // Ensure upload dir exists
   fs.mkdirSync(tempUploadDir, { recursive: true });
 
-  // Run Prisma migrations against the temp database
-  execSync("npx prisma db push", {
+  execSync("bunx prisma db push --schema=prisma/schema.prisma --skip-generate", {
     cwd: path.resolve(),
     stdio: "pipe",
     env: { ...process.env },
   });
-  console.log(`  ℹ Prisma schema pushed to temp database`);
+  console.log("  ℹ Prisma schema pushed to isolated PostgreSQL test database");
 
-  // Seed admin user directly
+  const prismaModule = await import("../src/lib/prisma.ts");
+  prisma = prismaModule.prisma;
   const adminPasswordHash = await bcrypt.hash("admin123", 10);
   await prisma.user.upsert({
     where: { email: "admin@antic.local" },
@@ -124,36 +122,23 @@ async function setup() {
       fullName: "مدیر سیستم",
     },
   });
-  console.log(`  ℹ Admin user seeded`);
 
-  // Dynamically import the app AFTER env vars are set
   const { default: app } = await import("../src/app.ts");
-
-  // Start the server
   server = createServer(app);
-  await new Promise((resolve) => server.listen(BASE_PORT, "127.0.0.1", resolve));
+  await new Promise((resolve) => server!.listen(BASE_PORT, "127.0.0.1", resolve));
   const addr = server.address();
   if (!addr || typeof addr === "string") throw new Error("Failed to get server address");
   baseUrl = `http://127.0.0.1:${addr.port}`;
   console.log(`  ℹ Backend running at ${baseUrl}`);
-  console.log(`  ℹ Database: ${tempDbPath}`);
   console.log(`  ℹ Upload dir: ${tempUploadDir}`);
-
   await login();
 }
 
 async function teardown() {
-  if (server) {
-    await new Promise((resolve) => server.close(resolve));
-  }
-  // Clean up temp files
-  try {
-    if (tempDbPath && fs.existsSync(tempDbPath)) fs.unlinkSync(tempDbPath);
-    if (tempUploadDir && fs.existsSync(tempUploadDir)) {
-      fs.rmSync(tempUploadDir, { recursive: true, force: true });
-    }
-  } catch {
-    // ignore cleanup errors
+  if (server) await new Promise((resolve) => server!.close(resolve));
+  if (prisma) await prisma.$disconnect();
+  if (tempUploadDir && fs.existsSync(tempUploadDir)) {
+    fs.rmSync(tempUploadDir, { recursive: true, force: true });
   }
 }
 
