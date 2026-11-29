@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useState, useContext, useEffect, useCallback, ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { api, AUTH_EVENT, clearToken, isApiError } from "@/api";
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -80,21 +81,10 @@ function normalizePublicSettings(data: unknown): PublicSettings | null {
   const settings = data as PublicSettings;
   const ps = settings.public_settings;
   if (!ps || typeof ps !== "object") return settings;
-  // Normalize snake_case aliases to camelCase so consumers use one convention.
-  if (ps.logo_url && !ps.logoUrl) ps.logoUrl = ps.logo_url;
-  if (ps.hero_slides && !ps.heroSlides) ps.heroSlides = ps.hero_slides;
-  if (ps.page_heroes && !ps.pageHeroes) ps.pageHeroes = ps.page_heroes;
   return settings;
 }
 
-type AuthError =
-  | { type: "network"; message: string }
-  | { type: "unauthorized"; message: string }
-  | { type: "server"; message: string; status: number }
-  | { type: "initialization_failed"; message: string }
-  | { type: "login_failed"; message: string }
-  | { type: "register_failed"; message: string }
-  | null;
+type AuthError = { type: string; message: string } | null;
 
 interface AuthContextType {
   user: User | null;
@@ -111,11 +101,8 @@ interface AuthContextType {
   initializeAuth: () => Promise<void>;
   isLoggingIn: boolean;
   isRegistering: boolean;
-  /** When true, a login modal is shown (e.g. after token expiry on admin pages). */
   showLoginModal: boolean;
-  /** Opens the login modal (e.g. after a 401/403 on an admin page). */
   openLoginModal: () => void;
-  /** Closes the login modal. */
   closeLoginModal: () => void;
 }
 
@@ -156,7 +143,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setAuthError(null);
 
     try {
-      // Public settings first (no auth required)
       try {
         const settings = await api.app.getPublicSettings();
         setAppPublicSettings(normalizePublicSettings(settings));
@@ -167,7 +153,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         });
       }
 
-      // Then check user auth
       if (hasStoredToken()) {
         try {
           const currentUser = await api.auth.me();
@@ -176,40 +161,31 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             setUser(user);
             setIsAuthenticated(true);
           } else {
-            // Invalid user data (e.g., missing required fields) — clear token
             clearToken();
             setUser(null);
             setIsAuthenticated(false);
           }
-          // Auth check completed successfully (either valid user or invalid token cleared)
           setIsLoadingAuth(false);
           setAuthChecked(true);
         } catch (error) {
-          // Only clear token on explicit 401/403; network/5xx errors should not log out
           if (isApiError(error) && error.isAuthError) {
             clearToken();
             setUser(null);
             setIsAuthenticated(false);
-            // Auth check completed - token was invalid
             setIsLoadingAuth(false);
             setAuthChecked(true);
           } else {
-            // Network/5xx error - don't mark auth as checked, keep loading so we can retry
-            // Don't clear token, don't set authChecked, keep isLoadingAuth true
             setAuthError({
               type: "network",
               message: error instanceof Error ? error.message : "Network error during auth check",
             });
-            // Trigger a retry after a short delay using ref (doesn't cause re-render)
             setTimeout(() => {
               authRetryRef.current += 1;
               initializeAuthRef.current();
             }, 2000);
-            // isLoadingAuth stays true, authChecked stays false - will retry
           }
         }
       } else {
-        // No token - auth check complete
         setUser(null);
         setIsAuthenticated(false);
         setIsLoadingAuth(false);
@@ -238,9 +214,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const onUnauthorized = () => {
-      // If we're on an admin page, show the login modal instead of immediately
-      // clearing auth state and redirecting. This lets the user re-authenticate
-      // without losing their place in the admin panel.
       if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) {
         setShowLoginModal(true);
       } else {
@@ -262,12 +235,19 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setAuthError(null);
     try {
       const res = await api.auth.login(email, password);
-      // Backend issues { user, token } — extract the user object so `user.role` is populated.
       const userData = res && typeof res === "object" && "user" in res ? (res as { user: unknown }).user : res;
       const user = normalizeUser(userData);
       if (!user) throw new Error("Invalid user data from server");
-      setUser(user);
-      setIsAuthenticated(true);
+      // flushSync ensures AuthContext consumers (especially AdminLayout) see the
+      // authenticated admin state *before* the login page calls router.push.
+      // Without this, a race causes AdminLayout to see isAdmin=false and redirect
+      // back to /login even though the JWT and /auth/me are valid.
+      flushSync(() => {
+        setUser(user);
+        setIsAuthenticated(true);
+        setAuthChecked(true);
+        setIsLoadingAuth(false);
+      });
       return res;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
@@ -286,8 +266,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       const userData = res && typeof res === "object" && "user" in res ? (res as { user: unknown }).user : res;
       const user = normalizeUser(userData);
       if (!user) throw new Error("Invalid user data from server");
-      setUser(user);
-      setIsAuthenticated(true);
+      flushSync(() => {
+        setUser(user);
+        setIsAuthenticated(true);
+        setAuthChecked(true);
+        setIsLoadingAuth(false);
+      });
       return res;
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
@@ -300,8 +284,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = useCallback(async (shouldRedirect = true) => {
     try {
-      // Call server logout first so the server session is invalidated before
-      // local state is cleared. If the server call fails we still clear locally.
       await api.auth.logout(shouldRedirect ? window.location.origin + "/" : undefined);
     } finally {
       clearToken();

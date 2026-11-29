@@ -68,9 +68,18 @@ export default function AdminLayout({
     );
   }
 
+  // Redirect is handled exclusively in the useEffect above.
+  // Performing router.replace during render caused a race after successful
+  // admin login (state update vs. navigation). Keep a non-redirecting fallback.
   if (!isAdmin && !showLoginModal) {
-    router.replace(`/login?returnTo=${encodeURIComponent(pathname || "/admin")}`);
-    return null;
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-background">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 border-2 border-primary/30 border-t-primary rounded-full animate-spin" />
+          <p className="font-body text-sm text-muted-foreground">در حال هدایت...</p>
+        </div>
+      </div>
+    );
   }
 
   const handleLogout = () => {
