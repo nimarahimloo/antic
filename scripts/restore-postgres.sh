@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Explicit PostgreSQL restore. Destructive by design; requires --confirm.
+# Usage: ./scripts/restore-postgres.sh /path/to/postgres.dump --confirm
+set -Eeuo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+DUMP="${1:-}"
+CONFIRM="${2:-}"
+BACKUP_DIR="${ANTIC_BACKUP_DIR:-/var/backups/antic-restore}"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+
+[[ -f "$DUMP" ]] || { echo "Usage: $0 /path/to/postgres.dump --confirm" >&2; exit 2; }
+[[ "$CONFIRM" == "--confirm" ]] || { echo "Restore replaces objects/data in the target database. Pass --confirm." >&2; exit 2; }
+[[ -f "$ROOT/backend/.env" ]] || { echo "Missing backend/.env" >&2; exit 1; }
+set -a
+# shellcheck disable=SC1091
+source "$ROOT/backend/.env"
+set +a
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*) ;;
+  *) echo "DATABASE_URL must point to PostgreSQL." >&2; exit 1 ;;
+esac
+
+command -v pg_dump >/dev/null || { echo "Install postgresql-client." >&2; exit 1; }
+command -v pg_restore >/dev/null || { echo "Install postgresql-client." >&2; exit 1; }
+command -v pm2 >/dev/null || { echo "PM2 is required." >&2; exit 1; }
+
+mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
+umask 077
+echo "==> Safety backup of current PostgreSQL database"
+pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$BACKUP_DIR/pre-restore-$STAMP.dump"
+[[ -s "$BACKUP_DIR/pre-restore-$STAMP.dump" ]] || { echo "Safety backup failed." >&2; exit 1; }
+
+API_WAS_RUNNING=0
+pm2 describe antic-api >/dev/null 2>&1 && API_WAS_RUNNING=1 || true
+if [[ "$API_WAS_RUNNING" == "1" ]]; then pm2 stop antic-api; fi
+
+restore_ok=0
+cleanup() {
+  if [[ "$API_WAS_RUNNING" == "1" ]]; then
+    pm2 restart antic-api --update-env || pm2 start "$ROOT/backend/ecosystem.config.cjs" || true
+    pm2 save >/dev/null 2>&1 || true
+  fi
+}
+trap cleanup EXIT
+
+echo "==> Restoring $DUMP"
+pg_restore --clean --if-exists --no-owner --no-acl --exit-on-error \
+  --dbname "$DATABASE_URL" "$DUMP"
+
+if [[ "$API_WAS_RUNNING" == "1" ]]; then
+  pm2 restart antic-api --update-env
+  for attempt in {1..20}; do
+    if curl -fsS http://127.0.0.1:3001/api/health >/dev/null; then
+      restore_ok=1
+      break
+    fi
+    sleep 2
+  done
+  [[ "$restore_ok" == "1" ]] || { echo "Health check failed after restore." >&2; exit 1; }
+fi
+
+trap - EXIT
+echo "PostgreSQL restore completed. Safety backup: $BACKUP_DIR/pre-restore-$STAMP.dump"
