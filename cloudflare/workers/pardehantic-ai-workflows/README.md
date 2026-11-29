@@ -1,6 +1,6 @@
 # Pardehantic Catalog Refresh Workflow
 
-This Cloudflare Workflow refreshes the public catalog MCP cache through the deployed MCP server. It is deliberately limited to the read-only category and project list tools; it does not run model inference or access private AI files.
+This Cloudflare Workflow periodically refreshes the public catalog MCP read-through cache. It is limited to public, read-only catalog and project listing tools; it does not run model inference or access private AI files.
 
 ## Runtime
 
@@ -11,12 +11,12 @@ This Cloudflare Workflow refreshes the public catalog MCP cache through the depl
 - Steps per run: 3 (MCP health, categories, projects)
 - MCP endpoint: `https://mcp.pardehantic.ir/mcp`
 
-## Secret
+## Cache behavior
 
-Configure `MCP_CACHE_REFRESH_TOKEN` as a Cloudflare Worker secret on this Worker and on `nvidia-mcp-server`. Both scripts must have the identical value. The Workflow sends it only as the internal `x-mcp-cache-refresh-token` header; it must never be committed or exposed to browsers.
+The MCP Worker is the single owner of catalog cache writes. It caches category and project list results for 60 seconds. The Workflow runs every 15 minutes, after the prior cache entry has expired, then calls the public MCP tools to fetch current Backend data and repopulate the cache. It does not write duplicate entries or hold a second copy of catalog data.
 
-The MCP Worker validates the token in constant time, bypasses KV only for the two refreshable list tools, and publishes the fresh Backend response to the shared KV namespace for 900 seconds. Search and model-detail calls never bypass the cache.
+Search and model-detail calls remain uncached. The Backend remains the source of truth.
 
 ## Cost envelope
 
-At a 15-minute cadence, the Workflow starts 96 instances per day and executes 288 successful steps per day before retries. This is below the documented 3,000 Workflows steps/day Free allocation, subject to account-wide usage and retry volume. No paid inference provider is invoked.
+At a 15-minute cadence, the Workflow creates 96 instances and runs 288 successful steps per day before retries. This is below the documented 3,000 Workflows steps/day Free allocation, subject to account-wide usage and retry volume. Each run makes three HTTP requests and two cache writes through the MCP Worker. No paid inference provider is invoked.
