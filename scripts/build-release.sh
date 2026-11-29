@@ -70,9 +70,13 @@ mkdir -p "$TARGET/backend/uploads"
 
 echo "==> اسکیمای دیتابیس"
 cd "$TARGET/backend"
-# مسیر نسبی SQLite نسبت به فایل schema حساب می‌شود:
-#   file:./dev.db  ->  $TARGET/backend/prisma/dev.db
-DATABASE_URL="${DATABASE_URL:-file:./dev.db}" bunx prisma db push --skip-generate --accept-data-loss
+# Production must already be provisioned and migrated to PostgreSQL.
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*) ;;
+  *) echo "DATABASE_URL must point to PostgreSQL; refusing to create a SQLite production database." >&2; exit 1 ;;
+esac
+bunx prisma validate --schema=prisma/schema.prisma
+bunx prisma db push --schema=prisma/schema.prisma --skip-generate
 
 echo "==> nginx"
 if [ -f "$HERE/nginx/antic.conf" ]; then
