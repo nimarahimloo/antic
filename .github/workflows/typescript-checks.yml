@@ -56,14 +56,9 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bunx prisma generate --schema=prisma/schema.prisma
-      - name: Generate PostgreSQL baseline from the authoritative Prisma schema
-        run: bunx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script > /tmp/postgresql-baseline.sql
-      - uses: actions/upload-artifact@v4
-        with:
-          name: postgresql-prisma-baseline
-          path: /tmp/postgresql-baseline.sql
-          if-no-files-found: error
-      - run: bunx prisma db push --schema=prisma/schema.prisma --skip-generate
+      - run: bunx prisma migrate deploy --schema=prisma/schema.prisma
+      - name: Verify applied migrations match the Prisma schema
+        run: bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: bun run typecheck
       - run: bun run test
       - run: bun run test:database
@@ -110,7 +105,7 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bunx prisma generate --schema=prisma/schema.prisma
-      - run: bunx prisma db push --schema=prisma/schema.prisma --skip-generate
+      - run: bunx prisma migrate deploy --schema=prisma/schema.prisma
       - run: bun test scripts/mcp-integration.test.ts
 
   docker-runtime:
