@@ -35,9 +35,11 @@ command -v psql >/dev/null || { echo "Install postgresql-client (psql)." >&2; ex
 mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 umask 077
-if pm2 describe antic-api >/dev/null 2>&1; then
-  API_WAS_RUNNING=1
+if ! pm2 describe antic-api >/dev/null 2>&1; then
+  echo "antic-api is not registered in PM2. Start and verify the production API before cutover." >&2
+  exit 1
 fi
+API_WAS_RUNNING=1
 
 restart_api() {
   if [[ "$API_WAS_RUNNING" == "1" ]]; then
