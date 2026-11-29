@@ -34,7 +34,8 @@
     "db:migrate": "bunx prisma migrate deploy --schema=prisma/schema.prisma",
     "db:migrate:status": "bunx prisma migrate status --schema=prisma/schema.prisma",
     "db:migrate:dev": "bunx prisma migrate dev --schema=prisma/schema.prisma",
-    "db:migrate:create": "bunx prisma migrate dev --create-only --schema=prisma/schema.prisma"
+    "db:migrate:create": "bunx prisma migrate dev --create-only --schema=prisma/schema.prisma",
+    "admin:create": "bun scripts/create-admin.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.124",
