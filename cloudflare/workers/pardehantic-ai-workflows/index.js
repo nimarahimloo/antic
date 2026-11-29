@@ -16,12 +16,9 @@ async function verifyMcpHealth() {
   return { status: health.status, protocolVersion: health.protocolVersion };
 }
 
-async function callCatalogTool(toolName, env) {
+async function callCatalogTool(toolName) {
   if (!REFRESHABLE_TOOLS.has(toolName)) {
     throw new NonRetryableError(`Catalog refresh is not allowed for ${toolName}`);
-  }
-  if (!env.MCP_CACHE_REFRESH_TOKEN) {
-    throw new NonRetryableError("MCP_CACHE_REFRESH_TOKEN is not configured");
   }
 
   const response = await fetch(MCP_ENDPOINT, {
@@ -30,7 +27,6 @@ async function callCatalogTool(toolName, env) {
       "content-type": "application/json",
       accept: "application/json",
       "mcp-protocol-version": "2025-06-18",
-      "x-mcp-cache-refresh-token": env.MCP_CACHE_REFRESH_TOKEN,
     },
     body: JSON.stringify({
       jsonrpc: "2.0",
@@ -65,7 +61,7 @@ async function callCatalogTool(toolName, env) {
     throw new Error(`MCP tool ${toolName} returned invalid JSON content`);
   }
   if (rpc?.result?.isError || (content && typeof content === "object" && content.error)) {
-    const status = Number(content.status || 0);
+    const status = Number(content?.status || 0);
     const message = `MCP backend rejected ${toolName}${status ? ` (HTTP ${status})` : ""}`;
     if ([400, 401, 403, 404].includes(status)) throw new NonRetryableError(message);
     throw new Error(message);
@@ -88,13 +84,13 @@ export class CatalogRefreshWorkflow extends WorkflowEntrypoint {
     const categories = await step.do(
       "refresh-categories",
       { retries: RETRIES, timeout: "30 seconds" },
-      async () => callCatalogTool("list_categories", this.env),
+      async () => callCatalogTool("list_categories"),
     );
 
     const projects = await step.do(
       "refresh-projects",
       { retries: RETRIES, timeout: "30 seconds" },
-      async () => callCatalogTool("list_projects", this.env),
+      async () => callCatalogTool("list_projects"),
     );
 
     return {
@@ -103,7 +99,7 @@ export class CatalogRefreshWorkflow extends WorkflowEntrypoint {
       health,
       categories,
       projects,
-      cacheTtlSeconds: 900,
+      cacheTtlSeconds: 60,
     };
   }
 }
