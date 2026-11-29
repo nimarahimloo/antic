@@ -11,10 +11,20 @@ import { OptimizedImage } from "@/components/ui/image";
 const GALLERY_MAX = 20;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
 
+type ProductMediaItem =
+  | string
+  | { image?: { url?: string | null } | null; url?: string | null };
+
 interface Product {
   id: string;
   name: string;
   plainDescription?: string;
+  visible?: boolean;
+  mainCategoryId?: string | null;
+  media?: {
+    main?: { image?: { url?: string | null } | null } | null;
+    itemsInfo?: { items?: ProductMediaItem[] | null } | null;
+  } | null;
 }
 
 interface Category {
@@ -37,11 +47,11 @@ function authHeaders() {
 }
 
 function extractGallery(p: Product): string[] {
-  const items = p?.media?.itemsInfo?.items || [];
-  const main = p?.media?.main?.image?.url || "";
+  const items = p.media?.itemsInfo?.items || [];
+  const main = p.media?.main?.image?.url || "";
   const urls = items
-    .map((i) => i?.image?.url || i?.url || (typeof i === "string" ? i : null))
-    .filter((u): u is string => Boolean(u) && u !== main);
+    .map((item) => (typeof item === "string" ? item : item.image?.url || item.url || null))
+    .filter((url): url is string => Boolean(url) && url !== main);
   return [...new Set(urls)];
 }
 
