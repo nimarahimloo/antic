@@ -33,8 +33,10 @@ pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$BACKUP_DIR/pre-r
 [[ -s "$BACKUP_DIR/pre-restore-$STAMP.dump" ]] || { echo "Safety backup failed." >&2; exit 1; }
 
 API_WAS_RUNNING=0
-pm2 describe antic-api >/dev/null 2>&1 && API_WAS_RUNNING=1 || true
-if [[ "$API_WAS_RUNNING" == "1" ]]; then pm2 stop antic-api; fi
+if [[ "${ANTIC_RESTORE_SUPPRESS_RESTART:-0}" != "1" ]] && pm2 describe antic-api >/dev/null 2>&1; then
+  API_WAS_RUNNING=1
+  pm2 stop antic-api
+fi
 
 restore_ok=0
 cleanup() {
