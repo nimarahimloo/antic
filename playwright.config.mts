@@ -30,10 +30,20 @@ export default defineConfig({
     },
   ],
 
-  webServer: {
-    command: "cd backend && NODE_ENV=test bun run dev",
-    url: "http://localhost:3001/api/health",
-    reuseExistingServer: !process.env.CI,
-    timeout: 120 * 1000,
-  },
+  // Playwright owns both local servers. In CI it starts clean instances;
+  // locally it can reuse servers already started by the developer.
+  webServer: [
+    {
+      command: "cd backend && NODE_ENV=test bun run dev",
+      url: "http://localhost:3001/api/health",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120 * 1000,
+    },
+    {
+      command: "bun run dev",
+      url: "http://localhost:3000",
+      reuseExistingServer: !process.env.CI,
+      timeout: 120 * 1000,
+    },
+  ],
 });
