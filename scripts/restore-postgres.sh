@@ -61,7 +61,7 @@ MIGRATION_TABLE_EXISTS="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
   "SELECT to_regclass(format('%I.%I', current_schema(), '_prisma_migrations')) IS NOT NULL;")"
 if [[ "$APP_TABLE_COUNT" -gt 0 && "$MIGRATION_TABLE_EXISTS" == "f" ]]; then
   echo "==> Existing db-push schema found; verifying exact parity before adopting baseline"
-  bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+  bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema prisma/schema.prisma --exit-code
   bunx prisma migrate resolve --applied 20261129150000_postgresql_baseline --schema=prisma/schema.prisma
 fi
 
