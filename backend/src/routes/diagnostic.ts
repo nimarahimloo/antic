@@ -10,6 +10,7 @@ const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 100;
 
 type ProblemInput = Record<string, unknown>;
+type ProblemData = { title?: string; description?: string | null; status?: string; severity?: string; category?: string; frontendUrl?: string | null; backendUrl?: string | null; errorMessage?: string | null; stepsToReproduce?: string | null; fixNotes?: string | null; testedBy?: string | null; testedAt?: string | null; };
 
 function parseString(value: unknown, field: string, maxLength = 10_000): string | null {
   if (value === undefined || value === null || value === "") return null;
@@ -52,7 +53,7 @@ function serializeProblem(problem: Awaited<ReturnType<typeof prisma.diagnosticPr
   };
 }
 
-function parseProblemInput(body: ProblemInput, partial = false) {
+function parseProblemInput(body: ProblemInput, partial = false): ProblemData {
   const allowed = new Set([
     "title", "description", "status", "severity", "category",
     "frontend_url", "backend_url", "error_message", "steps_to_reproduce",
@@ -62,8 +63,8 @@ function parseProblemInput(body: ProblemInput, partial = false) {
     if (!allowed.has(key)) throw new HttpError(400, "VALIDATION_ERROR", `Unknown field: ${key}`);
   }
 
-  const data: Record<string, string | null> = {};
-  const fields: Array<[string, string, number]> = [
+  const data: ProblemData = {};
+  const fields: Array<[string, keyof ProblemData, number]> = [
     ["description", "description", 10_000],
     ["status", "status", 80],
     ["severity", "severity", 80],
@@ -85,7 +86,7 @@ function parseProblemInput(body: ProblemInput, partial = false) {
 
   for (const [inputKey, outputKey, maxLength] of fields) {
     if (Object.hasOwn(body, inputKey)) {
-      data[outputKey] = parseString(body[inputKey], inputKey, maxLength);
+      (data as Record<string, string | null>)[outputKey] = parseString(body[inputKey], inputKey, maxLength);
     }
   }
 
