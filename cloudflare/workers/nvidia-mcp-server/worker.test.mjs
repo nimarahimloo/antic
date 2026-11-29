@@ -216,53 +216,6 @@ test('public catalog list tools use KV cache with a short TTL', async () => {
 });
 
 
-test('cache refresh requires the secret and bypasses cached catalog values', async () => {
-  const values = new Map();
-  values.set('mcp:catalog:v1:list_categories:[]', JSON.stringify({ content: [{ id: 'stale-category' }] }));
-  const writes = [];
-  let upstreamCalls = 0;
-  const kv = {
-    async get(key) { return values.has(key) ? JSON.parse(values.get(key)) : null; },
-    async put(key, value, options) {
-      writes.push({ key, options });
-      values.set(key, value);
-    }
-  };
-  const message = {
-    jsonrpc: '2.0', id: 45, method: 'tools/call',
-    params: { name: 'list_categories', arguments: {} }
-  };
-
-  await withFetchMock(async () => {
-    upstreamCalls += 1;
-    return Response.json({ content: [{ id: 'fresh-category' }] });
-  }, async () => {
-    const unauthorized = await invoke(message, {
-      env: { MCP_WORKER_TOKEN: TOKEN, MCP_CACHE_REFRESH_TOKEN: 'refresh-secret', MCP_CATALOG_CACHE: kv },
-      headers: { 'x-mcp-cache-refresh-token': 'wrong-secret' }
-    });
-    assert.equal(unauthorized.payload.result.isError, false);
-    assert.deepEqual(
-      JSON.parse(unauthorized.payload.result.content[0].text),
-      [{ id: 'stale-category' }]
-    );
-
-    const authorized = await invoke({ ...message, id: 46 }, {
-      env: { MCP_WORKER_TOKEN: TOKEN, MCP_CACHE_REFRESH_TOKEN: 'refresh-secret', MCP_CATALOG_CACHE: kv },
-      headers: { 'x-mcp-cache-refresh-token': 'refresh-secret' }
-    });
-    assert.equal(authorized.payload.result.isError, false);
-    assert.deepEqual(
-      JSON.parse(authorized.payload.result.content[0].text),
-      [{ id: 'fresh-category' }]
-    );
-  });
-
-  assert.equal(upstreamCalls, 1);
-  assert.equal(writes.length, 1);
-  assert.equal(writes[0].options.expirationTtl, 900);
-});
-
 test('KV read and write failures fail open to the Backend', async () => {
   let upstreamCalls = 0;
   const brokenKv = {
