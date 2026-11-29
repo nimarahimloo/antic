@@ -8,7 +8,6 @@ backup beside the source, then copies matching tables/columns in FK-safe order.
 from __future__ import annotations
 
 import argparse
-import csv
 import os
 import shutil
 import sqlite3
@@ -142,8 +141,8 @@ def main() -> int:
         if not copy_tables:
             raise RuntimeError("No common application tables found; verify the source and PostgreSQL schema")
 
-        # The target must be empty. Never merge into a live or partially migrated DB.
-        for table in sorted(copy_tables):
+        # The complete target schema must be empty. Never merge into an existing or partial DB.
+        for table in sorted(target_tables):
             has_rows = run_psql(
                 database_url,
                 f"SELECT CASE WHEN EXISTS (SELECT 1 FROM {quote_ident(table)} LIMIT 1) "
