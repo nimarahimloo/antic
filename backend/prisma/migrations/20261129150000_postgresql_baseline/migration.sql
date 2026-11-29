@@ -266,6 +266,7 @@ CREATE TABLE "AIMemory" (
 CREATE TABLE "_CurtainModelRelatedProjects" (
     "A" TEXT NOT NULL,
     "B" TEXT NOT NULL,
+    CONSTRAINT "_CurtainModelRelatedProjects_AB_pkey" PRIMARY KEY ("A", "B"),
     CONSTRAINT "_CurtainModelRelatedProjects_A_fkey" FOREIGN KEY ("A") REFERENCES "CurtainModel" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "_CurtainModelRelatedProjects_B_fkey" FOREIGN KEY ("B") REFERENCES "Project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
@@ -273,6 +274,7 @@ CREATE TABLE "_CurtainModelRelatedProjects" (
 CREATE TABLE "_ProductRelatedProjects" (
     "A" TEXT NOT NULL,
     "B" TEXT NOT NULL,
+    CONSTRAINT "_ProductRelatedProjects_AB_pkey" PRIMARY KEY ("A", "B"),
     CONSTRAINT "_ProductRelatedProjects_A_fkey" FOREIGN KEY ("A") REFERENCES "Product" ("id") ON DELETE CASCADE ON UPDATE CASCADE,
     CONSTRAINT "_ProductRelatedProjects_B_fkey" FOREIGN KEY ("B") REFERENCES "Project" ("id") ON DELETE CASCADE ON UPDATE CASCADE
 );
@@ -507,9 +509,7 @@ CREATE INDEX "AIMemory_userId_category_idx" ON "AIMemory"("userId", "category");
 CREATE INDEX "AIMemory_userId_importance_idx" ON "AIMemory"("userId", "importance");
 CREATE INDEX "AIMemory_userId_createdAt_idx" ON "AIMemory"("userId", "createdAt");
 CREATE INDEX "AIMemory_conversationId_idx" ON "AIMemory"("conversationId");
-CREATE UNIQUE INDEX "_CurtainModelRelatedProjects_AB_unique" ON "_CurtainModelRelatedProjects"("A", "B");
 CREATE INDEX "_CurtainModelRelatedProjects_B_index" ON "_CurtainModelRelatedProjects"("B");
-CREATE UNIQUE INDEX "_ProductRelatedProjects_AB_unique" ON "_ProductRelatedProjects"("A", "B");
 CREATE INDEX "_ProductRelatedProjects_B_index" ON "_ProductRelatedProjects"("B");
 CREATE UNIQUE INDEX "Collection_slug_key" ON "Collection"("slug");
 CREATE INDEX "Collection_active_order_idx" ON "Collection"("active", "order");
