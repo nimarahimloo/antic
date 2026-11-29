@@ -1,18 +1,11 @@
-/**
- * PM2 — پرده آنتیک وب (Next.js)
- * از پوشه روت اجرا شود:
- *   bun run build
- *   pm2 start ecosystem.config.cjs
- *   pm2 save
- */
 module.exports = {
   apps: [
     {
       name: "antic-web",
-      cwd: __dirname,
-      script: "bun",
-      args: "run start",
-      interpreter: "none",
+      cwd: "/var/www/antic",
+      script: "node_modules/next/dist/bin/next",
+      args: "start",
+      interpreter: "/root/.nvm/versions/node/v22.23.4/bin/node",
       instances: 1,
       exec_mode: "fork",
       autorestart: true,
@@ -25,12 +18,12 @@ module.exports = {
       env: {
         NODE_ENV: "production",
         PORT: "3000",
-        HOSTNAME: "127.0.0.1",
+        HOSTNAME: "127.0.0.1"
       },
       error_file: "/var/log/pm2/antic-web-error.log",
       out_file: "/var/log/pm2/antic-web-out.log",
       merge_logs: true,
-      time: true,
-    },
-  ],
+      time: true
+    }
+  ]
 };

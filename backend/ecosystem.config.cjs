@@ -1,18 +1,10 @@
-/**
- * PM2 — پرده آنتیک API
- * از پوشه backend اجرا شود:
- *   bun run build     # tsc -> dist/
- *   pm2 start ecosystem.config.cjs
- *   pm2 save
- */
 module.exports = {
   apps: [
     {
       name: "antic-api",
-      cwd: __dirname,
-      script: "bun",
-      args: "run start",
-      interpreter: "none",
+      cwd: "/var/www/antic/backend",
+      script: "dist/src/index.js",
+      interpreter: "/root/.bun/bin/bun",
       instances: 1,
       exec_mode: "fork",
       autorestart: true,
