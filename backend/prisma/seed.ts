@@ -261,15 +261,13 @@ async function seedVirtualWindow() {
 }
 
 async function main() {
-  console.log("Safe seed — no deletes, no overwrite of existing content");
+  console.log("Production seed — catalog and system initialization");
   await seedAdmin();
   await seedTestUser();
   await seedCurtainCategories();
-  const slugToId = await seedShopAccessoryCategories();
-  await seedAccessoryProducts(slugToId);
   await seedModelsIfEmpty();
   await seedVirtualWindow();
-  console.log("Seed complete (data preserved).");
+  console.log("Production seed complete.");
 }
 
 main()
