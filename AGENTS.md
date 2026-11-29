@@ -48,7 +48,8 @@ bun run typecheck      # tsc --noEmit
 bun run db:generate    # prisma generate
 bun run db:migrate     # apply committed PostgreSQL migrations
 bun run db:migrate:status # inspect migration status
-bun run db:push        # disposable development DB prototyping only; never production
+bun run db:migrate:dev --name describe_change # create and apply a dev migration
+bun run db:migrate:create --name describe_change # create a migration for review
 bun run db:seed        # tsx prisma/seed.ts
 bun run db:setup       # generate + migrate deploy + seed
 bun run dev            # tsx watch src/index.ts
