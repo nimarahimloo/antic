@@ -199,13 +199,9 @@ bunx prisma generate --schema=prisma/schema.prisma
 bunx prisma migrate deploy --schema=prisma/schema.prisma
 
 echo "==> روشن کردن API"
-if [[ -f "$ROOT/backend/ecosystem.config.cjs" ]]; then
-  pm2 delete antic-api 2>/dev/null || true
-  pm2 start "$ROOT/backend/ecosystem.config.cjs"
-  pm2 save >/dev/null 2>&1 || true
-else
-  pm2 restart antic-api 2>/dev/null || true
-fi
+restart_api_on_exit
+API_WAS_RUNNING=0
+pm2 save >/dev/null 2>&1 || true
 
 sleep 2
 HEALTH="$(curl -sf http://127.0.0.1:3001/api/health || true)"
