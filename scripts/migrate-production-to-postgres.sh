@@ -65,16 +65,31 @@ with sqlite3.connect(sys.argv[1]) as db:
 PY
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT 1" >/dev/null
 
-echo "==> Creating independent backups before stopping the API"
+echo "==> Creating independent pre-cutover backups"
 cp -a "$SOURCE" "$BACKUP_DIR/sqlite-source-$STAMP.db"
-if command -v sqlite3 >/dev/null 2>&1; then
-  sqlite3 "$SOURCE" ".backup '$BACKUP_DIR/sqlite-online-$STAMP.db'"
-fi
 pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$BACKUP_DIR/postgres-before-$STAMP.dump"
 [[ -s "$BACKUP_DIR/postgres-before-$STAMP.dump" ]] || { echo "PostgreSQL safety dump is empty." >&2; exit 1; }
 
-echo "==> Stopping API for a consistent SQLite snapshot"
+echo "==> Stopping API before taking the authoritative SQLite snapshot"
 if [[ "$API_WAS_RUNNING" == "1" ]]; then pm2 stop antic-api; fi
+
+# The importer must read a stable post-stop snapshot, never the live SQLite file.
+# SQLite's online backup API also captures committed WAL content correctly.
+SNAPSHOT="$BACKUP_DIR/sqlite-cutover-$STAMP.db"
+python3 - "$SOURCE" "$SNAPSHOT" <<'PY'
+import sqlite3, sys
+source_path, snapshot_path = sys.argv[1:3]
+with sqlite3.connect(source_path) as source:
+    result = source.execute("PRAGMA integrity_check").fetchone()[0]
+    if result != "ok":
+        raise SystemExit(f"SQLite integrity check failed after API stop: {result}")
+    with sqlite3.connect(snapshot_path) as snapshot:
+        source.backup(snapshot)
+with sqlite3.connect(snapshot_path) as snapshot:
+    result = snapshot.execute("PRAGMA integrity_check").fetchone()[0]
+    if result != "ok":
+        raise SystemExit(f"SQLite snapshot integrity check failed: {result}")
+PY
 
 echo "==> Preparing the PostgreSQL schema (no --accept-data-loss)"
 cd "$ROOT/backend"
@@ -97,7 +112,7 @@ echo "==> Applying versioned PostgreSQL migrations"
 bunx prisma migrate deploy --schema=prisma/schema.prisma
 
 echo "==> Importing SQLite rows into the empty PostgreSQL schema"
-python3 scripts/migrate-sqlite-to-postgres.py --source "$SOURCE"
+python3 scripts/migrate-sqlite-to-postgres.py --source "$SNAPSHOT"
 
 echo "==> Verifying PostgreSQL connectivity and core table counts"
 psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
