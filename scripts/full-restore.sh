@@ -72,9 +72,18 @@ fi
 mkdir -p "$SAFETY/db" "$SAFETY/uploads" "$SAFETY/env" "$BACKUP_DIR"
 
 echo "==> توقف API"
-if command -v pm2 >/dev/null 2>&1; then
-  pm2 stop antic-api 2>/dev/null || true
+API_WAS_RUNNING=0
+if command -v pm2 >/dev/null 2>&1 && pm2 describe antic-api >/dev/null 2>&1; then
+  API_WAS_RUNNING=1
+  pm2 stop antic-api
 fi
+restart_api_on_exit() {
+  if [[ "$API_WAS_RUNNING" == "1" ]]; then
+    pm2 restart antic-api --update-env || pm2 start "$ROOT/backend/ecosystem.config.cjs" || true
+    pm2 save >/dev/null 2>&1 || true
+  fi
+}
+trap restart_api_on_exit EXIT
 fuser -k 3001/tcp 2>/dev/null || true
 sleep 1
 
@@ -126,27 +135,19 @@ if [[ -f "$ROOT/backend/.env" ]]; then
 fi
 case "${DATABASE_URL:-}" in
   postgresql://*|postgres://*)
-    if [[ -f "$SRC/db/postgres.dump" ]]; then
-      echo "    PostgreSQL dump موجود است؛ برای restore صریح اجرا کن:"
-      echo "    $ROOT/scripts/restore-postgres.sh $SRC/db/postgres.dump --confirm"
+    if [[ ! -s "$SRC/db/postgres.dump" ]]; then
+      echo "ERROR: This PostgreSQL deployment requires db/postgres.dump; refusing a partial restore." >&2
+      exit 1
     fi
+    POSTGRES_DUMP="$SRC/db/postgres.dump"
+    RESTORED_DB=1
     if [[ -f "$SRC/db/dev.db" ]]; then
-      echo "    SQLite backup نادیده گرفته شد؛ PostgreSQL دیتابیس فعال است."
+      echo "    SQLite backup ignored; PostgreSQL is the active database."
     fi
-    RESTORED_DB=0
     ;;
   *)
-    if [[ -f "$SRC/db/dev.db" ]]; then
-      rm -f "$ROOT/backend/prisma/dev.db-wal" "$ROOT/backend/prisma/dev.db-shm" "$ROOT/backend/prisma/dev.db-journal" || true
-      cp -a "$SRC/db/dev.db" "$ROOT/backend/prisma/dev.db"
-      for ext in -wal -shm -journal; do
-        [[ -f "$SRC/db/dev.db${ext}" ]] && cp -a "$SRC/db/dev.db${ext}" "$ROOT/backend/prisma/" || true
-      done
-      RESTORED_DB=1
-      echo "    OK dev.db"
-    else
-      echo "    رد شد (در این zip دیتابیس نبود)"
-    fi
+    echo "ERROR: This application now requires PostgreSQL. SQLite restore is not supported." >&2
+    exit 1
     ;;
 esac
 
@@ -167,13 +168,12 @@ else
 fi
 
 echo "==> env"
-if [[ -f "$SRC/env/backend.env" ]]; then
-  cp -a "$SRC/env/backend.env" "$ROOT/backend/.env"
-  chmod 600 "$ROOT/backend/.env" || true
-  RESTORED_ENV=1
-  echo "    OK backend.env"
-else
-  echo "    رد شد"
+echo "    backend/.env retained from the current PostgreSQL deployment; archived credentials are not restored."
+RESTORED_ENV=0
+
+if [[ -n "${POSTGRES_DUMP:-}" ]]; then
+  echo "==> PostgreSQL restore with pre-restore safety backup"
+  "$ROOT/scripts/restore-postgres.sh" "$POSTGRES_DUMP" --confirm
 fi
 
 # nginx / cron اختیاری — فقط کپی گزارش، اعمال خودکار خطرناک است
@@ -191,15 +191,9 @@ fi
 echo "==> Prisma + وابستگی"
 cd "$ROOT/backend"
 bun install --frozen-lockfile
+bunx prisma validate --schema=prisma/schema.prisma
 bunx prisma generate --schema=prisma/schema.prisma
-case "${DATABASE_URL:-}" in
-  postgresql://*|postgres://*)
-    echo "    PostgreSQL schema/data are not modified by this generic restore."
-    ;;
-  *)
-    bunx prisma db push --schema=prisma/schema.prisma --skip-generate
-    ;;
-esac
+bunx prisma migrate deploy --schema=prisma/schema.prisma
 
 echo "==> روشن کردن API"
 if [[ -f "$ROOT/backend/ecosystem.config.cjs" ]]; then
@@ -226,3 +220,4 @@ if [[ $RESTORED_DB -eq 1 && -n "$HEALTH" ]]; then
 else
   echo "بخشی انجام شد یا health خطا داد — pm2 logs antic-api را ببین."
 fi
+trap - EXIT
