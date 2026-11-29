@@ -55,6 +55,11 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - name: Validate database and deployment scripts
+        run: |
+          python3 -m py_compile scripts/migrate-sqlite-to-postgres.py
+          bash -n ../scripts/setup-postgres.sh ../scripts/migrate-production-to-postgres.sh ../scripts/restore-postgres.sh ../scripts/full-restore.sh ../scripts/deploy.sh ../scripts/build-release.sh ../scripts/antic-backup.sh ../scripts/full-backup.sh ../scripts/telegram-backup.sh ../scripts/antic-restore.sh
+          sh -n docker-entrypoint.sh
       - run: bunx prisma generate --schema=prisma/schema.prisma
       - run: bunx prisma migrate deploy --schema=prisma/schema.prisma
       - name: Verify applied migrations match the Prisma schema
