@@ -104,9 +104,7 @@ test.describe("Admin (authenticated)", () => {
       data: {
         name: "محصول تستی E2E",
         slug: slug,
-        price: 100000,
         visible: true,
-        inStock: true,
       },
     });
     expect(createRes.ok()).toBeTruthy();

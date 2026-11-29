@@ -10,7 +10,7 @@
  *
  * Streams the file (supports 100MB+ dumps). Extracts:
  *   - product_cat hierarchy (parent/child) → ShopCategory
- *   - product posts + _price / _regular_price / _sale_price / _stock / _thumbnail_id
+ *   - product posts + _sku / _thumbnail_id
  *   - product↔category relationships
  */
 import fs from "fs";
@@ -227,11 +227,6 @@ async function streamParse(filePath: string): Promise<ParsedData> {
           const key = String(f[2] ?? "");
           const val = String(f[3] ?? "");
           if (
-            key === "_price" ||
-            key === "_regular_price" ||
-            key === "_sale_price" ||
-            key === "_stock" ||
-            key === "_stock_status" ||
             key === "_sku" ||
             key === "_thumbnail_id"
           ) {
@@ -385,14 +380,6 @@ async function importData(parsed: ParsedData) {
   for (const [pid, prod] of products) {
     i++;
     const meta = postmeta.get(pid) || {};
-    const priceRaw = meta._price || meta._regular_price || "0";
-    const saleRaw = meta._sale_price || null;
-    const price = parseFloat(String(priceRaw).replace(/,/g, "")) || 0;
-    const compareAt = saleRaw
-      ? parseFloat(String(meta._regular_price || priceRaw).replace(/,/g, "")) || null
-      : null;
-    const stockStatus = meta._stock_status || "instock";
-    const stockNum = meta._stock != null ? parseInt(meta._stock, 10) : 100;
     const sku = meta._sku || null;
 
     let slug = (prod.slug || slugify(prod.title, pid)).slice(0, 180);
@@ -409,13 +396,8 @@ async function importData(parsed: ParsedData) {
       name: prod.title.slice(0, 200),
       slug,
       description: prod.content ? prod.content.slice(0, 50000) : null,
-      price,
-      compareAtPrice: compareAt && compareAt > price ? compareAt : null,
-      currency: "IRR",
       categoryId,
       visible: prod.status === "publish",
-      inStock: stockStatus === "instock",
-      stock: Number.isFinite(stockNum) ? stockNum : 100,
       ribbon: sku ? `SKU:${sku}` : null,
       sortOrder: i,
     };

@@ -10,8 +10,7 @@
  * Creates ShopCategory rows (one per leaf WooCommerce category) and Product
  * rows. Existing products (same slug) are updated, never duplicated.
  *
- * Prices in the export are Toman; the store keeps them as-is in `price`
- * with currency "IRR" (orders are placed by contacting the admin; no online checkout).
+ * Price and stock columns are deliberately ignored; this is a catalogue-only import.
  */
 import fs from "fs";
 import path from "path";
@@ -108,22 +107,13 @@ function leafCategory(raw: string | null | undefined): string {
   return segments.length ? segments[segments.length - 1] : "اکسسوری";
 }
 
-function parseNumber(raw: string | null | undefined): number {
-  const n = Number(String(raw || "").replace(/[^\d.]/g, ""));
-  return Number.isFinite(n) ? n : 0;
-}
-
 interface CsvRow {
   sku: number;
   name: number;
   published: number;
   short: number;
   desc: number;
-  price: number;
-  sale: number;
   cats: number;
-  stock: number;
-  inStock: number;
 }
 
 async function main() {
@@ -139,11 +129,7 @@ async function main() {
     published: headers.indexOf("Published"),
     short: headers.indexOf("Short description"),
     desc: headers.indexOf("Description"),
-    price: headers.indexOf("Regular price"),
-    sale: headers.indexOf("Sale price"),
     cats: headers.indexOf("Categories"),
-    stock: headers.indexOf("Stock"),
-    inStock: headers.indexOf("In stock?"),
   };
 
   const catIds = new Map<string, string>();
@@ -188,20 +174,13 @@ async function main() {
 
     const sku = String(cols[idx.sku] || "").trim();
     const slug = slugify(sku || name, `product-${r}`);
-    const price = parseNumber(cols[idx.price]);
-    const sale = parseNumber(cols[idx.sale]);
 
     const data = {
       name,
       slug,
       description: stripHtml(cols[idx.short]) || stripHtml(cols[idx.desc]) || null,
-      price: sale > 0 && sale < price ? sale : price,
-      compareAtPrice: sale > 0 && sale < price ? price : null,
-      currency: "IRR",
       categoryId,
       visible: true,
-      inStock: idx.inStock >= 0 ? String(cols[idx.inStock] || "").trim() !== "0" : true,
-      stock: parseNumber(cols[idx.stock]) || 100,
       sortOrder: r,
     };
 

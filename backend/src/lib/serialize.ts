@@ -287,7 +287,7 @@ export function fromApi(body: AnyRec, entity: string): AnyRec {
 
     if (JSON_FIELDS.has(camel) || JSON_FIELDS.has(k)) {
       out[camel] = typeof v === "string" ? v : JSON.stringify(v ?? null);
-    } else if (camel === "featured" || camel === "visible" || camel === "inStock" || camel === "inCatalog") {
+    } else if (camel === "featured" || camel === "visible" || camel === "inCatalog") {
       out[camel] = v === true || v === "true" || v === 1 || v === "1";
     } else if (camel === "order" || camel === "installScore" || camel === "sortOrder") {
       const n = Number(v);

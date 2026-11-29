@@ -19,7 +19,7 @@ bun install
 bun run dev               # :3000 — /api و /uploads و /.well-known و /auth.md به بک‌اند پراکسی می‌شوند
 ```
 
-- پکیج‌מנجر: **bun** (`packageManager: bun@1.1` در `package.json`). CI از `npm ci` + Node ۲۲ استفاده می‌کند.
+- پکیج‌منیجر: **Bun** (`bun.lock` و `backend/bun.lock`). CI و Docker با Bun وابستگی‌ها را نصب و اسکریپت‌ها را اجرا می‌کنند.
 - ادمین: `admin@antic.local` / `admin123` → `/login` → `/admin`
 - سلامت API: `GET http://localhost:3001/api/health`
 - توکن JWT در `localStorage` کلید `antic_access_token` (`src/api/token.ts`)
@@ -27,7 +27,7 @@ bun run dev               # :3000 — /api و /uploads و /.well-known و /auth.
 ## محیط و secreto (env)
 
 - روت `.env` / `.env.example`: فقط متغیرهای فرانت (مثل `NEXT_PUBLIC_API_BASE`), کامنت شده به پیش‌فرض. هرگز کلید/رمز در `NEXT_PUBLIC_*` نباشد.
-- `backend/.env`: gitignored، نمونه `backend/.env.example`. شامل `JWT_SECRET` (۳۲+ نویسه)، `ADMIN_*`, `ZARINPAL_*`, `MCP_WORKER_TOKEN`, `AI_*`.
+- `backend/.env`: gitignored، نمونه `backend/.env.example`. شامل `JWT_SECRET` (۳۲+ نویسه)، `ADMIN_*`, `MCP_WORKER_TOKEN`, `AI_*`.
 - `BACKEND_INTERNAL_URL` در زمان `build` Next.js در `routes-manifest.json` ثابت می‌شود؛ اگر آدرس بک‌اند عوض شد، دوباره build بگیرید (در داکر از طریق `build.args`).
 - استنتاج AI فقط سمت بک‌اند؛ فایل‌های AI در `AI_PRIVATE_DIR`، هرگز زیر `/uploads` عمومی سرو نمی‌شوند.
 
@@ -67,7 +67,7 @@ cd backend && bun run smoke       # فقط smoke-test.ts
 cd backend && bun run test:functional  # فقط functional-test.ts
 
 # E2E (Playwright Chromium)
-npx playwright test --workers=1 --project=chromium
+bunx playwright test --workers=1 --project=chromium
 ```
 
 CI (`.github/workflows/typescript-checks.yml`): typecheck فرانت و بک‌اند، تست گیت ارائهدهنده AI، تست Worker MCP، یکپارچگی MCP، و runtime داکر. (تست‌های پرداخت/ZarinPal حذف شدهاند.)
@@ -94,7 +94,6 @@ CI (`.github/workflows/typescript-checks.yml`): typecheck فرانت و بک‌�
 import { api, setToken, clearToken } from "@/api";
 import { useCurtainCategories } from "@/hooks/useCurtainCategories";
 import { useShop } from "@/hooks/useShop";
-import { getCurrentCart, addToCart, checkout } from "@/rest/store-cart";
 import { searchProducts, queryCategories } from "@/rest/store-catalog";
 ```
 
@@ -105,9 +104,9 @@ import { searchProducts, queryCategories } from "@/rest/store-catalog";
 
 ## سفارش (تماس با ادمین)
 
-- درگاه پرداخت (زیرنپال) و صفحه `/checkout` حذف شده است؛ هیچ کدی برای پرداخت آنلاین وجود ندارد.
+- هیچ سبد خرید، پرداخت آنلاین، درگاه مالی یا checkout در محصول وجود ندارد؛ ثبت سفارش فقط از طریق تماس تلفنی با ادمین انجام می‌شود.
 - محصولات فقط از طریق تماس با ادمین سفارش میشوند (صفحه `/contact` و دکمههای "تماس بگیرید" در کارت محصول).
-- سبد خرید غیرفعال است (`CART_ENABLED = false`); افزودن به سبد و پرداخت غیر فعال است.
+- کارت محصول فقط دکمهٔ «ثبت سفارش تلفنی» دارد و مستقیماً با ادمین تماس می‌گیرد.
 
 ## اینها را انجام ندهید
 
@@ -115,7 +114,7 @@ import { searchProducts, queryCategories } from "@/rest/store-catalog";
 - `backend/**/*.db` یا هر `.env` را commit نکنید.
 - `@/api/client` را import نکنید (حذف شده؛ `@/api` استفاده کنید).
 - فایل `.js` همنام با `.ts` موجود بسازید.
-- درگاه پرداخت / ZarinPal / checkout را مجدداً اضافه نکنید (سفارش فقط با تماس).
+- هیچ درگاه پرداخت، سبد خرید، checkout، مبلغ یا فیلد مالی را به محصول اضافه نکنید.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

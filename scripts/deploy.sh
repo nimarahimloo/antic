@@ -74,22 +74,22 @@ echo "==> فرانت (Next.js)"
 export BACKEND_INTERNAL_URL="${BACKEND_INTERNAL_URL:-http://127.0.0.1:3001}"
 export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://pardehantic.ir}"
 export NEXT_TELEMETRY_DISABLED=1
-npm ci --no-audit --no-fund
-npm run build
+bun install --frozen-lockfile
+bun run build
 
 echo "==> بک‌اند"
 cd "$ROOT/backend"
-npm ci --no-audit --no-fund
-npx prisma generate
-npx prisma db push --skip-generate
-npm run build
+bun install --frozen-lockfile
+bunx prisma generate
+bunx prisma db push --skip-generate --accept-data-loss
+bun run build
 
 cd "$ROOT"
 
 if ! command -v pm2 >/dev/null 2>&1; then
   echo "!! pm2 نصب نیست — سرویس‌ها را دستی بالا بیاورید:"
-  echo "   cd $ROOT && npm start                 # فرانت (:3000)"
-  echo "   cd $ROOT/backend && npm start         # بک‌اند (:3001)"
+  echo "   cd $ROOT && bun run start                 # فرانت (:3000)"
+  echo "   cd $ROOT/backend && bun run start         # بک‌اند (:3001)"
   exit 0
 fi
 

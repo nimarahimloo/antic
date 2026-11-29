@@ -35,10 +35,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
       - name: Install frontend dependencies
-        run: bun install --frozen-lockfile 2>/dev/null || bun install
+        run: bun install --frozen-lockfile
 
       - name: Install backend dependencies
         working-directory: backend
@@ -81,7 +80,7 @@ jobs:
           exit 1
 
       - name: Run E2E tests (Chromium)
-        run: npx playwright test --workers=1 --project=chromium
+        run: bunx playwright test --workers=1 --project=chromium
 
       - name: Run auto-fix and update script
         run: bash scripts/auto-fix-and-update.sh

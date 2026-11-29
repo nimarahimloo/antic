@@ -1,7 +1,7 @@
 {
   "name": "پرده آنتیک",
   "short_name": "آنتیک",
-  "description": "مرجع خرید پرده، رول، زبرا، رومن، پنل، شید، شناور و آکسسوری‌های پرده با کیفیت بالا و قیمت مناسب",
+  "description": "معرفی و بررسی مجموعه پرده، رول، زبرا، رومن، پنل، شید، شناور و آکسسوری‌های پرده آنتیک",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0B0B0B",
@@ -18,7 +18,7 @@
       "purpose": "any maskable"
     }
   ],
-  "categories": ["shopping", "lifestyle", "home"],
+  "categories": ["business", "lifestyle", "home"],
   "screenshots": [],
   "shortcuts": [
     {
@@ -29,9 +29,9 @@
       "icons": [{ "src": "/favicon.svg", "sizes": "96x96" }]
     },
     {
-      "name": "فروشگاه آکسسوری",
-      "short_name": "فروشگاه",
-      "description": "خرید آکسسوری پرده",
+      "name": "کاتالوگ اکسسوری",
+      "short_name": "اکسسوری",
+      "description": "مشاهده کاتالوگ اکسسوری پرده",
       "url": "/shop",
       "icons": [{ "src": "/favicon.svg", "sizes": "96x96" }]
     },

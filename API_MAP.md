@@ -20,10 +20,10 @@ All entities use Prisma ORM with consistent CRUD operations.
 
 | Entity | Public Read | Public Create | Key Fields |
 |--------|-------------|---------------|------------|
-| `CurtainModel` | ✅ | ❌ | id, name, slug, price, images, categoryId |
+| `CurtainModel` | ✅ | ❌ | id, name, slug, images, categoryId |
 | `CurtainCategory` | ✅ | ❌ | id, name, slug, subcategories, backgroundImage |
 | `PortfolioCategory` | ✅ | ❌ | id, name, slug, description |
-| `Project` | ✅ | ❌ | id, name, slug, description, price, image |
+| `Project` | ✅ | ❌ | id, name, slug, description, image |
 | `Collection` | ✅ | ❌ | id, name, slug, description, productIds |
 | `ConsultationRequest` | ❌ | ✅ | id, name, email, phone, message, createdAt |
 | `RenderTemplate` | ✅ | ❌ | id, name, description, content |
@@ -215,7 +215,6 @@ Re-exports from barrels:
 - `setToken` / `clearToken` - JWT management
 - `useCurtainCategories` - Hook for categories
 - `useShop` - Hook for shop data
-- `getCurrentCart` / `addToCart` / `checkout` - Cart operations
 - `searchProducts` / `queryCategories` - Product search
 
 ### Server Data Layer (`src/lib/server-data.ts`)
@@ -293,9 +292,9 @@ Server-side data fetching with automatic error handling for build-time:
 
 | Table | Key Fields | Relationships |
 |-------|-----------|---------------|
-| `curtainModel` | id, name, slug, price, image, categoryId | ⇢ `curtainCategory` (categoryId) |
+| `curtainModel` | id, name, slug, image, categoryId | ⇢ `curtainCategory` (categoryId) |
 | `curtainCategory` | id, name, slug, subcategories (JSON) | ⇢ `curtainModel` (via categoryId), self-referential (subcategories) |
-| `project` | id, name, slug, price, image, categoryId | ⇢ `portfolioCategory` |
+| `project` | id, name, slug, image, categoryId | ⇢ `portfolioCategory` |
 | `collection` | id, name, slug, description | ⇢ `curtainModel` (via productIds) |
 | `consultationRequest` | id, name, email, phone, message | - |
 | `siteSetting` | id, key, value | - |
@@ -312,7 +311,6 @@ Server-side data fetching with automatic error handling for build-time:
 | `NEXT_PUBLIC_API_BASE` | Frontend API proxy base | `/api` |
 | `NEXT_PUBLIC_SITE_URL` | Site URL for metadata | `https://antic-curtain.ir` |
 | `JWT_SECRET` | JWT signing secret | Required |
-| `ZARINPAL_MERCHANT_ID` | Payment gateway merchant ID | Required |
 | `AI_SDK_KEY` | AI SDK key for agents | Required |
 
 ### Docker

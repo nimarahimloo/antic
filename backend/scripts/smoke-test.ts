@@ -175,7 +175,7 @@ async function main() {
     const r = await req("/api/catalog/admin/products", {
       method: "POST",
       token,
-      body: { name: "Smoke Product", slug, price: 120000, visible: true, inStock: true },
+      body: { name: "Smoke Product", slug, description: "Catalogue smoke test", visible: true },
     });
     if (r.status === 201 && (r.data as { id?: string })?.id) {
       ok("admin create product", (r.data as { slug?: string }).slug ?? slug);

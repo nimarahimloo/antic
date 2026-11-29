@@ -170,9 +170,9 @@ fi
 
 echo "==> Prisma + وابستگی"
 cd "$ROOT/backend"
-npm install --no-audit --no-fund >/dev/null 2>&1 || true
-npx prisma generate
-npx prisma db push >/dev/null 2>&1 || true
+bun install --frozen-lockfile >/dev/null 2>&1 || true
+bunx prisma generate
+bunx prisma db push --accept-data-loss >/dev/null 2>&1 || true
 
 echo "==> روشن کردن API"
 if [[ -f "$ROOT/backend/ecosystem.config.cjs" ]]; then
