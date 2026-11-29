@@ -1,6 +1,6 @@
 # پرده آنتیک (antic)
 
-فرانت **Next.js 16 (App Router) + React 19 + Tailwind** با Bun برای نصب وابستگی‌ها و اجرای اسکریپت‌ها و بک‌اند **Express/Bun/Prisma/PostgreSQL** — **بدون Base44 / Wix / CDN خارجی.**
+فرانت **Next.js 16 (App Router) + React 19 + Tailwind** و بک‌اند **Express + Bun + Prisma + PostgreSQL** — **بدون Base44 / Wix / CDN خارجی.**
 
 ## دامنه داده
 
@@ -28,7 +28,8 @@ git pull origin main
 cd backend
 cp .env.example .env
 bun install
-bun run db:setup   # generate + migrate deploy + seed؛ نیازمند PostgreSQL و DATABASE_URL
+# PostgreSQL must be running; configure DATABASE_URL in backend/.env
+bun run db:setup   # prisma generate + migrate deploy + seed
 bun run dev        # http://localhost:3001
 
 # ترمینال ۲ — فرانت
@@ -37,9 +38,9 @@ bun install
 bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
 ```
 
-ادمین توسعه: `admin@antic.local` / `admin123` → `/login` → `/admin` (در محیط عملیاتی حتماً رمز را تغییر دهید). دکمهٔ ثبت سفارش محصولات فقط تماس تلفنی با ادمین را باز می‌کند.
+ادمین: `admin@antic.local` / `admin123` → `/login` → `/admin`
 
-> دیتابیس PostgreSQL فقط از طریق Prisma مدیریت می‌شود. اسکیمای یکتا: `backend/prisma/schema.prisma`.
+> دیتابیس عملیاتی PostgreSQL است و از طریق Prisma مدیریت می‌شود. اسکیمای یکتا: `backend/prisma/schema.prisma`.
 > هیچ کپی دومی از اسکیما در روت وجود ندارد.
 
 ### بررسی سلامت
@@ -48,7 +49,7 @@ bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
 bun run lint        # ESLint (flat config)
 bun run typecheck   # tsc --noEmit
 cd backend && bun run test  # backend smoke + functional
-bunx playwright test --workers=1 --project=chromium  # E2E tests
+npx playwright test --workers=1 --project=chromium  # E2E tests
 ```
 
 ## تست
@@ -87,6 +88,3 @@ bash scripts/auto-fix-and-update.sh
 
 مجازی — پروژه شخصی /_self-hosted_.
 
-
-
-> راهنمای PostgreSQL، راه‌اندازی محلی و مهاجرت امن دیتابیس عملیاتی: [`docs/database-postgresql-migration.md`](docs/database-postgresql-migration.md).
