@@ -31,7 +31,7 @@
     "test:media:routes": "BASE=http://localhost:3001 bun scripts/media-routes.test.ts",
     "test:database": "bun test tests/collection-relations.test.ts tests/diagnostic-problems.test.ts && bun tests/ai-quota.test.ts",
     "test:api": "bun run smoke && bun run test:functional",
-    "db:migrate:sqlite-to-postgres": "bun run db:push && python3 scripts/migrate-sqlite-to-postgres.py"
+    "db:migrate:sqlite-to-postgres": "python3 scripts/migrate-sqlite-to-postgres.py"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.124",
