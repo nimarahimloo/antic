@@ -176,7 +176,7 @@ test('search_models filters using the advertised catalog fields and clamps proje
   }, async () => {
     const { payload } = await invoke({
       jsonrpc: '2.0', id: 70, method: 'tools/call',
-      params: { name: 'search_models', arguments: { query: 'linen', category_slug: 'linen', limit: 10 } }
+      params: { name: 'search_models', arguments: { query: 'ivory', category_slug: 'linen', limit: 10 } }
     });
     assert.equal(payload.result.isError, false);
     const rows = JSON.parse(payload.result.content[0].text);
@@ -224,7 +224,7 @@ test('tools/call uses the public API and returns only the model projection', asy
     assert.equal(init.headers['x-mcp-worker-token'], undefined);
     assert.equal(parsed.searchParams.get('limit'), '500');
     assert.equal(parsed.searchParams.get('sort_by'), '-updated_date');
-    assert.equal(parsed.searchParams.get('category_slug'), undefined);
+    assert.equal(parsed.searchParams.get('category_slug'), null);
     return Response.json([{
       id: 'model-1', code: 'M-1', name: 'Linen curtain', category_slug: 'linen',
       color: 'Natural', fabric: 'Linen', description: 'Natural linen', image: '/linen.jpg',
@@ -233,7 +233,7 @@ test('tools/call uses the public API and returns only the model projection', asy
   }, async () => {
     const { response, payload } = await invoke({
       jsonrpc: '2.0', id: 8, method: 'tools/call',
-      params: { name: 'search_models', arguments: { query: 'linen', limit: 8 } }
+      params: { name: 'search_models', arguments: { query: 'natural', limit: 8 } }
     });
     assert.equal(response.status, 200);
     assert.equal(payload.result.isError, false);
