@@ -34,14 +34,29 @@ rm -rf "$WORK"
 mkdir -p "$WORK/db" "$WORK/env" "$WORK/uploads" "$WORK/meta" "$WORK/pm2" "$WORK/cron"
 
 # دیتابیس
-if [[ -f "$ROOT/backend/prisma/dev.db" ]]; then
-  if command -v sqlite3 >/dev/null 2>&1; then
-    sqlite3 "$ROOT/backend/prisma/dev.db" ".backup '$WORK/db/dev.db'" 2>/dev/null \
-      || cp -a "$ROOT/backend/prisma/dev.db" "$WORK/db/dev.db"
-  else
-    cp -a "$ROOT/backend/prisma/dev.db" "$WORK/db/dev.db"
-  fi
+if [[ -f "$ROOT/backend/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT/backend/.env"
+  set +a
 fi
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*)
+    command -v pg_dump >/dev/null || { echo "ERROR: install postgresql-client"; exit 1; }
+    pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$WORK/db/postgres.dump"
+    [[ -s "$WORK/db/postgres.dump" ]] || { echo "ERROR: empty PostgreSQL dump"; exit 1; }
+    ;;
+  *)
+    if [[ -f "$ROOT/backend/prisma/dev.db" ]]; then
+      if command -v sqlite3 >/dev/null 2>&1; then
+        sqlite3 "$ROOT/backend/prisma/dev.db" ".backup '$WORK/db/dev.db'" 2>/dev/null \
+          || cp -a "$ROOT/backend/prisma/dev.db" "$WORK/db/dev.db"
+      else
+        cp -a "$ROOT/backend/prisma/dev.db" "$WORK/db/dev.db"
+      fi
+    fi
+    ;;
+esac
 
 # env
 [[ -f "$ROOT/backend/.env" ]] && cp -a "$ROOT/backend/.env" "$WORK/env/backend.env" || true
