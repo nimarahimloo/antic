@@ -102,12 +102,12 @@ async function setup() {
   process.env.NODE_ENV = "test";
   fs.mkdirSync(tempUploadDir, { recursive: true });
 
-  execSync("bunx prisma db push --schema=prisma/schema.prisma --skip-generate", {
+  execSync("bunx prisma migrate deploy --schema=prisma/schema.prisma", {
     cwd: path.resolve(),
     stdio: "pipe",
     env: { ...process.env },
   });
-  console.log("  ℹ Prisma schema pushed to isolated PostgreSQL test database");
+  console.log("  ℹ Prisma migrations applied to isolated PostgreSQL test database");
 
   const prismaModule = await import("../src/lib/prisma.ts");
   const db = prismaModule.prisma;
