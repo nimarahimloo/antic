@@ -30,19 +30,40 @@ jobs:
   backend:
     name: Bun backend checks
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: antic
+          POSTGRES_PASSWORD: antic-ci-password
+          POSTGRES_DB: antic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U antic -d antic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     defaults:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: file:/tmp/antic-backend-checks.db
+      DATABASE_URL: postgresql://antic:antic-ci-password@127.0.0.1:5432/antic?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - name: Validate database and deployment scripts
+        run: |
+          python3 -m py_compile scripts/migrate-sqlite-to-postgres.py
+          bash -n ../scripts/setup-postgres.sh ../scripts/migrate-production-to-postgres.sh ../scripts/restore-postgres.sh ../scripts/full-restore.sh ../scripts/deploy.sh ../scripts/build-release.sh ../scripts/antic-backup.sh ../scripts/full-backup.sh ../scripts/telegram-backup.sh ../scripts/antic-restore.sh
+          sh -n docker-entrypoint.sh
       - run: bunx prisma generate --schema=prisma/schema.prisma
-      - run: bunx prisma db push --schema=prisma/schema.prisma --skip-generate
+      - run: bunx prisma migrate deploy --schema=prisma/schema.prisma
+      - name: Verify applied migrations match the Prisma schema
+        run: bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: bun run typecheck
       - run: bun run test
       - run: bun run test:database
@@ -62,11 +83,25 @@ jobs:
   mcp-integration:
     name: MCP client-to-backend integration
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: antic
+          POSTGRES_PASSWORD: antic-ci-password
+          POSTGRES_DB: antic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U antic -d antic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     defaults:
       run:
         working-directory: backend
     env:
-      DATABASE_URL: file:/tmp/antic-mcp-integration.db
+      DATABASE_URL: postgresql://antic:antic-ci-password@127.0.0.1:5432/antic?schema=public
       MCP_WORKER_TOKEN: ci-integration-only-credential
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +110,7 @@ jobs:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
       - run: bunx prisma generate --schema=prisma/schema.prisma
-      - run: bunx prisma db push --schema=prisma/schema.prisma --skip-generate
+      - run: bunx prisma migrate deploy --schema=prisma/schema.prisma
       - run: bun test scripts/mcp-integration.test.ts
 
   docker-runtime:
@@ -89,6 +124,10 @@ jobs:
       FRONTEND_URL: http://localhost:3000
       PUBLIC_BASE_URL: http://localhost:3001
       MCP_WORKER_TOKEN: ci-only-mcp-worker-token-0123456789-abcdef
+      POSTGRES_DB: antic
+      POSTGRES_USER: antic
+      POSTGRES_PASSWORD: antic-ci-password
+      DATABASE_URL: postgresql://antic:antic-ci-password@postgres:5432/antic?schema=public
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2

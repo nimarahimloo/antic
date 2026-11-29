@@ -72,9 +72,18 @@ fi
 mkdir -p "$SAFETY/db" "$SAFETY/uploads" "$SAFETY/env" "$BACKUP_DIR"
 
 echo "==> توقف API"
-if command -v pm2 >/dev/null 2>&1; then
-  pm2 stop antic-api 2>/dev/null || true
+API_WAS_RUNNING=0
+if command -v pm2 >/dev/null 2>&1 && pm2 describe antic-api >/dev/null 2>&1; then
+  API_WAS_RUNNING=1
+  pm2 stop antic-api
 fi
+restart_api_on_exit() {
+  if [[ "$API_WAS_RUNNING" == "1" ]]; then
+    pm2 restart antic-api --update-env || pm2 start "$ROOT/backend/ecosystem.config.cjs" || true
+    pm2 save >/dev/null 2>&1 || true
+  fi
+}
+trap restart_api_on_exit EXIT
 fuser -k 3001/tcp 2>/dev/null || true
 sleep 1
 
@@ -86,7 +95,10 @@ if [[ -d "$ROOT/backend/uploads" ]]; then
 fi
 
 WORKDIR="$(mktemp -d /tmp/antic-restore-XXXXXX)"
-cleanup() { rm -rf "$WORKDIR"; }
+cleanup() {
+  rm -rf "$WORKDIR"
+  restart_api_on_exit
+}
 trap cleanup EXIT
 
 echo "==> باز کردن zip"
@@ -118,17 +130,29 @@ RESTORED_ENV=0
 
 echo "==> دیتابیس"
 mkdir -p "$ROOT/backend/prisma"
-if [[ -f "$SRC/db/dev.db" ]]; then
-  rm -f "$ROOT/backend/prisma/dev.db-wal" "$ROOT/backend/prisma/dev.db-shm" "$ROOT/backend/prisma/dev.db-journal" || true
-  cp -a "$SRC/db/dev.db" "$ROOT/backend/prisma/dev.db"
-  for ext in -wal -shm -journal; do
-    [[ -f "$SRC/db/dev.db${ext}" ]] && cp -a "$SRC/db/dev.db${ext}" "$ROOT/backend/prisma/" || true
-  done
-  RESTORED_DB=1
-  echo "    OK dev.db"
-else
-  echo "    رد شد (در این zip دیتابیس نبود)"
+if [[ -f "$ROOT/backend/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT/backend/.env"
+  set +a
 fi
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*)
+    if [[ ! -s "$SRC/db/postgres.dump" ]]; then
+      echo "ERROR: This PostgreSQL deployment requires db/postgres.dump; refusing a partial restore." >&2
+      exit 1
+    fi
+    POSTGRES_DUMP="$SRC/db/postgres.dump"
+    RESTORED_DB=1
+    if [[ -f "$SRC/db/dev.db" ]]; then
+      echo "    SQLite backup ignored; PostgreSQL is the active database."
+    fi
+    ;;
+  *)
+    echo "ERROR: This application now requires PostgreSQL. SQLite restore is not supported." >&2
+    exit 1
+    ;;
+esac
 
 echo "==> uploads"
 if [[ -d "$SRC/uploads" ]] && [[ -n "$(ls -A "$SRC/uploads" 2>/dev/null || true)" ]]; then
@@ -147,13 +171,12 @@ else
 fi
 
 echo "==> env"
-if [[ -f "$SRC/env/backend.env" ]]; then
-  cp -a "$SRC/env/backend.env" "$ROOT/backend/.env"
-  chmod 600 "$ROOT/backend/.env" || true
-  RESTORED_ENV=1
-  echo "    OK backend.env"
-else
-  echo "    رد شد"
+echo "    backend/.env retained from the current PostgreSQL deployment; archived credentials are not restored."
+RESTORED_ENV=0
+
+if [[ -n "${POSTGRES_DUMP:-}" ]]; then
+  echo "==> PostgreSQL restore with pre-restore safety backup"
+  ANTIC_RESTORE_SUPPRESS_RESTART=1 "$ROOT/scripts/restore-postgres.sh" "$POSTGRES_DUMP" --confirm
 fi
 
 # nginx / cron اختیاری — فقط کپی گزارش، اعمال خودکار خطرناک است
@@ -170,18 +193,15 @@ fi
 
 echo "==> Prisma + وابستگی"
 cd "$ROOT/backend"
-bun install --frozen-lockfile >/dev/null 2>&1 || true
-bunx prisma generate
-bunx prisma db push --accept-data-loss >/dev/null 2>&1 || true
+bun install --frozen-lockfile
+bunx prisma validate --schema=prisma/schema.prisma
+bunx prisma generate --schema=prisma/schema.prisma
+bunx prisma migrate deploy --schema=prisma/schema.prisma
 
 echo "==> روشن کردن API"
-if [[ -f "$ROOT/backend/ecosystem.config.cjs" ]]; then
-  pm2 delete antic-api 2>/dev/null || true
-  pm2 start "$ROOT/backend/ecosystem.config.cjs"
-  pm2 save >/dev/null 2>&1 || true
-else
-  pm2 restart antic-api 2>/dev/null || true
-fi
+restart_api_on_exit
+API_WAS_RUNNING=0
+pm2 save >/dev/null 2>&1 || true
 
 sleep 2
 HEALTH="$(curl -sf http://127.0.0.1:3001/api/health || true)"
@@ -199,3 +219,4 @@ if [[ $RESTORED_DB -eq 1 && -n "$HEALTH" ]]; then
 else
   echo "بخشی انجام شد یا health خطا داد — pm2 logs antic-api را ببین."
 fi
+trap - EXIT

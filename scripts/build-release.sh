@@ -42,6 +42,7 @@ mkdir -p "$WORK/api"
 cp -r backend/dist "$WORK/api/dist"
 mkdir -p "$WORK/api/prisma"
 cp backend/prisma/schema.prisma "$WORK/api/prisma/"
+cp -r backend/prisma/migrations "$WORK/api/prisma/"
 cp backend/prisma/seed.ts "$WORK/api/prisma/"
 cp -r backend/package.json backend/bun.lock "$WORK/api/"
 cp -r backend/node_modules "$WORK/api/node_modules"
@@ -63,6 +64,8 @@ mkdir -p "$TARGET"
 rsync -a --delete "$HERE/web/" "$TARGET/web/"
 rsync -a --delete "$HERE/api/dist/" "$TARGET/backend/dist/"
 cp "$HERE/api/prisma/schema.prisma" "$TARGET/backend/prisma/schema.prisma"
+rm -rf "$TARGET/backend/prisma/migrations"
+cp -a "$HERE/api/prisma/migrations" "$TARGET/backend/prisma/migrations"
 cp "$HERE/api/prisma/seed.ts" "$TARGET/backend/prisma/seed.ts"
 cp "$HERE/api/package.json" "$HERE/api/bun.lock" "$TARGET/backend/"
 rsync -a "$HERE/api/node_modules/" "$TARGET/backend/node_modules/"
@@ -70,9 +73,21 @@ mkdir -p "$TARGET/backend/uploads"
 
 echo "==> اسکیمای دیتابیس"
 cd "$TARGET/backend"
-# مسیر نسبی SQLite نسبت به فایل schema حساب می‌شود:
-#   file:./dev.db  ->  $TARGET/backend/prisma/dev.db
-DATABASE_URL="${DATABASE_URL:-file:./dev.db}" bunx prisma db push --skip-generate --accept-data-loss
+if [[ ! -f "$TARGET/backend/.env" ]]; then
+  echo "Missing $TARGET/backend/.env" >&2
+  exit 1
+fi
+set -a
+# shellcheck disable=SC1091
+source "$TARGET/backend/.env"
+set +a
+# Production must already be provisioned and migrated to PostgreSQL.
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*) ;;
+  *) echo "DATABASE_URL must point to PostgreSQL; refusing to create a SQLite production database." >&2; exit 1 ;;
+esac
+bunx prisma validate --schema=prisma/schema.prisma
+bunx prisma migrate deploy --schema=prisma/schema.prisma
 
 echo "==> nginx"
 if [ -f "$HERE/nginx/antic.conf" ]; then

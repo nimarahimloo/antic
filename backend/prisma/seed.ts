@@ -109,8 +109,16 @@ async function seedAdmin() {
 }
 
 async function seedTestUser() {
+  if (process.env.NODE_ENV === "production" && process.env.SEED_TEST_USER !== "true") {
+    console.log("Test user seed skipped in production.");
+    return;
+  }
+
   const email = process.env.TEST_USER_EMAIL || "user@antic.local";
   const password = process.env.TEST_USER_PASSWORD || "user123";
+  if (process.env.NODE_ENV === "production" && email === "user@antic.local" && password === "user123") {
+    throw new Error("Default test-user credentials are forbidden in production.");
+  }
   const existing = await prisma.user.findUnique({ where: { email } });
   if (!existing) {
     await prisma.user.create({

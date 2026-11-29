@@ -43,18 +43,32 @@ mkdir -p \
   "$WORK/backend-config"
 
 # --- 1) دیتابیس ---
-if [[ -f "$ROOT/backend/prisma/dev.db" ]]; then
-  # snapshot امن‌تر با sqlite3 اگر موجود باشد
-  if command -v sqlite3 >/dev/null 2>&1; then
-    sqlite3 "$ROOT/backend/prisma/dev.db" ".backup '$WORK/db/dev.db'" || cp -a "$ROOT/backend/prisma/dev.db" "$WORK/db/dev.db"
-  else
-    cp -a "$ROOT/backend/prisma/dev.db" "$WORK/db/dev.db"
-  fi
+if [[ -f "$ROOT/backend/.env" ]]; then
+  set -a
+  # shellcheck disable=SC1091
+  source "$ROOT/backend/.env"
+  set +a
 fi
-for ext in -journal -wal -shm; do
-  f="$ROOT/backend/prisma/dev.db${ext}"
-  [[ -f "$f" ]] && cp -a "$f" "$WORK/db/" || true
-done
+case "${DATABASE_URL:-}" in
+  postgresql://*|postgres://*)
+    command -v pg_dump >/dev/null || { echo "ERROR: install postgresql-client"; exit 1; }
+    pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$WORK/db/postgres.dump"
+    [[ -s "$WORK/db/postgres.dump" ]] || { echo "ERROR: empty PostgreSQL backup"; exit 1; }
+    ;;
+  *)
+    if [[ -f "$ROOT/backend/prisma/dev.db" ]]; then
+      if command -v sqlite3 >/dev/null 2>&1; then
+        sqlite3 "$ROOT/backend/prisma/dev.db" ".backup '$WORK/db/dev.db'" || cp -a "$ROOT/backend/prisma/dev.db" "$WORK/db/dev.db"
+      else
+        cp -a "$ROOT/backend/prisma/dev.db" "$WORK/db/dev.db"
+      fi
+    fi
+    for ext in -journal -wal -shm; do
+      f="$ROOT/backend/prisma/dev.db${ext}"
+      [[ -f "$f" ]] && cp -a "$f" "$WORK/db/" || true
+    done
+    ;;
+esac
 
 # --- 2) env / اسرار ---
 [[ -f "$ROOT/backend/.env" ]] && cp -a "$ROOT/backend/.env" "$WORK/env/backend.env" || true

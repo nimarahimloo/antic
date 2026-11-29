@@ -1,10 +1,27 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-antic}
+      POSTGRES_USER: ${POSTGRES_USER:-antic}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in the root .env file}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-antic} -d ${POSTGRES_DB:-antic}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
   frontend:
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        # Next.js rewrites are compiled at build time.
         BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:3001}
     environment:
       NODE_ENV: production
@@ -13,7 +30,7 @@ services:
       NEXT_PUBLIC_SITE_URL: ${NEXT_PUBLIC_SITE_URL:-http://localhost:3000}
       BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:3001}
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"
     depends_on:
       backend:
         condition: service_healthy
@@ -30,14 +47,17 @@ services:
     environment:
       NODE_ENV: production
       PORT: "3001"
-      DATABASE_URL: "file:/app/data/dev.db"
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in the root .env file to the postgres service}
       UPLOAD_DIR: "./uploads"
       AI_PRIVATE_DIR: "/app/data/ai"
     volumes:
       - backend_data:/app/data
       - backend_uploads:/app/uploads
     ports:
-      - "3001:3001"
+      - "127.0.0.1:3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "bun", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 15s
@@ -47,5 +67,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  postgres_data:
   backend_data:
   backend_uploads:

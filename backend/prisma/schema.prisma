@@ -3,7 +3,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -573,4 +573,30 @@ model MediaUsage {
   @@index([entityType, entityId])
   @@index([entityType, entityId, fieldName])
   @@unique([mediaId, entityType, entityId, fieldName])
+}
+
+
+/// Operational problem tracking used by the admin diagnostics panel.
+model DiagnosticProblem {
+  id              String   @id
+  title           String
+  description     String?
+  status          String   @default("open")
+  severity        String   @default("medium")
+  category        String   @default("general")
+  frontendUrl     String?  @map("frontend_url")
+  backendUrl      String?  @map("backend_url")
+  errorMessage    String?  @map("error_message")
+  stepsToReproduce String? @map("steps_to_reproduce")
+  fixNotes        String?  @map("fix_notes")
+  testedBy        String?  @map("tested_by")
+  testedAt        String?  @map("tested_at")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  @@index([status])
+  @@index([severity])
+  @@index([category])
+  @@index([createdAt])
+  @@map("diagnostic_problems")
 }
