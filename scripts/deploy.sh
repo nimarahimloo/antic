@@ -62,9 +62,9 @@ cd "$ROOT/backend"
 bun install --frozen-lockfile
 bunx prisma validate --schema=prisma/schema.prisma
 bunx prisma generate --schema=prisma/schema.prisma
-# Intentionally no --accept-data-loss. If schema changes require destructive
-# synchronization, deployment stops and requires a reviewed migration.
-bunx prisma db push --schema=prisma/schema.prisma --skip-generate
+# Apply reviewed, version-controlled migrations only. Production must already
+# have completed the one-time SQLite -> PostgreSQL cutover.
+bunx prisma migrate deploy --schema=prisma/schema.prisma
 bun run build
 cd "$ROOT"
 
