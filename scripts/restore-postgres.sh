@@ -49,6 +49,25 @@ echo "==> Restoring $DUMP"
 pg_restore --clean --if-exists --no-owner --no-acl --exit-on-error --single-transaction \
   --dbname "$DATABASE_URL" "$DUMP"
 
+echo "==> Validating restored schema and adopting the PostgreSQL baseline when safe"
+cd "$ROOT/backend"
+command -v bunx >/dev/null || { echo "Bun is required to validate Prisma migrations." >&2; exit 1; }
+bunx prisma validate --schema=prisma/schema.prisma
+bunx prisma generate --schema=prisma/schema.prisma
+
+APP_TABLE_COUNT="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+  "SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations';")"
+MIGRATION_TABLE_EXISTS="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+  "SELECT to_regclass(format('%I.%I', current_schema(), '_prisma_migrations')) IS NOT NULL;")"
+if [[ "$APP_TABLE_COUNT" -gt 0 && "$MIGRATION_TABLE_EXISTS" == "f" ]]; then
+  echo "==> Existing db-push schema found; verifying exact parity before adopting baseline"
+  bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+  bunx prisma migrate resolve --applied 20261129150000_postgresql_baseline --schema=prisma/schema.prisma
+fi
+
+bunx prisma migrate deploy --schema=prisma/schema.prisma
+bunx prisma migrate status --schema=prisma/schema.prisma
+
 if [[ "$API_WAS_RUNNING" == "1" ]]; then
   pm2 restart antic-api --update-env
   for attempt in {1..20}; do
