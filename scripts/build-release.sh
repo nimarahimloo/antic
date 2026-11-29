@@ -70,6 +70,14 @@ mkdir -p "$TARGET/backend/uploads"
 
 echo "==> اسکیمای دیتابیس"
 cd "$TARGET/backend"
+if [[ ! -f "$TARGET/backend/.env" ]]; then
+  echo "Missing $TARGET/backend/.env" >&2
+  exit 1
+fi
+set -a
+# shellcheck disable=SC1091
+source "$TARGET/backend/.env"
+set +a
 # Production must already be provisioned and migrated to PostgreSQL.
 case "${DATABASE_URL:-}" in
   postgresql://*|postgres://*) ;;
