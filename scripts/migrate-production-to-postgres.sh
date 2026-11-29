@@ -81,7 +81,20 @@ cd "$ROOT/backend"
 bun install --frozen-lockfile
 bunx prisma validate --schema=prisma/schema.prisma
 bunx prisma generate --schema=prisma/schema.prisma
-bunx prisma db push --schema=prisma/schema.prisma --skip-generate
+# Adopt a schema previously created by db push only if Prisma confirms exact parity.
+# Fresh PostgreSQL targets are initialized by migrate deploy below.
+APP_TABLE_COUNT="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+  "SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations';")"
+MIGRATION_TABLE_EXISTS="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+  "SELECT to_regclass(format('%I.%I', current_schema(), '_prisma_migrations')) IS NOT NULL;")"
+if [[ "$APP_TABLE_COUNT" -gt 0 && "$MIGRATION_TABLE_EXISTS" == "f" ]]; then
+  echo "==> Existing PostgreSQL schema found; verifying exact Prisma schema parity"
+  bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
+  bunx prisma migrate resolve --applied 20261129150000_postgresql_baseline --schema=prisma/schema.prisma
+fi
+
+echo "==> Applying versioned PostgreSQL migrations"
+bunx prisma migrate deploy --schema=prisma/schema.prisma
 
 echo "==> Importing SQLite rows into the empty PostgreSQL schema"
 python3 scripts/migrate-sqlite-to-postgres.py --source "$SOURCE"
