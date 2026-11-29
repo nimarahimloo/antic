@@ -227,11 +227,13 @@ async function callCatalogTool(name, args, env) {
     const { response, payload } = await fetchPublicEntity(env, "CurtainCategory", { limit: 500, sort_by: "order" });
     if (!response.ok) return { isError: true, content: textContent({ error: "سرویس دسته‌بندی‌ها موقتاً در دسترس نیست.", status: response.status }) };
     if (!Array.isArray(payload)) return { isError: true, content: textContent({ error: "پاسخ نامعتبر از سرویس دسته‌بندی‌ها دریافت شد." }) };
-    content = payload.map(projectCategory).sort((left, right) => {
-      const leftOrder = Number(payload.find((row) => row.id === left.id)?.order ?? 0);
-      const rightOrder = Number(payload.find((row) => row.id === right.id)?.order ?? 0);
-      return leftOrder - rightOrder || String(left.name).localeCompare(String(right.name));
-    });
+    content = payload
+      .slice()
+      .sort((left, right) =>
+        Number(left.order ?? 0) - Number(right.order ?? 0) ||
+        String(left.name).localeCompare(String(right.name))
+      )
+      .map(projectCategory);
   } else if (name === "search_models") {
     const query = String(args.query || "").trim().toLocaleLowerCase("fa");
     const category = String(args.category_slug || "").trim();
