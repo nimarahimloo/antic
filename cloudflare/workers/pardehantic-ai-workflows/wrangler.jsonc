@@ -13,8 +13,10 @@
     {
       "name": "pardehantic-catalog-refresh",
       "binding": "CATALOG_REFRESH",
-      "class_name": "CatalogRefreshWorkflow",
-      "schedules": ["*/15 * * * *"]
+      "class_name": "CatalogRefreshWorkflow"
     }
-  ]
+  ],
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  }
 }
