@@ -1,20 +1,56 @@
 # PostgreSQL migration history
 
-The previous checked-in migration files were generated for SQLite and have been moved
-to `../migrations-sqlite-legacy/`. They must never be applied to PostgreSQL.
+The active migration history is PostgreSQL-only. Historical SQLite migration files are
+preserved under `../migrations-sqlite-legacy/` and must never be applied to PostgreSQL.
 
-The first PostgreSQL deployment is provisioned from the authoritative Prisma schema
-using the guarded command `bun run db:push` (without `--accept-data-loss`). The
-one-time SQLite data transfer is handled by
+## Baseline
+
+`20261129150000_postgresql_baseline` creates the current schema in
+`../schema.prisma`, including mapped diagnostic columns, SEO fields, media and
+collection relations. It intentionally excludes legacy product price/stock columns
+that are no longer present in the Prisma model.
+
+The one-time SQLite data transfer remains separate and is performed by
 `backend/scripts/migrate-sqlite-to-postgres.py`.
 
-Before adopting `prisma migrate deploy` for future releases, generate and review a
-PostgreSQL baseline from the schema:
+## Creating future migrations
+
+For schema changes, update `schema.prisma`, then create and review a migration against
+a disposable PostgreSQL development database:
 
 ```bash
-bunx prisma migrate diff --from-empty --to-schema-datamodel prisma/schema.prisma --script \
-  > prisma/migrations/20261129_postgresql_baseline/migration.sql
+cd backend
+bunx prisma migrate dev --name describe_the_change --schema=prisma/schema.prisma
 ```
 
-For a database already created with `db push`, mark that baseline as applied after
-verifying the schema matches; do not execute it against the populated database.
+For a migration that must be reviewed before it is applied to the development database:
+
+```bash
+bunx prisma migrate dev --create-only --name describe_the_change --schema=prisma/schema.prisma
+```
+
+Commit the generated migration directory with the schema change. Do not edit an
+already-applied migration; add a new migration instead.
+
+## Applying migrations
+
+Use the same command in CI, Docker startup, release deployment and production:
+
+```bash
+bunx prisma migrate deploy --schema=prisma/schema.prisma
+bunx prisma migrate status --schema=prisma/schema.prisma
+```
+
+`migrate deploy` applies only pending migrations and never generates migrations from
+the live schema. `prisma db push` is reserved for disposable schema prototyping and
+must not be used by production deployment paths.
+
+The production cutover script applies the baseline to a fresh PostgreSQL database
+before importing SQLite rows. If it detects an existing PostgreSQL schema without
+Prisma migration history, it first requires an exact schema match using
+`prisma migrate diff`; only then does it mark the baseline as applied. A mismatch
+aborts the cutover.
+
+Prisma migrations are forward-only. For rollback after a production migration, restore
+a verified PostgreSQL backup with `scripts/restore-postgres.sh`; do not attempt to
+reverse an applied migration by editing its SQL.
