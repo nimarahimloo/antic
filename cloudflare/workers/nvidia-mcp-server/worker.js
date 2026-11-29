@@ -76,18 +76,6 @@ function validId(id) {
   return typeof id === "string" || (typeof id === "number" && Number.isFinite(id));
 }
 
-function constantTimeEquals(leftValue, rightValue) {
-  if (typeof leftValue !== "string" || typeof rightValue !== "string") return false;
-  const left = new TextEncoder().encode(leftValue);
-  const right = new TextEncoder().encode(rightValue);
-  let difference = left.length ^ right.length;
-  const length = Math.max(left.length, right.length);
-  for (let index = 0; index < length; index += 1) {
-    difference |= (left[index] || 0) ^ (right[index] || 0);
-  }
-  return difference === 0;
-}
-
 function textContent(value) {
   return [{ type: "text", text: JSON.stringify(value) }];
 }
@@ -120,13 +108,13 @@ async function readLimitedBody(request) {
   }
 }
 
-async function callCatalogTool(name, args, env, { forceRefresh = false } = {}) {
+async function callCatalogTool(name, args, env) {
   const cacheable = name === "list_categories" || name === "list_projects";
   const cacheKey = cacheable && env.MCP_CATALOG_CACHE
     ? `mcp:catalog:v1:${name}:${JSON.stringify(Object.keys(args).sort().map((key) => [key, args[key]]))}`
     : null;
 
-  if (cacheKey && !forceRefresh) {
+  if (cacheKey) {
     try {
       const cached = await env.MCP_CATALOG_CACHE.get(cacheKey, "json", { cacheTtl: 30 });
       if (isRecord(cached) && Object.prototype.hasOwnProperty.call(cached, "content")) {
@@ -166,7 +154,7 @@ async function callCatalogTool(name, args, env, { forceRefresh = false } = {}) {
       await env.MCP_CATALOG_CACHE.put(
         cacheKey,
         JSON.stringify({ content: payload.content }),
-        { expirationTtl: 900 },
+        { expirationTtl: 60 },
       );
     } catch {
       // A cache write failure must not fail a successful catalog response.
@@ -176,7 +164,7 @@ async function callCatalogTool(name, args, env, { forceRefresh = false } = {}) {
   return { content: textContent(payload.content), isError: false };
 }
 
-async function handleRpc(message, currentEnv, forceCacheRefresh = false) {
+async function handleRpc(message, currentEnv) {
   if (!isRecord(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
     return { response: rpcError(isRecord(message) ? message.id : null, -32600, "Invalid JSON-RPC request") };
   }
@@ -224,10 +212,7 @@ async function handleRpc(message, currentEnv, forceCacheRefresh = false) {
       return { response: rpcError(message.id, -32602, "Tool arguments must be an object") };
     }
     try {
-      const refreshable = name === "list_categories" || name === "list_projects";
-      const result = await callCatalogTool(name, args, currentEnv, {
-        forceRefresh: forceCacheRefresh && refreshable
-      });
+      const result = await callCatalogTool(name, args, currentEnv);
       return { response: rpcResult(message.id, result) };
     } catch {
       return {
@@ -301,12 +286,7 @@ export default {
       return json(rpcError(null, -32600, "JSON-RPC batch requests are not supported"), 400);
     }
 
-    const refreshToken = request.headers.get("x-mcp-cache-refresh-token");
-    const forceCacheRefresh = Boolean(
-      env.MCP_CACHE_REFRESH_TOKEN &&
-      constantTimeEquals(refreshToken, env.MCP_CACHE_REFRESH_TOKEN)
-    );
-    const handled = await handleRpc(message, env, forceCacheRefresh);
+    const handled = await handleRpc(message, env);
     if (handled.notification || !handled.response) {
       return new Response(null, { status: 202, headers: JSON_HEADERS });
     }
