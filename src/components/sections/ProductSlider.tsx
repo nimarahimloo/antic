@@ -104,8 +104,7 @@ export default function ProductSlider() {
               محصولات <span className="text-gold-gradient">منتخب</span>
             </h2>
             <p className="mt-3 max-w-lg font-body text-sm leading-7 text-muted-foreground">
-              اکسسوری و مدل‌های پرده — برای پرده‌هایی که قیمت وابسته به ابعاد است، دکمه تماس
-              نمایش داده می‌شود.
+              مجموعه‌ای از محصولات و اکسسوری‌های پرده آنتیک؛ برای ثبت سفارش تلفنی با ما در ارتباط باشید.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -180,13 +179,13 @@ export default function ProductSlider() {
                       </h3>
                     </Link>
                     <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                      <span className="font-body text-xs text-muted-foreground">برای اطلاع از قیمت تماس بگیرید</span>
+                      <span className="font-body text-xs text-muted-foreground">ثبت سفارش تلفنی</span>
                       <a
                         href={SITE_PHONE_HREF}
                         className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1.5 font-display text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
                       >
                         <Phone className="h-3.5 w-3.5" />
-                        تماس بگیرید
+                        ثبت سفارش
                       </a>
                     </div>
                   </div>

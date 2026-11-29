@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import Layout from "@/components/Layout";
 import HeroSlider from "@/components/sections/HeroSlider";
 import CategoryCarousel from "@/components/sections/CategoryCarousel";
@@ -22,6 +23,7 @@ import { getCollections } from "@/lib/server-data";
 export const revalidate = 3600; // ISR: revalidate collections every hour
 
 export default async function HomePage() {
+  await connection();
   let collections: Array<{ id: string; title: string; slug: string; description: string; coverImage: string | null; order: number; active: boolean }> = [];
 
   try {

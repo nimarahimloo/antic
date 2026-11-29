@@ -8,11 +8,11 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://antic-curtain.ir";
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "پرده آنتیک | فروشگاه آنلاین پرده و آکسسوری",
+    default: "پرده آنتیک | کاتالوگ پرده و آکسسوری",
     template: "%s | پرده آنتیک",
   },
-  description: "پرده آنتیک - مرجع خرید پرده، رول، زبرا، رومن، پنل، شید، شناور و آکسسوری‌های پرده با کیفیت بالا و قیمت مناسب",
-  keywords: ["پرده", "رول", "زبرا", "رومن", "پنل", "شید", "شناور", "آکسسوری پرده", "خرید آنلاین پرده"],
+  description: "پرده آنتیک - معرفی مجموعه پرده، رول، زبرا، رومن، پنل، شید و آکسسوری پرده آنتیک",
+  keywords: ["پرده", "رول", "زبرا", "رومن", "پنل", "شید", "شناور", "آکسسوری پرده", "کاتالوگ پرده"],
   authors: [{ name: "پرده آنتیک" }],
   creator: "پرده آنتیک",
   publisher: "پرده آنتیک",
@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     url: siteUrl,
     siteName: "پرده آنتیک",
     title: "پرده آنتیک | فروشگاه آنلاین پرده و آکسسوری",
-    description: "مرجع خرید پرده، رول، زبرا، رومن، پنل، شید، شناور و آکسسوری‌های پرده",
+    description: "معرفی مجموعه پرده و آکسسوری پرده آنتیک",
     images: [
       {
         url: "/og-image.jpg",

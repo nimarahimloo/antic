@@ -12,28 +12,29 @@ const BACKEND_URL = (process.env.BACKEND_INTERNAL_URL || 'http://localhost:3001'
 async function fetchEntities(entity: string, params: URLSearchParams) {
   try {
     const res = await fetch(`${BACKEND_URL}/api/entities/${entity}?${params}`, {
-      cache: "no-store",
+      next: { revalidate: 3600, tags: [`entity:${entity}`] },
       headers: { "Content-Type": "application/json" },
     });
-    if (!res.ok) return [];
+    if (!res.ok) throw new Error(`Failed to load ${entity} (HTTP ${res.status})`);
     return res.json();
-  } catch {
-    // Network error (e.g., backend not running during build) - return empty array
-    return [];
+  } catch (error) {
+    console.error(`[server-data] ${entity} request failed`, error);
+    throw error;
   }
 }
 
 async function fetchEntity(entity: string, id: string) {
   try {
     const res = await fetch(`${BACKEND_URL}/api/entities/${entity}/${encodeURIComponent(id)}`, {
-      cache: "no-store",
+      next: { revalidate: 3600, tags: [`entity:${entity}:${id}`] },
       headers: { "Content-Type": "application/json" },
     });
-    if (!res.ok) return null;
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(`Failed to load ${entity} record (HTTP ${res.status})`);
     return res.json();
-  } catch {
-    // Network error (e.g., backend not running during build) - return null
-    return null;
+  } catch (error) {
+    console.error(`[server-data] ${entity}/${id} request failed`, error);
+    throw error;
   }
 }
 
@@ -155,42 +156,37 @@ export const getProjectsByCategory = cache(async (categorySlug: string) => {
 // ============================================
 
 export const getShopCategories = cache(async () => {
-  try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/catalog/categories?limit=200`, {
-      cache: "no-store",
-    });
-    if (!response.ok) return [];
-    const data = await response.json();
-    return (data?.categories || []) as Record<string, unknown>[];
-  } catch {
-    return [];
-  }
+  const response = await fetch(`${BACKEND_URL}/api/catalog/categories?limit=200`, {
+    next: { revalidate: 3600, tags: ["catalog-categories"] },
+  });
+  if (!response.ok) throw new Error(`Failed to load catalog categories (HTTP ${response.status})`);
+  const data = await response.json();
+  return (data?.categories || []) as Record<string, unknown>[];
 });
 
 export const getShopProducts = cache(async (filters: Record<string, unknown> = {}) => {
-  try {
-    const params = new URLSearchParams(filters as Record<string, string>);
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/catalog/products?${params}`, {
-      cache: "no-store",
-    });
-    if (!response.ok) return [];
-    return (await response.json()) as Record<string, unknown>[];
-  } catch {
-    return [];
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null) params.set(key, String(value));
   }
+  const response = await fetch(`${BACKEND_URL}/api/catalog/products?${params}`, {
+    next: { revalidate: 1800, tags: ["catalog-products"] },
+  });
+  if (!response.ok) throw new Error(`Failed to load catalog products (HTTP ${response.status})`);
+  const data = await response.json();
+  return (data?.products || []) as Record<string, unknown>[];
 });
 
 export const getShopProduct = cache(async (slug: string) => {
-  try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/catalog/products?slug=${encodeURIComponent(slug)}&limit=1`, {
-      cache: "no-store",
-    });
-    if (!response.ok) return null;
-    const products = await response.json();
-    return (products?.[0] || null) as Record<string, unknown> | null;
-  } catch {
-    return null;
+  const response = await fetch(`${BACKEND_URL}/api/catalog/products/slug/${encodeURIComponent(slug)}`, {
+    next: { revalidate: 3600, tags: ["catalog-products", `catalog-product:${slug}`] },
+  });
+  if (!response.ok) {
+    if (response.status === 404) return null;
+    throw new Error(`Failed to load product (HTTP ${response.status})`);
   }
+  const data = await response.json();
+  return (data?.product || null) as Record<string, unknown> | null;
 });
 
 // ============================================
@@ -200,12 +196,13 @@ export const getShopProduct = cache(async (slug: string) => {
 export const getPublicSettings = cache(async () => {
   try {
     const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/app/public-settings`, {
-      cache: "no-store",
+      next: { revalidate: 300, tags: ["public-settings"] },
     });
-    if (!response.ok) return { public_settings: {} };
+    if (!response.ok) throw new Error(`Failed to load public settings (HTTP ${response.status})`);
     return response.json();
-  } catch {
-    return { public_settings: {} };
+  } catch (error) {
+    console.error("[server-data] public settings request failed", error);
+    throw error;
   }
 });
 
@@ -240,20 +237,20 @@ export const getCollectionProjects = cache(async (collectionSlug: string, catego
   const params = new URLSearchParams({ limit: "100" });
   if (categorySlug) params.set("categorySlug", categorySlug);
   const response = await fetch(`${BACKEND_URL}/api/entities/Collection/${encodeURIComponent(collectionSlug)}/projects?${params}`, {
-    cache: "no-store",
+    next: { revalidate: 3600, tags: ["collections", `collection-projects:${collectionSlug}`] },
     headers: { "Content-Type": "application/json" },
   });
-  if (!response.ok) return [];
+  if (!response.ok) throw new Error(`Failed to load collection projects (HTTP ${response.status})`);
   const data = await response.json();
   return (data?.projects || []) as Record<string, unknown>[];
 });
 
 export const getCollectionCategories = cache(async (collectionSlug: string) => {
   const response = await fetch(`${BACKEND_URL}/api/entities/Collection/${encodeURIComponent(collectionSlug)}/categories`, {
-    cache: "no-store",
+    next: { revalidate: 3600, tags: ["collections", `collection-categories:${collectionSlug}`] },
     headers: { "Content-Type": "application/json" },
   });
-  if (!response.ok) return [];
+  if (!response.ok) throw new Error(`Failed to load collection categories (HTTP ${response.status})`);
   const data = await response.json();
   return (data?.categories || []) as Record<string, unknown>[];
 });

@@ -129,10 +129,6 @@ export default function ProductDetailPage({ product }: { product: Record<string,
   modifierGroups.forEach((m) => {
     if (m.value) specRows.push({ key: m.name, value: m.value });
   });
-  specRows.push({
-    key: "وضعیت موجودی",
-    value: d.inStock ? "موجود و آماده ارسال" : "ناموجود",
-  });
 
   return (
     <div className="bg-background pb-24">
@@ -143,7 +139,7 @@ export default function ProductDetailPage({ product }: { product: Record<string,
           </Link>
           <ArrowRight className="h-3 w-3" />
           <Link href="/shop" className="transition-colors hover:text-primary">
-            فروشگاه
+            کاتالوگ
           </Link>
           <ArrowRight className="h-3 w-3" />
           <span className="text-foreground">{d.product.name}</span>
@@ -162,20 +158,12 @@ export default function ProductDetailPage({ product }: { product: Record<string,
             <div className="rounded-2xl border border-secondary/60 bg-card p-6 lg:p-8">
               <div className="flex items-center gap-2 mb-4">
                 <Store className="h-4 w-4 text-primary" />
-                <span className="font-display text-xs font-bold text-primary">فروشگاه رسمی پرده آنتیک</span>
+                <span className="font-display text-xs font-bold text-primary">کاتالوگ پرده آنتیک</span>
                 <BadgeCheck className="h-4 w-4 text-primary" />
               </div>
               <h1 className="font-display text-2xl font-black leading-snug text-foreground lg:text-3xl">
                 {d.product.name}
               </h1>
-
-              <div className="mt-6 rounded-xl border border-secondary/60 bg-background p-5">
-                <span className="font-body text-xs text-muted-foreground block mb-1">قیمت</span>
-                <button type="button" onClick={handleContact} className="btn-gold w-full justify-center">
-                  <Phone className="h-4 w-4" />
-                  تماس بگیرید
-                </button>
-              </div>
 
               {d.product.plainDescription && (
                 <div
@@ -253,7 +241,7 @@ export default function ProductDetailPage({ product }: { product: Record<string,
                 style={{ minHeight: 48 }}
               >
                 <Phone className="h-4 w-4" />
-                تماس بگیرید
+                ثبت سفارش
               </button>
 
               {d.inStock && d.variant && (
