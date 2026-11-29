@@ -11,7 +11,7 @@
 cd backend
 cp .env.example .env      # backend/.env گیت‌نوراشد و در ریپو نیست؛ نمونه فایل وجود دارد
 bun install
-bun run db:setup          # prisma generate + db push + seed
+bun run db:setup          # prisma generate + migrate deploy + seed
 bun run dev               # :3001 (tsx watch src/index.ts)
 
 # ترمینال ۲ — فرانت
@@ -46,9 +46,11 @@ cd backend
 bun install
 bun run typecheck      # tsc --noEmit
 bun run db:generate    # prisma generate
-bun run db:push        # prisma db push
+bun run db:migrate     # apply committed PostgreSQL migrations
+bun run db:migrate:status # inspect migration status
+bun run db:push        # disposable development DB prototyping only; never production
 bun run db:seed        # tsx prisma/seed.ts
-bun run db:setup       # generate + push + seed
+bun run db:setup       # generate + migrate deploy + seed
 bun run dev            # tsx watch src/index.ts
 bun run build          # tsc → dist/ ; bun start → node dist/src/index.js
 ```
