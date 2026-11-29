@@ -24,6 +24,13 @@ function parseString(value: unknown, field: string, maxLength = 10_000): string 
   return normalized || null;
 }
 
+function parseRouteId(value: string | string[] | undefined): string {
+  if (typeof value !== "string" || !value.trim()) {
+    throw new HttpError(400, "VALIDATION_ERROR", "Invalid problem ID");
+  }
+  return value;
+}
+
 function parsePagination(value: unknown, fallback: number, maximum: number): number {
   if (value === undefined) return fallback;
   const parsed = Number(value);
@@ -86,7 +93,11 @@ function parseProblemInput(body: ProblemInput, partial = false): ProblemData {
 
   for (const [inputKey, outputKey, maxLength] of fields) {
     if (Object.hasOwn(body, inputKey)) {
-      Object.assign(data, { [outputKey]: parseString(body[inputKey], inputKey, maxLength) });
+      const value = parseString(body[inputKey], inputKey, maxLength);
+      if ((outputKey === "status" || outputKey === "severity" || outputKey === "category") && value === null) {
+        throw new HttpError(400, "VALIDATION_ERROR", `${inputKey} cannot be empty`);
+      }
+      Object.assign(data, { [outputKey]: value });
     }
   }
 
@@ -153,13 +164,15 @@ router.post("/problems", requireAdmin, async (req: AuthedRequest, res) => {
 
 /** GET /api/diagnostic/problems/:id — get one problem (admin only). */
 router.get("/problems/:id", requireAdmin, async (req: AuthedRequest, res) => {
-  const problem = await prisma.diagnosticProblem.findUnique({ where: { id: req.params.id } });
+  const id = parseRouteId(req.params.id);
+  const problem = await prisma.diagnosticProblem.findUnique({ where: { id } });
   if (!problem) throw new HttpError(404, "NOT_FOUND", "Problem not found");
   res.json(serializeProblem(problem));
 });
 
 /** PATCH /api/diagnostic/problems/:id — update a problem (admin only). */
 router.patch("/problems/:id", requireAdmin, async (req: AuthedRequest, res) => {
+  const id = parseRouteId(req.params.id);
   if (!isRecord(req.body)) throw new HttpError(400, "VALIDATION_ERROR", "Request body must be an object");
   const data = parseProblemInput(req.body, true);
   if (Object.keys(data).length === 0) {
@@ -167,19 +180,20 @@ router.patch("/problems/:id", requireAdmin, async (req: AuthedRequest, res) => {
   }
 
   const problem = await prisma.diagnosticProblem.updateMany({
-    where: { id: req.params.id },
+    where: { id },
     data,
   });
   if (problem.count === 0) throw new HttpError(404, "NOT_FOUND", "Problem not found");
-  const updated = await prisma.diagnosticProblem.findUniqueOrThrow({ where: { id: req.params.id } });
+  const updated = await prisma.diagnosticProblem.findUniqueOrThrow({ where: { id } });
   res.json(serializeProblem(updated));
 });
 
 /** DELETE /api/diagnostic/problems/:id — delete a problem (admin only). */
 router.delete("/problems/:id", requireAdmin, async (req: AuthedRequest, res) => {
-  const deleted = await prisma.diagnosticProblem.deleteMany({ where: { id: req.params.id } });
+  const id = parseRouteId(req.params.id);
+  const deleted = await prisma.diagnosticProblem.deleteMany({ where: { id } });
   if (deleted.count === 0) throw new HttpError(404, "NOT_FOUND", "Problem not found");
-  res.json({ ok: true, id: req.params.id });
+  res.json({ ok: true, id });
 });
 
 /** GET /api/diagnostic/health — system health check (admin only). */
