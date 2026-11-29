@@ -141,6 +141,72 @@ test('unknown JSON-RPC methods return method-not-found', async () => {
   assert.equal(payload.error.code, -32601);
 });
 
+test('tool arguments enforce the same strict bounds as the Backend schemas', async () => {
+  let upstreamCalls = 0;
+  await withFetchMock(async () => {
+    upstreamCalls += 1;
+    return Response.json([]);
+  }, async () => {
+    const invalid = [
+      { name: 'list_categories', arguments: { unexpected: true } },
+      { name: 'search_models', arguments: { query: 'x'.repeat(161) } },
+      { name: 'search_models', arguments: { limit: 51 } },
+      { name: 'get_model', arguments: { id: '' } },
+      { name: 'list_projects', arguments: { limit: 0 } }
+    ];
+    for (const params of invalid) {
+      const result = await invoke({
+        jsonrpc: '2.0', id: 60 + upstreamCalls, method: 'tools/call', params
+      });
+      assert.equal(result.payload.error.code, -32602);
+    }
+  });
+  assert.equal(upstreamCalls, 0);
+});
+
+test('search_models filters using the advertised catalog fields and clamps projection', async () => {
+  await withFetchMock(async (url) => {
+    const parsed = new URL(url);
+    assert.equal(parsed.pathname, '/api/entities/CurtainModel');
+    assert.equal(parsed.searchParams.get('category_slug'), 'linen');
+    return Response.json([
+      { id: '1', name: 'Linen drape', code: 'L-01', category_slug: 'linen', color: 'Ivory', fabric: 'Linen', secretField: 'must-not-leak' },
+      { id: '2', name: 'Velvet drape', code: 'V-01', category_slug: 'linen', fabric: 'Velvet' }
+    ]);
+  }, async () => {
+    const { payload } = await invoke({
+      jsonrpc: '2.0', id: 70, method: 'tools/call',
+      params: { name: 'search_models', arguments: { query: 'linen', category_slug: 'linen', limit: 10 } }
+    });
+    assert.equal(payload.result.isError, false);
+    const rows = JSON.parse(payload.result.content[0].text);
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].id, '1');
+    assert.equal(Object.hasOwn(rows[0], 'secretField'), false);
+  });
+});
+
+test('get_model returns a safe detail projection from the public entity endpoint', async () => {
+  await withFetchMock(async (url) => {
+    assert.equal(String(url), 'https://pardehantic.ir/api/entities/CurtainModel/model%2F1');
+    return Response.json({
+      id: 'model/1', name: 'Linen', code: 'L-1', category_slug: 'linen',
+      color: 'Ivory', color_code: '#eeeeee', fabric: 'Linen',
+      material: 'Natural', texture: 'Woven', image: '/linen.jpg',
+      install_image: '/installed.jpg', hidden: 'must-not-leak'
+    });
+  }, async () => {
+    const { payload } = await invoke({
+      jsonrpc: '2.0', id: 71, method: 'tools/call',
+      params: { name: 'get_model', arguments: { id: 'model/1' } }
+    });
+    assert.equal(payload.result.isError, false);
+    const model = JSON.parse(payload.result.content[0].text);
+    assert.equal(model.install_image, '/installed.jpg');
+    assert.equal(Object.hasOwn(model, 'hidden'), false);
+  });
+});
+
 test('unknown tool names and non-object arguments are rejected without upstream calls', async () => {
   await withFetchMock(async () => { throw new Error('upstream must not be called'); }, async () => {
     const unknown = await invoke({ jsonrpc: '2.0', id: 6, method: 'tools/call', params: { name: 'delete_everything' } });
