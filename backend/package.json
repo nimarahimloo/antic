@@ -14,7 +14,7 @@
     "db:generate": "bunx prisma generate",
     "db:push": "bunx prisma db push --schema=prisma/schema.prisma",
     "db:seed": "bun prisma/seed.ts",
-    "db:setup": "bunx prisma generate --schema=prisma/schema.prisma && bun run db:push && bun prisma/seed.ts",
+    "db:setup": "bunx prisma generate --schema=prisma/schema.prisma && bun run db:migrate && bun run db:seed",
     "db:import-woo": "bun scripts/import-woocommerce-sql.ts",
     "db:import-curtains": "bun scripts/import-curtains-csv.ts",
     "db:import-accessories": "bun scripts/import-accessories-csv.ts",
@@ -31,7 +31,9 @@
     "test:media:routes": "BASE=http://localhost:3001 bun scripts/media-routes.test.ts",
     "test:database": "bun test tests/collection-relations.test.ts tests/diagnostic-problems.test.ts && bun tests/ai-quota.test.ts",
     "test:api": "bun run smoke && bun run test:functional",
-    "db:migrate:sqlite-to-postgres": "python3 scripts/migrate-sqlite-to-postgres.py"
+    "db:migrate:sqlite-to-postgres": "python3 scripts/migrate-sqlite-to-postgres.py",
+    "db:migrate": "bunx prisma migrate deploy --schema=prisma/schema.prisma",
+    "db:migrate:status": "bunx prisma migrate status --schema=prisma/schema.prisma"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.124",
