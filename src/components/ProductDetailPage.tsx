@@ -4,7 +4,6 @@ import { SITE_PHONE_HREF } from "@/lib/siteContact";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useProductDetail, type DetailProduct } from "@/hooks/useProductDetail";
-import { useVariantOptions } from "@/hooks/useVariantOptions";
 import { productGallery, storeImage } from "@/lib/storeImage";
 import ProductGallery from "@/components/product/ProductGallery";
 import ProductSpecs from "@/components/product/ProductSpecs";
@@ -17,9 +16,6 @@ export default function ProductDetailPage({ product }: { product: Record<string,
   const d = useProductDetail(
     String(product.slug || ""),
     product as unknown as DetailProduct | null
-  );
-  const { optionGroups, modifierGroups } = useVariantOptions(
-    d.options, d.modifiers, d.selectedOptions, d.modifierValues
   );
 
   // Similar products: same category, excluding current, published only
@@ -77,11 +73,6 @@ export default function ProductDetailPage({ product }: { product: Record<string,
         : [],
     [d.product]
   );
-  const focusUrl = d.focusMediaUrl ? (storeImage(d.focusMediaUrl) ?? "") : "";
-
-  const handleContact = () => {
-    window.location.href = SITE_PHONE_HREF;
-  };
 
   if (d.error) {
     return (
@@ -102,7 +93,7 @@ export default function ProductDetailPage({ product }: { product: Record<string,
         <div className="flex flex-col items-center gap-4">
           <h1 className="font-display text-2xl font-black text-foreground">محصول پیدا نشد</h1>
           <p className="font-body text-sm text-muted-foreground">محصول مورد نظر در دسترس نیست.</p>
-          <Link href="/shop" className="btn-gold">بازگشت به فروشگاه</Link>
+          <Link href="/shop" className="btn-gold">بازگشت به کاتالوگ</Link>
         </div>
       </div>
     );
@@ -121,14 +112,8 @@ export default function ProductDetailPage({ product }: { product: Record<string,
   const specRows = [
     { key: "برند", value: "پرده آنتیک" },
     { key: "نام محصول", value: d.product?.name ?? "" },
+    ...(d.product?.categoryName ? [{ key: "دسته‌بندی", value: d.product.categoryName }] : []),
   ];
-  optionGroups.forEach((g) => {
-    const selected = g.choices.find((c) => c.selected);
-    if (selected) specRows.push({ key: g.name, value: selected.name });
-  });
-  modifierGroups.forEach((m) => {
-    if (m.value) specRows.push({ key: m.name, value: m.value });
-  });
 
   return (
     <div className="bg-background pb-24">
@@ -150,7 +135,7 @@ export default function ProductDetailPage({ product }: { product: Record<string,
         <div className="grid gap-8 lg:grid-cols-12">
           {/* Gallery - RTL: right side on desktop, top on mobile */}
           <div className="lg:col-span-5 lg:order-2">
-            <ProductGallery images={images} focusUrl={focusUrl} productName={d.product?.name ?? ""} />
+            <ProductGallery images={images} focusUrl={null} productName={d.product?.name ?? ""} />
           </div>
 
           {/* Details - RTL: left side on desktop, bottom on mobile */}
@@ -172,84 +157,15 @@ export default function ProductDetailPage({ product }: { product: Record<string,
                 />
               )}
 
-              {optionGroups.map((group) => (
-                <div key={group.id} className="mt-8">
-                  <h3 className="mb-3 font-display text-sm font-bold text-foreground">{group.name}</h3>
-                  <div className="flex flex-wrap gap-3">
-                    {group.choices.map((choice) => (
-                      <button
-                        key={choice.choiceId}
-                        onClick={() => d.selectOption(group.id, choice.choiceId)}
-                        disabled={!choice.inStock}
-                        className={`flex items-center gap-2.5 rounded-full border px-4 py-2.5 font-body text-xs transition-all disabled:opacity-40 ${
-                          choice.selected
-                            ? "border-primary bg-primary/10 text-primary"
-                            : "border-secondary/70 text-foreground hover:border-primary"
-                        }`}
-                      >
-                        {choice.isColorSwatch && choice.colorCode && (
-                          <span
-                            className={`h-5 w-5 rounded-full border ${choice.selected ? "border-primary" : "border-secondary/60"}`}
-                            style={{ backgroundColor: choice.colorCode }}
-                          />
-                        )}
-                        {choice.name}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-
-              {modifierGroups.map((m) => (
-                <div key={m.key} className="mt-8">
-                  <h3 className="mb-3 font-display text-sm font-bold text-foreground">
-                    {m.name}{m.mandatory && <span className="text-primary"> *</span>}
-                  </h3>
-                  {m.type === "choices" ? (
-                    <div className="flex flex-wrap gap-3">
-                      {m.choices && m.choices.map((c) => (
-                        <button
-                          key={c.key}
-                          onClick={() => d.setModifier(m.key, c.key)}
-                          className={`rounded-full border px-4 py-2.5 font-body text-xs transition-colors ${
-                            c.selected ? "border-primary bg-primary/10 text-primary" : "border-secondary/70 text-foreground hover:border-primary"
-                          }`}
-                        >
-                          {c.name}
-                        </button>
-                      ))}
-                    </div>
-                  ) : (
-                    <input
-                      type="text"
-                      value={m.value ?? ""}
-                      onChange={(e) => d.setModifier(m.key, e.target.value)}
-                      className="w-full rounded-xl border border-secondary bg-card px-4 py-3 font-body text-sm text-foreground outline-none focus:border-primary"
-                    />
-                  )}
-                </div>
-              ))}
-
-              {d.options.length > 0 && !d.variant && (
-                <p className="mt-6 font-body text-xs text-primary">برای ادامه، گزینه‌ها را انتخاب کنید.</p>
-              )}
-
-              <button
-                type="button"
-                onClick={handleContact}
-                className="btn-gold mt-8 w-full justify-center"
+              <a
+                href={SITE_PHONE_HREF}
+                aria-label={`ثبت سفارش تلفنی ${d.product.name}`}
+                className="btn-gold mt-8 inline-flex w-full items-center justify-center gap-2"
                 style={{ minHeight: 48 }}
               >
                 <Phone className="h-4 w-4" />
-                ثبت سفارش
-              </button>
-
-              {d.inStock && d.variant && (
-                <p className="mt-5 flex items-center gap-2 font-body text-xs text-muted-foreground">
-                  <svg className="h-4 w-4 text-primary" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
-                  موجود و آماده ارسال
-                </p>
-              )}
+                ثبت سفارش تلفنی
+              </a>
 
               <div className="mt-8 grid grid-cols-3 gap-3 border-t border-secondary/60 pt-6">
                 <Trust icon={<Truck className="h-5 w-5" />} title="ارسال سریع" />

@@ -7,17 +7,16 @@ description: Local development skill for پرده آنتیک — self-hosted Nex
 
 ## When to use
 
-Any task on the `antic` repository: UI, admin, catalog, shop orders, Prisma models, Express routes.
+Any task on the `antic` repository: UI, admin, catalogue, Prisma models, Express routes.
 
 ## Hard rules
 
 - Full instructions: repository root `AGENTS.md` and `README.md`.
 - Prefer imports:
   - `@/api` → `api`
-  - `@/rest/store-cart`
   - `@/rest/store-catalog`
 - Backend: `backend/` on port **3001**. Frontend: Next.js on **3000**.
-- Payment/checkout is removed; orders are placed by contacting the admin (`/contact`).
+- No cart, checkout, payment gateway, product price or financial workflow exists. Product CTAs open a phone call to the admin.
 
 ## Quick start
 
@@ -34,9 +33,7 @@ Admin: `admin@antic.local` / `admin123`
 | Need | Where |
 |------|--------|
 | HTTP client | `src/api/index.ts` |
-| Cart (localStorage only) | `src/rest/store-cart.ts`, `src/context/CartContext.tsx` |
 | Shop catalog | `src/rest/store-catalog.ts`, `backend/src/routes/catalog.ts` |
-| Orders (no payment) | `backend/src/routes/orders.ts` |
 | Auth | `src/lib/AuthContext.tsx`, `backend/src/routes/auth.ts` |
 | Schema | `backend/prisma/schema.prisma` |
 | Entities CRUD | `backend/src/routes/entities.ts` |
@@ -44,5 +41,5 @@ Admin: `admin@antic.local` / `admin123`
 ## Do not
 
 - Reintroduce Base44 SDK or Wix REST clients.
-- Reintroduce ZarinPal/payment/checkout code.
+- Reintroduce payment, cart, checkout, pricing or financial code.
 - Commit secrets, `dev.db`, or real upload binaries.

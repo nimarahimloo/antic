@@ -11,41 +11,20 @@ import { OptimizedImage } from "@/components/ui/image";
 const GALLERY_MAX = 20;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
 
+type ProductMediaItem =
+  | string
+  | { image?: { url?: string | null } | null; url?: string | null };
+
 interface Product {
   id: string;
   name: string;
   plainDescription?: string;
-  actualPriceRange?: {
-    minValue?: {
-      amount: number;
-      formattedAmount?: string;
-    };
-  };
-  compareAtPriceRange?: {
-    minValue?: {
-      amount: number;
-    };
-  };
-  media?: {
-    main?: {
-      image?: {
-        url: string;
-      };
-    };
-    itemsInfo?: {
-      items: Array<{
-        image?: {
-          url: string;
-        };
-        url?: string;
-      }>;
-    };
-  };
-  mainCategoryId?: string;
   visible?: boolean;
-  inventory?: {
-    availabilityStatus?: string;
-  };
+  mainCategoryId?: string | null;
+  media?: {
+    main?: { image?: { url?: string | null } | null } | null;
+    itemsInfo?: { items?: ProductMediaItem[] | null } | null;
+  } | null;
 }
 
 interface Category {
@@ -68,11 +47,11 @@ function authHeaders() {
 }
 
 function extractGallery(p: Product): string[] {
-  const items = p?.media?.itemsInfo?.items || [];
-  const main = p?.media?.main?.image?.url || "";
+  const items = p.media?.itemsInfo?.items || [];
+  const main = p.media?.main?.image?.url || "";
   const urls = items
-    .map((i) => i?.image?.url || i?.url || (typeof i === "string" ? i : null))
-    .filter((u): u is string => Boolean(u) && u !== main);
+    .map((item) => (typeof item === "string" ? item : item.image?.url || item.url || null))
+    .filter((url): url is string => Boolean(url) && url !== main);
   return [...new Set(urls)];
 }
 
@@ -93,14 +72,11 @@ async function uploadOne(file: File) {
 const empty = {
   name: "",
   description: "",
-  price: "",
-  compareAtPrice: "",
   image: "",
   gallery: [] as string[],
   categoryId: "",
   collectionIds: [] as string[],
   visible: true,
-  inStock: true,
 };
 
 export default function AdminProductsPage() {
@@ -164,22 +140,14 @@ export default function AdminProductsPage() {
   }
 
   function openEdit(p: Product) {
-    const price = p.actualPriceRange?.minValue?.amount;
-    
-    // Set initial form without collections, then fetch collections
+    // Load catalogue fields and collection relations
     setForm({
       name: p.name || "",
       description: (String(p.plainDescription || "")).replace(/<[^>]+>/g, ""),
-      price:
-        price && Number(price) > 0
-          ? String(price)
-          : "",
-      compareAtPrice: p.compareAtPriceRange?.minValue?.amount ? String(p.compareAtPriceRange.minValue.amount) : "",
       image: p.media?.main?.image?.url || "",
       gallery: extractGallery(p),
       categoryId: p.mainCategoryId || "",
       visible: p.visible !== false,
-      inStock: p.inventory?.availabilityStatus === "IN_STOCK",
       collectionIds: [],
     });
     setEditing(p);
@@ -267,13 +235,10 @@ export default function AdminProductsPage() {
     const body = {
       name: form.name,
       description: form.description ? `<p>${form.description}</p>` : "",
-      price: form.price === "" || form.price == null ? 0 : Number(form.price) || 0,
-      compareAtPrice: form.compareAtPrice ? Number(form.compareAtPrice) : null,
       image: form.image || null,
       gallery: Array.isArray(form.gallery) ? form.gallery.filter(Boolean).slice(0, GALLERY_MAX) : [],
       categoryId: form.categoryId || null,
       visible: form.visible,
-      inStock: form.inStock,
       collectionIds: Array.isArray(form.collectionIds) ? form.collectionIds : [],
     };
     try {
@@ -320,7 +285,7 @@ export default function AdminProductsPage() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-display text-xl font-black">محصولات فروشگاه</h1>
+          <h1 className="font-display text-xl font-black">کاتالوگ محصولات</h1>
           <p className="mt-1 font-body text-xs text-muted-foreground">
             {loading ? "…" : `${rows.length} محصول`}
           </p>
@@ -339,31 +304,25 @@ export default function AdminProductsPage() {
               <tr className="border-b border-secondary/60">
                 <th className="px-4 py-3 text-right font-body text-xs text-muted-foreground">تصویر</th>
                 <th className="px-4 py-3 text-right font-body text-xs text-muted-foreground">نام</th>
-                <th className="px-4 py-3 text-right font-body text-xs text-muted-foreground">قیمت</th>
-                <th className="px-4 py-3 text-left font-body text-xs text-muted-foreground">عملیات</th>
+                                <th className="px-4 py-3 text-left font-body text-xs text-muted-foreground">عملیات</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-16">
+                  <td colSpan={3} className="px-4 py-16">
                     <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
                   </td>
                 </tr>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={4} className="px-4 py-16 text-center text-sm text-muted-foreground">
+                  <td colSpan={3} className="px-4 py-16 text-center text-sm text-muted-foreground">
                     محصولی نیست.
                   </td>
                 </tr>
               ) : (
                 rows.map((p) => {
                   const img = p.media?.main?.image?.url;
-                  const priceAmt = Number(p.actualPriceRange?.minValue?.amount);
-                  const priceLabel =
-                    Number.isFinite(priceAmt) && priceAmt > 0
-                      ? p.actualPriceRange?.minValue?.formattedAmount
-                      : "تماس بگیرید";
                   return (
                     <tr key={String(p.id)} className="border-b border-secondary/40 last:border-0">
                       <td className="px-4 py-3">
@@ -374,8 +333,7 @@ export default function AdminProductsPage() {
                         )}
                       </td>
                       <td className="px-4 py-3 font-display text-sm font-bold">{String(p.name)}</td>
-                      <td className="px-4 py-3 font-body text-xs text-muted-foreground">{priceLabel}</td>
-                      <td className="px-4 py-3">
+                                            <td className="px-4 py-3">
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
@@ -436,32 +394,6 @@ export default function AdminProductsPage() {
                   value={String(form.name)}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="mb-1.5 block font-body text-xs text-muted-foreground">
-                    قیمت (تومان) — اختیاری
-                  </label>
-                  <input
-                    className={inputCls}
-                    type="number"
-                    min="0"
-                    placeholder="خالی = تماس بگیرید"
-                    value={String(form.price)}
-                    onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block font-body text-xs text-muted-foreground">
-                    قیمت قبل
-                  </label>
-                  <input
-                    className={inputCls}
-                    type="number"
-                    value={String(form.compareAtPrice)}
-                    onChange={(e) => setForm((f) => ({ ...f, compareAtPrice: e.target.value }))}
-                  />
-                </div>
               </div>
               <div>
                 <label className="mb-1.5 block font-body text-xs text-muted-foreground">
@@ -674,17 +606,7 @@ export default function AdminProductsPage() {
                     className="h-4 w-4"
                     style={{ accentColor: "#C9A227" }}
                   />
-                  نمایش در فروشگاه
-                </label>
-                <label className="flex items-center gap-2 text-xs">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.inStock)}
-                    onChange={(e) => setForm((f) => ({ ...f, inStock: e.target.checked }))}
-                    className="h-4 w-4"
-                    style={{ accentColor: "#C9A227" }}
-                  />
-                  موجود
+                  نمایش در کاتالوگ
                 </label>
               </div>
               {error && <p className="mt-2 text-xs text-destructive">{error}</p>}

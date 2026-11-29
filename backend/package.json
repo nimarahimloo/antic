@@ -12,23 +12,25 @@
     "build": "tsc -p tsconfig.json",
     "start": "bun dist/src/index.js",
     "db:generate": "bunx prisma generate",
-    "db:push": "bunx prisma db push",
+    "db:push": "prisma db push --accept-data-loss",
     "db:seed": "bun prisma/seed.ts",
-    "db:setup": "bunx prisma generate && bunx prisma db push && bun prisma/seed.ts",
+    "db:setup": "bunx prisma generate && bunx prisma db push --accept-data-loss && bun prisma/seed.ts",
     "db:import-woo": "bun scripts/import-woocommerce-sql.ts",
     "db:import-curtains": "bun scripts/import-curtains-csv.ts",
     "db:import-accessories": "bun scripts/import-accessories-csv.ts",
     "smoke": "bun scripts/smoke-test.ts",
     "test:functional": "bun scripts/functional-test.ts",
     "test:mcp:integration": "bun test scripts/mcp-integration.test.ts",
-    "test": "bun scripts/smoke-test.ts && bun scripts/functional-test.ts",
+    "test": "bun test scripts/confirmation-toast.test.ts scripts/mailer-transport.test.ts tests/error-handling.test.ts && bun scripts/media-validation.test.ts && bun scripts/media-security.test.ts && bun tests/ai-routing.test.ts",
     "render:batch": "bun scripts/run-batch.ts",
     "chroma:ensure": "bun scripts/ensure-chroma.ts",
     "typecheck": "tsc --noEmit",
     "postdeploy": "bun scripts/ensure-chroma.ts",
     "test:ai-provider-gating": "bun test scripts/ai-provider-gating.test.ts",
     "test:media:validation": "bun test scripts/media-validation.test.ts",
-    "test:media:routes": "BASE=http://localhost:3001 bun scripts/media-routes.test.ts"
+    "test:media:routes": "BASE=http://localhost:3001 bun scripts/media-routes.test.ts",
+    "test:database": "bun test tests/collection-relations.test.ts && bun tests/ai-quota.test.ts",
+    "test:api": "bun run smoke && bun run test:functional"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.124",
@@ -39,7 +41,6 @@
     "@types/nodemailer": "^8.0.2",
     "@types/swagger-jsdoc": "^6.0.4",
     "@types/swagger-ui-express": "^4.1.8",
-    "@x402/express": "^2.32.0",
     "ai": "^7.0.179",
     "bcryptjs": "^3.0.2",
     "cors": "^2.8.5",
@@ -67,5 +68,6 @@
     "@types/multer": "^1.4.12",
     "@types/node": "^22.13.10",
     "typescript": "^5.8.2"
-  }
+  },
+  "packageManager": "bun@1.4.5"
 }

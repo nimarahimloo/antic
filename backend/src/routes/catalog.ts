@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../lib/prisma.js";
 import { sendError, HttpError } from "../lib/errors.js";
 import { routeParam } from "../lib/routeParams.js";
@@ -16,96 +17,57 @@ function parseJson<T>(s: string | null | undefined, fallback: T): T {
   }
 }
 
-function formatPrice(amount: number, currency = "IRR") {
-  if (!amount || amount <= 0) return "";
-  if (currency === "IRR" || currency === "TMN") {
-    return new Intl.NumberFormat("fa-IR").format(Math.round(amount)) + " تومان";
-  }
-  return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
-}
-
-function toStoreProduct(row: {
+type CatalogProductRow = {
   id: string;
   name: string;
   slug: string;
   description: string | null;
-  price: number;
-  compareAtPrice: number | null;
-  currency: string;
   image: string | null;
   gallery: string | null;
   categoryId: string | null;
   visible: boolean;
-  inStock: boolean;
-  stock: number;
   ribbon: string | null;
-  optionsJson: string | null;
-  variantsJson: string | null;
+  sortOrder: number;
   createdAt: Date;
   updatedAt: Date;
   collectionIds?: string[];
-}) {
-  const gallery = parseJson<string[]>(row.gallery, []);
-  const options = parseJson<unknown[]>(row.optionsJson, []);
-  const variants = parseJson<unknown[]>(row.variantsJson, []);
-  const priceStr = formatPrice(row.price, row.currency);
-  const compareStr = row.compareAtPrice != null ? formatPrice(row.compareAtPrice, row.currency) : "";
+};
+
+function toStoreProduct(row: CatalogProductRow) {
+  const gallery = parseJson<unknown[]>(row.gallery, []).filter(
+    (value): value is string => typeof value === "string" && value.trim().length > 0,
+  );
+  const imageUrls = [row.image, ...gallery].filter(
+    (value): value is string => typeof value === "string" && value.trim().length > 0,
+  );
 
   return {
     id: row.id,
     name: row.name,
     slug: row.slug,
+    description: row.description || "",
+    plainDescription: row.description || "",
+    image: row.image || undefined,
+    images: imageUrls,
     visible: row.visible,
     productType: "PHYSICAL",
     mainCategoryId: row.categoryId || undefined,
-    plainDescription: row.description || "",
+    categoryId: row.categoryId || undefined,
     collectionIds: row.collectionIds || [],
     media: {
       main: row.image
         ? { image: { url: row.image, altText: row.name } }
         : undefined,
       itemsInfo: {
-        items: [row.image, ...gallery].filter(Boolean).map((url) => ({
+        items: imageUrls.map((url) => ({
           image: { url },
+          url,
           altText: row.name,
         })),
       },
     },
-    actualPriceRange: {
-      minValue: { amount: String(row.price), formattedAmount: priceStr },
-      maxValue: { amount: String(row.price), formattedAmount: priceStr },
-    },
-    compareAtPriceRange: compareStr
-      ? {
-          minValue: { amount: String(row.compareAtPrice), formattedAmount: compareStr },
-          maxValue: { amount: String(row.compareAtPrice), formattedAmount: compareStr },
-        }
-      : undefined,
-    inventory: {
-      availabilityStatus: row.inStock && row.stock > 0 ? "IN_STOCK" : "OUT_OF_STOCK",
-    },
     ribbon: row.ribbon ? { name: row.ribbon } : undefined,
-    options,
-    modifiers: [],
-    variantsInfo: {
-      variants:
-        variants.length > 0
-          ? variants
-          : [
-              {
-                id: `${row.id}-default`,
-                visible: true,
-                choices: [],
-                price: {
-                  actualPrice: { amount: String(row.price), formattedAmount: priceStr },
-                  compareAtPrice: compareStr
-                    ? { amount: String(row.compareAtPrice), formattedAmount: compareStr }
-                    : undefined,
-                },
-                inventoryStatus: { inStock: row.inStock && row.stock > 0 },
-              },
-            ],
-    },
+    sortOrder: row.sortOrder,
     createdDate: row.createdAt.toISOString(),
     updatedDate: row.updatedAt.toISOString(),
   };
@@ -166,11 +128,9 @@ router.get("/products", async (req, res) => {
     const categoryId = req.query.categoryId as string | undefined;
     const search = (req.query.search as string) || "";
     const sort = (req.query.sort as string) || "featured";
-    const inStockOnly = req.query.inStockOnly === "true";
 
-    const where: Record<string, unknown> = { visible: true };
+    const where: Prisma.ProductWhereInput = { visible: true };
     if (categoryId) where.categoryId = categoryId;
-    if (inStockOnly) where.inStock = true;
     if (search.trim()) {
       where.OR = [
         { name: { contains: search.trim() } },
@@ -178,10 +138,8 @@ router.get("/products", async (req, res) => {
       ];
     }
 
-    let orderBy: Record<string, string> = { sortOrder: "asc" };
-    if (sort === "priceAsc") orderBy = { price: "asc" };
-    else if (sort === "priceHigh") orderBy = { price: "desc" };
-    else if (sort === "name") orderBy = { name: "asc" };
+    let orderBy: Prisma.ProductOrderByWithRelationInput = { sortOrder: "asc" };
+    if (sort === "name") orderBy = { name: "asc" };
     else if (sort === "newest") orderBy = { createdAt: "desc" };
 
     const [rows, total] = await Promise.all([
@@ -278,18 +236,11 @@ router.post("/admin/products", requireAdmin, async (req: AuthedRequest, res) => 
           name: b.name,
           slug: b.slug || String(b.name || "").replace(/\s+/g, "-").toLowerCase(),
           description: b.description || null,
-          price: Number(b.price) || 0,
-          compareAtPrice: b.compareAtPrice != null ? Number(b.compareAtPrice) : null,
-          currency: b.currency || "IRR",
           image: b.image || null,
           gallery: b.gallery ? JSON.stringify(b.gallery) : null,
           categoryId: b.categoryId || null,
           visible: b.visible !== false,
-          inStock: b.inStock !== false,
-          stock: Number(b.stock) || 100,
           ribbon: b.ribbon || null,
-          optionsJson: b.options ? JSON.stringify(b.options) : null,
-          variantsJson: b.variants ? JSON.stringify(b.variants) : null,
           sortOrder: Number(b.sortOrder) || 0,
         },
       });
@@ -328,19 +279,14 @@ router.put("/admin/products/:id", requireAdmin, async (req: AuthedRequest, res) 
     const b = req.body || {};
     const hasCollectionIds = "collectionIds" in b;
     const collectionIds = hasCollectionIds && Array.isArray(b.collectionIds) ? b.collectionIds : null;
-    const data: Record<string, unknown> = {};
-    for (const k of ["name", "slug", "description", "image", "categoryId", "ribbon", "currency"] as const) {
+    const data: Prisma.ProductUncheckedUpdateInput = {};
+    for (const k of ["name", "slug", "description", "image", "categoryId", "ribbon"] as const) {
       if (b[k] !== undefined) data[k] = b[k];
     }
-    if (b.price !== undefined) data.price = Number(b.price);
-    if (b.compareAtPrice !== undefined)
-      data.compareAtPrice = b.compareAtPrice == null ? null : Number(b.compareAtPrice);
     if (b.visible !== undefined) data.visible = !!b.visible;
-    if (b.inStock !== undefined) data.inStock = !!b.inStock;
-    if (b.stock !== undefined) data.stock = Number(b.stock);
-    if (b.gallery !== undefined) data.gallery = JSON.stringify(b.gallery);
-    if (b.options !== undefined) data.optionsJson = JSON.stringify(b.options);
-    if (b.variants !== undefined) data.variantsJson = JSON.stringify(b.variants);
+    if (b.gallery !== undefined) {
+      data.gallery = Array.isArray(b.gallery) ? JSON.stringify(b.gallery) : null;
+    }
     if (b.sortOrder !== undefined) data.sortOrder = Number(b.sortOrder);
 
     const row = await prisma.$transaction(async (tx) => {

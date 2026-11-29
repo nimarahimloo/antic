@@ -6,8 +6,6 @@ const API = process.env.NEXT_PUBLIC_API_BASE || "/api";
 
 export const CATALOG_SORTS = {
   featured: { label: "پیش‌فرض" },
-  priceAsc: { label: "ارزان‌ترین" },
-  priceHigh: { label: "گران‌ترین" },
   name: { label: "نام" },
   newest: { label: "جدیدترین" },
 } as const;
@@ -17,26 +15,14 @@ export interface Product {
   slug: string;
   name: string;
   description?: string;
-  price: number;
-  formattedPrice: string;
   image?: string;
   images?: string[];
   categoryId?: string;
-  inventory?: { availabilityStatus: string };
-  variants?: ProductVariant[];
   install_image?: string;
   color_code?: string;
   fabric?: string;
   color?: string;
   code?: string;
-  [key: string]: unknown;
-}
-
-interface ProductVariant {
-  id: string;
-  name: string;
-  price: number;
-  formattedPrice: string;
   [key: string]: unknown;
 }
 
@@ -67,9 +53,6 @@ interface SearchProductsOptions {
   cursor?: string;
   categoryId?: string;
   sort?: string;
-  minPrice?: number;
-  maxPrice?: number;
-  inStockOnly?: boolean;
   search?: string;
 }
 
@@ -87,9 +70,6 @@ export async function searchProducts({
   cursor,
   categoryId,
   sort = "featured",
-  minPrice,
-  maxPrice,
-  inStockOnly = false,
   search = "",
 }: SearchProductsOptions = {}): Promise<ProductsResponse> {
   const q = new URLSearchParams();
@@ -97,9 +77,6 @@ export async function searchProducts({
   if (cursor) q.set("cursor", String(cursor));
   if (categoryId) q.set("categoryId", categoryId);
   if (sort) q.set("sort", sort);
-  if (minPrice != null) q.set("minPrice", String(minPrice));
-  if (maxPrice != null) q.set("maxPrice", String(maxPrice));
-  if (inStockOnly) q.set("inStockOnly", "true");
   if (search) q.set("search", search);
   return get(`/catalog/products?${q}`);
 }

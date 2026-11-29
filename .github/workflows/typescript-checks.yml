@@ -33,14 +33,19 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    env:
+      DATABASE_URL: file:/tmp/antic-backend-checks.db
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      - run: bunx prisma generate --schema=prisma/schema.prisma
+      - run: bunx prisma db push --schema=prisma/schema.prisma --skip-generate
       - run: bun run typecheck
       - run: bun run test
+      - run: bun run test:database
       - name: AI provider opt-in safety tests
         run: bun run test:ai-provider-gating
 

@@ -31,11 +31,7 @@ describe("Collection relationships — Product → CollectionProduct", () => {
       data: {
         name: "Test Product",
         slug: "test-product",
-        price: 100,
-        currency: "IRR",
         visible: true,
-        inStock: true,
-        stock: 10,
       },
     });
 
@@ -64,11 +60,7 @@ describe("Collection relationships — Product → CollectionProduct", () => {
       data: {
         name: "Test Product",
         slug: "test-product",
-        price: 100,
-        currency: "IRR",
         visible: true,
-        inStock: true,
-        stock: 10,
       },
     });
 
@@ -99,11 +91,7 @@ describe("Collection relationships — Product → CollectionProduct", () => {
       data: {
         name: "Test Product",
         slug: "test-product",
-        price: 100,
-        currency: "IRR",
         visible: true,
-        inStock: true,
-        stock: 10,
       },
     });
 
@@ -134,11 +122,7 @@ describe("Collection relationships — Product → CollectionProduct", () => {
       data: {
         name: "Test Product",
         slug: "test-product",
-        price: 100,
-        currency: "IRR",
         visible: true,
-        inStock: true,
-        stock: 10,
       },
     });
 
@@ -168,11 +152,7 @@ describe("Collection relationships — Product → CollectionProduct", () => {
       data: {
         name: "Test Product",
         slug: "test-product",
-        price: 100,
-        currency: "IRR",
         visible: true,
-        inStock: true,
-        stock: 10,
       },
     });
 

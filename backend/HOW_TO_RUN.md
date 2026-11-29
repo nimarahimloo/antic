@@ -5,7 +5,7 @@
 ```bash
 cd backend
 cp .env.example .env
-npm install
+bun install
 npm run db:setup
 npm run dev
 ```
@@ -23,7 +23,7 @@ npm run smoke
 BASE=http://localhost:3001 npm run smoke
 ```
 
-این اسکریپت چک می‌کند: health، login ادمین، entities، مشاوره، کاتالوگ، checkout دمو (دو بار برای unique authority)، سفارش‌ها.
+این اسکریپت health، ورود ادمین، entities، مشاوره و کاتالوگ محصولات را بررسی می‌کند؛ مسیر checkout یا پرداختی وجود ندارد.
 
 ## Production notes
 

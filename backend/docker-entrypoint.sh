@@ -35,6 +35,6 @@ if [ "${NODE_ENV:-production}" = "production" ]; then
 fi
 
 mkdir -p /app/data /app/uploads "${AI_PRIVATE_DIR:-/app/data/ai}"
-bunx prisma db push --schema=prisma/schema.prisma --skip-generate
-bun prisma/seed.ts
-exec bun dist/src/index.js
+bunx prisma db push --schema=prisma/schema.prisma --skip-generate --accept-data-loss
+bun run db:seed
+exec bun run start

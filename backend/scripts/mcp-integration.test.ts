@@ -22,8 +22,7 @@ const address = backendServer.address();
 assert.ok(address && typeof address === "object", "Backend must bind to an ephemeral TCP port");
 const backendBase = "http://127.0.0.1:" + (address as { port: number }).port;
 const workerEnv = {
-  MCP_WORKER_TOKEN: workerToken,
-  MCP_BACKEND_URL: backendBase + "/api/mcp/tools",
+  MCP_PUBLIC_API_URL: backendBase + "/api/entities",
 };
 
 let category: { id: string; slug: string } | null = null;
@@ -67,7 +66,7 @@ function decodeToolText(payload: unknown) {
   return JSON.parse(text);
 }
 
-test("MCP client -> Worker -> authenticated Backend -> Prisma catalog", async (t) => {
+test("MCP client -> Worker -> public Backend entities -> Prisma catalog", async (t) => {
   try {
     await prisma.$connect();
 
@@ -182,29 +181,22 @@ test("MCP client -> Worker -> authenticated Backend -> Prisma catalog", async (t
       assert.equal(response.status, 401);
     });
 
-    await t.test("a Worker with the wrong origin credential cannot read Backend data", async () => {
-      const { response, payload } = await callTool(
-        7,
-        "list_categories",
-        {},
-        { MCP_WORKER_TOKEN: "wrong-integration-credential" },
-      );
+    await t.test("Worker public projections do not expose internal entity fields", async () => {
+      const { response, payload } = await callTool(7, "get_model", { id: model!.id });
       assert.equal(response.status, 200);
-      assert.equal((payload as { result: { isError: boolean } }).result.isError, true);
-
-      const error = decodeToolText(payload);
-      assert.equal(error.status, 401);
+      assert.equal((payload as { result: { isError: boolean } }).result.isError, false);
+      const result = decodeToolText(payload);
+      assert.equal(result.id, model!.id);
+      assert.equal(Object.hasOwn(result, "created_date"), false);
+      assert.equal(Object.hasOwn(result, "updated_date"), false);
     });
 
-    await t.test("Backend schema validation rejects invalid arguments end to end", async () => {
+    await t.test("Worker validates tool arguments before querying public entities", async () => {
       const { response, payload } = await callTool(8, "search_models", {
         query: "x".repeat(161),
       });
       assert.equal(response.status, 200);
-      assert.equal((payload as { result: { isError: boolean } }).result.isError, true);
-
-      const error = decodeToolText(payload);
-      assert.equal(error.status, 400);
+      assert.equal((payload as { error: { code: number } }).error.code, -32602);
     });
 
     await t.test("missing database records are returned as MCP tool errors", async () => {

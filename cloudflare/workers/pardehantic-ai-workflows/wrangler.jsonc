@@ -1,0 +1,22 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pardehantic-ai-workflows",
+  "main": "index.js",
+  "compatibility_date": "2026-11-25",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "invocation_logs": true },
+    "traces": { "enabled": true, "head_sampling_rate": 0.1 }
+  },
+  "workflows": [
+    {
+      "name": "pardehantic-catalog-refresh",
+      "binding": "CATALOG_REFRESH",
+      "class_name": "CatalogRefreshWorkflow"
+    }
+  ],
+  "triggers": {
+    "crons": ["*/15 * * * *"]
+  }
+}

@@ -58,8 +58,6 @@ const FIELD_ALIASES: Record<string, string> = {
   توضیح: "description",
   توضیحات: "description",
   description: "description",
-  قیمت: "price",
-  price: "price",
   موجودی: "stock",
   stock: "stock",
   تصویر: "image",
@@ -95,7 +93,6 @@ export function parseFields(text: string): Record<string, string> {
     [/عنوان(?:ش|شو)?\s*(?:را|رو)?\s*(?:بگذار|بکن|کن|باشه|=|:)?\s*[«"]?([^\n,،»"]+)/i, "title"],
     [/کد(?:ش|شو)?\s*(?:را|رو)?\s*(?:بگذار|بکن|کن|باشه|=|:)?\s*[«"]?([A-Za-z0-9_-]+)/i, "code"],
     [/شناسه(?:اش|ش)?\s*(?:را|رو)?\s*(?:بگذار|بکن|کن|باشه|=|:)?\s*[«"]?([A-Za-z0-9_-]+)/i, "slug"],
-    [/قیمت(?:ش|شو)?\s*(?:را|رو)?\s*(?:بگذار|بکن|کن|باشه|=|:)?\s*([\d٬,]+)/i, "price"],
     [/رنگ(?:ش|شو)?\s*(?:را|رو)?\s*(?:بگذار|بکن|کن|باشه|=|:)?\s*[«"]?([^\n,،»"]+)/i, "color"],
     [/دسته(?:اش|ش)?\s*(?:را|رو)?\s*(?:بگذار|بکن|کن|باشه|=|:)?\s*[«"]?([A-Za-z0-9\u0600-\u06FF_-]+)/i, "category"],
     [/وضعیت(?:ش|شو)?\s*(?:را|رو)?\s*(?:بگذار|بکن|کن|باشه|=|:|به)?\s*[«"]?([A-Za-z\u0600-\u06FF_-]+)/i, "status"],
@@ -122,7 +119,6 @@ export function parseFields(text: string): Record<string, string> {
     }
   }
 
-  if (out.price) out.price = out.price.replace(/[٬,]/g, "");
   return out;
 }
 
@@ -161,8 +157,8 @@ export function detectAction(t: string): { action: Action | null; score: number 
 
   if (/ویرایش|بروز|آپدیت|تغییر|عوض\s*کن|عوضش|درستش\s*کن|اصلاح|rename|update|edit|set\b|modify/.test(t))
     add("update", 3);
-  if (/بکن|بگذار|بذار|کن\b/.test(t) && /قیمت|رنگ|نام|وضعیت|کد|عنوان|توضیح/.test(t)) add("update", 2);
-  if (/رو\s+بکن|را\s+بکن|بشه\s+|بشود\s+/.test(t) && /قیمت|رنگ|نام|وضعیت/.test(t)) add("update", 2);
+  if (/بکن|بگذار|بذار|کن\b/.test(t) && /رنگ|نام|وضعیت|کد|عنوان|توضیح/.test(t)) add("update", 2);
+  if (/رو\s+بکن|را\s+بکن|بشه\s+|بشود\s+/.test(t) && /رنگ|نام|وضعیت/.test(t)) add("update", 2);
   if (/از\s+.+\s+به\s+/.test(t)) add("update", 2);
 
   if (
@@ -291,7 +287,7 @@ export function parseAdminCommand(
   const target = extractTarget(raw, fields);
 
   let finalAction = action;
-  if (!finalAction && target && (fields.price || fields.color || fields.status || fields.name || fields.title)) {
+  if (!finalAction && target && (fields.color || fields.status || fields.name || fields.title)) {
     finalAction = "update";
   }
   // جمع / لیست آزاد

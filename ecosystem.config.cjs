@@ -1,7 +1,7 @@
 /**
  * PM2 — پرده آنتیک وب (Next.js)
  * از پوشه روت اجرا شود:
- *   npm run build
+ *   bun run build
  *   pm2 start ecosystem.config.cjs
  *   pm2 save
  */
@@ -10,8 +10,8 @@ module.exports = {
     {
       name: "antic-web",
       cwd: __dirname,
-      script: "npm",
-      args: "start",
+      script: "bun",
+      args: "run start",
       interpreter: "none",
       instances: 1,
       exec_mode: "fork",

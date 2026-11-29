@@ -9,7 +9,7 @@ import { ThumbnailImage } from "@/components/ui/image";
 
 interface ShopPageProps {
   initialCategories?: Array<{ id: string; name: string; slug: string; image: string | null; description?: string; visible?: boolean; order?: number }>;
-  initialProducts?: Array<{ id: string; slug: string; name: string; description?: string; price: number; formattedPrice?: string; image?: string; categoryId?: string; visible?: boolean; inStock?: boolean; stock?: number; ribbon?: string; optionsJson?: string; variantsJson?: string; sortOrder?: number; createdAt?: string; updatedAt?: string }>;
+  initialProducts?: Array<{ id: string; slug: string; name: string; description?: string; plainDescription?: string; image?: string; images?: string[]; categoryId?: string; visible?: boolean; ribbon?: string; sortOrder?: number; createdAt?: string; updatedAt?: string }>;
 }
 
 export default function ShopPage({
@@ -22,9 +22,9 @@ export default function ShopPage({
     <div className="bg-background">
       <PageHero
         pageKey="shop"
-        eyebrow="فروشگاه"
-        title="محصولات"
-        description="محصولات فروشگاه — از یراق و اکسسوری تا مدل‌های آماده."
+        eyebrow="کاتالوگ"
+        title="کاتالوگ محصولات"
+        description="مشاهده و بررسی مجموعه محصولات و اکسسوری‌های پرده آنتیک."
       />
 
       <section className="sticky top-16 md:top-20 z-30 border-b border-secondary/50 bg-background/90 backdrop-blur-xl">
