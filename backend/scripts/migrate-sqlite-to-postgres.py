@@ -125,21 +125,34 @@ def main() -> int:
         target_rows = run_psql(
             database_url,
             """
-            SELECT table_name, column_name, data_type
+            SELECT table_name, column_name, data_type, is_nullable,
+                   column_default, is_identity, is_generated
             FROM information_schema.columns
             WHERE table_schema = 'public'
             ORDER BY table_name, ordinal_position
             """,
         )
-        target_columns: dict[str, list[tuple[str, str]]] = {}
+        target_columns: dict[str, list[tuple[str, str, str, str, str, str]]] = {}
         for line in target_rows.splitlines() if target_rows else []:
-            table, column, data_type = line.split("\t", 2)
-            target_columns.setdefault(table, []).append((column, data_type))
+            table, column, data_type, nullable, default, identity, generated = line.split("\t", 6)
+            target_columns.setdefault(table, []).append(
+                (column, data_type, nullable, default, identity, generated)
+            )
 
         target_tables = set(target_columns) - {"_prisma_migrations"}
         copy_tables = source_tables & target_tables
         if not copy_tables:
             raise RuntimeError("No common application tables found; verify the source and PostgreSQL schema")
+
+        # Never silently drop rows from legacy tables that no longer exist in Prisma.
+        source_only = sorted(source_tables - target_tables)
+        for table in source_only:
+            count = source.execute(f"SELECT COUNT(*) FROM {quote_ident(table)}").fetchone()[0]
+            if count:
+                raise RuntimeError(
+                    f"Source table {table} has {count} rows but no PostgreSQL target. "
+                    "Add an explicit mapping or archive plan before retrying."
+                )
 
         # The complete target schema must be empty. Never merge into an existing or partial DB.
         for table in sorted(target_tables):
@@ -190,10 +203,26 @@ def main() -> int:
                     row[1]
                     for row in source.execute(f"PRAGMA table_info({quote_ident(table)})")
                 ]
-                destination_columns = [column for column, _ in target_columns[table]]
+                destination_metadata = target_columns[table]
+                destination_columns = [column for column, *_ in destination_metadata]
                 columns = [column for column in source_columns if column in destination_columns]
                 if not columns:
                     continue
+
+                missing_required = [
+                    column for column, _data_type, nullable, default, identity, generated
+                    in destination_metadata
+                    if column not in columns
+                    and nullable == "NO"
+                    and not default
+                    and identity == "NO"
+                    and generated == "NEVER"
+                ]
+                if missing_required:
+                    raise RuntimeError(
+                        f"Cannot import {table}: required target columns have no source value/default: "
+                        + ", ".join(missing_required)
+                    )
 
                 rows = source.execute(
                     f"SELECT {', '.join(quote_ident(column) for column in columns)} "
@@ -239,11 +268,6 @@ def main() -> int:
                 raise RuntimeError(f"Row count mismatch for {table}: expected {count}, found {actual}")
             print(f"  {table}: {actual}")
 
-        ignored = sorted(source_tables - target_tables)
-        if ignored:
-            print("Source-only tables not imported (not present in the current Prisma schema):")
-            for table in ignored:
-                print(f"  {table}")
         print("Migration data copy completed. Keep the SQLite source and backup until application verification.")
     return 0
 
