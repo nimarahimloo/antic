@@ -1,6 +1,8 @@
 # Archived SQLite migrations
 
-These files describe the historical SQLite schema only. They are retained as source
-history and must not be applied to PostgreSQL. The active application schema is
-`../schema.prisma`; PostgreSQL is provisioned with the safe `prisma db push`
-workflow documented in `../migrations/README.md`.
+These files describe the historical SQLite schema only. They are retained for
+historical reference and must never be applied to PostgreSQL.
+
+The active application schema is `../schema.prisma`; PostgreSQL is managed through
+the versioned migration history in `../migrations/`. See
+`../../../../docs/database-postgresql-migration.md` for the operational workflow.
