@@ -28,7 +28,7 @@ git pull origin main
 cd backend
 cp .env.example .env
 bun install
-bun run db:setup   # نیازمند PostgreSQL و DATABASE_URL
+bun run db:setup   # generate + migrate deploy + seed؛ نیازمند PostgreSQL و DATABASE_URL
 bun run dev        # http://localhost:3001
 
 # ترمینال ۲ — فرانت
