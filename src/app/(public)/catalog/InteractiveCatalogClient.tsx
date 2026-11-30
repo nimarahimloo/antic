@@ -7,6 +7,7 @@ import { Search, Phone, X } from "lucide-react";
 import CurtainPreview from "@/components/catalog/CurtainPreview";
 import ProjectCard from "@/components/ProjectCard";
 import { useCurtainCategories, Category, parseSubs } from "@/hooks/useCurtainCategories";
+import type { CurtainCategory } from "@/lib/server-data";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
 import { getRootCategories } from "@/lib/categoryTree";
 import { searchProducts, getCurtainModelRelatedProjects, RelatedProject, ProductsResponse } from "@/rest/store-catalog";
@@ -15,17 +16,9 @@ import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCat
 import { ModelGrid } from "./ModelGrid";
 import { OptimizedImage } from "@/components/ui/image";
 
-interface RawCategory {
-  id: string;
-  name: string;
-  slug: string;
-  image: string | null;
-  subcategories: unknown;
-  parent_slug: string | null;
-}
-
 interface InteractiveCatalogClientProps {
-  initialCategories: RawCategory[];
+  /** Normalized categories from `@/lib/server-data` (RSC). */
+  initialCategories: CurtainCategory[];
   initialCategory?: string;
   initialCategoryCounts: Record<string, number>;
 }
@@ -42,20 +35,26 @@ export default function InteractiveCatalogClient({
 
   // دسته‌های مادر + زیردسته‌ها به صورت لیست شسته (flat) تا هر دو در UI نمایش داده شوند
   const categories = useMemo(() => {
-    const cats = allCats.length > 0 ? allCats : initialCategories.map((c) => ({
-      id: c.id,
-      name: c.name,
-      slug: c.slug,
-      image: c.image,
-      description: "",
-      order: 0,
-      mechanism: null,
-      subcategories: parseSubs(c.subcategories as unknown),
-      inCatalog: true,
-      in_catalog: true,
-      backgroundImage: null,
-      backgroundGradient: null,
-    })) as Category[];
+    const cats: Category[] =
+      allCats.length > 0
+        ? allCats
+        : initialCategories.map((c) => ({
+            id: c.id,
+            name: c.name,
+            slug: c.slug,
+            image: c.image,
+            description: c.description || "",
+            order: c.order || 0,
+            mechanism: c.mechanism,
+            subcategories: c.subcategories?.length
+              ? c.subcategories
+              : parseSubs(c.subcategories as unknown),
+            inCatalog: c.inCatalog !== false,
+            in_catalog: c.inCatalog !== false,
+            backgroundImage: c.backgroundImage,
+            backgroundGradient: c.backgroundGradient,
+          }));
+
     const roots = getRootCategories(cats, { includeSpace: false });
     const flat: Array<{ slug: string; name: string; image: string | null; isSub: boolean; parentSlug?: string }> = [];
     for (const root of roots) {
@@ -76,7 +75,7 @@ export default function InteractiveCatalogClient({
   const [selectedModel, setSelectedModel] = useState<Record<string, unknown> | null>(null);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [categoryCounts, _setCategoryCounts] = useState<Record<string, number>>(initialCategoryCounts);
+  const [categoryCounts] = useState<Record<string, number>>(initialCategoryCounts);
   const countsLoaded = useRef(false);
   const [relatedProjects, setRelatedProjects] = useState<RelatedProject[]>([]);
   const [relatedProjectsLoading, setRelatedProjectsLoading] = useState(false);
@@ -152,27 +151,22 @@ export default function InteractiveCatalogClient({
     _setIsDragging(false);
   };
 
-  // Load category counts
+  // Counts already provided by the server
   useEffect(() => {
     if (countsLoaded.current || catsLoading) return;
     countsLoaded.current = true;
-    // Counts already loaded from server
   }, [catsLoading]);
 
   // Fetch models when category/subcategory/search changes
   useEffect(() => {
     if (!selectedCategory) {
-      (async () => {
-        setGridItems([]);
-        setLoading(false);
-      })();
+      setGridItems([]);
+      setLoading(false);
       return;
     }
 
     let cancelled = false;
-    (async () => {
-      setLoading(true);
-    })();
+    setLoading(true);
 
     searchProducts({
       categoryId: selectedCategory,
@@ -183,7 +177,6 @@ export default function InteractiveCatalogClient({
         if (!cancelled) {
           const items = res?.products ?? [];
           setGridItems(items);
-          // Set fallback projects for initial render
           if (!selectedSubcategory) {
             setProjectFallback(items.slice(0, 6));
           }
@@ -207,16 +200,12 @@ export default function InteractiveCatalogClient({
   // Fetch related projects when model selected
   useEffect(() => {
     if (!selectedModel?.id) {
-      (async () => {
-        setRelatedProjects([]);
-      })();
+      setRelatedProjects([]);
       return;
     }
 
     let cancelled = false;
-    (async () => {
-      setRelatedProjectsLoading(true);
-    })();
+    setRelatedProjectsLoading(true);
 
     getCurtainModelRelatedProjects(selectedModel.id as string)
       .then((projects: RelatedProject[]) => {
@@ -243,7 +232,6 @@ export default function InteractiveCatalogClient({
     return () => clearTimeout(id);
   }, [search]);
 
-  // Handle category click
   const handleCategoryClick = useCallback(
     (cat: { slug: string; parentSlug?: string; isSub: boolean }) => {
       if (cat.isSub) {
@@ -256,16 +244,17 @@ export default function InteractiveCatalogClient({
       setFilterKey((k) => k + 1);
       pauseAuto();
     },
-    [pauseAuto]
+    [pauseAuto],
   );
 
-  // Handle model click
-  const handleModelClick = useCallback((model: Record<string, unknown>) => {
-    setSelectedModel(model);
-    pauseAuto();
-  }, [pauseAuto]);
+  const handleModelClick = useCallback(
+    (model: Record<string, unknown>) => {
+      setSelectedModel(model);
+      pauseAuto();
+    },
+    [pauseAuto],
+  );
 
-  // Clear selection
   const clearSelection = useCallback(() => {
     setSelectedModel(null);
     setRelatedProjects([]);
@@ -275,7 +264,6 @@ export default function InteractiveCatalogClient({
     return <InteractiveCatalogSkeleton />;
   }
 
-  // Render models grid content
   const renderModelsGrid = () => {
     if (selectedModel) {
       return (
@@ -285,7 +273,9 @@ export default function InteractiveCatalogClient({
           className="space-y-4"
         >
           <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-bold">مدل‌های دسته «{categories.find((c) => c.slug === selectedCategory)?.name}»</h2>
+            <h2 className="font-display text-xl font-bold">
+              مدل‌های دسته «{categories.find((c) => c.slug === selectedCategory)?.name}»
+            </h2>
             <button
               onClick={clearSelection}
               className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -328,12 +318,24 @@ export default function InteractiveCatalogClient({
 
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {[...Array(8)].map((_, i) => <CatalogCardSkeleton key={i} />)}
+            {[...Array(8)].map((_, i) => (
+              <CatalogCardSkeleton key={i} />
+            ))}
           </div>
         ) : gridItems.length === 0 ? (
           <div className="text-center py-12">
-            <svg className="mx-auto h-12 w-12 text-muted-foreground/50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            <svg
+              className="mx-auto h-12 w-12 text-muted-foreground/50"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={1.5}
+                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
+              />
             </svg>
             <p className="mt-4 font-body text-muted-foreground">
               {debouncedSearch
@@ -349,7 +351,6 @@ export default function InteractiveCatalogClient({
               handleModelClick={handleModelClick}
             />
 
-            {/* Related Projects Fallback */}
             {!selectedModel && projectFallback.length > 0 && (
               <div className="mt-8">
                 <h3 className="font-display text-lg font-bold mb-4">پروژه‌های پیشنهادی</h3>
@@ -375,7 +376,6 @@ export default function InteractiveCatalogClient({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Category Scroller */}
       <div className="relative">
         <div
           ref={scrollerRef}
@@ -412,7 +412,12 @@ export default function InteractiveCatalogClient({
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-muted-foreground">
                       <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth={1.5}
+                          d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                        />
                       </svg>
                     </div>
                   )}
@@ -436,12 +441,10 @@ export default function InteractiveCatalogClient({
             );
           })}
         </div>
-        {/* Gradient fade edges */}
         <div className="absolute left-0 top-0 bottom-0 w-16 bg-gradient-to-r from-background to-transparent pointer-events-none" />
         <div className="absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none" />
       </div>
 
-      {/* Search */}
       <div className="relative max-w-xl mx-auto w-full">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground h-5 w-5" />
         <input
@@ -454,14 +457,9 @@ export default function InteractiveCatalogClient({
         />
       </div>
 
-      {/* Content Area */}
       <div className="grid lg:grid-cols-[1fr_380px] gap-6">
-        {/* Models Grid */}
-        <div className="min-w-0">
-          {renderModelsGrid()}
-        </div>
+        <div className="min-w-0">{renderModelsGrid()}</div>
 
-        {/* Related Projects Sidebar */}
         <aside className="lg:sticky lg:top-24 space-y-4">
           {selectedModel && (
             <motion.div
@@ -496,14 +494,21 @@ export default function InteractiveCatalogClient({
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-muted-foreground">
                             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                              <path
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                strokeWidth={1.5}
+                                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
+                              />
                             </svg>
                           </div>
                         )}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-body text-sm font-medium truncate">{project.title}</p>
-                        <p className="font-body text-xs text-muted-foreground truncate">{project.category_slug}</p>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-body text-sm font-medium line-clamp-2">{project.title}</p>
+                        {project.category_slug && (
+                          <p className="font-body text-xs text-muted-foreground mt-1">{project.category_slug}</p>
+                        )}
                       </div>
                     </Link>
                   ))}
