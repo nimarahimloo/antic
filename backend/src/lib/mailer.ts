@@ -146,7 +146,7 @@ async function sendViaCloudflareApi(message: MailMessage): Promise<MailResult> {
 
   try {
     const res = await fetch(
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/email/sending/messages`,
+      `https://api.cloudflare.com/client/v4/accounts/${accountId}/email/sending/send`,
       {
         method: "POST",
         headers: {
@@ -154,13 +154,11 @@ async function sendViaCloudflareApi(message: MailMessage): Promise<MailResult> {
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
+          to,
           from,
-          to: [message.to],
           subject,
-          content: [
-            { type: "text/plain", value: message.text },
-            ...(message.html ? [{ type: "text/html", value: message.html }] : []),
-          ],
+          text: message.text,
+          ...(message.html ? { html: message.html } : {}),
         }),
       }
     );

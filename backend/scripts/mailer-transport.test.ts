@@ -103,16 +103,17 @@ test("sendMail uses Cloudflare SMTP as primary when configured", async () => {
 
 test("sendMail falls back to Cloudflare API when SMTP not configured but API is", async () => {
   let apiCalled = false;
-  let apiFrom: string | null = null;
+  let apiUrl: string | null = null;
+  let apiPayload: Record<string, unknown> | null = null;
 
   await closeMailTransporters();
   setupMockFetch(async (url, options) => {
     apiCalled = true;
-    const body = JSON.parse((options?.body as string) ?? "{}");
-    apiFrom = body.from;
+    apiUrl = url;
+    apiPayload = JSON.parse((options?.body as string) ?? "{}");
     return {
       ok: true,
-      json: async () => ({ success: true }),
+      json: async () => ({ success: true, result: { message_id: "test-message-id" } }),
       text: async () => "",
     } as unknown as Response;
   });
@@ -133,7 +134,16 @@ test("sendMail falls back to Cloudflare API when SMTP not configured but API is"
   );
 
   assert.equal(apiCalled, true);
-  assert.equal(apiFrom, "api-sender@example.com");
+  assert.equal(
+    apiUrl,
+    "https://api.cloudflare.com/client/v4/accounts/test-account/email/sending/send",
+  );
+  assert.deepEqual(apiPayload, {
+    to: "recipient@example.com",
+    from: "api-sender@example.com",
+    subject: "Test",
+    text: "Body",
+  });
 
   await runWithMocks(async () => {});
 });
