@@ -22,7 +22,7 @@ test.describe("Guest (unauthenticated)", () => {
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await page.waitForTimeout(3000);
     const categoryLinks = page.getByRole("link", {
-      name: /شید|رومن|پلیسه|ترک پنل|كركره|زبرا|حریر|مخمل|کتان|تور/i,
+      name: /شید|رومن|پلیسه|ترک پنل|زبرا|حریر|مخمل|کتان|تور/i,
     });
     await expect(categoryLinks.first()).toBeVisible({ timeout: 10000 });
   });
@@ -43,8 +43,9 @@ test.describe("Guest (unauthenticated)", () => {
     await page.goto("http://localhost:3000/shop", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await expect(page.getByRole("heading", { name: /محصولات/i })).toBeVisible();
+    // Use RegExp ctor — ZWNJ in "میخ‌سر" breaks some eslint regex literal parsers
     const categoryButtons = page.getByRole("button", {
-      name: /فینیال|حاشیه|میخ‌سر|منگوله|ریشه|بند نگهدارنده/i,
+      name: new RegExp("فینیال|حاشیه|میخ.?سر|منگوله|ریشه|بند نگهدارنده", "i"),
     });
     await expect(categoryButtons.first()).toBeVisible();
   });
