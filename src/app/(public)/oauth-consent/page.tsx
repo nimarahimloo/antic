@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { appParams } from "@/lib/app-params";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,7 @@ interface ConsentInfo {
   tools?: ConsentTool[];
 }
 
-export default function OAuthConsentPage() {
+function OAuthConsentContent() {
   const searchParams = useSearchParams();
   const ctx = searchParams.get("ctx");
   const [info, setInfo] = useState<ConsentInfo | null>(null);
@@ -215,5 +215,25 @@ export default function OAuthConsentPage() {
         </Button>
       </div>
     </AuthLayout>
+  );
+}
+ 
+export default function OAuthConsentPage() {
+  return (
+    <Suspense
+      fallback={
+        <AuthLayout icon={ShieldCheck} title="Authorize access">
+          <div
+            className="flex items-center justify-center py-6 text-muted-foreground"
+            aria-live="polite"
+          >
+            <Loader2 className="w-5 h-5 mr-2 animate-spin" aria-hidden="true" />
+            Loading…
+          </div>
+        </AuthLayout>
+      }
+    >
+      <OAuthConsentContent />
+    </Suspense>
   );
 }

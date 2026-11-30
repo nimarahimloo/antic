@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 import Layout from "@/components/Layout";
 import ScrollToTop from "@/components/ScrollToTop";
 
@@ -9,7 +9,9 @@ import ScrollToTop from "@/components/ScrollToTop";
 export default function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <>
-      <ScrollToTop />
+      <Suspense fallback={null}>
+        <ScrollToTop />
+      </Suspense>
       <Layout>{children}</Layout>
     </>
   );

@@ -32,11 +32,28 @@ export function AuthModalHost() {
     [],
   );
 
-  // Query string: /?auth=login or /shop?auth=register
+  // Deep-link routes and query strings both open the shared auth dialog.
+  // Route handling is intentionally owned here rather than relying only on a
+  // custom event from the page: the page effect can run before this host has
+  // registered its event listener during initial hydration.
   useEffect(() => {
-    const auth = searchParams.get("auth") as AuthModalMode | null;
-    if (auth === "login" || auth === "register" || auth === "forgot") {
-      const rt = searchParams.get("returnTo") || pathname || "/";
+    const queryMode = searchParams.get("auth");
+    const routeMode: AuthModalMode | null =
+      pathname === "/login"
+        ? "login"
+        : pathname === "/register"
+          ? "register"
+          : pathname === "/forgot-password"
+            ? "forgot"
+            : null;
+    const modeFromQuery =
+      queryMode === "login" || queryMode === "register" || queryMode === "forgot"
+        ? queryMode
+        : null;
+    const auth = modeFromQuery || routeMode;
+
+    if (auth) {
+      const rt = searchParams.get("returnTo") || (routeMode ? "/" : pathname || "/");
       openModal(auth, rt, true);
     }
   }, [searchParams, pathname, openModal]);
