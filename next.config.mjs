@@ -58,7 +58,9 @@ const nextConfig = {
       bodySizeLimit: '10mb',
     },
     // ppr: 'incremental', // Partial Prerendering (when ready)
-    optimizePackageImports: ['lucide-react', '@radix-ui/react-icons'],
+    optimizePackageImports: ['lucide-react', '@radix-ui/react-icons', 'framer-motion'],
+    // Smooth App Router view transitions (progressive enhancement)
+    viewTransition: true,
   },
   
   // Compression
