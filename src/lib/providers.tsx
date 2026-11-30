@@ -7,6 +7,7 @@ import { useSmoothScroll } from "@/hooks/useSmoothScroll";
 import { PWARegistration } from "@/components/PWARegistration";
 import { WebMCPRegistration } from "@/components/WebMCPRegistration";
 import { AuthModalHost } from "@/components/auth/AuthModalHost";
+import { NavigationProgress } from "@/components/motion/NavigationProgress";
 
 function AuthInitializer({ children }: { children: ReactNode }) {
   const { isLoadingAuth, isLoadingPublicSettings } = useAuth();
@@ -39,6 +40,7 @@ export function Providers({ children }: { children: ReactNode }) {
         <AuthInitializer>{children}</AuthInitializer>
         <Suspense fallback={null}>
           <AuthModalHost />
+          <NavigationProgress />
         </Suspense>
         <PWARegistration />
         <WebMCPRegistration />
