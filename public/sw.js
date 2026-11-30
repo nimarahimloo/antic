@@ -15,6 +15,9 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       await cache.add(new Request(OFFLINE_FALLBACK, { cache: "reload" }));
+      // Activate the replacement immediately so clients stop using the stale
+      // Workbox precache manifest from the previous deployment.
+      await self.skipWaiting();
     })()
   );
 });
