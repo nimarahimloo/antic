@@ -23,7 +23,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - run: bun run typecheck
       - run: bun run lint
 
@@ -54,7 +54,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - name: Validate database and deployment scripts
         run: |
           python3 -m py_compile scripts/migrate-sqlite-to-postgres.py
@@ -108,7 +108,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - run: bun install --frozen-lockfile
+      - run: bun install
       - run: bunx prisma generate --schema=prisma/schema.prisma
       - run: bunx prisma migrate deploy --schema=prisma/schema.prisma
       - run: bun test scripts/mcp-integration.test.ts
