@@ -1,113 +1,155 @@
 #!/usr/bin/env bash
 # Production deployment for the Next.js + Bun + Prisma/PostgreSQL stack.
-# Usage: ./scripts/deploy.sh [branch]
+# Usage: bash scripts/deploy.sh [branch]
 set -Eeuo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BRANCH="${1:-main}"
 BACKUP_DIR="${ANTIC_BACKUP_DIR:-/var/backups/antic-deploy}"
+LOCK_FILE="${ANTIC_DEPLOY_LOCK_FILE:-/var/lock/antic-deploy.lock}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
-mkdir -p "$BACKUP_DIR"
-cd "$ROOT"
+STAGING_DIST_DIR=".next-staging-${STAMP}"
+PREVIOUS_DIST_DIR=".next-previous-${STAMP}"
+LOCAL_BACKUP_DELETIONS=()
+PREVIOUS_BUILD_MOVED=0
+NEW_BUILD_INSTALLED=0
 
+fail() {
+  echo "ERROR: $*" >&2
+  exit 1
+}
+
+command -v flock >/dev/null || fail "flock is required (util-linux)."
+mkdir -p "$(dirname "$LOCK_FILE")"
+exec 9>"$LOCK_FILE"
+flock -n 9 || fail "Another antic deployment is already running."
+
+cd "$ROOT"
 export PATH="$PATH:/root/.bun/bin:/root/.nvm/versions/node/v22.23.4/bin"
-[[ -f "$ROOT/backend/.env" ]] || { echo "Missing backend/.env" >&2; exit 1; }
+
+cleanup() {
+  # Only remove the uniquely named staging directory created by this run.
+  if [[ "$STAGING_DIST_DIR" == .next-staging-[0-9]* && -d "$ROOT/$STAGING_DIST_DIR" ]]; then
+    rm -rf -- "$ROOT/$STAGING_DIST_DIR"
+  fi
+}
+trap cleanup EXIT
+
+[[ -f "$ROOT/backend/.env" ]] || fail "Missing backend/.env"
 set -a
 # shellcheck disable=SC1091
 source "$ROOT/backend/.env"
 set +a
+unset NEXT_BUILD_DIST_DIR || true
 
 case "${DATABASE_URL:-}" in
   postgresql://*|postgres://*) ;;
-  *) echo "DATABASE_URL must point to PostgreSQL. Run the approved SQLite→PostgreSQL migration first." >&2; exit 1 ;;
+  *) fail "DATABASE_URL must point to PostgreSQL. Run the approved SQLite-to-PostgreSQL migration first." ;;
 esac
-command -v bun >/dev/null || { echo "Bun is required" >&2; exit 1; }
-command -v pm2 >/dev/null || { echo "PM2 is required" >&2; exit 1; }
-command -v pg_dump >/dev/null || { echo "postgresql-client (pg_dump) is required" >&2; exit 1; }
 
+for required_command in bun pm2 pg_dump curl git; do
+  command -v "$required_command" >/dev/null || fail "$required_command is required."
+done
+
+# Never reset, restore, stash, or overwrite server-side changes. An absent
+# tracked backup artifact (*.bak*) is preserved as-is if it is the only local
+# change and the remote branch has not touched it. Executable-bit differences
+# are ignored for this check only; file contents are still verified.
+CURRENT_BRANCH="$(git branch --show-current)"
+[[ "$CURRENT_BRANCH" == "$BRANCH" ]] || {
+  git status --short
+  fail "Currently on '$CURRENT_BRANCH'; refusing to deploy requested branch '$BRANCH'."
+}
+
+validate_worktree() {
+  local path status
+  LOCAL_BACKUP_DELETIONS=()
+
+  if [[ -n "$(git diff --cached --name-only)" ]]; then
+    git status --short
+    fail "Staged Git changes detected; refusing deployment."
+  fi
+
+  mapfile -d '' -t tracked_changes < <(git -c core.filemode=false diff --name-only -z)
+  for path in "${tracked_changes[@]}"; do
+    status="$(git status --porcelain=v1 -- "$path")"
+    if [[ "$path" == *.bak* && "$status" == " D $path" && ! -e "$ROOT/$path" ]]; then
+      LOCAL_BACKUP_DELETIONS+=("$path")
+      continue
+    fi
+    git status --short
+    fail "Tracked working-tree change detected: $path"
+  done
+
+  UNTRACKED_FILES="$(git ls-files --others --exclude-standard)"
+  [[ -z "$UNTRACKED_FILES" ]] || {
+    printf 'Untracked files detected:\n%s\n' "$UNTRACKED_FILES" >&2
+    fail "Refusing deployment with untracked files."
+  }
+}
+
+validate_worktree
+echo "==> Fetch target branch"
+git fetch origin "$BRANCH"
+TARGET_REF="origin/$BRANCH"
+git merge-base --is-ancestor HEAD "$TARGET_REF" ||
+  fail "Local HEAD is not an ancestor of $TARGET_REF; refusing non-fast-forward deployment."
+
+# If upstream changes any preserved server-only backup deletion, stop rather
+# than silently restoring it or creating a checkout conflict.
+for path in "${LOCAL_BACKUP_DELETIONS[@]}"; do
+  if ! git diff --quiet HEAD "$TARGET_REF" -- "$path"; then
+    fail "The remote branch changed locally absent backup '$path'; resolve that path explicitly before deploying."
+  fi
+done
+
+echo "==> Fast-forward source checkout"
+git -c core.filemode=false pull --ff-only origin "$BRANCH"
+
+# Re-check after pull. Only the same absent backup artifacts may remain different.
+PRE_PULL_BACKUP_DELETIONS=("${LOCAL_BACKUP_DELETIONS[@]}")
+validate_worktree
+if [[ "${#LOCAL_BACKUP_DELETIONS[@]}" -ne "${#PRE_PULL_BACKUP_DELETIONS[@]}" ]]; then
+  git status --short
+  fail "The set of locally absent backup artifacts changed during pull."
+fi
+for index in "${!PRE_PULL_BACKUP_DELETIONS[@]}"; do
+  [[ "${LOCAL_BACKUP_DELETIONS[$index]}" == "${PRE_PULL_BACKUP_DELETIONS[$index]}" ]] ||
+    fail "The set of locally absent backup artifacts changed during pull."
+done
+
+mkdir -p "$BACKUP_DIR"
+
+# Verify production prerequisites and take backups before database/schema work.
 echo "==> Pre-deploy PostgreSQL backup"
 umask 077
 pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$BACKUP_DIR/postgres-$STAMP.dump"
-[[ -s "$BACKUP_DIR/postgres-$STAMP.dump" ]] || { echo "PostgreSQL backup is empty" >&2; exit 1; }
+[[ -s "$BACKUP_DIR/postgres-$STAMP.dump" ]] || fail "PostgreSQL backup is empty."
 
 echo "==> Backup deployment metadata and uploads"
 mkdir -p "$BACKUP_DIR/uploads-$STAMP"
 if [[ -d "$ROOT/backend/uploads" ]]; then
-  rsync -a "$ROOT/backend/uploads/" "$BACKUP_DIR/uploads-$STAMP/" 2>/dev/null || cp -a "$ROOT/backend/uploads/." "$BACKUP_DIR/uploads-$STAMP/"
+  rsync -a "$ROOT/backend/uploads/" "$BACKUP_DIR/uploads-$STAMP/" 2>/dev/null ||
+    cp -a "$ROOT/backend/uploads/." "$BACKUP_DIR/uploads-$STAMP/"
 fi
 cp -a "$ROOT/backend/.env" "$BACKUP_DIR/backend.env.$STAMP"
 pm2 save >/dev/null 2>&1 || true
 [[ ! -f /root/.pm2/dump.pm2 ]] || cp -a /root/.pm2/dump.pm2 "$BACKUP_DIR/dump.pm2.$STAMP"
 
-echo "==> Fetch target branch before reconciling local Git state"
-git fetch origin "$BRANCH"
-TARGET_REF="origin/$BRANCH"
-CURRENT_BRANCH="$(git branch --show-current)"
-
-if [[ -n "$(git status --porcelain)" ]]; then
-  # A server-side edit is only safe to reconcile when it is byte-for-byte
-  # identical to the requested remote commit. Never discard staged changes.
-  if [[ "$CURRENT_BRANCH" != "$BRANCH" ]]; then
-    echo "Working tree is dirty on '$CURRENT_BRANCH', not target branch '$BRANCH'; refusing to switch branches." >&2
-    git status --short
-    exit 1
-  fi
-
-  if [[ -n "$(git diff --cached --name-only)" ]]; then
-    echo "Staged changes detected; refusing to reconcile the working tree." >&2
-    git status --short
-    exit 1
-  fi
-
-  if ! git merge-base --is-ancestor HEAD "$TARGET_REF"; then
-    echo "Local branch is not behind $TARGET_REF; refusing a non-fast-forward reconciliation." >&2
-    git status --short
-    exit 1
-  fi
-
-  mapfile -t tracked_changes < <(git diff --name-only)
-  mapfile -t untracked_files < <(git ls-files --others --exclude-standard)
-
-  for file in "${tracked_changes[@]}"; do
-    if [[ ! -f "$ROOT/$file" ]] ||
-      ! git cat-file -e "$TARGET_REF:$file" 2>/dev/null ||
-      ! cmp -s -- "$ROOT/$file" <(git show "$TARGET_REF:$file"); then
-      echo "Local tracked file differs from $TARGET_REF: $file" >&2
-      git status --short
-      exit 1
-    fi
-  done
-
-  for file in "${untracked_files[@]}"; do
-    if [[ ! -f "$ROOT/$file" ]] ||
-      ! git cat-file -e "$TARGET_REF:$file" 2>/dev/null ||
-      ! cmp -s -- "$ROOT/$file" <(git show "$TARGET_REF:$file"); then
-      echo "Untracked file is not identical to a file in $TARGET_REF: $file" >&2
-      git status --short
-      exit 1
-    fi
-  done
-
-  echo "Local changes exactly match $TARGET_REF; aligning Git metadata without changing working files."
-  git reset --mixed "$TARGET_REF"
-fi
-
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Working tree is still not clean after safe reconciliation; refusing deployment." >&2
-  git status --short
-  exit 1
-fi
-
-echo "==> Checkout and update $BRANCH"
-git checkout "$BRANCH"
-git pull --ff-only origin "$BRANCH"
-
-echo "==> Install and build frontend"
+# Build Next.js into a separate directory. The currently served .next stays
+# intact until the new build and backend build both finish successfully.
+echo "==> Install and build frontend in staging directory"
 export BACKEND_INTERNAL_URL="${BACKEND_INTERNAL_URL:-http://127.0.0.1:3001}"
 export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://pardehantic.ir}"
 export NEXT_TELEMETRY_DISABLED=1
+[[ ! -e "$ROOT/$STAGING_DIST_DIR" ]] || fail "Staging directory already exists: $STAGING_DIST_DIR"
+[[ ! -e "$ROOT/$PREVIOUS_DIST_DIR" ]] || fail "Previous-build directory already exists: $PREVIOUS_DIST_DIR"
 bun install
-bun run build
+NEXT_BUILD_DIST_DIR="$STAGING_DIST_DIR" bun run build
+[[ -s "$ROOT/$STAGING_DIST_DIR/BUILD_ID" ]] ||
+  fail "Next.js build did not produce $STAGING_DIST_DIR/BUILD_ID; live build was not replaced."
+[[ -d "$ROOT/$STAGING_DIST_DIR/server" ]] ||
+  fail "Next.js build is missing its server output; live build was not replaced."
 
 echo "==> Install, generate Prisma client, validate and build backend"
 cd "$ROOT/backend"
@@ -120,37 +162,102 @@ bunx prisma migrate deploy --schema=prisma/schema.prisma
 bun run build
 cd "$ROOT"
 
+# Swap the validated build atomically on the same filesystem.
+echo "==> Activate validated frontend build"
+if [[ -e "$ROOT/.next" ]]; then
+  mv -- "$ROOT/.next" "$ROOT/$PREVIOUS_DIST_DIR"
+  PREVIOUS_BUILD_MOVED=1
+fi
+if ! mv -- "$ROOT/$STAGING_DIST_DIR" "$ROOT/.next"; then
+  if [[ "$PREVIOUS_BUILD_MOVED" -eq 1 ]]; then
+    mv -- "$ROOT/$PREVIOUS_DIST_DIR" "$ROOT/.next" || true
+    PREVIOUS_BUILD_MOVED=0
+  fi
+  fail "Could not activate the new Next.js build."
+fi
+NEW_BUILD_INSTALLED=1
+
+# Update the running processes only after both builds are ready. Keep failures
+# in the script's control flow so the rollback block below always gets a chance.
+DEPLOY_FAILURE=""
 echo "==> Restart services"
 if pm2 describe antic-api >/dev/null 2>&1; then
-  pm2 restart antic-api --update-env
+  pm2 restart antic-api --update-env || DEPLOY_FAILURE="Could not restart antic-api."
 else
-  pm2 start "$ROOT/backend/ecosystem.config.cjs"
-fi
-if pm2 describe antic-web >/dev/null 2>&1; then
-  pm2 restart antic-web --update-env
-else
-  pm2 start "$ROOT/ecosystem.config.cjs"
-fi
-pm2 save
-
-echo "==> Nginx validation and reload"
-if command -v nginx >/dev/null && [[ -f "$ROOT/deploy/nginx/antic.conf" ]]; then
-  install -m 0644 "$ROOT/deploy/nginx/antic.conf" /etc/nginx/sites-available/antic
-  ln -sfn /etc/nginx/sites-available/antic /etc/nginx/sites-enabled/antic
-  nginx -t
-  systemctl reload nginx
+  pm2 start "$ROOT/backend/ecosystem.config.cjs" || DEPLOY_FAILURE="Could not start antic-api."
 fi
 
-echo "==> Health checks"
-for attempt in {1..20}; do
-  if curl -fsS http://127.0.0.1:3001/api/health >/dev/null &&
-     curl -fsS http://127.0.0.1:3000/ >/dev/null; then
-    echo "Deployment successful."
-    exit 0
+if [[ -z "$DEPLOY_FAILURE" ]]; then
+  if pm2 describe antic-web >/dev/null 2>&1; then
+    pm2 restart antic-web --update-env || DEPLOY_FAILURE="Could not restart antic-web."
+  else
+    pm2 start "$ROOT/ecosystem.config.cjs" || DEPLOY_FAILURE="Could not start antic-web."
   fi
-  sleep 2
-done
+fi
 
-echo "Health checks failed. PostgreSQL backup: $BACKUP_DIR/postgres-$STAMP.dump" >&2
+# Validate Nginx before reloading it; a failed test must fail the deployment.
+if [[ -z "$DEPLOY_FAILURE" ]] && command -v nginx >/dev/null && [[ -f "$ROOT/deploy/nginx/antic.conf" ]]; then
+  echo "==> Nginx validation and reload"
+  if ! install -m 0644 "$ROOT/deploy/nginx/antic.conf" /etc/nginx/sites-available/antic ||
+     ! ln -sfn /etc/nginx/sites-available/antic /etc/nginx/sites-enabled/antic ||
+     ! nginx -t ||
+     ! systemctl reload nginx; then
+    DEPLOY_FAILURE="Nginx validation or reload failed."
+  fi
+fi
+
+health_check() {
+  curl -fsS --max-time 8 http://127.0.0.1:3001/api/health >/dev/null &&
+    curl -fsS --max-time 8 http://127.0.0.1:3000/ >/dev/null
+}
+
+HEALTH_OK=0
+if [[ -z "$DEPLOY_FAILURE" ]]; then
+  echo "==> Health checks"
+  for attempt in {1..20}; do
+    if health_check; then
+      HEALTH_OK=1
+      break
+    fi
+    sleep 2
+  done
+fi
+
+if [[ "$HEALTH_OK" -eq 1 ]]; then
+  pm2 save || echo "WARNING: PM2 process list could not be saved." >&2
+  echo "Deployment successful."
+  if [[ "$PREVIOUS_BUILD_MOVED" -eq 1 ]]; then
+    echo "Previous frontend build retained at: $ROOT/$PREVIOUS_DIST_DIR"
+  fi
+  exit 0
+fi
+
+# Restore the previous frontend build if the new version is not healthy.
+if [[ -z "$DEPLOY_FAILURE" ]]; then
+  DEPLOY_FAILURE="Local health checks did not pass within 40 seconds."
+fi
+echo "ERROR: $DEPLOY_FAILURE Attempting frontend build rollback." >&2
+if [[ "$NEW_BUILD_INSTALLED" -eq 1 && "$PREVIOUS_BUILD_MOVED" -eq 1 && -d "$ROOT/$PREVIOUS_DIST_DIR" ]]; then
+  FAILED_DIST_DIR=".next-failed-${STAMP}"
+  if mv -- "$ROOT/.next" "$ROOT/$FAILED_DIST_DIR"; then
+    if mv -- "$ROOT/$PREVIOUS_DIST_DIR" "$ROOT/.next"; then
+      PREVIOUS_BUILD_MOVED=0
+      NEW_BUILD_INSTALLED=0
+      if pm2 describe antic-web >/dev/null 2>&1; then
+        pm2 restart antic-web --update-env || true
+      fi
+      echo "Previous frontend build restored. Failed build retained at: $ROOT/$FAILED_DIST_DIR" >&2
+    else
+      mv -- "$ROOT/$FAILED_DIST_DIR" "$ROOT/.next" || true
+      echo "CRITICAL: Could not restore previous frontend build automatically." >&2
+    fi
+  else
+    echo "CRITICAL: Could not move the failed frontend build aside for rollback." >&2
+  fi
+else
+  echo "No previous frontend build is available for automatic rollback." >&2
+fi
+
 pm2 status
+printf 'PostgreSQL backup: %s\n' "$BACKUP_DIR/postgres-$STAMP.dump" >&2
 exit 1

@@ -22,6 +22,9 @@ release/
 
 # Next.js
 .next/
+.next-staging-*/
+.next-previous-*/
+.next-failed-*/
 .next-docs/
 out/
 next-env.d.ts.bak
@@ -85,7 +88,7 @@ Thumbs.db
 pnpm-lock.yaml
 
 # Bun lockfiles are intentionally local to each checkout/environment.
-# Run `bun install` to generate the lockfile for the current machine.
+# Run bun install to generate the lockfile for the current machine.
 bun.lock
 bun.lockb
 **/bun.lock
