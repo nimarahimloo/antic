@@ -33,7 +33,7 @@ cp -r public "$WORK/web/public"
 
 echo "==> build بک‌اند (tsc → dist)"
 cd "$ROOT/backend"
-bun install --frozen-lockfile
+bun install
 bunx prisma generate
 rm -rf dist && bun run build
 
@@ -44,7 +44,7 @@ mkdir -p "$WORK/api/prisma"
 cp backend/prisma/schema.prisma "$WORK/api/prisma/"
 cp -r backend/prisma/migrations "$WORK/api/prisma/"
 cp backend/prisma/seed.ts "$WORK/api/prisma/"
-cp -r backend/package.json backend/bun.lock "$WORK/api/"
+cp backend/package.json "$WORK/api/"
 cp -r backend/node_modules "$WORK/api/node_modules"
 # دیتابیس هرگز نباید داخل بستهٔ انتشار برود
 mkdir -p "$WORK/api/uploads"
@@ -67,7 +67,7 @@ cp "$HERE/api/prisma/schema.prisma" "$TARGET/backend/prisma/schema.prisma"
 rm -rf "$TARGET/backend/prisma/migrations"
 cp -a "$HERE/api/prisma/migrations" "$TARGET/backend/prisma/migrations"
 cp "$HERE/api/prisma/seed.ts" "$TARGET/backend/prisma/seed.ts"
-cp "$HERE/api/package.json" "$HERE/api/bun.lock" "$TARGET/backend/"
+cp "$HERE/api/package.json" "$TARGET/backend/"
 rsync -a "$HERE/api/node_modules/" "$TARGET/backend/node_modules/"
 mkdir -p "$TARGET/backend/uploads"
 

@@ -16,8 +16,8 @@ have() { command -v "$1" >/dev/null 2>&1; }
 # --- 1. Install dependencies ---
 echo "[1/6] Installing dependencies (bun)..."
 if have bun; then
-  bun install --frozen-lockfile 2>/dev/null || bun install
-  (cd backend && bun install --frozen-lockfile 2>/dev/null || bun install)
+  bun install
+  (cd backend && bun install)
 else
   echo "ERROR: bun is not installed. Install with: curl -fsSL https://bun.sh/install | bash"
   exit 1
