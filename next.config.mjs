@@ -4,6 +4,13 @@
 // در لوکال: http://localhost:3001 — در داکر: http://backend:3001
 const backendUrl = (process.env.BACKEND_INTERNAL_URL || 'http://localhost:3001').replace(/\/$/, '');
 
+// Production deploys build to a sibling directory and switch it into .next
+// only after Next.js has produced a complete, verified build.
+const buildDistDir = process.env.NEXT_BUILD_DIST_DIR || '.next';
+if (buildDistDir !== '.next' && !/^\.next-staging-\d{8}-\d{6}$/.test(buildDistDir)) {
+  throw new Error('Invalid NEXT_BUILD_DIST_DIR: ' + buildDistDir);
+}
+
 // تصاویر از دامنه/پورت‌های زیر بارگذاری می‌شوند (لوکال + محیط استیج/پروداکشن)
 const imageRemotePatterns = [
   {
@@ -34,6 +41,7 @@ const isDev = process.env.NODE_ENV === 'development';
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  distDir: buildDistDir,
   output: process.env.NEXT_OUTPUT_STANDALONE === 'true' ? 'standalone' : undefined,
   images: {
     remotePatterns: imageRemotePatterns,
@@ -91,11 +99,11 @@ const nextConfig = {
     return [
       {
         source: '/api/:path*',
-        destination: `${backendUrl}/api/:path*`,
+        destination: '${backendUrl}/api/:path*',
       },
       {
         source: '/uploads/:path*',
-        destination: `${backendUrl}/uploads/:path*`,
+        destination: '${backendUrl}/uploads/:path*',
       },
     ];
   },
