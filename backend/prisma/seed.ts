@@ -77,3 +77,159 @@ const SAMPLE_ACCESSORY_PRODUCTS = [
     description: "نوار حاشیه مخملی برای لبه‌دوزی پرده",
   },
 ];
+
+async function seedAdmin() {
+  const email = (process.env.ADMIN_EMAIL || "admin@antic.local").toLowerCase();
+  const password = process.env.ADMIN_PASSWORD || "admin123";
+  const existing = await prisma.user.findUnique({ where: { email } });
+  const passwordHash = await bcrypt.hash(password, 10);
+  if (existing) {
+    if (existing.role !== "admin") {
+      await prisma.user.update({ where: { id: existing.id }, data: { role: "admin", passwordHash } });
+      console.log(`Admin role updated for ${email}`);
+    } else {
+      console.log(`Admin already exists: ${email}`);
+    }
+    return;
+  }
+  await prisma.user.create({
+    data: {
+      email,
+      passwordHash,
+      fullName: "Admin",
+      role: "admin",
+    },
+  });
+  console.log(`Admin created: ${email}`);
+}
+
+async function seedTestUser() {
+  const email = (process.env.TEST_USER_EMAIL || "user@antic.local").toLowerCase();
+  const password = process.env.TEST_USER_PASSWORD || "user123";
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    console.log(`Test user already exists: ${email}`);
+    return;
+  }
+  await prisma.user.create({
+    data: {
+      email,
+      passwordHash: await bcrypt.hash(password, 10),
+      fullName: "Test User",
+      role: "user",
+    },
+  });
+  console.log(`Test user created: ${email}`);
+}
+
+async function seedCurtainCategories() {
+  let created = 0;
+  let skipped = 0;
+  for (const root of CURTAIN_ROOTS) {
+    const existing = await prisma.curtainCategory.findUnique({ where: { slug: root.slug } });
+    if (existing) {
+      skipped++;
+      continue;
+    }
+    const data = {
+      name: root.name,
+      slug: root.slug,
+      order: root.order,
+      description: root.description || null,
+      mechanism: SLUG_MECHANISM[root.slug] || null,
+      inCatalog: true,
+      parentId: null as string | null,
+    };
+    await prisma.curtainCategory.create({ data });
+    created++;
+  }
+  console.log(`CurtainCategory: created=${created}, preserved=${skipped}`);
+}
+
+async function seedShopAccessoryCategories(): Promise<Map<string, string>> {
+  const slugToId = new Map<string, string>();
+  let created = 0;
+  for (const c of SHOP_ACCESSORY_CATS) {
+    const existing = await prisma.shopCategory.findUnique({ where: { slug: c.slug } });
+    if (existing) {
+      slugToId.set(c.slug, existing.id);
+      continue;
+    }
+    const row = await prisma.shopCategory.create({
+      data: {
+        name: c.name,
+        slug: c.slug,
+        description: c.slug === "accessories" ? "اکسسوری قابل خرید در فروشگاه" : null,
+        visible: true,
+        order: c.order,
+      },
+    });
+    slugToId.set(c.slug, row.id);
+    created++;
+  }
+  const all = await prisma.shopCategory.findMany();
+  for (const r of all) slugToId.set(r.slug, r.id);
+  console.log(`ShopCategory: created=${created}, total=${all.length}`);
+  return slugToId;
+}
+
+async function seedAccessoryProducts(slugToId: Map<string, string>) {
+  let created = 0;
+  for (const p of SAMPLE_ACCESSORY_PRODUCTS) {
+    const exists = await prisma.product.findUnique({ where: { slug: p.slug } });
+    if (exists) continue;
+    const categoryId = slugToId.get(p.categorySlug) || slugToId.get("accessories") || null;
+    await prisma.product.create({
+      data: {
+        name: p.name,
+        slug: p.slug,
+        description: p.description,
+        categoryId,
+        visible: true,
+        sortOrder: created + 1,
+      },
+    });
+    created++;
+  }
+  console.log(`Products: created=${created} (existing untouched)`);
+}
+
+async function seedModelsIfEmpty() {
+  const count = await prisma.curtainModel.count();
+  console.log(`Curtain models: ${count} (never auto-deleted)`);
+}
+
+async function seedVirtualWindow() {
+  const n = await prisma.virtualWindowSetting.count();
+  if (n === 0) {
+    await prisma.virtualWindowSetting.create({
+      data: {
+        wallColor: "#75634f",
+        frameColor: "#3b352c",
+        railColor: "#C9A227",
+      },
+    });
+    console.log("VirtualWindowSetting created once");
+  }
+}
+
+async function main() {
+  console.log("Production seed — catalog and system initialization");
+  await seedAdmin();
+  await seedTestUser();
+  await seedCurtainCategories();
+  await seedModelsIfEmpty();
+  await seedVirtualWindow();
+  // Shop accessories required by E2E guest tests (/shop categories + product links)
+  const shopSlugToId = await seedShopAccessoryCategories();
+  await seedAccessoryProducts(shopSlugToId);
+  console.log("Production seed complete.");
+}
+
+main()
+  .then(() => prisma.$disconnect())
+  .catch(async (e) => {
+    console.error(e);
+    await prisma.$disconnect();
+    process.exit(1);
+  });
