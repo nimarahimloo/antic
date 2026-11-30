@@ -56,9 +56,7 @@ export default function HeroSlider() {
   const [direction, setDirection] = useState(1);
 
   useEffect(() => {
-    (async () => {
-      setIndex(0);
-    })();
+    setIndex(0);
   }, [slides.length]);
 
   const paginate = useCallback(
@@ -133,7 +131,7 @@ export default function HeroSlider() {
           <button
             type="button"
             onClick={() => paginate(-1)}
-            className="absolute right-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-secondary/60 bg-background/70 text-foreground backdrop-blur md:right-8"
+            className="absolute end-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-secondary/60 bg-background/70 text-foreground backdrop-blur md:end-8"
             aria-label="اسلاید قبلی"
           >
             <ChevronRight className="h-5 w-5" />
@@ -141,7 +139,7 @@ export default function HeroSlider() {
           <button
             type="button"
             onClick={() => paginate(1)}
-            className="absolute left-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-secondary/60 bg-background/70 text-foreground backdrop-blur md:left-8"
+            className="absolute start-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-secondary/60 bg-background/70 text-foreground backdrop-blur md:start-8"
             aria-label="اسلاید بعدی"
           >
             <ChevronLeft className="h-5 w-5" />
