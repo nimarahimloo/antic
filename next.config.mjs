@@ -99,11 +99,11 @@ const nextConfig = {
     return [
       {
         source: '/api/:path*',
-        destination: '${backendUrl}/api/:path*',
+        destination: backendUrl + '/api/:path*',
       },
       {
         source: '/uploads/:path*',
-        destination: '${backendUrl}/uploads/:path*',
+        destination: backendUrl + '/uploads/:path*',
       },
     ];
   },
