@@ -193,7 +193,7 @@ fi
 
 echo "==> Prisma + وابستگی"
 cd "$ROOT/backend"
-bun install --frozen-lockfile
+bun install
 bunx prisma validate --schema=prisma/schema.prisma
 bunx prisma generate --schema=prisma/schema.prisma
 bunx prisma migrate deploy --schema=prisma/schema.prisma
