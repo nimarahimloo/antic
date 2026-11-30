@@ -1,40 +1,45 @@
-"use client";
-
-import { OptimizedImage } from "@/components/ui/image";
+import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
+/**
+ * Server Component — teaser toward the full catalog.
+ */
 export default function CatalogTeaser() {
   return (
-    <section className="relative overflow-hidden bg-background py-20 lg:py-28">
-      <div className="pointer-events-none absolute -top-20 left-1/4 h-72 w-72 rounded-full bg-primary/8 blur-[100px]" />
-      <div className="mx-auto max-w-7xl px-5 lg:px-10">
+    <section className="ds-section relative overflow-hidden" aria-labelledby="catalog-teaser-heading">
+      <div className="pointer-events-none absolute -top-24 left-1/4 h-72 w-72 rounded-full bg-primary/8 blur-[100px]" />
+      <div className="ds-container">
         <div className="grid items-center gap-10 lg:grid-cols-2 lg:gap-16">
-          <div>
-            <span className="eyebrow mb-4 block">کاتالوگ پرده</span>
-            <h2 className="font-display text-3xl font-black leading-tight text-foreground lg:text-5xl">
+          <div className="ds-stack-sm">
+            <p className="ds-eyebrow">کاتالوگ پرده</p>
+            <h2 id="catalog-teaser-heading" className="ds-display">
               مدل‌ها را <span className="text-gold-gradient">با جزئیات</span> ببینید
             </h2>
-            <p className="mt-5 font-body text-sm leading-8 text-muted-foreground">
-              در کاتالوگ، دسته‌های مختلف پرده را مرور کنید و برای هر مدل کد، رنگ و نمای نصب را
-              بررسی کنید. انتخاب آگاهانه، قدم اول یک اجرای تمیز است.
+            <p className="ds-lead max-w-lg">
+              دسته‌های مختلف پرده را مرور کنید و برای هر مدل کد، رنگ و نمای نصب را بررسی کنید.
+              انتخاب آگاهانه، قدم اول یک اجرای تمیز است.
             </p>
-            <div className="mt-8 flex flex-wrap gap-4">
-              <Link href="/catalog" className="btn-ghost-green">
+            <div className="mt-2 flex flex-wrap gap-3">
+              <Link href="/catalog" className="btn-ghost-green inline-flex items-center gap-2">
                 مشاهده کاتالوگ
-                <ArrowLeft className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4" aria-hidden />
+              </Link>
+              <Link href="/contact" className="btn-gold inline-flex items-center gap-2">
+                مشاوره طراحی
               </Link>
             </div>
           </div>
           <div className="relative">
-            <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-secondary/60 bg-card">
-              <div className="absolute inset-3 overflow-hidden rounded-2xl border border-primary/20">
-                <OptimizedImage
+            <div className="ds-card relative aspect-[4/3] overflow-hidden border-primary/15">
+              <div className="absolute inset-3 overflow-hidden rounded-[calc(var(--radius)+0.25rem)] border border-primary/20">
+                <Image
                   src="/images/migrated/4c8e23e61_generated_image.png"
                   alt="نمونه پرده لوکس در فضای داخلی"
                   fill
-                  className="h-full w-full object-cover"
-                  priority
+                  sizes="(max-width: 1024px) 100vw, 50vw"
+                  className="object-cover"
+                  priority={false}
                 />
               </div>
             </div>
