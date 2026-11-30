@@ -23,7 +23,7 @@ export const authApi = {
   async loginViaEmailPassword(email: string, password: string) {
     return this.login(email, password);
   },
-  /** Social providers removed — email/password only. Kept as no-op for compatibility. */
+  /** Social providers removed — email/password only. Kept for API compatibility. */
   loginWithProvider(_provider: string, returnTo?: string) {
     if (typeof window === "undefined") return;
     navigateTo(`/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`);
@@ -48,6 +48,13 @@ export const authApi = {
     if (res && typeof res === "object" && "token" in res) setToken((res as { token: string }).token);
     return res;
   },
+  async verifyOtp() {
+    return { access_token: getToken() };
+  },
+  async resendOtp() {
+    return { ok: true };
+  },
+  /** Request a password-reset link. The backend never reveals if the email exists. */
   async requestPasswordReset(email: string) {
     return request("/auth/forgot-password", {
       method: "POST",
@@ -55,24 +62,25 @@ export const authApi = {
       auth: false,
     });
   },
-  async resetPassword(token: string, password: string) {
+  /** Redeem a single-use reset token and set the new password. */
+  async resetPassword(token: string, newPassword: string) {
     return request("/auth/reset-password", {
       method: "POST",
-      body: { token, password },
+      body: { token, newPassword },
       auth: false,
     });
   },
-  async logout(returnTo?: string) {
-    try {
-      await request("/auth/logout", { method: "POST" });
-    } catch {
-      /* ignore */
-    }
+  setToken,
+  logout(redirectUrl?: string) {
     clearToken();
-    if (returnTo) navigateTo(returnTo);
+    request("/auth/logout", { method: "POST" }).catch(() => {});
+    if (typeof window !== "undefined" && redirectUrl) {
+      navigateTo(redirectUrl);
+    }
   },
-  redirectToLogin(returnTo?: string) {
-    const q = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
+  redirectToLogin(returnUrl?: string) {
+    if (typeof window === "undefined") return;
+    const q = returnUrl ? `?returnTo=${encodeURIComponent(returnUrl)}` : "";
     navigateTo(`/login${q}`);
   },
 };
