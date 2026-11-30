@@ -1,13 +1,20 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
+import { pageMetadata } from "@/lib/seo";
 import { connection } from "next/server";
 import ShopPageComponent from "@/components/ShopPage";
 import { ShopPageSkeleton } from "@/components/Skeletons";
 import { getShopCategories, getShopProducts } from "@/lib/server-data";
 
-export const revalidate = 3600; // Cached backend data is revalidated every hour.
+export const revalidate = 3600;
+
+export const metadata: Metadata = pageMetadata({
+  title: "فروشگاه اکسسوری",
+  description: "اکسسوری و ملزومات پرده — فینیال، حاشیه، منگوله و قطعات تکمیل‌کننده فضای شما.",
+  path: "/shop",
+});
 
 export default async function ShopPageWrapper() {
-  // Render the database-backed catalog on demand; its server fetches use ISR data caching.
   await connection();
   const [categories, products] = await Promise.all([
     getShopCategories(),

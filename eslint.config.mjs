@@ -19,6 +19,10 @@ const eslintConfig = [
       "scripts/**",
       "prisma/**",
       "**/*.bak",
+      // Generated PWA service worker bundles (next-pwa / workbox)
+      "public/sw.js",
+      "public/workbox-*.js",
+      "public/swe-worker-*.js",
     ],
   },
   // کانفیگ پیشنهادی Next.js (core-web-vitals + typescript) — flat config

@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import { Providers } from "@/lib/providers";
 import { vazirmatn } from "@/lib/fonts";
 import "@/app/globals.css";
+import "@/app/motion.css";
+import "@/styles/design-system.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://antic-curtain.ir";
 

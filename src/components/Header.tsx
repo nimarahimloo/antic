@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, LayoutDashboard, LogIn, User, ChevronLeft, Phone } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { openAuthModal } from "@/components/auth/AuthModalHost";
 import GlobalSearch from "@/components/GlobalSearch";
 import { PWAInstallButton } from "@/components/PWAInstallButton";
 import {
@@ -47,19 +48,13 @@ export default function Header() {
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
-
-    (async () => {
-      onScroll();
-    })();
-
+    onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   useEffect(() => {
-    (async () => {
-      setOpen(false);
-    })();
+    setOpen(false);
   }, [pathname]);
 
   return (
@@ -68,7 +63,7 @@ export default function Header() {
         "sticky top-0 z-40 transition-all duration-300",
         scrolled
           ? "bg-background/90 backdrop-blur-md border-b border-secondary/60 shadow-sm"
-          : "bg-transparent border-b border-transparent"
+          : "bg-transparent border-b border-transparent",
       )}
     >
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:h-20 sm:px-5 lg:px-10">
@@ -94,10 +89,10 @@ export default function Header() {
                 key={item.label}
                 href={item.to}
                 className={cn(
-                  "font-body text-sm font-medium transition-colors px-2 py-1.5 rounded-lg",
+                  "rounded-lg px-2 py-1.5 font-body text-sm font-medium transition-colors",
                   active
                     ? "bg-primary/10 text-primary"
-                    : "text-foreground/75 hover:text-primary hover:bg-secondary/50"
+                    : "text-foreground/75 hover:bg-secondary/50 hover:text-primary",
                 )}
               >
                 {item.label}
@@ -127,13 +122,14 @@ export default function Header() {
             </Link>
           )}
           {!isAuthenticated && (
-            <Link
-              href="/login"
+            <button
+              type="button"
+              onClick={() => openAuthModal("login")}
               className="hidden items-center gap-1.5 rounded-xl border border-secondary px-3 py-1.5 font-body text-xs text-foreground/80 transition-colors hover:border-primary hover:text-primary sm:inline-flex"
             >
               <LogIn className="h-3.5 w-3.5" />
               ورود
-            </Link>
+            </button>
           )}
 
           <a
@@ -141,11 +137,18 @@ export default function Header() {
             className="flex h-10 items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-primary transition-colors hover:bg-primary hover:text-primary-foreground lg:px-5"
             aria-label="تماس با ما"
           >
-            <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35-.03.74-.25 1.02l-2.2 2.2z"/></svg>
+            <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35-.03.74-.25 1.02l-2.2 2.2z" />
+            </svg>
             <span className="hidden font-body text-xs font-bold lg:inline">تماس با ما</span>
           </a>
 
-          <PWAInstallButton variant="ghost" showLabel={false} className="h-10 w-10 p-0 lg:w-auto lg:px-3" aria-label="نصب اپلیکیشن پرده آنتیک" />
+          <PWAInstallButton
+            variant="ghost"
+            showLabel={false}
+            className="h-10 w-10 p-0 lg:w-auto lg:px-3"
+            aria-label="نصب اپلیکیشن پرده آنتیک"
+          />
 
           <button
             type="button"
@@ -153,7 +156,7 @@ export default function Header() {
               "relative flex h-10 w-10 items-center justify-center rounded-xl border transition-colors lg:hidden",
               open
                 ? "border-primary/60 bg-primary/10 text-primary"
-                : "border-secondary text-foreground hover:border-primary/50 hover:text-primary"
+                : "border-secondary text-foreground hover:border-primary/50 hover:text-primary",
             )}
             onClick={() => setOpen(true)}
             aria-label="باز کردن منو"
@@ -168,7 +171,7 @@ export default function Header() {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           id="mobile-nav-drawer"
-          className="flex w-[min(100vw-3rem,22rem)] flex-col gap-0 border-l border-secondary/50 bg-background p-0 sm:max-w-md fixed right-0 top-0 h-full z-50"
+          className="fixed right-0 top-0 z-50 flex h-full w-[min(100vw-3rem,22rem)] flex-col gap-0 border-l border-secondary/50 bg-background p-0 sm:max-w-md"
         >
           <SheetHeader className="space-y-0 border-b border-secondary/50 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-right">
             <div className="flex items-center justify-between gap-3">
@@ -204,10 +207,7 @@ export default function Header() {
             <GlobalSearch className="w-full" />
           </div>
 
-          <nav
-            className="flex-1 overflow-y-auto overscroll-contain px-2 py-3"
-            aria-label="منوی موبایل"
-          >
+          <nav className="flex-1 overflow-y-auto overscroll-contain px-2 py-3" aria-label="منوی موبایل">
             <ul className="flex flex-col gap-0.5">
               {NAV.map((item) => {
                 const active = isActivePath(pathname, item.to);
@@ -220,15 +220,12 @@ export default function Header() {
                         "flex items-center justify-between gap-2 rounded-xl px-3 py-3 font-body text-sm transition-colors",
                         active
                           ? "bg-primary/12 font-semibold text-primary"
-                          : "text-foreground/90 hover:bg-secondary/40 hover:text-foreground"
+                          : "text-foreground/90 hover:bg-secondary/40 hover:text-foreground",
                       )}
                     >
                       <span>{item.label}</span>
                       <ChevronLeft
-                        className={cn(
-                          "h-4 w-4 shrink-0 opacity-40",
-                          active && "opacity-80 text-primary"
-                        )}
+                        className={cn("h-4 w-4 shrink-0 opacity-40", active && "text-primary opacity-80")}
                       />
                     </Link>
                   </li>
@@ -274,14 +271,17 @@ export default function Header() {
               )}
               {!isAuthenticated && (
                 <li>
-                  <Link
-                    href="/login"
-                    onClick={() => setOpen(false)}
-                    className="flex items-center gap-2.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-3 font-body text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOpen(false);
+                      openAuthModal("login");
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-3 font-body text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
                   >
                     <LogIn className="h-4 w-4 shrink-0" />
                     ورود / ثبت‌نام
-                  </Link>
+                  </button>
                 </li>
               )}
             </ul>
@@ -289,7 +289,7 @@ export default function Header() {
 
           <div className="border-t border-secondary/40 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
             <PWAInstallButton variant="outline" className="w-full" showLabel={true} />
-            <p className="mt-3 font-body text-[11px] text-muted-foreground text-center">
+            <p className="mt-3 text-center font-body text-[11px] text-muted-foreground">
               طراحی و اجرای پرده لوکس
             </p>
           </div>

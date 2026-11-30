@@ -1,5 +1,4 @@
 import { navigateTo } from "./navigation";
-import { API_BASE } from "./constants";
 import { clearToken, getToken, setToken } from "./token";
 import { request } from "./core";
 
@@ -23,14 +22,9 @@ export const authApi = {
   async loginViaEmailPassword(email: string, password: string) {
     return this.login(email, password);
   },
-  loginWithProvider(provider: string, returnTo?: string) {
+  /** Social providers removed — email/password only. Kept for API compatibility. */
+  loginWithProvider(_provider: string, returnTo?: string) {
     if (typeof window === "undefined") return;
-    if (provider === "google") {
-      const base = API_BASE.replace(/\/$/, "");
-      const q = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
-      navigateTo(`${base}/auth/google${q}`);
-      return;
-    }
     navigateTo(`/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`);
   },
   async register(emailOrOpts: string | Record<string, unknown>, password: string, full_name: string) {

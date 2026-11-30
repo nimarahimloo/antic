@@ -59,10 +59,8 @@ test.describe("User (authenticated)", () => {
       timeout: 60000,
     });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // Profile form full-name input has no placeholder/label association; target first required input
     await page.locator('input[required]').first().fill("کاربر تست به‌روزرسانی شده");
     await page.getByRole("button", { name: /ذخیر|save/i }).click();
-    // Confirm the save dialog (exact match to avoid matching the form submit button)
     await page.getByRole("button", { name: "ذخیره", exact: true }).click();
     await expect(page.getByText(/پروفایل با موفقیت به‌روزرسانی شد/i)).toBeVisible({
       timeout: 10000,
@@ -82,7 +80,6 @@ test.describe("User (authenticated)", () => {
       timeout: 60000,
     });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // ContactForm requires name and phone
     await page.getByPlaceholder(/مثال: سارا محمدی/i).fill("تست کاربر");
     await page.getByPlaceholder(/۰۹۱۲…/i).fill("09120000001");
     await page.getByLabel(/پیام/i).fill("پیام تستی از کاربر لاگین شده");
@@ -105,9 +102,9 @@ test.describe("User (authenticated)", () => {
       timeout: 60000,
     });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    await expect(
-      page.getByRole("heading", { name: /به حساب خود وارد شوید/i })
-    ).toBeVisible({ timeout: 10000 });
+    // Middleware requires cookie; localStorage-only session is treated as guest
+    await expect(page).toHaveURL(/\/login/i, { timeout: 10000 });
+    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
   });
 
   test("logout clears session", async ({ page, request }) => {
@@ -117,7 +114,6 @@ test.describe("User (authenticated)", () => {
     await page.evaluate((t) => localStorage.setItem("antic_access_token", t), token);
     await page.reload();
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // Wait for auth to initialize after reload
     await page.waitForTimeout(2000);
 
     await page.goto("http://localhost:3000/account/profile", {

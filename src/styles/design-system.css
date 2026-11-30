@@ -1,0 +1,258 @@
+/**
+ * پرده آنتیک — Design System
+ * برند: لوکس معاصر | مشکی عمیق + طلایی گرم
+ * لحن: رسمی، کوتاه، معمارانه — بدون شعارهای فروشگاهی ارزان
+ */
+
+:root {
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --space-24: 6rem;
+
+  --ds-max: 80rem;
+  --ds-gutter: clamp(1.25rem, 4vw, 2.5rem);
+  --ds-section-y: clamp(3.5rem, 8vw, 6.5rem);
+
+  --ds-tracking-tight: -0.02em;
+  --ds-tracking-wide: 0.12em;
+  --ds-leading-display: 1.15;
+  --ds-leading-body: 1.75;
+
+  --ds-shadow-soft: 0 12px 40px -16px rgba(0, 0, 0, 0.55);
+  --ds-shadow-gold: 0 10px 36px -12px rgba(201, 162, 39, 0.45);
+  --ds-border-subtle: hsl(var(--border) / 0.65);
+  --ds-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ds-container {
+  width: 100%;
+  max-width: var(--ds-max);
+  margin-inline: auto;
+  padding-inline: var(--ds-gutter);
+}
+
+.ds-section {
+  padding-block: var(--ds-section-y);
+  position: relative;
+}
+
+.ds-section--tight {
+  padding-block: clamp(2.5rem, 5vw, 4rem);
+}
+
+.ds-section--flush {
+  padding-block: 0;
+}
+
+.ds-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.ds-stack-sm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ds-eyebrow {
+  font-family: var(--font-display);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: var(--ds-tracking-wide);
+  text-transform: uppercase;
+  color: hsl(var(--primary));
+  line-height: 1.4;
+}
+
+.ds-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: var(--ds-tracking-tight);
+  line-height: var(--ds-leading-display);
+  color: hsl(var(--foreground));
+  font-size: clamp(1.75rem, 4vw, 2.75rem);
+}
+
+.ds-title {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: var(--ds-tracking-tight);
+  line-height: 1.25;
+  color: hsl(var(--foreground));
+  font-size: clamp(1.35rem, 2.5vw, 1.75rem);
+}
+
+.ds-lead {
+  font-family: var(--font-body);
+  font-size: clamp(0.95rem, 1.4vw, 1.05rem);
+  line-height: var(--ds-leading-body);
+  color: hsl(var(--muted-foreground));
+  max-width: 40rem;
+}
+
+.ds-body {
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  line-height: var(--ds-leading-body);
+  color: hsl(var(--foreground) / 0.92);
+}
+
+.ds-meta {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  letter-spacing: 0.02em;
+}
+
+.ds-card {
+  background: hsl(var(--card));
+  border: 1px solid var(--ds-border-subtle);
+  border-radius: calc(var(--radius) + 4px);
+  box-shadow: var(--ds-shadow-soft);
+  transition: border-color 0.25s var(--ds-ease), transform 0.25s var(--ds-ease),
+    box-shadow 0.25s var(--ds-ease);
+}
+
+.ds-card--interactive:hover {
+  border-color: hsl(var(--primary) / 0.35);
+  transform: translateY(-2px);
+  box-shadow: var(--ds-shadow-gold);
+}
+
+.ds-panel {
+  background: hsl(var(--card) / 0.85);
+  border: 1px solid var(--ds-border-subtle);
+  border-radius: calc(var(--radius) + 2px);
+  backdrop-filter: blur(12px);
+}
+
+.ds-rule {
+  height: 1px;
+  width: 100%;
+  border: 0;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary) / 0.55), transparent);
+}
+
+.ds-rule--short {
+  width: 4rem;
+  margin-inline: auto;
+  background: linear-gradient(90deg, transparent, hsl(var(--primary)), transparent);
+}
+
+.ds-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-bottom: clamp(1.75rem, 4vw, 2.75rem);
+  max-width: 42rem;
+}
+
+.ds-section-head--center {
+  align-items: center;
+  text-align: center;
+  margin-inline: auto;
+}
+
+.ds-section-head--center .ds-lead {
+  margin-inline: auto;
+}
+
+.ds-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-bottom: 1px solid var(--ds-border-subtle);
+  min-height: clamp(12rem, 28vw, 18rem);
+  display: flex;
+  align-items: flex-end;
+}
+
+.ds-hero__media {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.ds-hero__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ds-hero__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background:
+    linear-gradient(180deg, hsl(var(--background) / 0.15) 0%, hsl(var(--background) / 0.92) 100%),
+    radial-gradient(ellipse at 70% 20%, hsl(var(--primary) / 0.12), transparent 55%);
+}
+
+.ds-hero__content {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding-block: clamp(2.5rem, 6vw, 4.5rem);
+}
+
+.ds-field label {
+  display: block;
+  margin-bottom: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: hsl(var(--muted-foreground));
+}
+
+.ds-field input,
+.ds-field textarea,
+.ds-field select {
+  width: 100%;
+  min-height: 2.75rem;
+  border-radius: calc(var(--radius) + 2px);
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--background));
+  color: hsl(var(--foreground));
+  padding: 0.65rem 0.9rem;
+  font-size: 0.875rem;
+  transition: border-color 0.2s var(--ds-ease), box-shadow 0.2s var(--ds-ease);
+}
+
+.ds-field input:focus-visible,
+.ds-field textarea:focus-visible,
+.ds-field select:focus-visible {
+  outline: none;
+  border-color: hsl(var(--primary) / 0.7);
+  box-shadow: 0 0 0 3px hsl(var(--primary) / 0.15);
+}
+
+.ds-nav-link {
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: hsl(var(--foreground) / 0.78);
+  padding: 0.4rem 0.65rem;
+  border-radius: calc(var(--radius) - 2px);
+  transition: color 0.2s var(--ds-ease), background 0.2s var(--ds-ease);
+}
+
+.ds-nav-link:hover {
+  color: hsl(var(--primary));
+  background: hsl(var(--secondary) / 0.55);
+}
+
+.ds-nav-link[data-active="true"] {
+  color: hsl(var(--primary));
+  background: hsl(var(--primary) / 0.1);
+  font-weight: 600;
+}

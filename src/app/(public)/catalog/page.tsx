@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
+import { pageMetadata } from "@/lib/seo";
 import ServerCatalog from "./ServerCatalog";
 import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 
-export const revalidate = 3600; // ISR: revalidate catalog every hour
+export const revalidate = 3600;
+
+export const metadata: Metadata = pageMetadata({
+  title: "کاتالوگ پرده",
+  description: "مرور مدل‌ها و بافت‌های پرده آنتیک — شید، رومن، زبرا، رول و مجموعه‌های تخصصی.",
+  path: "/catalog",
+});
 
 export default async function CatalogPage({
   searchParams,

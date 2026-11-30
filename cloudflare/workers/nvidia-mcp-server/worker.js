@@ -83,25 +83,20 @@ function textContent(value) {
 async function readLimitedBody(request) {
   const reader = request.body?.getReader();
   if (!reader) return "";
-
   const decoder = new TextDecoder();
   let totalBytes = 0;
   let body = "";
-
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-
       totalBytes += value.byteLength;
       if (totalBytes > MAX_BODY_BYTES) {
         await reader.cancel();
         return null;
       }
-
       body += decoder.decode(value, { stream: true });
     }
-
     return body + decoder.decode();
   } finally {
     reader.releaseLock();
@@ -113,7 +108,7 @@ function validateToolArguments(name, args) {
     list_categories: [],
     search_models: ["query", "category_slug", "limit"],
     get_model: ["id"],
-    list_projects: ["limit"],
+    list_projects: ["limit"]
   }[name];
   if (!allowed || Object.keys(args).some((key) => !allowed.includes(key))) return { ok: false };
   if (name === "list_categories") return { ok: Object.keys(args).length === 0, value: {} };
@@ -206,57 +201,49 @@ async function fetchPublicEntity(env, entity, query = {}, id = null) {
 }
 
 async function callCatalogTool(name, args, env) {
+  const currentEnv = env || {};
   const cacheable = name === "list_categories" || name === "list_projects";
-  const cacheKey = cacheable && env.MCP_CATALOG_CACHE
+  const cacheKey = cacheable && currentEnv.MCP_CATALOG_CACHE
     ? `mcp:catalog:v1:${name}:${JSON.stringify(Object.keys(args).sort().map((key) => [key, args[key]]))}`
     : null;
 
   if (cacheKey) {
     try {
-      const cached = await env.MCP_CATALOG_CACHE.get(cacheKey, "json", { cacheTtl: 30 });
+      const cached = await currentEnv.MCP_CATALOG_CACHE.get(cacheKey, "json", { cacheTtl: 30 });
       if (isRecord(cached) && Object.prototype.hasOwnProperty.call(cached, "content")) {
         return { content: textContent(cached.content), isError: false };
       }
     } catch {
-      // KV is optional; the public Backend API remains authoritative.
+      // KV optional
     }
   }
 
   let content;
   if (name === "list_categories") {
-    const { response, payload } = await fetchPublicEntity(env, "CurtainCategory", { limit: 500, sort_by: "order" });
+    const { response, payload } = await fetchPublicEntity(currentEnv, "CurtainCategory", { limit: 500, sort_by: "order" });
     if (!response.ok) return { isError: true, content: textContent({ error: "سرویس دسته‌بندی‌ها موقتاً در دسترس نیست.", status: response.status }) };
     if (!Array.isArray(payload)) return { isError: true, content: textContent({ error: "پاسخ نامعتبر از سرویس دسته‌بندی‌ها دریافت شد." }) };
-    content = payload
-      .slice()
-      .sort((left, right) =>
-        Number(left.order ?? 0) - Number(right.order ?? 0) ||
-        String(left.name).localeCompare(String(right.name))
-      )
-      .map(projectCategory);
+    content = payload.slice().sort((left, right) => Number(left.order ?? 0) - Number(right.order ?? 0) || String(left.name).localeCompare(String(right.name))).map(projectCategory);
   } else if (name === "search_models") {
     const query = String(args.query || "").trim().toLocaleLowerCase("fa");
     const category = String(args.category_slug || "").trim();
     const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50);
-    const { response, payload } = await fetchPublicEntity(env, "CurtainModel", {
-      limit: 500, sort_by: "-updated_date", category_slug: category
-    });
+    const { response, payload } = await fetchPublicEntity(currentEnv, "CurtainModel", { limit: 500, sort_by: "-updated_date", category_slug: category || undefined });
     if (!response.ok) return { isError: true, content: textContent({ error: "سرویس جست‌وجوی مدل‌ها موقتاً در دسترس نیست.", status: response.status }) };
     if (!Array.isArray(payload)) return { isError: true, content: textContent({ error: "پاسخ نامعتبر از سرویس مدل‌ها دریافت شد." }) };
-    const filtered = query ? payload.filter((model) => [
-      model.name, model.code, model.category_slug, model.subcategory || "",
-      model.fabric || "", model.color || "", model.description || ""
-    ].join(" ").toLocaleLowerCase("fa").includes(query)) : payload;
+    const filtered = query
+      ? payload.filter((model) => [model.name, model.code, model.category_slug, model.subcategory || "", model.fabric || "", model.color || "", model.description || ""].join(" ").toLocaleLowerCase("fa").includes(query))
+      : payload;
     content = filtered.slice(0, limit).map(projectModel);
   } else if (name === "get_model") {
-    const { response, payload } = await fetchPublicEntity(env, "CurtainModel", {}, args.id);
+    const { response, payload } = await fetchPublicEntity(currentEnv, "CurtainModel", {}, args.id);
     if (response.status === 404) return { isError: true, content: textContent({ error: "مورد در کاتالوگ پیدا نشد.", status: 404 }) };
     if (!response.ok) return { isError: true, content: textContent({ error: "سرویس جزئیات مدل موقتاً در دسترس نیست.", status: response.status }) };
     if (!isRecord(payload)) return { isError: true, content: textContent({ error: "پاسخ نامعتبر از سرویس مدل دریافت شد." }) };
     content = projectModelDetails(payload);
   } else if (name === "list_projects") {
     const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50);
-    const { response, payload } = await fetchPublicEntity(env, "Project", { limit, sort_by: "-updated_date" });
+    const { response, payload } = await fetchPublicEntity(currentEnv, "Project", { limit, sort_by: "-updated_date" });
     if (!response.ok) return { isError: true, content: textContent({ error: "سرویس پروژه‌ها موقتاً در دسترس نیست.", status: response.status }) };
     if (!Array.isArray(payload)) return { isError: true, content: textContent({ error: "پاسخ نامعتبر از سرویس پروژه‌ها دریافت شد." }) };
     content = payload.map(projectProject);
@@ -266,17 +253,19 @@ async function callCatalogTool(name, args, env) {
 
   if (cacheKey) {
     try {
-      await env.MCP_CATALOG_CACHE.put(cacheKey, JSON.stringify({ content }), { expirationTtl: 60 });
+      await currentEnv.MCP_CATALOG_CACHE.put(cacheKey, JSON.stringify({ content }), { expirationTtl: 60 });
     } catch {
-      // A cache write failure must not fail a successful public catalog response.
+      // ignore
     }
   }
+
   return { content: textContent(content), isError: false };
 }
 
-async function handleRpc(message, currentEnv) {
-  if (!isRecord(message) || message.jsonrpc !== "2.0" || typeof message.method !== "string") {
-    return { response: rpcError(isRecord(message) ? message.id : null, -32600, "Invalid JSON-RPC request") };
+async function handleRpc(message, env) {
+  const currentEnv = env || {};
+  if (!isRecord(message) || message.jsonrpc !== "2.0") {
+    return { response: rpcError(null, -32600, "Invalid Request") };
   }
 
   const notification = !Object.prototype.hasOwnProperty.call(message, "id");
@@ -341,7 +330,7 @@ async function handleRpc(message, currentEnv) {
     : { response: rpcError(message.id, -32601, "Method not found") };
 }
 
-export default {
+const worker = {
   async fetch(request, env) {
     const url = new URL(request.url);
 
@@ -403,3 +392,5 @@ export default {
     return json(handled.response, 200, { "mcp-protocol-version": version });
   }
 };
+
+export default worker;

@@ -7,6 +7,7 @@ import { searchProducts } from "@/rest/store-catalog";
 import { OptimizedImage } from "@/components/ui/image";
 import { productImage } from "@/lib/storeImage";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
+import { autoplayRailStep, scrollRailBy } from "@/lib/rtl-scroll";
 
 export default function ProductSlider() {
   const [products, setProducts] = useState<Record<string, unknown>[]>([]);
@@ -14,7 +15,7 @@ export default function ProductSlider() {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({ active: false, startX: 0, scrollLeft: 0, pointerId: null as number | null });
   const [paused, setPaused] = useState(false);
-  const resumeTimer = useRef<NodeJS.Timeout | null>(null);
+  const resumeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -39,10 +40,8 @@ export default function ProductSlider() {
     resumeTimer.current = setTimeout(() => setPaused(false), 2800);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (resumeTimer.current) clearTimeout(resumeTimer.current);
-    };
+  useEffect(() => () => {
+    if (resumeTimer.current) clearTimeout(resumeTimer.current);
   }, []);
 
   useEffect(() => {
@@ -50,141 +49,103 @@ export default function ProductSlider() {
     const id = setInterval(() => {
       const el = scrollerRef.current;
       if (!el || dragRef.current.active) return;
-      const max = el.scrollWidth - el.clientWidth;
-      if (max <= 4) return;
-      if (el.scrollLeft >= max - 2) el.scrollLeft = 0;
-      else el.scrollLeft += 0.85;
+      autoplayRailStep(el, 0.85);
     }, 28);
     return () => clearInterval(id);
   }, [products.length, paused]);
 
-  const scrollBy = (dir: number) => {
+  const scrollByDir = (dir: 1 | -1) => {
     const el = scrollerRef.current;
     if (!el) return;
     pauseAuto();
-    el.scrollBy({ left: dir * Math.min(320, el.clientWidth * 0.8), behavior: "smooth" });
+    scrollRailBy(el, dir, Math.min(320, el.clientWidth * 0.8), true);
   };
 
   const onPointerDown = (e: React.PointerEvent) => {
     const el = scrollerRef.current;
     if (!el) return;
-    dragRef.current = {
-      active: true,
-      startX: e.clientX,
-      scrollLeft: el.scrollLeft,
-      pointerId: e.pointerId,
-    };
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    dragRef.current = { active: true, startX: e.clientX, scrollLeft: el.scrollLeft, pointerId: e.pointerId };
     el.setPointerCapture?.(e.pointerId);
     pauseAuto();
   };
+
   const onPointerMove = (e: React.PointerEvent) => {
-    if (!dragRef.current.active) return;
     const el = scrollerRef.current;
-    if (!el) return;
-    const clientX = e.clientX ?? 0;
-    el.scrollLeft = dragRef.current.scrollLeft - (clientX - dragRef.current.startX);
+    if (!el || !dragRef.current.active) return;
+    el.scrollLeft = dragRef.current.scrollLeft - (e.clientX - dragRef.current.startX);
   };
-  const onPointerUp = () => {
-    if (!dragRef.current.active) return;
+
+  const endDrag = () => {
     const el = scrollerRef.current;
-    const pointerId = dragRef.current.pointerId;
-    if (pointerId !== null) el?.releasePointerCapture?.(pointerId);
+    if (!el || !dragRef.current.active) return;
     dragRef.current.active = false;
+    try {
+      if (dragRef.current.pointerId != null) el.releasePointerCapture(dragRef.current.pointerId);
+    } catch {
+      /* ignore */
+    }
   };
 
   if (!loading && !products.length) return null;
 
   return (
-    <section className="border-t border-secondary/40 bg-card/30 py-20 lg:py-28">
-      <div className="mx-auto max-w-7xl px-5 lg:px-10">
-        <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-          <div>
-            <span className="eyebrow mb-3 block">فروشگاه</span>
-            <h2 className="font-display text-3xl font-bold text-foreground lg:text-4xl">
-              محصولات <span className="text-gold-gradient">منتخب</span>
-            </h2>
-            <p className="mt-3 max-w-lg font-body text-sm leading-7 text-muted-foreground">
-              مجموعه‌ای از محصولات و اکسسوری‌های پرده آنتیک؛ برای ثبت سفارش تلفنی با ما در ارتباط باشید.
-            </p>
+    <section className="ds-section relative" aria-labelledby="product-rail-heading">
+      <div className="ds-container">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0 text-start">
+            <p className="ds-eyebrow">فروشگاه</p>
+            <h2 id="product-rail-heading" className="ds-title mt-1">محصولات منتخب</h2>
           </div>
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => scrollBy(1)}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-secondary text-foreground transition-colors hover:border-primary hover:text-primary"
-              aria-label="قبلی"
-            >
-              <ChevronRight className="h-5 w-5" />
+            <button type="button" onClick={() => scrollByDir(-1)} aria-label="قبلی" className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/40 bg-card text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
+              <ChevronRight className="h-4 w-4" aria-hidden />
             </button>
-            <button
-              type="button"
-              onClick={() => scrollBy(-1)}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-secondary text-foreground transition-colors hover:border-primary hover:text-primary"
-              aria-label="بعدی"
-            >
-              <ChevronLeft className="h-5 w-5" />
+            <button type="button" onClick={() => scrollByDir(1)} aria-label="بعدی" className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/40 bg-card text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
+              <ChevronLeft className="h-4 w-4" aria-hidden />
             </button>
-            <Link
-              href="/shop"
-              className="mr-2 inline-flex items-center gap-2 font-display text-sm font-bold text-primary"
-            >
+            <Link href="/shop" className="ms-2 inline-flex items-center gap-2 font-display text-sm font-bold text-primary">
               همه محصولات
-              <ArrowLeft className="h-4 w-4" />
+              <ArrowLeft className="h-4 w-4" aria-hidden />
             </Link>
           </div>
         </div>
 
         <div
           ref={scrollerRef}
+          dir="rtl"
           className="flex cursor-grab gap-5 overflow-x-auto pb-2 no-scrollbar active:cursor-grabbing"
+          style={{ touchAction: "pan-x" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerCancel={onPointerUp}
-          onWheel={pauseAuto}
+          onPointerUp={endDrag}
+          onPointerCancel={endDrag}
+          onMouseEnter={pauseAuto}
         >
           {loading &&
             [1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="h-72 w-56 shrink-0 animate-pulse rounded-2xl bg-secondary/30 sm:w-64"
-              />
+              <div key={i} className="h-72 w-56 shrink-0 animate-pulse rounded-2xl bg-secondary/30 sm:w-64" />
             ))}
           {!loading &&
             products.map((p) => {
               const img = productImage(p);
               return (
-                <article
-                  key={(p as { id: string }).id}
-                  className="group flex w-56 shrink-0 flex-col overflow-hidden rounded-2xl border border-secondary/60 bg-card sm:w-64"
-                >
+                <article key={(p as { id: string }).id} className="group flex w-56 shrink-0 flex-col overflow-hidden rounded-2xl border border-secondary/60 bg-card sm:w-64">
                   <Link href={`/product/${(p as { slug: string }).slug}`} className="relative aspect-[4/5] overflow-hidden bg-secondary/20">
                     {img ? (
-                      <OptimizedImage
-                        src={img}
-                        alt={(p as { name: string }).name}
-                        fill
-                        className="object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
+                      <OptimizedImage src={img} alt={(p as { name: string }).name} fill className="object-cover transition-transform duration-700 group-hover:scale-105" />
                     ) : (
-                      <div className="flex h-full items-center justify-center font-body text-xs text-muted-foreground">
-                        بدون تصویر
-                      </div>
+                      <div className="flex h-full items-center justify-center font-body text-xs text-muted-foreground">بدون تصویر</div>
                     )}
                   </Link>
-                  <div className="flex flex-1 flex-col p-4">
+                  <div className="flex flex-1 flex-col p-4 text-start">
                     <Link href={`/product/${(p as { slug: string }).slug}`}>
-                      <h3 className="line-clamp-2 font-display text-sm font-bold leading-6 text-foreground">
-                        {(p as { name: string }).name}
-                      </h3>
+                      <h3 className="line-clamp-2 font-display text-sm font-bold leading-6 text-foreground">{(p as { name: string }).name}</h3>
                     </Link>
                     <div className="mt-auto flex items-center justify-between gap-2 pt-4">
                       <span className="font-body text-xs text-muted-foreground">ثبت سفارش تلفنی</span>
-                      <a
-                        href={SITE_PHONE_HREF}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1.5 font-display text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-                      >
-                        <Phone className="h-3.5 w-3.5" />
+                      <a href={SITE_PHONE_HREF} className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1.5 font-display text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
+                        <Phone className="h-3.5 w-3.5" aria-hidden />
                         ثبت سفارش
                       </a>
                     </div>

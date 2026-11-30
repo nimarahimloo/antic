@@ -27,13 +27,13 @@ test.describe("Admin (authenticated)", () => {
       timeout: 60000,
     });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    await expect(page.getByRole("heading", { name: /به حساب خود وارد شوید/i })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
     await page.getByLabel(/ایمیل/i).fill(ADMIN.email);
-    await page.getByLabel(/رمز عبور/i).fill(ADMIN.password);
-    await page.getByRole("button", { name: /ورود/i }).click();
+    await page.getByRole("textbox", { name: /^رمز عبور$/ }).fill(ADMIN.password);
+    await page.getByRole("button", { name: /^ورود$/i }).click();
 
-    // Should redirect to admin dashboard
-    await expect(page).toHaveURL(/\/admin/i, { timeout: 10000 });
+    // Cookie + hard navigation should land on admin
+    await expect(page).toHaveURL(/\/admin/i, { timeout: 15000 });
     const token = await page.evaluate(() => localStorage.getItem("antic_access_token"));
     expect(token).toBeTruthy();
   });
@@ -57,7 +57,6 @@ test.describe("Admin (authenticated)", () => {
     const ts = Date.now();
     const slug = `e2e-test-category-${ts}`;
 
-    // List categories
     const listRes = await request.get("http://localhost:3001/api/entities/CurtainCategory?limit=10", {
       headers: { Authorization: `Bearer ${token}` },
     });
@@ -65,21 +64,18 @@ test.describe("Admin (authenticated)", () => {
     const categories = await listRes.json();
     expect(Array.isArray(categories)).toBeTruthy();
 
-    // Create category
     const createRes = await request.post("http://localhost:3001/api/entities/CurtainCategory", {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         name: "دسته تستی E2E",
         slug: slug,
-        inCatalog: true,
-        order: 99,
+        description: "برای تست خودکار",
       },
     });
     expect(createRes.ok()).toBeTruthy();
     const created = await createRes.json();
     expect(created.slug).toBe(slug);
 
-    // Delete category
     const deleteRes = await request.delete(
       `http://localhost:3001/api/entities/CurtainCategory/${created.id}`,
       { headers: { Authorization: `Bearer ${token}` } },
@@ -87,18 +83,16 @@ test.describe("Admin (authenticated)", () => {
     expect(deleteRes.ok()).toBeTruthy();
   });
 
-  test("manage shop products via API", async ({ request }) => {
+  test("manage products via API", async ({ request }) => {
     const token = await loginAsAdminRequest(request);
     const ts = Date.now();
     const slug = `e2e-test-product-${ts}`;
 
-    // List products
     const listRes = await request.get("http://localhost:3001/api/catalog/products?limit=10", {
       headers: { Authorization: `Bearer ${token}` },
     });
     expect(listRes.ok()).toBeTruthy();
 
-    // Create product
     const createRes = await request.post("http://localhost:3001/api/catalog/admin/products", {
       headers: { Authorization: `Bearer ${token}` },
       data: {
@@ -111,7 +105,6 @@ test.describe("Admin (authenticated)", () => {
     const created = await createRes.json();
     expect(created.slug).toBe(slug);
 
-    // Delete product
     const deleteRes = await request.delete(
       `http://localhost:3001/api/catalog/admin/products/${created.id}`,
       { headers: { Authorization: `Bearer ${token}` } },
