@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -80,7 +79,6 @@ export function AuthModal({
   softClose: _softClose = true,
 }: AuthModalProps) {
   const formId = useId();
-  const router = useRouter();
   const { login, register } = useAuth();
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [identifier, setIdentifier] = useState("");
@@ -275,7 +273,14 @@ export function AuthModal({
                 </button>
               </div>
               <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>
-                {loading ? "در حال ورود…" : "ورود"}
+                {loading ? (
+                  <>
+                    <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    در حال ورود…
+                  </>
+                ) : (
+                  "ورود"
+                )}
               </Button>
             </form>
           )}
@@ -333,6 +338,29 @@ export function AuthModal({
                   className="h-11 pl-10 pr-10"
                 />
               </Field>
+              {password.length > 0 && (
+                <div
+                  className="space-y-1"
+                  role="meter"
+                  aria-valuemin={0}
+                  aria-valuemax={4}
+                  aria-valuenow={strength.score}
+                  aria-label={`قدرت رمز: ${strength.label}`}
+                >
+                  <div className="flex gap-1">
+                    {[0, 1, 2, 3].map((i) => (
+                      <span
+                        key={i}
+                        className={cn(
+                          "h-1 flex-1 rounded-full",
+                          i < strength.score ? "bg-primary" : "bg-muted",
+                        )}
+                      />
+                    ))}
+                  </div>
+                  <p className="font-body text-xs text-muted-foreground">قدرت رمز: {strength.label}</p>
+                </div>
+              )}
               <Field id={`${formId}-reg-pw2`} label="تکرار رمز عبور" icon={<Lock className="h-4 w-4" />}>
                 <Input
                   id={`${formId}-reg-pw2`}
@@ -346,7 +374,14 @@ export function AuthModal({
                 />
               </Field>
               <Button type="submit" className="h-11 w-full font-semibold" disabled={loading || !passwordsMatch}>
-                {loading ? "در حال ثبت‌نام…" : "ایجاد حساب"}
+                {loading ? (
+                  <>
+                    <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    در حال ثبت‌نام…
+                  </>
+                ) : (
+                  "ایجاد حساب"
+                )}
               </Button>
             </form>
           )}
@@ -372,7 +407,14 @@ export function AuthModal({
                     />
                   </Field>
                   <Button type="submit" className="h-11 w-full" disabled={loading}>
-                    {loading ? "در حال ارسال…" : "ارسال لینک بازیابی"}
+                    {loading ? (
+                      <>
+                        <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                        در حال ارسال…
+                      </>
+                    ) : (
+                      "ارسال لینک بازیابی"
+                    )}
                   </Button>
                 </form>
               )}
