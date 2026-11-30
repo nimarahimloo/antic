@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/api";
@@ -25,6 +25,8 @@ import {
   UserPlus,
   KeyRound,
   ArrowRight,
+  Check,
+  X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -60,6 +62,8 @@ export function AuthModal({
   const router = useRouter();
   const { login, register, isAuthenticated } = useAuth();
   const formId = useId();
+  const errorId = `${formId}-error`;
+  const firstFieldRef = useRef<HTMLInputElement>(null);
 
   const [mode, setMode] = useState<AuthModalMode>(initialMode);
   const [identifier, setIdentifier] = useState("");
@@ -79,25 +83,37 @@ export function AuthModal({
       setPassword("");
       setPasswordConfirm("");
       setShowPassword(false);
+      const t = window.setTimeout(() => firstFieldRef.current?.focus(), 50);
+      return () => window.clearTimeout(t);
     }
   }, [open, initialMode]);
 
   const strength = passwordStrength(password);
+  const passwordsMatch =
+    passwordConfirm.length === 0 || password === passwordConfirm;
 
-  const titles: Record<AuthModalMode, { title: string; description: string }> = {
+  const titles: Record<
+    AuthModalMode,
+    { title: string; description: string; icon: typeof LogIn }
+  > = {
     login: {
       title: "ورود به حساب",
       description: "برای پیگیری سفارش‌ها و پنل کاربری وارد شوید",
+      icon: LogIn,
     },
     register: {
       title: "ایجاد حساب کاربری",
       description: "عضویت سریع برای سفارش و ذخیره آدرس‌ها",
+      icon: UserPlus,
     },
     forgot: {
       title: "بازیابی رمز عبور",
       description: "لینک امن بازیابی به ایمیل شما ارسال می‌شود",
+      icon: KeyRound,
     },
   };
+
+  const ModeIcon = titles[mode].icon;
 
   const finishSuccess = (role?: string) => {
     onOpenChange(false);
@@ -172,37 +188,72 @@ export function AuthModal({
     }
   };
 
+  const switchMode = (next: AuthModalMode) => {
+    setMode(next);
+    setError("");
+    setForgotSent(false);
+    setPassword("");
+    setPasswordConfirm("");
+    window.setTimeout(() => firstFieldRef.current?.focus(), 30);
+  };
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
         className={cn(
-          "gap-0 overflow-hidden border-secondary/60 bg-card p-0 shadow-2xl",
-          "sm:max-w-[420px]",
+          "gap-0 overflow-hidden border-secondary/50 bg-card p-0 shadow-2xl",
+          "sm:max-w-[440px] rounded-2xl",
         )}
         dir="rtl"
+        aria-labelledby={`${formId}-title`}
+        aria-describedby={`${formId}-desc`}
+        onOpenAutoFocus={(e) => {
+          e.preventDefault();
+          firstFieldRef.current?.focus();
+        }}
       >
-        <DialogHeader className="space-y-1 border-b border-secondary/40 bg-gradient-to-l from-primary/5 to-transparent px-6 pb-4 pt-6 text-right">
-          <DialogTitle className="flex items-center gap-2 font-display text-lg text-foreground">
-            {mode === "login" && <LogIn className="h-5 w-5 text-primary" />}
-            {mode === "register" && <UserPlus className="h-5 w-5 text-primary" />}
-            {mode === "forgot" && <KeyRound className="h-5 w-5 text-primary" />}
-            {titles[mode].title}
-          </DialogTitle>
-          <DialogDescription className="font-body text-sm text-muted-foreground">
-            {titles[mode].description}
-          </DialogDescription>
+        <DialogHeader className="space-y-2 border-b border-secondary/40 bg-gradient-to-l from-primary/[0.07] via-transparent to-transparent px-6 pb-5 pt-6 text-right">
+          <div className="flex items-start gap-3">
+            <span
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/15 text-primary"
+              aria-hidden="true"
+            >
+              <ModeIcon className="h-5 w-5" />
+            </span>
+            <div className="min-w-0 flex-1 space-y-1">
+              <DialogTitle
+                id={`${formId}-title`}
+                className="font-display text-lg font-bold leading-snug text-foreground"
+              >
+                {titles[mode].title}
+              </DialogTitle>
+              <DialogDescription
+                id={`${formId}-desc`}
+                className="font-body text-sm leading-relaxed text-muted-foreground"
+              >
+                {titles[mode].description}
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         {mode !== "forgot" && (
-          <div className="grid grid-cols-2 gap-1 border-b border-secondary/40 bg-secondary/20 p-1.5">
+          <div
+            role="tablist"
+            aria-label="انتخاب نوع حساب"
+            className="grid grid-cols-2 gap-1 border-b border-secondary/40 bg-secondary/25 p-1.5"
+          >
             <button
               type="button"
-              onClick={() => {
-                setMode("login");
-                setError("");
-              }}
+              role="tab"
+              id={`${formId}-tab-login`}
+              aria-selected={mode === "login"}
+              aria-controls={`${formId}-panel-login`}
+              tabIndex={mode === "login" ? 0 : -1}
+              onClick={() => switchMode("login")}
               className={cn(
                 "rounded-lg py-2.5 font-body text-sm font-semibold transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 mode === "login"
                   ? "bg-background text-primary shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -212,12 +263,15 @@ export function AuthModal({
             </button>
             <button
               type="button"
-              onClick={() => {
-                setMode("register");
-                setError("");
-              }}
+              role="tab"
+              id={`${formId}-tab-register`}
+              aria-selected={mode === "register"}
+              aria-controls={`${formId}-panel-register`}
+              tabIndex={mode === "register" ? 0 : -1}
+              onClick={() => switchMode("register")}
               className={cn(
                 "rounded-lg py-2.5 font-body text-sm font-semibold transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                 mode === "register"
                   ? "bg-background text-primary shadow-sm"
                   : "text-muted-foreground hover:text-foreground",
@@ -229,19 +283,35 @@ export function AuthModal({
         )}
 
         <div className="px-6 py-5">
-          {error && (
-            <div
-              role="alert"
-              className="mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2.5 font-body text-sm text-destructive"
-            >
-              {error}
-            </div>
-          )}
+          <div
+            id={errorId}
+            role="alert"
+            aria-live="assertive"
+            aria-atomic="true"
+            className={cn(
+              "mb-4 rounded-xl border border-destructive/40 bg-destructive/10 px-3 py-2.5 font-body text-sm text-destructive",
+              !error && "hidden",
+            )}
+          >
+            {error}
+          </div>
 
           {mode === "login" && (
-            <form id={`${formId}-login`} onSubmit={handleLogin} className="space-y-4">
-              <Field id={`${formId}-id`} label="ایمیل یا شماره موبایل" icon={<Mail className="h-4 w-4" />}>
+            <form
+              id={`${formId}-panel-login`}
+              role="tabpanel"
+              aria-labelledby={`${formId}-tab-login`}
+              onSubmit={handleLogin}
+              className="space-y-4"
+              noValidate
+            >
+              <Field
+                id={`${formId}-id`}
+                label="ایمیل یا شماره موبایل"
+                icon={<Mail className="h-4 w-4" aria-hidden="true" />}
+              >
                 <Input
+                  ref={firstFieldRef}
                   id={`${formId}-id`}
                   type="text"
                   inputMode="email"
@@ -251,6 +321,9 @@ export function AuthModal({
                   placeholder="you@example.com یا ۰۹۱۲…"
                   required
                   disabled={loading}
+                  aria-required="true"
+                  aria-invalid={!!error}
+                  aria-describedby={error ? errorId : undefined}
                   className="h-11 pr-10"
                 />
               </Field>
@@ -258,16 +331,20 @@ export function AuthModal({
               <Field
                 id={`${formId}-pw`}
                 label="رمز عبور"
-                icon={<Lock className="h-4 w-4" />}
+                icon={<Lock className="h-4 w-4" aria-hidden="true" />}
                 trailing={
                   <button
                     type="button"
-                    tabIndex={-1}
-                    className="text-muted-foreground hover:text-foreground"
+                    className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? "مخفی کردن رمز" : "نمایش رمز"}
+                    aria-label={showPassword ? "مخفی کردن رمز عبور" : "نمایش رمز عبور"}
+                    aria-pressed={showPassword}
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
                   </button>
                 }
               >
@@ -280,28 +357,25 @@ export function AuthModal({
                   placeholder="••••••••"
                   required
                   disabled={loading}
-                  className="h-11 pr-10 pl-10"
+                  aria-required="true"
+                  className="h-11 pl-10 pr-10"
                 />
               </Field>
 
               <div className="flex justify-end">
                 <button
                   type="button"
-                  className="font-body text-xs font-semibold text-primary hover:underline"
-                  onClick={() => {
-                    setMode("forgot");
-                    setError("");
-                    setForgotSent(false);
-                  }}
+                  className="rounded-md font-body text-xs font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  onClick={() => switchMode("forgot")}
                 >
                   رمز عبور را فراموش کرده‌اید؟
                 </button>
               </div>
 
-              <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>
+              <Button type="submit" className="h-11 w-full font-semibold" disabled={loading} aria-busy={loading}>
                 {loading ? (
                   <>
-                    <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
                     در حال ورود…
                   </>
                 ) : (
@@ -312,9 +386,17 @@ export function AuthModal({
           )}
 
           {mode === "register" && (
-            <form id={`${formId}-register`} onSubmit={handleRegister} className="space-y-4">
+            <form
+              id={`${formId}-panel-register`}
+              role="tabpanel"
+              aria-labelledby={`${formId}-tab-register`}
+              onSubmit={handleRegister}
+              className="space-y-4"
+              noValidate
+            >
               <Field id={`${formId}-name`} label="نام و نام خانوادگی">
                 <Input
+                  ref={firstFieldRef}
                   id={`${formId}-name`}
                   type="text"
                   autoComplete="name"
@@ -323,11 +405,16 @@ export function AuthModal({
                   placeholder="مثال: سارا محمدی"
                   required
                   disabled={loading}
+                  aria-required="true"
                   className="h-11"
                 />
               </Field>
 
-              <Field id={`${formId}-reg-email`} label="ایمیل" icon={<Mail className="h-4 w-4" />}>
+              <Field
+                id={`${formId}-reg-email`}
+                label="ایمیل"
+                icon={<Mail className="h-4 w-4" aria-hidden="true" />}
+              >
                 <Input
                   id={`${formId}-reg-email`}
                   type="email"
@@ -337,6 +424,7 @@ export function AuthModal({
                   placeholder="you@example.com"
                   required
                   disabled={loading}
+                  aria-required="true"
                   className="h-11 pr-10"
                 />
               </Field>
@@ -344,16 +432,20 @@ export function AuthModal({
               <Field
                 id={`${formId}-reg-pw`}
                 label="رمز عبور"
-                icon={<Lock className="h-4 w-4" />}
+                icon={<Lock className="h-4 w-4" aria-hidden="true" />}
                 trailing={
                   <button
                     type="button"
-                    tabIndex={-1}
-                    className="text-muted-foreground hover:text-foreground"
+                    className="rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     onClick={() => setShowPassword((v) => !v)}
-                    aria-label={showPassword ? "مخفی کردن رمز" : "نمایش رمز"}
+                    aria-label={showPassword ? "مخفی کردن رمز عبور" : "نمایش رمز عبور"}
+                    aria-pressed={showPassword}
                   >
-                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="h-4 w-4" aria-hidden="true" />
+                    )}
                   </button>
                 }
               >
@@ -367,28 +459,52 @@ export function AuthModal({
                   required
                   minLength={6}
                   disabled={loading}
-                  className="h-11 pr-10 pl-10"
+                  aria-required="true"
+                  aria-describedby={`${formId}-strength`}
+                  className="h-11 pl-10 pr-10"
                 />
               </Field>
 
               {password.length > 0 && (
-                <div className="space-y-1.5">
-                  <div className="flex gap-1">
+                <div id={`${formId}-strength`} className="space-y-1.5" aria-live="polite">
+                  <div
+                    className="flex gap-1"
+                    role="meter"
+                    aria-valuemin={0}
+                    aria-valuemax={4}
+                    aria-valuenow={strength.score}
+                    aria-label={`قدرت رمز: ${strength.label}`}
+                  >
                     {[0, 1, 2, 3].map((i) => (
                       <div
                         key={i}
                         className={cn(
-                          "h-1 flex-1 rounded-full transition-colors",
+                          "h-1.5 flex-1 rounded-full transition-colors",
                           i < strength.score ? "bg-primary" : "bg-secondary",
                         )}
                       />
                     ))}
                   </div>
-                  <p className="font-body text-[11px] text-muted-foreground">قدرت رمز: {strength.label}</p>
+                  <p className="font-body text-[11px] text-muted-foreground">
+                    قدرت رمز: {strength.label}
+                  </p>
                 </div>
               )}
 
-              <Field id={`${formId}-reg-pw2`} label="تکرار رمز عبور" icon={<Lock className="h-4 w-4" />}>
+              <Field
+                id={`${formId}-reg-pw2`}
+                label="تکرار رمز عبور"
+                icon={<Lock className="h-4 w-4" aria-hidden="true" />}
+                trailing={
+                  passwordConfirm.length > 0 ? (
+                    passwordsMatch ? (
+                      <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+                    ) : (
+                      <X className="h-4 w-4 text-destructive" aria-hidden="true" />
+                    )
+                  ) : undefined
+                }
+              >
                 <Input
                   id={`${formId}-reg-pw2`}
                   type={showPassword ? "text" : "password"}
@@ -399,19 +515,37 @@ export function AuthModal({
                   required
                   minLength={6}
                   disabled={loading}
+                  aria-required="true"
+                  aria-invalid={!passwordsMatch}
+                  aria-describedby={
+                    !passwordsMatch ? `${formId}-pw-mismatch` : undefined
+                  }
                   className={cn(
-                    "h-11 pr-10",
-                    passwordConfirm.length > 0 &&
-                      passwordConfirm !== password &&
+                    "h-11 pl-10 pr-10",
+                    !passwordsMatch &&
                       "border-destructive focus-visible:ring-destructive",
                   )}
                 />
               </Field>
+              {!passwordsMatch && (
+                <p
+                  id={`${formId}-pw-mismatch`}
+                  className="font-body text-xs text-destructive"
+                  role="status"
+                >
+                  رمزها یکسان نیستند
+                </p>
+              )}
 
-              <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>
+              <Button
+                type="submit"
+                className="h-11 w-full font-semibold"
+                disabled={loading || !passwordsMatch}
+                aria-busy={loading}
+              >
                 {loading ? (
                   <>
-                    <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
                     در حال ثبت‌نام…
                   </>
                 ) : (
@@ -422,34 +556,43 @@ export function AuthModal({
           )}
 
           {mode === "forgot" && (
-            <div className="space-y-4">
+            <div className="space-y-4" role="region" aria-label="بازیابی رمز عبور">
               {forgotSent ? (
-                <div className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-5 text-center">
-                  <Mail className="mx-auto mb-2 h-8 w-8 text-primary" />
+                <div
+                  className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-5 text-center"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <Mail className="mx-auto mb-2 h-8 w-8 text-primary" aria-hidden="true" />
                   <p className="font-body text-sm leading-relaxed text-foreground">
                     اگر حسابی با این ایمیل وجود داشته باشد، لینک بازیابی به‌زودی ارسال می‌شود.
                   </p>
                 </div>
               ) : (
-                <form id={`${formId}-forgot`} onSubmit={handleForgot} className="space-y-4">
-                  <Field id={`${formId}-forgot-email`} label="آدرس ایمیل" icon={<Mail className="h-4 w-4" />}>
+                <form onSubmit={handleForgot} className="space-y-4" noValidate>
+                  <Field
+                    id={`${formId}-forgot-email`}
+                    label="آدرس ایمیل"
+                    icon={<Mail className="h-4 w-4" aria-hidden="true" />}
+                  >
                     <Input
+                      ref={firstFieldRef}
                       id={`${formId}-forgot-email`}
                       type="email"
                       autoComplete="email"
-                      autoFocus
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       placeholder="example@mail.com"
                       required
                       disabled={loading}
+                      aria-required="true"
                       className="h-11 pr-10"
                     />
                   </Field>
-                  <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>
+                  <Button type="submit" className="h-11 w-full font-semibold" disabled={loading} aria-busy={loading}>
                     {loading ? (
                       <>
-                        <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                        <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
                         در حال ارسال…
                       </>
                     ) : (
@@ -461,14 +604,10 @@ export function AuthModal({
 
               <button
                 type="button"
-                className="flex w-full items-center justify-center gap-1 font-body text-sm font-semibold text-primary hover:underline"
-                onClick={() => {
-                  setMode("login");
-                  setError("");
-                  setForgotSent(false);
-                }}
+                className="flex w-full items-center justify-center gap-1 rounded-md font-body text-sm font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                onClick={() => switchMode("login")}
               >
-                <ArrowRight className="h-3.5 w-3.5" />
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
                 بازگشت به ورود
               </button>
             </div>
@@ -477,8 +616,8 @@ export function AuthModal({
 
         {mode !== "forgot" && (
           <div className="border-t border-secondary/40 bg-secondary/10 px-6 py-3 text-center">
-            <p className="font-body text-xs text-muted-foreground">
-              با ادامه، شرایط استفاده از پرده آنتیک را می‌پذیرید.
+            <p className="font-body text-xs leading-relaxed text-muted-foreground">
+              ورود و ثبت‌نام فقط با ایمیل و رمز عبور انجام می‌شود.
             </p>
           </div>
         )}
@@ -502,12 +641,15 @@ function Field({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label htmlFor={id} className="font-body text-xs text-muted-foreground">
+      <Label htmlFor={id} className="font-body text-xs font-medium text-muted-foreground">
         {label}
       </Label>
       <div className="relative">
         {icon && (
-          <span className="pointer-events-none absolute right-3 top-1/2 z-10 -translate-y-1/2 text-muted-foreground">
+          <span
+            className="pointer-events-none absolute right-3 top-1/2 z-10 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          >
             {icon}
           </span>
         )}
