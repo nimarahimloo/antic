@@ -8,7 +8,7 @@ export function PWARegistration() {
 
   useEffect(() => {
     // Skip Service Worker registration in development mode
-    // next-pwa with disable: true should prevent SW generation, but we add extra guard
+    // The service worker is maintained at public/sw.js and registered manually.
     if (process.env.NODE_ENV === "development") {
       console.log("[PWA] Skipping SW registration in development mode");
     } else if ("serviceWorker" in navigator) {
