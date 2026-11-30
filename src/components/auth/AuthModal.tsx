@@ -25,6 +25,8 @@ export interface AuthModalProps {
   onOpenChange: (open: boolean) => void;
   mode?: AuthModalMode;
   returnTo?: string;
+  /** When false, closing the modal may force re-auth (token expiry). Host-only; UI treats as optional. */
+  softClose?: boolean;
 }
 
 function passwordStrength(pw: string): { score: number; label: string } {
@@ -75,6 +77,7 @@ export function AuthModal({
   onOpenChange,
   mode: initialMode = "login",
   returnTo = "/",
+  softClose: _softClose = true,
 }: AuthModalProps) {
   const formId = useId();
   const router = useRouter();
@@ -166,7 +169,7 @@ export function AuthModal({
     setLoading(true);
     setError("");
     try {
-      await api.auth.forgotPassword?.(identifier.trim());
+      await api.auth.requestPasswordReset(identifier.trim());
     } catch {
       /* always show success to avoid enumeration */
     }
