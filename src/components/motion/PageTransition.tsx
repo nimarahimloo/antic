@@ -5,8 +5,7 @@ import { usePathname } from "next/navigation";
 import { motion, useReducedMotion } from "framer-motion";
 
 /**
- * Enter animation on every App Router navigation.
- * Paired with CSS View Transitions in globals.css for capable browsers.
+ * Subtle enter motion on App Router navigations.
  */
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -19,14 +18,12 @@ export function PageTransition({ children }: { children: ReactNode }) {
   return (
     <motion.div
       key={pathname}
-      initial={{ opacity: 0, y: 14 }}
+      initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 0.42,
+        duration: 0.32,
         ease: [0.22, 1, 0.36, 1],
       }}
-      className="will-change-transform"
-      style={{ transformOrigin: "center top" }}
     >
       {children}
     </motion.div>

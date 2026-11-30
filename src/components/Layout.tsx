@@ -1,20 +1,28 @@
 "use client";
 
-import { ReactNode } from "react";
+import { type ReactNode } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import BottomTabBar from "@/components/BottomTabBar";
 import CustomerAssistant from "@/components/agent/CustomerAssistant";
 
-interface LayoutProps {
-  children: ReactNode;
-}
-
-export default function Layout({ children }: LayoutProps) {
+/**
+ * App chrome for public shells.
+ * Skip link + main landmark for keyboard and assistive tech.
+ */
+export default function Layout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col bg-background overflow-x-hidden">
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:right-3 focus:z-[60] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground"
+      >
+        پرش به محتوا
+      </a>
       <Header />
-      <main className="flex-1 pb-20 md:pb-0">{children}</main>
+      <main id="main-content" className="flex-1 pb-20 md:pb-0 outline-none" tabIndex={-1}>
+        {children}
+      </main>
       <Footer />
       <BottomTabBar />
       <CustomerAssistant />
