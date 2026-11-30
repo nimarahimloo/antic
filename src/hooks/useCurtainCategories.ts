@@ -76,13 +76,36 @@ export function filterCatalogCategories(categories: Category[]): Category[] {
 
 interface UseCurtainCategoriesOptions {
   catalogOnly?: boolean;
-  initialData?: Array<{ id: string; name: string; slug: string; image: string | null; subcategories: unknown; parent_slug: string | null }>;
+  /**
+   * Prefetched categories from RSC (`@/lib/server-data`).
+   * When present, the hook skips the initial network fetch.
+   */
+  initialData?: Array<{
+    id: string;
+    name: string;
+    slug: string;
+    image: string | null;
+    subcategories?: unknown;
+    parent_slug?: string | null;
+    description?: string;
+    order?: number;
+    mechanism?: string | null;
+    inCatalog?: boolean;
+    in_catalog?: boolean;
+    backgroundImage?: string | null;
+    backgroundGradient?: string | null;
+  }>;
 }
 
-export function useCurtainCategories({ catalogOnly = false, initialData }: UseCurtainCategoriesOptions = {}) {
+export function useCurtainCategories({
+  catalogOnly = false,
+  initialData,
+}: UseCurtainCategoriesOptions = {}) {
   const [categories, setCategories] = useState<Category[]>(() => {
     if (initialData && initialData.length > 0) {
-      return initialData.map((row) => normalizeCategory(row as Record<string, unknown>)).filter((c): c is Category => c !== null);
+      return initialData
+        .map((row) => normalizeCategory(row as Record<string, unknown>))
+        .filter((c): c is Category => c !== null);
     }
     return cache || [];
   });
@@ -100,36 +123,36 @@ export function useCurtainCategories({ catalogOnly = false, initialData }: UseCu
         .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "fa"));
       cache = list;
       return list;
-    }).then((list) => {
-      return list;
-    });
+    }).then((list) => list);
   }, []);
 
-  const reload = useCallback((force = false) => {
-    setLoading(true);
-    return fetchCategories(force)
-      .then((list) => {
-        setCategories(list);
-        setError(null);
-        return list;
-      })
-      .catch(() => setError("بارگذاری دسته‌ها ناموفق بود"))
-      .finally(() => setLoading(false));
-  }, [fetchCategories]);
+  const reload = useCallback(
+    (force = false) => {
+      setLoading(true);
+      return fetchCategories(force)
+        .then((list) => {
+          setCategories(list);
+          setError(null);
+          return list;
+        })
+        .catch(() => setError("بارگذاری دسته‌ها ناموفق بود"))
+        .finally(() => setLoading(false));
+    },
+    [fetchCategories],
+  );
 
   useEffect(() => {
     // Only fetch on mount if there is no module-level cache AND no initial data.
-    // Use the module-level cache directly to avoid setState in effect.
     if (!cache && !initialData) {
       let alive = true;
-      (async () => {
-        reload(false).then((list) => {
-          if (!alive && list) {
-            /* unmounted */
-          }
-        });
-      })();
-      return () => { alive = false; };
+      reload(false).then(() => {
+        if (!alive) {
+          /* unmounted */
+        }
+      });
+      return () => {
+        alive = false;
+      };
     }
     const onVis = () => {
       if (document.visibilityState === "visible") reload(true);
@@ -193,7 +216,7 @@ export function pickSystemCategories(categories: Category[], limit = 6): Categor
   const system = categories.filter(
     (c) =>
       (c.mechanism && SYSTEM_MECHANISMS.has(c.mechanism)) ||
-      (c.subcategories && c.subcategories.length > 0)
+      (c.subcategories && c.subcategories.length > 0),
   );
   const pool = system.length >= 2 ? system : categories;
   return pool.slice(0, limit);
@@ -209,14 +232,16 @@ export function pickSecondaryCategories(categories: Category[], limit = 8): Cate
 }
 
 /** همهٔ دسته‌ها بدون فیلتر — برای سلکت ادمین */
-export function allCategorySelectOptions(categories: Category[]): Array<{ value: string; label: string }> {
+export function allCategorySelectOptions(
+  categories: Category[],
+): Array<{ value: string; label: string }> {
   return (Array.isArray(categories) ? categories : [])
     .filter((c) => c && c.slug)
     .slice()
     .sort(
       (a, b) =>
         (Number(a.order) || 0) - (Number(b.order) || 0) ||
-        String(a.name || "").localeCompare(String(b.name || ""), "fa")
+        String(a.name || "").localeCompare(String(b.name || ""), "fa"),
     )
     .map((c) => ({ value: c.slug, label: c.name || c.slug }));
 }
