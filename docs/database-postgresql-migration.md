@@ -26,7 +26,7 @@ The application uses **PostgreSQL + Prisma**. SQLite is retained only as a legac
 
    ```bash
    cd backend
-   bun install --frozen-lockfile
+   bun install
    bun run db:setup  # generate client, migrate deploy, seed
    ```
 
@@ -106,3 +106,8 @@ The generic `full-restore.sh` intentionally does not restore a SQLite file into 
 - Use a separate disposable PostgreSQL database for integration tests.
 - Do not remove SQLite backups until the production cutover has been verified and the retention window has elapsed.
 - Prisma remains the ORM; PostgreSQL is the database engine.
+
+
+## Bun dependency lockfiles
+
+Bun lockfiles (`bun.lock` / `bun.lockb`) are intentionally not version-controlled in this repository. Each checkout, CI job, Docker build, or server environment generates its own local lockfile by running `bun install` in the relevant project directory. Keep generated lockfiles local; do not force-add them to Git.
