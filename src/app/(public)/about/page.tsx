@@ -1,12 +1,16 @@
+import type { Metadata } from "next";
 import PageHero from "@/components/PageHero";
 import { Section } from "@/components/ds";
 import { BRAND } from "@/lib/brand";
+import { pageMetadata } from "@/lib/seo";
 
 export const revalidate = 86400;
 
-export default async function AboutPage() {
-  return <AboutPageContent />;
-}
+export const metadata: Metadata = pageMetadata({
+  title: "درباره ما",
+  description: `${BRAND.tagline} — ${BRAND.pitch}`,
+  path: "/about",
+});
 
 const VALUES = [
   "تنوع مدل و بافت با نگاه معماری",
@@ -22,7 +26,7 @@ const STATS = [
   { value: "۱۰۰٪", label: "تعهد کیفیت", hint: "از طراحی تا نصب" },
 ];
 
-function AboutPageContent() {
+export default function AboutPage() {
   return (
     <div className="bg-background">
       <PageHero
