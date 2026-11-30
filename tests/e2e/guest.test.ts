@@ -36,14 +36,13 @@ test.describe("Guest (unauthenticated)", () => {
       .first();
     await expect(firstCategory).toBeVisible({ timeout: 10000 });
     await firstCategory.click();
-    await expect(page).toHaveURL(/\/curtain\/|\/catalog/);
+    await expect(page).toHaveURL(new RegExp("/curtain/|/catalog"));
   });
 
   test("browse shop accessories categories", async ({ page }) => {
     await page.goto("http://localhost:3000/shop", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await expect(page.getByRole("heading", { name: /محصولات/i })).toBeVisible();
-    // Use RegExp ctor — ZWNJ in "میخ‌سر" breaks some eslint regex literal parsers
     const categoryButtons = page.getByRole("button", {
       name: new RegExp("فینیال|حاشیه|میخ.?سر|منگوله|ریشه|بند نگهدارنده", "i"),
     });
@@ -56,7 +55,7 @@ test.describe("Guest (unauthenticated)", () => {
     const firstProductLink = page.locator('a[href^="/product/"]').first();
     await expect(firstProductLink).toBeVisible({ timeout: 10000 });
     await firstProductLink.click();
-    await expect(page).toHaveURL(/\/product\/);
+    await expect(page).toHaveURL(new RegExp("/product/"));
   });
 
   test("contact page loads and form is present", async ({ page }) => {
@@ -103,7 +102,7 @@ test.describe("Guest (unauthenticated)", () => {
   test("guest cannot access admin dashboard", async ({ page }) => {
     await page.goto("http://localhost:3000/admin", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    await expect(page).toHaveURL(/\/login/i, { timeout: 10000 });
+    await expect(page).toHaveURL(new RegExp("/login", "i"), { timeout: 10000 });
     await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
   });
 
@@ -113,7 +112,7 @@ test.describe("Guest (unauthenticated)", () => {
       timeout: 60000,
     });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    await expect(page).toHaveURL(/\/login/i, { timeout: 10000 });
+    await expect(page).toHaveURL(new RegExp("/login", "i"), { timeout: 10000 });
     await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
   });
 
