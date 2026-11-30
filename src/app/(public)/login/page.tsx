@@ -23,20 +23,18 @@ function LoginForm() {
     setLoading(true);
     try {
       const res = await login(email, password);
-      // AuthContext.login already flushed the authenticated user into context
-      // (flushSync). Prefer role from the response; fall back safely.
       const userRole =
         (res as { user?: { role?: string } })?.user?.role ??
         (typeof res === "object" && res && "role" in res
           ? (res as { role?: string }).role
           : undefined);
-      // ادمین به پنل مدیریت و کاربر عادی به مسیر مقصد (پیش‌فرض صفحه اصلی) هدایت می‌شود.
+      // ادمین → پنل مدیریت | کاربر عادی → returnTo
       const destination = userRole === "admin" ? "/admin" : returnTo;
-      router.replace(destination);
-      router.refresh();
+      // Full document navigation so Next.js Middleware sees the httpOnly
+      // session cookie from the login API. Avoids client React state races.
+      window.location.assign(destination);
     } catch (err) {
       setError(err instanceof Error ? err.message : "ورود ناموفق بود");
-    } finally {
       setLoading(false);
     }
   };

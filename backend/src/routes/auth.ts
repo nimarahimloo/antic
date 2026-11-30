@@ -1,10 +1,12 @@
 import { Router } from "express";
+import type { Response } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { hashPassword, verifyPassword, signToken } from "../lib/auth.js";
 import { HttpError, sendError } from "../lib/errors.js";
 import { toApi } from "../lib/serialize.js";
 import { requireAuth, type AuthedRequest } from "../middleware/auth.js";
+import { setAuthCookie, clearAuthCookie } from "../lib/cookies.js";
 import { createPasswordResetToken, redeemPasswordResetToken } from "../lib/passwordReset.js";
 import { sendMail } from "../lib/mailer.js";
 import { welcomeEmail, passwordResetEmail } from "../lib/emailTemplates.js";
@@ -28,12 +30,18 @@ function isEmail(s: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(s || "").trim());
 }
 
-async function issueAuth(user: { id: string; email: string | null; role: string }) {
+async function issueAuth(
+  user: { id: string; email: string | null; role: string },
+  res?: Response,
+) {
   const token = signToken({
     sub: user.id,
     email: user.email || "",
     role: user.role,
   });
+  // Next.js-native session: httpOnly cookie so Middleware can guard routes
+  // without relying on client React state / localStorage races.
+  if (res) setAuthCookie(res, token);
   return { user: toApi(user), token };
 }
 
@@ -89,7 +97,7 @@ router.post("/register", registerRateLimiter, async (req, res) => {
       sendMail({ to: email, subject: "خوش آمدید به پرده آنتیک — Welcome to Antic Curtain", text, html }).catch(() => {});
     }
 
-    res.status(201).json(await issueAuth(user));
+    res.status(201).json(await issueAuth(user, res));
   } catch (err) {
     sendError(res, err instanceof z.ZodError ? new HttpError(400, err.message) : err);
   }
@@ -123,7 +131,7 @@ router.post("/login", loginRateLimiter, async (req, res) => {
     if (!user || !user.passwordHash || !(await verifyPassword(body.password, user.passwordHash))) {
       throw new HttpError(401, "اطلاعات ورود نادرست است");
     }
-    res.json(await issueAuth(user));
+    res.json(await issueAuth(user, res));
   } catch (err) {
     sendError(res, err instanceof z.ZodError ? new HttpError(400, err.message) : err);
   }
@@ -140,6 +148,7 @@ router.get("/me", requireAuth, async (req: AuthedRequest, res) => {
 });
 
 router.post("/logout", (_req, res) => {
+  clearAuthCookie(res);
   res.json({ ok: true });
 });
 
@@ -311,9 +320,10 @@ router.get("/google/callback", async (req, res) => {
       });
     }
 
-    const { token } = await issueAuth(user);
+    const { token } = await issueAuth(user, res);
     const destPath = user.role === "admin" ? "/admin" : returnTo.startsWith("/") ? returnTo : "/";
     const url = new URL(destPath, frontendBase() + "/");
+    // Keep access_token query for transitional client hydrate; primary session is httpOnly cookie.
     url.searchParams.set("access_token", token);
     res.redirect(url.toString());
   } catch (err) {

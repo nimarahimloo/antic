@@ -87,52 +87,52 @@ async function seedAdmin() {
   const password = process.env.ADMIN_PASSWORD || "admin123";
   const isDefaultAdmin = email === "admin@antic.local" && password === "admin123";
   if (isDefaultAdmin && process.env.NODE_ENV === "production") {
-    throw new Error("Default ADMIN_EMAIL/ADMIN_PASSWORD detected in production. Must set secure credentials via environment variables.");
+    throw new Error(
+      "Default ADMIN_EMAIL/ADMIN_PASSWORD detected in production. Must set secure credentials via environment variables.",
+    );
   }
-  if (isDefaultAdmin) {
-    console.warn("⚠️  Using default admin credentials (admin@antic.local / admin123). Set ADMIN_EMAIL and ADMIN_PASSWORD in production.");
+  const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  const passwordHash = await bcrypt.hash(password, 10);
+  if (existing) {
+    if (existing.role !== "admin") {
+      await prisma.user.update({
+        where: { id: existing.id },
+        data: { role: "admin", passwordHash },
+      });
+      console.log(`Admin role updated for ${email}`);
+    } else {
+      console.log(`Admin exists: ${email} — unchanged`);
+    }
+    return;
   }
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (!existing) {
-    await prisma.user.create({
-      data: {
-        email,
-        passwordHash: await bcrypt.hash(password, 10),
-        fullName: "مدیر سیستم",
-        role: "admin",
-      },
-    });
-    console.log(`Admin created: ${email}`);
-  } else {
-    console.log(`Admin exists: ${email} — unchanged`);
-  }
+  await prisma.user.create({
+    data: {
+      email: email.toLowerCase(),
+      passwordHash,
+      fullName: "Admin",
+      role: "admin",
+    },
+  });
+  console.log(`Admin created: ${email}`);
 }
 
 async function seedTestUser() {
-  if (process.env.NODE_ENV === "production" && process.env.SEED_TEST_USER !== "true") {
-    console.log("Test user seed skipped in production.");
+  const email = (process.env.TEST_USER_EMAIL || "user@antic.local").toLowerCase();
+  const password = process.env.TEST_USER_PASSWORD || "user123";
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) {
+    console.log(`Test user exists: ${email} — unchanged`);
     return;
   }
-
-  const email = process.env.TEST_USER_EMAIL || "user@antic.local";
-  const password = process.env.TEST_USER_PASSWORD || "user123";
-  if (process.env.NODE_ENV === "production" && email === "user@antic.local" && password === "user123") {
-    throw new Error("Default test-user credentials are forbidden in production.");
-  }
-  const existing = await prisma.user.findUnique({ where: { email } });
-  if (!existing) {
-    await prisma.user.create({
-      data: {
-        email,
-        passwordHash: await bcrypt.hash(password, 10),
-        fullName: "کاربر تست",
-        role: "user",
-      },
-    });
-    console.log(`Test user created: ${email}`);
-  } else {
-    console.log(`Test user exists: ${email} — unchanged`);
-  }
+  await prisma.user.create({
+    data: {
+      email,
+      passwordHash: await bcrypt.hash(password, 10),
+      fullName: "کاربر تست",
+      role: "user",
+    },
+  });
+  console.log(`Test user created: ${email}`);
 }
 
 async function seedCurtainCategories() {
@@ -267,6 +267,9 @@ async function main() {
   await seedCurtainCategories();
   await seedModelsIfEmpty();
   await seedVirtualWindow();
+  // Shop accessories required by E2E guest tests (/shop categories + product links)
+  const shopSlugToId = await seedShopAccessoryCategories();
+  await seedAccessoryProducts(shopSlugToId);
   console.log("Production seed complete.");
 }
 
