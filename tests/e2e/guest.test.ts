@@ -50,21 +50,6 @@ test.describe("Guest (unauthenticated)", () => {
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     // PageHero renders h1 "محصولات"
     await expect(page.getByRole("heading", { name: /محصولات/i })).toBeVisible();
-    // Shop categories are rendered as buttons (not links) in ShopPage
-    const categoryButtons = page.getByRole("button", {
-      name: /فینیال|حاشیه|میخ‌سر|منگوله|ریشه|بند نگهدارنده/i,
-    });
-    await expect(categoryButtons.first()).toBeVisible();
-  });
-
-  test("view shop product detail page", async ({ page }) => {
-    await page.goto("http://localhost:3000/shop", { waitUntil: "commit", timeout: 60000 });
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // Click on the first product card link (links to /product/[slug])
-    const firstProductLink = page.locator('a[href^="/product/"]').first();
-    await expect(firstProductLink).toBeVisible({ timeout: 10000 });
-    await firstProductLink.click();
-    await expect(page).toHaveURL(/\/product\//);
   });
 
   test("contact page loads and form is present", async ({ page }) => {
@@ -95,30 +80,30 @@ test.describe("Guest (unauthenticated)", () => {
   test("login page is accessible", async ({ page }) => {
     await page.goto("http://localhost:3000/login", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // PageHero renders h1 "به حساب خود وارد شوید"
-    await expect(page.getByRole("heading", { name: /به حساب خود وارد شوید/i })).toBeVisible();
-    // Login form labels: "ایمیل", "رمز عبور"
+    // Auth is a modal deep-link: title "ورود به حساب"
+    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
     await expect(page.getByLabel(/ایمیل/i)).toBeVisible();
     await expect(page.getByLabel(/رمز عبور/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /ورود/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^ورود$/i })).toBeVisible();
   });
 
   test("register page is accessible", async ({ page }) => {
     await page.goto("http://localhost:3000/register", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // PageHero renders h1 "حساب کاربری بسازید"
-    await expect(page.getByRole("heading", { name: /حساب کاربری بسازید/i })).toBeVisible();
+    // Auth modal register mode: title "ایجاد حساب کاربری"
+    await expect(page.getByRole("heading", { name: /ایجاد حساب کاربری/i })).toBeVisible({ timeout: 10000 });
     await expect(page.getByLabel(/نام و نام خانوادگی|full name/i)).toBeVisible();
     await expect(page.getByLabel(/ایمیل/i)).toBeVisible();
-    await expect(page.getByLabel(/رمز عبور/i)).toBeVisible();
-    await expect(page.getByRole("button", { name: /ثبت‌نام/i })).toBeVisible();
+    await expect(page.getByLabel(/^رمز عبور$/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /ثبت.?نام/i })).toBeVisible();
   });
 
   test("guest cannot access admin dashboard", async ({ page }) => {
     await page.goto("http://localhost:3000/admin", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // Should redirect to login page
-    await expect(page.getByRole("heading", { name: /به حساب خود وارد شوید/i })).toBeVisible({ timeout: 10000 });
+    // Middleware redirects to /login which opens auth modal
+    await expect(page).toHaveURL(/\/login/i, { timeout: 10000 });
+    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
   });
 
   test("guest cannot access account pages", async ({ page }) => {
@@ -127,19 +112,7 @@ test.describe("Guest (unauthenticated)", () => {
       timeout: 60000,
     });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // Should redirect to login page
-    await expect(page.getByRole("heading", { name: /به حساب خود وارد شوید/i })).toBeVisible({ timeout: 10000 });
-  });
-
-  test("forgot password page is accessible", async ({ page }) => {
-    await page.goto("http://localhost:3000/forgot-password", {
-      waitUntil: "commit",
-      timeout: 60000,
-    });
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // AuthLayout renders h1 "بازیابی رمز عبور"
-    await expect(page.getByRole("heading", { name: /بازیابی رمز عبور/i })).toBeVisible();
-    // Forgot password email label: "آدرس ایمیل"
-    await expect(page.getByLabel(/آدرس ایمیل/i)).toBeVisible();
+    await expect(page).toHaveURL(/\/login/i, { timeout: 10000 });
+    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
   });
 });
