@@ -106,12 +106,12 @@ echo "==> Install and build frontend"
 export BACKEND_INTERNAL_URL="${BACKEND_INTERNAL_URL:-http://127.0.0.1:3001}"
 export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://pardehantic.ir}"
 export NEXT_TELEMETRY_DISABLED=1
-bun install --frozen-lockfile
+bun install
 bun run build
 
 echo "==> Install, generate Prisma client, validate and build backend"
 cd "$ROOT/backend"
-bun install --frozen-lockfile
+bun install
 bunx prisma validate --schema=prisma/schema.prisma
 bunx prisma generate --schema=prisma/schema.prisma
 # Apply reviewed, version-controlled migrations only. Production must already
