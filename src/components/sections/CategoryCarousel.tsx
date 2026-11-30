@@ -39,13 +39,48 @@ export default function CategoryCarousel() {
   useEffect(() => () => { if (resumeTimer.current) clearTimeout(resumeTimer.current); }, []);
 
   useEffect(() => {
-    if (!categories.length || paused) return;
-    const id = setInterval(() => {
-      const el = scrollerRef.current;
-      if (!el || dragRef.current.active) return;
-      autoplayRailStep(el, 0.75);
-    }, 24);
-    return () => clearInterval(id);
+    const element = scrollerRef.current;
+    if (!categories.length || paused || !element) return;
+
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (reducedMotion.matches) return;
+
+    let isVisible = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
+
+    const syncAutoplay = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+
+      if (!isVisible || document.visibilityState !== "visible" || reducedMotion.matches || paused) {
+        return;
+      }
+
+      timer = setInterval(() => {
+        const current = scrollerRef.current;
+        if (!current || dragRef.current.active) return;
+        autoplayRailStep(current, 0.75);
+      }, 24);
+    };
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisible = Boolean(entry?.isIntersecting);
+        syncAutoplay();
+      },
+      { rootMargin: "96px 0px" }
+    );
+
+    observer.observe(element);
+    document.addEventListener("visibilitychange", syncAutoplay);
+    reducedMotion.addEventListener("change", syncAutoplay);
+
+    return () => {
+      if (timer) clearInterval(timer);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", syncAutoplay);
+      reducedMotion.removeEventListener("change", syncAutoplay);
+    };
   }, [categories.length, paused]);
 
   const scrollByDir = (dir: 1 | -1) => {
