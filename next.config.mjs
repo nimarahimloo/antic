@@ -1,47 +1,57 @@
 /** @type {import('next').NextConfig} */
+
+// آدرس بک‌اند برای پروکسی داخلی Next.js.
+// در لوکال: http://localhost:3001 — در داکر: http://backend:3001
+const backendUrl = (process.env.BACKEND_INTERNAL_URL || 'http://localhost:3001').replace(/\/$/, '');
+
+// تصاویر از دامنه/پورت‌های زیر بارگذاری می‌شوند (لوکال + محیط استیج/پروداکشن)
+const imageRemotePatterns = [
+  {
+    protocol: 'http',
+    hostname: 'localhost',
+    port: '3000',
+    pathname: '/uploads/**',
+  },
+  {
+    protocol: 'http',
+    hostname: 'localhost',
+    port: '3001',
+    pathname: '/uploads/**',
+  },
+  {
+    protocol: 'https',
+    hostname: '**',
+    pathname: '/uploads/**',
+  },
+  {
+    protocol: 'https',
+    hostname: 'media.base44.com',
+  },
+];
+
+const isDev = process.env.NODE_ENV === 'development';
+
 const nextConfig = {
-  // Enable React strict mode for better development experience
   reactStrictMode: true,
-  
-  // Image optimization configuration
+  poweredByHeader: false,
+  output: process.env.NEXT_OUTPUT_STANDALONE === 'true' ? 'standalone' : undefined,
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: '**',
-      },
-      {
-        protocol: 'http',
-        hostname: 'localhost',
-      },
-      {
-        protocol: 'http',
-        hostname: '127.0.0.1',
-      },
-    ],
+    remotePatterns: imageRemotePatterns,
     formats: ['image/avif', 'image/webp'],
     deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
-    minimumCacheTTL: 60,
+    minimumCacheTTL: 60 * 60 * 24 * 30,
     dangerouslyAllowSVG: true,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
     qualities: [75, 80, 85, 90],
   },
-  
-  // Experimental features
   experimental: {
     serverActions: {
       bodySizeLimit: '10mb',
     },
-    // ppr: 'incremental', // Partial Prerendering (when ready)
     optimizePackageImports: ['lucide-react', '@radix-ui/react-icons', 'framer-motion'],
-    // Smooth App Router view transitions (progressive enhancement)
   },
-  
-  // Compression
   compress: true,
-  
-  // Security headers
   async headers() {
     return [
       {
@@ -52,6 +62,40 @@ const nextConfig = {
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
+      },
+      {
+        source: '/',
+        headers: [
+          { key: 'Link', value: '</.well-known/api-catalog>; rel="api-catalog"' },
+          { key: 'Link', value: '</.well-known/oauth-protected-resource>; rel="service-desc"' },
+          { key: 'Link', value: '</.well-known/oauth-authorization-server>; rel="service-doc"' },
+          { key: 'Link', value: '</.well-known/openid-configuration>; rel="describedby"' },
+        ],
+      },
+      {
+        source: '/uploads/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+        ],
+      },
+      {
+        source: '/sw.js',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' },
+          { key: 'Service-Worker-Allowed', value: '/' },
+        ],
+      },
+    ];
+  },
+  async rewrites() {
+    return [
+      {
+        source: '/api/:path*',
+        destination: `${backendUrl}/api/:path*`,
+      },
+      {
+        source: '/uploads/:path*',
+        destination: `${backendUrl}/uploads/:path*`,
       },
     ];
   },
