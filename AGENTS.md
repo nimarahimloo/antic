@@ -20,6 +20,8 @@ bun run dev               # :3000 — /api و /uploads و /.well-known و /auth.
 ```
 
 - پکیج‌منیجر: **Bun** (`bun.lock` و `backend/bun.lock`). CI و Docker با Bun وابستگی‌ها را نصب و اسکریپت‌ها را اجرا می‌کنند.
+- فرانت‌اند با **Next.js 16 App Router** اجرا می‌شود؛ اسکریپت‌های `dev` و `build` از Turbopack پیش‌فرض Next.js استفاده می‌کنند و نباید بی‌دلیل `--webpack` اضافه شود.
+- Service Worker به‌صورت دستی از `public/sw.js` ثبت می‌شود؛ `next-pwa` در `next.config.mjs` فعال/پیکربندی نشده و دلیل فعال نگه‌داشتن Webpack نیست.
 - ادمین: `admin@antic.local` / `admin123` → `/login` → `/admin`
 - سلامت API: `GET http://localhost:3001/api/health`
 - توکن JWT در `localStorage` کلید `antic_access_token` (`src/api/token.ts`)
@@ -37,7 +39,7 @@ bun run dev               # :3000 — /api و /uploads و /.well-known و /auth.
 bun install
 bun run lint      # ESLint flat config (backend/، scripts/، prisma/، my-agent/ نادیده گرفته می‌شوند)
 bun run typecheck # tsc --noEmit
-bun run build     # next build --webpack (ویب‌پاک، نه توربوپاک — برای next-pwa)
+bun run build     # next build (Turbopack پیش‌فرض Next.js 16)
 
 ```
 

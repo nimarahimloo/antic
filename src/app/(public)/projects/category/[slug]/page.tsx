@@ -1,74 +1,62 @@
-import { Suspense } from "react";
-import { notFound as nextNotFound } from "next/navigation";
+import { notFound } from "next/navigation";
 import Link from "next/link";
 import { OptimizedImage } from "@/components/ui/image";
-import { useMemo } from "react";
 import { ArrowRight } from "lucide-react";
 import CategoryCoverCard from "@/components/CategoryCoverCard";
 import ProjectCard from "@/components/ProjectCard";
 import { mosaicGridClass, mosaicItemClass } from "@/lib/mosaicLayout";
-import { useCurtainCategories } from "@/hooks/useCurtainCategories";
 import { api } from "@/api";
-import { ProjectsPageSkeleton } from "@/components/Skeletons";
 import { getCurtainCategory } from "@/lib/server-data";
 
-export const revalidate = 3600; // ISR: revalidate category projects every hour
+export const revalidate = 3600;
 
-interface PortfolioCategoryPageContentProps {
+interface PortfolioCategoryPageProps {
   params: Promise<{ slug: string }>;
 }
 
-async function getCategoryAndProjects({ params }: PortfolioCategoryPageContentProps) {
+type CategoryType = Awaited<ReturnType<typeof getCurtainCategory>>;
+type ProjectItem = {
+  id: string;
+  title: string;
+  cover_image?: string;
+  subcategory?: string;
+};
+
+async function getCategoryAndProjects({ params }: PortfolioCategoryPageProps) {
   const { slug } = await params;
   const category = await getCurtainCategory(slug);
-  if (!category) return null;
 
-  let projects: Array<{ id: string; title: string; cover_image?: string; subcategory?: string }> = [];
+  if (!category) {
+    return null;
+  }
+
+  let projects: ProjectItem[] = [];
+
   try {
-    const rows = await api.entities.Project.filter({ category_slug: slug }, { sort: "-created_date", limit: 100 });
-    projects = Array.isArray(rows) ? rows as Array<{ id: string; title: string; cover_image?: string; subcategory?: string }> : [];
-  } catch {
-    projects = [];
+    const rows = await api.entities.Project.filter(
+      { category_slug: slug },
+      { sort: "-created_date", limit: 100 }
+    );
+
+    projects = Array.isArray(rows) ? (rows as ProjectItem[]) : [];
+  } catch (error) {
+    // Keep the category page available if the projects endpoint is temporarily unavailable.
+    console.error("[projects/category] Failed to load projects", error);
   }
 
   return { category, projects };
 }
 
-type CategoryType = Awaited<ReturnType<typeof getCurtainCategory>>;
-
-function PortfolioCategoryPageContent({ category, projects }: { category: NonNullable<CategoryType>; projects: Array<{ id: string; title: string; cover_image?: string; subcategory?: string }> }) {
-  const { categories, loading: catsLoading } = useCurtainCategories();
-  const categoryFromHook = useMemo(
-    () => categories.find((c) => c.slug === category.slug) || null,
-    [categories, category.slug]
-  );
-
-  // Use server-provided category if hook hasn't loaded yet
-  const effectiveCategory = categoryFromHook || category;
-
-  const rootProjects = useMemo(
-    () => projects.filter((p) => !p.subcategory),
-    [projects]
-  );
-
-  if (catsLoading && !effectiveCategory) {
-    return (
-      <div className="flex min-h-[50vh] items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
-      </div>
-    );
-  }
-
-  if (!effectiveCategory) {
-    return (
-      <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-        <h1 className="font-display text-2xl font-bold text-foreground">دسته پیدا نشد</h1>
-        <Link href="/projects" className="btn-gold mt-6">
-          بازگشت به نمونه‌های اجرا
-        </Link>
-      </div>
-    );
-  }
+function PortfolioCategoryPageContent({
+  category,
+  projects,
+}: {
+  category: NonNullable<CategoryType>;
+  projects: ProjectItem[];
+}) {
+  // Category data is already loaded by the Server Component. Do not call
+  // the client-only useCurtainCategories hook from this server-rendered tree.
+  const rootProjects = projects.filter((project) => !project.subcategory);
 
   return (
     <div className="bg-background pb-20">
@@ -82,7 +70,7 @@ function PortfolioCategoryPageContent({ category, projects }: { category: NonNul
             نمونه‌های اجرا شده
           </Link>
           <ArrowRight className="h-3 w-3" />
-          <span className="text-foreground">{effectiveCategory.name}</span>
+          <span className="text-foreground">{category.name}</span>
         </nav>
       </div>
 
@@ -91,19 +79,20 @@ function PortfolioCategoryPageContent({ category, projects }: { category: NonNul
           <div>
             <span className="eyebrow mb-3 block">نمونه کار</span>
             <h1 className="font-display text-3xl font-black text-foreground lg:text-4xl">
-              {effectiveCategory.name}
+              {category.name}
             </h1>
-            {effectiveCategory.description ? (
+            {category.description ? (
               <p className="mt-4 font-body text-sm leading-8 text-muted-foreground">
-                {effectiveCategory.description}
+                {category.description}
               </p>
             ) : null}
           </div>
-          {effectiveCategory.image ? (
+
+          {category.image ? (
             <div className="overflow-hidden rounded-3xl border border-secondary/60">
               <OptimizedImage
-                src={effectiveCategory.image}
-                alt={effectiveCategory.name}
+                src={category.image}
+                alt={category.name}
                 fill
                 className="aspect-[16/10] w-full object-cover"
                 priority
@@ -112,16 +101,18 @@ function PortfolioCategoryPageContent({ category, projects }: { category: NonNul
           ) : null}
         </div>
 
-        {effectiveCategory.subcategories?.length ? (
+        {category.subcategories?.length ? (
           <div className="mt-12">
-            <h2 className="mb-5 font-display text-lg font-bold text-foreground">زیردسته‌ها</h2>
+            <h2 className="mb-5 font-display text-lg font-bold text-foreground">
+              زیردسته‌ها
+            </h2>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {effectiveCategory.subcategories.map((sub: { name: string; slug: string }) => (
+              {category.subcategories.map((sub: { name: string; slug: string }) => (
                 <CategoryCoverCard
                   key={sub.slug}
                   name={sub.name}
-                  image={effectiveCategory.image ?? undefined}
-                  href={`/projects/category/${effectiveCategory.slug}/${sub.slug}`}
+                  image={category.image ?? undefined}
+                  href={`/projects/category/${category.slug}/${sub.slug}`}
                 />
               ))}
             </div>
@@ -129,10 +120,16 @@ function PortfolioCategoryPageContent({ category, projects }: { category: NonNul
         ) : null}
 
         <div className="mt-12">
-          <h2 className="mb-5 font-display text-lg font-bold text-foreground">نمونه‌ها</h2>
+          <h2 className="mb-5 font-display text-lg font-bold text-foreground">
+            نمونه‌ها
+          </h2>
           <div className={mosaicGridClass}>
-            {rootProjects.map((p, i) => (
-              <ProjectCard key={p.id} project={p} className={mosaicItemClass(i)} />
+            {rootProjects.map((project, index) => (
+              <ProjectCard
+                key={project.id}
+                project={project}
+                className={mosaicItemClass(index)}
+              />
             ))}
           </div>
         </div>
@@ -143,16 +140,17 @@ function PortfolioCategoryPageContent({ category, projects }: { category: NonNul
 
 export default async function PortfolioCategoryPage({
   params,
-}: PortfolioCategoryPageContentProps) {
+}: PortfolioCategoryPageProps) {
   const data = await getCategoryAndProjects({ params });
 
   if (!data) {
-    nextNotFound();
+    notFound();
   }
 
   return (
-    <Suspense fallback={<ProjectsPageSkeleton />}>
-      <PortfolioCategoryPageContent category={data.category} projects={data.projects} />
-    </Suspense>
+    <PortfolioCategoryPageContent
+      category={data.category}
+      projects={data.projects}
+    />
   );
 }

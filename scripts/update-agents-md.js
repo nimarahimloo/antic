@@ -73,7 +73,7 @@ lines.push("```bash");
 lines.push("bun install");
 lines.push("bun run lint      # ESLint flat config (backend/، scripts/، prisma/، my-agent/ نادیده گرفته می‌شوند)");
 lines.push("bun run typecheck # tsc --noEmit");
-lines.push("bun run build     # next build --webpack (ویب‌پاک، نه توربوپاک — برای next-pwa)");
+lines.push("bun run build     # next build (Turbopack پیش‌فرض Next.js 16)");
 lines.push("");
 lines.push("```");
 lines.push("");
