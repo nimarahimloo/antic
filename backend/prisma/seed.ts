@@ -78,23 +78,36 @@ const SAMPLE_ACCESSORY_PRODUCTS = [
   },
 ];
 
+function empty(v: unknown): boolean {
+  return v == null || v === "";
+}
+
 async function seedAdmin() {
-  const email = (process.env.ADMIN_EMAIL || "admin@antic.local").toLowerCase();
+  const email = process.env.ADMIN_EMAIL || "admin@antic.local";
   const password = process.env.ADMIN_PASSWORD || "admin123";
-  const existing = await prisma.user.findUnique({ where: { email } });
+  const isDefaultAdmin = email === "admin@antic.local" && password === "admin123";
+  if (isDefaultAdmin && process.env.NODE_ENV === "production") {
+    throw new Error(
+      "Default ADMIN_EMAIL/ADMIN_PASSWORD detected in production. Must set secure credentials via environment variables.",
+    );
+  }
+  const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   const passwordHash = await bcrypt.hash(password, 10);
   if (existing) {
     if (existing.role !== "admin") {
-      await prisma.user.update({ where: { id: existing.id }, data: { role: "admin", passwordHash } });
+      await prisma.user.update({
+        where: { id: existing.id },
+        data: { role: "admin", passwordHash },
+      });
       console.log(`Admin role updated for ${email}`);
     } else {
-      console.log(`Admin already exists: ${email}`);
+      console.log(`Admin exists: ${email} — unchanged`);
     }
     return;
   }
   await prisma.user.create({
     data: {
-      email,
+      email: email.toLowerCase(),
       passwordHash,
       fullName: "Admin",
       role: "admin",
@@ -108,14 +121,14 @@ async function seedTestUser() {
   const password = process.env.TEST_USER_PASSWORD || "user123";
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) {
-    console.log(`Test user already exists: ${email}`);
+    console.log(`Test user exists: ${email} — unchanged`);
     return;
   }
   await prisma.user.create({
     data: {
       email,
       passwordHash: await bcrypt.hash(password, 10),
-      fullName: "Test User",
+      fullName: "کاربر تست",
       role: "user",
     },
   });
@@ -128,21 +141,55 @@ async function seedCurtainCategories() {
   for (const root of CURTAIN_ROOTS) {
     const existing = await prisma.curtainCategory.findUnique({ where: { slug: root.slug } });
     if (existing) {
+      const data: Record<string, unknown> = {};
+      if (empty(existing.mechanism) && SLUG_MECHANISM[root.slug]) {
+        data.mechanism = SLUG_MECHANISM[root.slug];
+      }
+      if (empty(existing.description) && root.description) {
+        data.description = root.description;
+      }
+      if (Object.keys(data).length) {
+        await prisma.curtainCategory.update({ where: { slug: root.slug }, data });
+      }
       skipped++;
       continue;
     }
-    const data = {
-      name: root.name,
-      slug: root.slug,
-      order: root.order,
-      description: root.description || null,
-      mechanism: SLUG_MECHANISM[root.slug] || null,
-      inCatalog: true,
-      parentId: null as string | null,
-    };
-    await prisma.curtainCategory.create({ data });
+    await prisma.curtainCategory.create({
+      data: {
+        name: root.name,
+        slug: root.slug,
+        order: root.order,
+        description: root.description || null,
+        mechanism: SLUG_MECHANISM[root.slug] || null,
+        subcategories: "[]",
+        inCatalog: true,
+      },
+    });
     created++;
   }
+
+  try {
+    const old = await prisma.portfolioCategory.findMany();
+    for (const p of old) {
+      const exists = await prisma.curtainCategory.findUnique({ where: { slug: p.slug } });
+      if (exists) continue;
+      await prisma.curtainCategory.create({
+        data: {
+          name: p.name,
+          slug: p.slug,
+          order: p.order + 50,
+          description: p.description,
+          image: p.image,
+          subcategories: p.subcategories || "[]",
+          inCatalog: false,
+        },
+      });
+      created++;
+    }
+  } catch {
+    /* optional table */
+  }
+
   console.log(`CurtainCategory: created=${created}, preserved=${skipped}`);
 }
 
