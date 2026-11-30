@@ -104,7 +104,7 @@ export class CatalogRefreshWorkflow extends WorkflowEntrypoint {
   }
 }
 
-export default {
+const worker = {
   async fetch(request) {
     const url = new URL(request.url);
     if (url.pathname === "/health" && request.method === "GET") {
@@ -137,3 +137,5 @@ export default {
     });
   },
 };
+
+export default worker;
