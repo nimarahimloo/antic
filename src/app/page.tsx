@@ -20,11 +20,22 @@ import {
 } from "@/components/Skeletons";
 import { getCollections } from "@/lib/server-data";
 
-export const revalidate = 3600; // ISR: revalidate collections every hour
+export const revalidate = 3600;
 
+/**
+ * صفحه اول — جریان خواندن RTL از هیرو تا مشاوره
+ */
 export default async function HomePage() {
   await connection();
-  let collections: Array<{ id: string; title: string; slug: string; description: string; coverImage: string | null; order: number; active: boolean }> = [];
+  let collections: Array<{
+    id: string;
+    title: string;
+    slug: string;
+    description: string;
+    coverImage: string | null;
+    order: number;
+    active: boolean;
+  }> = [];
 
   try {
     collections = await getCollections(true);
@@ -34,7 +45,7 @@ export default async function HomePage() {
 
   return (
     <Layout>
-      <div className="bg-background">
+      <div className="bg-background" dir="rtl">
         <Suspense fallback={<HeroSliderSkeleton />}>
           <HeroSlider />
         </Suspense>
@@ -53,10 +64,10 @@ export default async function HomePage() {
         <Suspense fallback={<CatalogTeaserSkeleton />}>
           <CatalogTeaser />
         </Suspense>
+        <CollectionsSection collections={collections} />
         <Suspense fallback={<ContactCTASkeleton />}>
           <ContactCTA />
         </Suspense>
-        <CollectionsSection collections={collections} />
       </div>
     </Layout>
   );
