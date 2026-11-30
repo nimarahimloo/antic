@@ -1,5 +1,4 @@
 import { navigateTo } from "./navigation";
-import { API_BASE } from "./constants";
 import { clearToken, getToken, setToken } from "./token";
 import { request } from "./core";
 
