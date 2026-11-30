@@ -2,17 +2,28 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { API_BASE } from "@/api/constants";
+import { AUTH_COOKIE, TOKEN_KEY } from "@/api/constants";
 import { ApiError } from "@/api/types";
 
-const TOKEN_KEY = "antic_access_token";
+/** Absolute backend origin for server-side fetches (relative /api fails in Node). */
+function resolveServerApiBase(): string {
+  const internal = process.env.BACKEND_INTERNAL_URL?.replace(/\/+$/, "");
+  if (internal) return `${internal}/api`;
+  return "http://127.0.0.1:3001/api";
+}
 
-// Use absolute backend URL for server-side rendering (build time)
-const SERVER_API_BASE = process.env.BACKEND_INTERNAL_URL || API_BASE;
+const COOKIE_OPTS = {
+  httpOnly: true,
+  secure: process.env.NODE_ENV === "production",
+  sameSite: "lax" as const,
+  maxAge: 60 * 60 * 24 * 7,
+  path: "/",
+};
 
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(TOKEN_KEY)?.value;
+  const token =
+    cookieStore.get(AUTH_COOKIE)?.value || cookieStore.get(TOKEN_KEY)?.value;
 
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -23,11 +34,12 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  // Use absolute URL for server-side calls to avoid relative URL issues during build
-  const baseUrl = process.env.BACKEND_INTERNAL_URL ? SERVER_API_BASE : API_BASE;
+  const baseUrl = resolveServerApiBase();
+  const url = `${baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
+
   let res: Response;
   try {
-    res = await fetch(`${baseUrl}${path}`, {
+    res = await fetch(url, {
       method: options.method ?? "GET",
       headers,
       body: options.body,
@@ -35,8 +47,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       cache: "no-store",
     });
   } catch (error) {
-    // Network error (e.g., backend not running during build) - return empty data
-    console.warn(`Server action fetch failed for ${path}:`, error);
+    console.warn(`[actions/auth] fetch failed for ${path}:`, error);
     return undefined as T;
   }
 
@@ -50,6 +61,11 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   }
 
   if (!res.ok) {
+    if (res.status === 401) {
+      cookieStore.delete(AUTH_COOKIE);
+      cookieStore.delete(TOKEN_KEY);
+    }
+
     let message: string;
     if (
       data &&
@@ -62,10 +78,6 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
       message = `HTTP ${res.status}`;
     }
 
-    if (res.status === 401) {
-      cookieStore.delete(TOKEN_KEY);
-    }
-
     throw new ApiError(message, {
       status: res.status,
       data,
@@ -76,9 +88,22 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return data as T;
 }
 
+async function setSessionCookie(token: string) {
+  const cookieStore = await cookies();
+  cookieStore.set(AUTH_COOKIE, token, COOKIE_OPTS);
+  // Drop legacy localStorage-era cookie if present
+  cookieStore.delete(TOKEN_KEY);
+}
+
+async function clearSessionCookies() {
+  const cookieStore = await cookies();
+  cookieStore.delete(AUTH_COOKIE);
+  cookieStore.delete(TOKEN_KEY);
+}
+
 export async function loginAction(
   prevState: { error?: string } | undefined,
-  formData: FormData
+  formData: FormData,
 ): Promise<{ error?: string; success?: boolean }> {
   const identifier = formData.get("identifier") as string;
   const password = formData.get("password") as string;
@@ -88,10 +113,9 @@ export async function loginAction(
   }
 
   try {
-    const body: Record<string, unknown> = { password };
+    const body: Record<string, unknown> = { password, identifier };
     if (identifier.includes("@")) body.email = identifier;
     else body.phone = identifier;
-    body.identifier = identifier;
 
     const res = await request<{ user: unknown; token: string }>("/auth/login", {
       method: "POST",
@@ -99,14 +123,7 @@ export async function loginAction(
     });
 
     if (res?.token) {
-      const cookieStore = await cookies();
-      cookieStore.set(TOKEN_KEY, res.token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 7, // 7 days
-        path: "/",
-      });
+      await setSessionCookie(res.token);
     }
 
     return { success: true };
@@ -120,7 +137,7 @@ export async function loginAction(
 
 export async function registerAction(
   prevState: { error?: string } | undefined,
-  formData: FormData
+  formData: FormData,
 ): Promise<{ error?: string; success?: boolean }> {
   const email = formData.get("email") as string;
   const phone = formData.get("phone") as string;
@@ -143,14 +160,7 @@ export async function registerAction(
     });
 
     if (res?.token) {
-      const cookieStore = await cookies();
-      cookieStore.set(TOKEN_KEY, res.token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
-        sameSite: "lax",
-        maxAge: 60 * 60 * 24 * 7,
-        path: "/",
-      });
+      await setSessionCookie(res.token);
     }
 
     return { success: true };
@@ -163,47 +173,35 @@ export async function registerAction(
 }
 
 export async function logoutAction() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(TOKEN_KEY)?.value;
-
-  if (token) {
-    try {
-      await request("/auth/logout", { method: "POST" });
-    } catch {
-      // Ignore server logout errors
-    }
+  try {
+    await request("/auth/logout", { method: "POST" });
+  } catch {
+    // ignore server logout errors
   }
-
-  cookieStore.delete(TOKEN_KEY);
+  await clearSessionCookies();
   redirect("/");
 }
 
 export async function getSession() {
   const cookieStore = await cookies();
-  const token = cookieStore.get(TOKEN_KEY)?.value;
+  const token =
+    cookieStore.get(AUTH_COOKIE)?.value || cookieStore.get(TOKEN_KEY)?.value;
 
   if (!token) return null;
 
   try {
-    const user = await request<{ id: string; email: string | null; full_name: string; role: string }>("/auth/me");
-    return user;
+    return await request<{
+      id: string;
+      email: string | null;
+      full_name: string;
+      role: string;
+    }>("/auth/me");
   } catch {
-    cookieStore.delete(TOKEN_KEY);
+    await clearSessionCookies();
     return null;
   }
 }
 
 export async function refreshSession() {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(TOKEN_KEY)?.value;
-
-  if (!token) return null;
-
-  try {
-    const user = await request<{ id: string; email: string | null; full_name: string; role: string }>("/auth/me");
-    return user;
-  } catch {
-    cookieStore.delete(TOKEN_KEY);
-    return null;
-  }
+  return getSession();
 }

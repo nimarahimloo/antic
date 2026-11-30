@@ -1,58 +1,44 @@
-# Next.js 16 Modernization Plan - Phase 2-4
+# Next.js 16 Modernization Plan
+
+## Phase 1: Unified server data layer — DONE
+- [x] Canonical reads in `src/lib/server-data.ts` (React `cache`, absolute backend URL, revalidate tags)
+- [x] Shared types: `CurtainCategory`, `Collection`, `SiteContact`
+- [x] Single normalization for categories (`normalizeCurtainCategory` / `parseSubcategories`)
+- [x] `src/actions/catalog.ts` thin wrappers over server-data
+- [x] `ServerCatalog` + `InteractiveCatalogClient` consume normalized data
+- [x] Auth cookie unified to `antic_token` (middleware + server actions + backend)
 
 ## Phase 2: Server Components & Data Fetching (IN PROGRESS)
-- [ ] Convert public pages to Server Components (RSC)
-- [ ] Move data fetching to server (async components)
-- [ ] Use `generateStaticParams` for dynamic routes
-- [ ] Add `loading.tsx` and `error.tsx` for each route segment
-- [ ] Implement proper caching with `revalidatePath`/`revalidateTag`
-- [ ] Use Suspense boundaries for streaming
+- [x] Home, catalog, shop, product, curtain detail, projects list — RSC + Suspense
+- [x] About — static RSC
+- [ ] Contact — pass `getSiteContact()` into form island
+- [ ] Ensure all public links use `next/link` with prefetch
+- [ ] Add `loading.tsx` / `error.tsx` where missing under route segments
+- [ ] Use `generateStaticParams` for high-traffic dynamic routes when slug lists are stable
 
 ## Phase 3: Navigation & Routing
-- [ ] Ensure all links use `<Link />` with proper prefetching
-- [ ] Use `useRouter`/`usePathname`/`useSearchParams` from `next/navigation`
-- [ ] Implement middleware for auth/redirects
-- [ ] Add parallel routes for dashboard layouts
+- [x] Middleware for `/admin` and `/account`
+- [ ] Audit remaining client-only navigations
+- [ ] Parallel routes for dashboard layouts (optional)
 
 ## Phase 4: Forms & Mutations
-- [ ] Convert forms to Server Actions
-- [ ] Use `useActionState` for form handling
-- [ ] Implement progressive enhancement
+- [x] Auth login/register/logout as Server Actions
+- [ ] Convert contact form to Server Action + progressive enhancement
+- [ ] Admin CRUD → Server Actions + `useOptimistic` where valuable
 
 ## Phase 5: Admin Dashboard Modernization
-- [ ] Convert admin pages to Server Components where possible
-- [ ] Use Server Actions for mutations
-- [ ] Add proper loading/error states
-- [ ] Implement optimistic updates with `useOptimistic`
+- [ ] Server Component shells + client islands for interactive tables
+- [ ] Shared loading/error states per admin segment
+- [ ] Reduce module-level client caches in favor of RSC `initialData`
 
 ---
 
-## Key Files to Modernize (Priority Order)
+## Conventions (post Phase 1)
 
-### 1. Public Pages - Convert to Server Components
-```
-/app/(public)/page.tsx                    → RSC with Suspense
-/app/(public)/catalog/page.tsx            → RSC + Suspense (InteractiveCatalog as client island)
-/app/(public)/curtain/[id]/page.tsx       → RSC with generateStaticParams
-/app/(public)/projects/page.tsx           → RSC
-/app/(public)/projects/category/[slug]/page.tsx → RSC with generateStaticParams
-/app/(public)/shop/page.tsx               → RSC (useShop is client)
-/app/(public)/product/[slug]/page.tsx     → RSC with generateStaticParams
-/app/(public)/about/page.tsx              → RSC
-/app/(public)/contact/page.tsx            → RSC (form as client island)
-```
-
-### 2. Data Fetching - Move to Server
-- Create `src/lib/server-data.ts` for server-side data fetching
-- Use `cache` from React for request deduplication
-- Implement `revalidateTag`/`revalidatePath` for cache invalidation
-
-### 3. Loading/Error States
-- Add `loading.tsx` for each route segment
-- Add `error.tsx` for each route segment
-- Wrap client islands in `<Suspense>`
-
-### 3. Admin Dashboard
-- Keep auth-protected pages as Client Components
-- Use Server Actions for CRUD operations
-- Add proper loading states
+| Concern | Location |
+|--------|----------|
+| Public reads | `@/lib/server-data` only |
+| Mutations / forms | `@/actions/*` (`"use server"`) |
+| Session cookie | `antic_token` (httpOnly) |
+| Legacy client token | `antic_access_token` in localStorage (transitional) |
+| Interactive UI | Client islands with optional `initialData` from RSC |
