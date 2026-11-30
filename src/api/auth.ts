@@ -23,14 +23,9 @@ export const authApi = {
   async loginViaEmailPassword(email: string, password: string) {
     return this.login(email, password);
   },
-  loginWithProvider(provider: string, returnTo?: string) {
+  /** Social providers removed — email/password only. Kept as no-op for compatibility. */
+  loginWithProvider(_provider: string, returnTo?: string) {
     if (typeof window === "undefined") return;
-    if (provider === "google") {
-      const base = API_BASE.replace(/\/$/, "");
-      const q = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
-      navigateTo(`${base}/auth/google${q}`);
-      return;
-    }
     navigateTo(`/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`);
   },
   async register(emailOrOpts: string | Record<string, unknown>, password: string, full_name: string) {
@@ -53,13 +48,6 @@ export const authApi = {
     if (res && typeof res === "object" && "token" in res) setToken((res as { token: string }).token);
     return res;
   },
-  async verifyOtp() {
-    return { access_token: getToken() };
-  },
-  async resendOtp() {
-    return { ok: true };
-  },
-  /** Request a password-reset link. The backend never reveals if the email exists. */
   async requestPasswordReset(email: string) {
     return request("/auth/forgot-password", {
       method: "POST",
@@ -67,25 +55,24 @@ export const authApi = {
       auth: false,
     });
   },
-  /** Redeem a single-use reset token and set the new password. */
-  async resetPassword(token: string, newPassword: string) {
+  async resetPassword(token: string, password: string) {
     return request("/auth/reset-password", {
       method: "POST",
-      body: { token, newPassword },
+      body: { token, password },
       auth: false,
     });
   },
-  setToken,
-  logout(redirectUrl?: string) {
-    clearToken();
-    request("/auth/logout", { method: "POST" }).catch(() => {});
-    if (typeof window !== "undefined" && redirectUrl) {
-      navigateTo(redirectUrl);
+  async logout(returnTo?: string) {
+    try {
+      await request("/auth/logout", { method: "POST" });
+    } catch {
+      /* ignore */
     }
+    clearToken();
+    if (returnTo) navigateTo(returnTo);
   },
-  redirectToLogin(returnUrl?: string) {
-    if (typeof window === "undefined") return;
-    const q = returnUrl ? `?returnTo=${encodeURIComponent(returnUrl)}` : "";
+  redirectToLogin(returnTo?: string) {
+    const q = returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : "";
     navigateTo(`/login${q}`);
   },
 };
