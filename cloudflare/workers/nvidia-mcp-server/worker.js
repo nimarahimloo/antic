@@ -4,41 +4,18 @@ const MAX_BODY_BYTES = 64 * 1024;
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
+  "cache-control": "no-store",
+  "x-content-type-options": "nosniff",
   "access-control-allow-origin": "*",
-  "access-control-allow-methods": "GET, POST, OPTIONS",
-  "access-control-allow-headers": "content-type, mcp-protocol-version, authorization",
+  "access-control-allow-methods": "POST, GET, OPTIONS",
+  "access-control-allow-headers": "content-type, accept, mcp-protocol-version"
 };
-
-function json(body, status = 200, extraHeaders = {}) {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { ...JSON_HEADERS, ...extraHeaders },
-  });
-}
-
-function rpcError(id, code, message) {
-  return { jsonrpc: "2.0", id, error: { code, message } };
-}
-
-async function fetchEntity(entity, query = "") {
-  const url = `${PUBLIC_ENTITY_API}/${entity}${query ? `?${query}` : ""}`;
-  const res = await fetch(url, {
-    headers: { accept: "application/json" },
-    signal: AbortSignal.timeout(15_000),
-  });
-  if (!res.ok) {
-    const err = new Error(`Entity API ${entity} returned HTTP ${res.status}`);
-    err.status = res.status;
-    throw err;
-  }
-  return res.json();
-}
 
 const TOOLS = [
   {
     name: "list_categories",
     description: "دسته‌بندی‌های واقعی کاتالوگ پرده آنتیک را برمی‌گرداند.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    inputSchema: { type: "object", properties: {}, additionalProperties: false }
   },
   {
     name: "search_models",
@@ -48,136 +25,409 @@ const TOOLS = [
       properties: {
         query: { type: "string", maxLength: 160 },
         category_slug: { type: "string", maxLength: 100 },
-        limit: { type: "integer", minimum: 1, maximum: 50 },
+        limit: { type: "integer", minimum: 1, maximum: 50 }
       },
-      additionalProperties: false,
-    },
+      additionalProperties: false
+    }
   },
   {
     name: "get_model",
     description: "جزئیات یک مدل پرده را با شناسه آن دریافت می‌کند.",
     inputSchema: {
       type: "object",
-      properties: { id: { type: "string", minLength: 1, maxLength: 120 } },
+      properties: { id: { type: "string", minLength: 1, maxLength: 128 } },
       required: ["id"],
-      additionalProperties: false,
-    },
+      additionalProperties: false
+    }
   },
   {
     name: "list_projects",
-    description: "پروژه‌های واقعی و نمونه‌کارهای پرده آنتیک را برمی‌گرداند.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-  },
+    description: "نمونه‌کارها و پروژه‌های اجراشده پرده آنتیک را برمی‌گرداند.",
+    inputSchema: {
+      type: "object",
+      properties: { limit: { type: "integer", minimum: 1, maximum: 50 } },
+      additionalProperties: false
+    }
+  }
 ];
 
-async function handleToolsCall(params) {
-  const name = params?.name;
-  const args = params?.arguments || {};
+const TOOL_NAMES = new Set(TOOLS.map((tool) => tool.name));
+
+function json(data, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { ...JSON_HEADERS, ...extraHeaders }
+  });
+}
+
+function rpcError(id, code, message) {
+  return { jsonrpc: "2.0", id: id ?? null, error: { code, message } };
+}
+
+function rpcResult(id, result) {
+  return { jsonrpc: "2.0", id, result };
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function validId(id) {
+  return typeof id === "string" || (typeof id === "number" && Number.isFinite(id));
+}
+
+function textContent(value) {
+  return [{ type: "text", text: JSON.stringify(value) }];
+}
+
+async function readLimitedBody(request) {
+  const reader = request.body?.getReader();
+  if (!reader) return "";
+
+  const decoder = new TextDecoder();
+  let totalBytes = 0;
+  let body = "";
+
   try {
-    if (name === "list_categories") {
-      const data = await fetchEntity("CurtainCategory", "limit=50");
-      return { content: [{ type: "text", text: JSON.stringify(data) }], isError: false };
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      totalBytes += value.byteLength;
+      if (totalBytes > MAX_BODY_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+
+      body += decoder.decode(value, { stream: true });
     }
-    if (name === "search_models") {
-      const q = new URLSearchParams();
-      if (args.query) q.set("q", String(args.query));
-      if (args.category_slug) q.set("category", String(args.category_slug));
-      q.set("limit", String(args.limit || 20));
-      const data = await fetchEntity("CurtainModel", q.toString());
-      return { content: [{ type: "text", text: JSON.stringify(data) }], isError: false };
-    }
-    if (name === "get_model") {
-      const id = String(args.id || "");
-      const data = await fetchEntity(`CurtainModel/${encodeURIComponent(id)}`);
-      return { content: [{ type: "text", text: JSON.stringify(data) }], isError: false };
-    }
-    if (name === "list_projects") {
-      const data = await fetchEntity("Project", "limit=50");
-      return { content: [{ type: "text", text: JSON.stringify(data) }], isError: false };
-    }
-    return {
-      content: [{ type: "text", text: JSON.stringify({ error: `Unknown tool: ${name}`, status: 404 }) }],
-      isError: true,
-    };
-  } catch (err) {
-    const status = err?.status || 500;
-    return {
-      content: [{ type: "text", text: JSON.stringify({ error: err?.message || "Tool failed", status }) }],
-      isError: true,
-    };
+
+    return body + decoder.decode();
+  } finally {
+    reader.releaseLock();
   }
 }
 
+function validateToolArguments(name, args) {
+  const allowed = {
+    list_categories: [],
+    search_models: ["query", "category_slug", "limit"],
+    get_model: ["id"],
+    list_projects: ["limit"],
+  }[name];
+  if (!allowed || Object.keys(args).some((key) => !allowed.includes(key))) return { ok: false };
+  if (name === "list_categories") return { ok: Object.keys(args).length === 0, value: {} };
+  if (name === "search_models") {
+    if (args.query !== undefined && (typeof args.query !== "string" || args.query.length > 160)) return { ok: false };
+    if (args.category_slug !== undefined && (typeof args.category_slug !== "string" || args.category_slug.length > 100)) return { ok: false };
+    if (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 50)) return { ok: false };
+    return { ok: true, value: args };
+  }
+  if (name === "get_model") {
+    if (typeof args.id !== "string" || !args.id.trim() || args.id.trim().length > 128) return { ok: false };
+    return { ok: true, value: { id: args.id.trim() } };
+  }
+  if (args.limit !== undefined && (!Number.isInteger(args.limit) || args.limit < 1 || args.limit > 50)) return { ok: false };
+  return { ok: true, value: args };
+}
+
+function projectCategory(row) {
+  return {
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    description: row.description ?? null,
+    mechanism: row.mechanism ?? null,
+    image: row.image ?? null,
+    in_catalog: row.in_catalog ?? true,
+    subcategories: Array.isArray(row.subcategories) ? row.subcategories : []
+  };
+}
+
+function projectModel(row) {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    category_slug: row.category_slug,
+    subcategory: row.subcategory ?? null,
+    color: row.color ?? null,
+    color_code: row.color_code ?? null,
+    fabric: row.fabric ?? null,
+    material: row.material ?? null,
+    texture: row.texture ?? null,
+    description: row.description ?? null,
+    image: row.image ?? null,
+    install_image: row.install_image ?? null,
+    url: `/curtain/${row.id}`
+  };
+}
+
+function projectModelDetails(row) {
+  return {
+    id: row.id,
+    code: row.code,
+    name: row.name,
+    category_slug: row.category_slug,
+    subcategory: row.subcategory ?? null,
+    color: row.color ?? null,
+    color_code: row.color_code ?? null,
+    fabric: row.fabric ?? null,
+    material: row.material ?? null,
+    texture: row.texture ?? null,
+    description: row.description ?? null,
+    image: row.image ?? null,
+    install_image: row.install_image ?? null,
+    url: `/curtain/${row.id}`
+  };
+}
+
+function projectProject(row) {
+  return {
+    id: row.id,
+    title: row.title,
+    category_slug: row.category_slug,
+    subcategory: row.subcategory ?? null,
+    description: row.description ?? null,
+    cover_image: row.cover_image ?? null,
+    images: row.images ?? null
+  };
+}
+
+async function fetchPublicEntity(env, entity, query = {}, id = null) {
+  const base = (env.MCP_PUBLIC_API_URL || PUBLIC_ENTITY_API).replace(/\/+$/, "");
+  const url = new URL(id === null ? `${base}/${entity}` : `${base}/${entity}/${encodeURIComponent(id)}`);
+  for (const [key, value] of Object.entries(query)) {
+    if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
+  }
+  const response = await fetch(url.toString(), {
+    method: "GET",
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(15000)
+  });
+  const payload = await response.json().catch(() => null);
+  return { response, payload };
+}
+
+async function callCatalogTool(name, args, env) {
+  const cacheable = name === "list_categories" || name === "list_projects";
+  const cacheKey = cacheable && env.MCP_CATALOG_CACHE
+    ? `mcp:catalog:v1:${name}:${JSON.stringify(Object.keys(args).sort().map((key) => [key, args[key]]))}`
+    : null;
+
+  if (cacheKey) {
+    try {
+      const cached = await env.MCP_CATALOG_CACHE.get(cacheKey, "json", { cacheTtl: 30 });
+      if (isRecord(cached) && Object.prototype.hasOwnProperty.call(cached, "content")) {
+        return { content: textContent(cached.content), isError: false };
+      }
+    } catch {
+      // KV is optional; the public Backend API remains authoritative.
+    }
+  }
+
+  let content;
+  if (name === "list_categories") {
+    const { response, payload } = await fetchPublicEntity(env, "CurtainCategory", { limit: 500, sort_by: "order" });
+    if (!response.ok) return { isError: true, content: textContent({ error: "سرویس دسته‌بندی‌ها موقتاً در دسترس نیست.", status: response.status }) };
+    if (!Array.isArray(payload)) return { isError: true, content: textContent({ error: "پاسخ نامعتبر از سرویس دسته‌بندی‌ها دریافت شد." }) };
+    content = payload
+      .slice()
+      .sort((left, right) =>
+        Number(left.order ?? 0) - Number(right.order ?? 0) ||
+        String(left.name).localeCompare(String(right.name))
+      )
+      .map(projectCategory);
+  } else if (name === "search_models") {
+    const query = String(args.query || "").trim().toLocaleLowerCase("fa");
+    const category = String(args.category_slug || "").trim();
+    const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50);
+    const { response, payload } = await fetchPublicEntity(env, "CurtainModel", {
+      limit: 500, sort_by: "-updated_date", category_slug: category
+    });
+    if (!response.ok) return { isError: true, content: textContent({ error: "سرویس جست‌وجوی مدل‌ها موقتاً در دسترس نیست.", status: response.status }) };
+    if (!Array.isArray(payload)) return { isError: true, content: textContent({ error: "پاسخ نامعتبر از سرویس مدل‌ها دریافت شد." }) };
+    const filtered = query ? payload.filter((model) => [
+      model.name, model.code, model.category_slug, model.subcategory || "",
+      model.fabric || "", model.color || "", model.description || ""
+    ].join(" ").toLocaleLowerCase("fa").includes(query)) : payload;
+    content = filtered.slice(0, limit).map(projectModel);
+  } else if (name === "get_model") {
+    const { response, payload } = await fetchPublicEntity(env, "CurtainModel", {}, args.id);
+    if (response.status === 404) return { isError: true, content: textContent({ error: "مورد در کاتالوگ پیدا نشد.", status: 404 }) };
+    if (!response.ok) return { isError: true, content: textContent({ error: "سرویس جزئیات مدل موقتاً در دسترس نیست.", status: response.status }) };
+    if (!isRecord(payload)) return { isError: true, content: textContent({ error: "پاسخ نامعتبر از سرویس مدل دریافت شد." }) };
+    content = projectModelDetails(payload);
+  } else if (name === "list_projects") {
+    const limit = Math.min(Math.max(Number(args.limit) || 20, 1), 50);
+    const { response, payload } = await fetchPublicEntity(env, "Project", { limit, sort_by: "-updated_date" });
+    if (!response.ok) return { isError: true, content: textContent({ error: "سرویس پروژه‌ها موقتاً در دسترس نیست.", status: response.status }) };
+    if (!Array.isArray(payload)) return { isError: true, content: textContent({ error: "پاسخ نامعتبر از سرویس پروژه‌ها دریافت شد." }) };
+    content = payload.map(projectProject);
+  } else {
+    return { isError: true, content: textContent({ error: "ابزار ناشناخته است." }) };
+  }
+
+  if (cacheKey) {
+    try {
+      await env.MCP_CATALOG_CACHE.put(cacheKey, JSON.stringify({ content }), { expirationTtl: 60 });
+    } catch {
+      // ignore cache write failures
+    }
+  }
+
+  return { content: textContent(content), isError: false };
+}
+
 async function handleRpc(message, env) {
-  if (!message || typeof message !== "object") {
+  if (!isRecord(message) || message.jsonrpc !== "2.0") {
     return { response: rpcError(null, -32600, "Invalid Request") };
   }
-  const { id, method, params } = message;
-  const isNotification = id === undefined || id === null;
 
-  if (method === "initialize") {
+  const notification = !Object.prototype.hasOwnProperty.call(message, "id");
+  if (!notification && !validId(message.id)) {
+    return { response: rpcError(null, -32600, "Invalid Request") };
+  }
+
+  if (typeof message.method !== "string" || !message.method) {
+    return { response: rpcError(message.id, -32600, "Invalid Request") };
+  }
+
+  if (message.method === "initialize") {
+    const requested = isRecord(message.params) ? message.params.protocolVersion : undefined;
+    const protocolVersion = requested === PROTOCOL_VERSION ? PROTOCOL_VERSION : PROTOCOL_VERSION;
     return {
-      response: {
-        jsonrpc: "2.0",
-        id,
-        result: {
-          protocolVersion: PROTOCOL_VERSION,
-          capabilities: { tools: {} },
-          serverInfo: { name: "pardehantic-ai-mcp", version: "1.0.0" },
-        },
-      },
-      protocolVersion: PROTOCOL_VERSION,
+      protocolVersion,
+      response: rpcResult(message.id, {
+        protocolVersion,
+        capabilities: { tools: { listChanged: false } },
+        serverInfo: { name: "pardehantic-catalog-mcp", version: "1.3.1" }
+      })
     };
   }
-  if (method === "notifications/initialized") return { notification: true };
-  if (method === "tools/list") {
-    return { response: { jsonrpc: "2.0", id, result: { tools: TOOLS } } };
+
+  if (message.method === "notifications/initialized") {
+    return { notification: true };
   }
-  if (method === "tools/call") {
-    const result = await handleToolsCall(params || {});
-    return { response: { jsonrpc: "2.0", id, result } };
+
+  if (message.method === "ping") {
+    return { response: rpcResult(message.id, {}) };
   }
-  if (isNotification) return { notification: true };
-  return { response: rpcError(id, -32601, "Method not found") };
+
+  if (message.method === "tools/list") {
+    return { response: rpcResult(message.id, { tools: TOOLS }) };
+  }
+
+  if (message.method === "tools/call") {
+    if (!isRecord(message.params) || typeof message.params.name !== "string") {
+      return { response: rpcError(message.id, -32602, "Invalid params") };
+    }
+    const name = message.params.name;
+    if (!TOOL_NAMES.has(name)) {
+      return {
+        response: rpcResult(message.id, {
+          isError: true,
+          content: textContent({ error: "ابزار ناشناخته است." })
+        })
+      };
+    }
+    const args = message.params.arguments;
+    if (args !== undefined && !isRecord(args)) {
+      return {
+        response: rpcResult(message.id, {
+          isError: true,
+          content: textContent({ error: "آرگومان‌های ابزار باید یک آبجکت باشد." })
+        })
+      };
+    }
+    const validation = validateToolArguments(name, args || {});
+    if (!validation.ok) {
+      return {
+        response: rpcResult(message.id, {
+          isError: true,
+          content: textContent({ error: "آرگومان‌های ابزار نامعتبر است." })
+        })
+      };
+    }
+    try {
+      const result = await callCatalogTool(name, validation.value, env || {});
+      return { response: rpcResult(message.id, result) };
+    } catch {
+      return {
+        response: rpcResult(message.id, {
+          isError: true,
+          content: textContent({ error: "ارتباط با سرویس کاتالوگ برقرار نشد." })
+        })
+      };
+    }
+  }
+
+  return notification
+    ? { notification: true }
+    : { response: rpcError(message.id, -32601, "Method not found") };
 }
 
 const worker = {
   async fetch(request, env) {
     const url = new URL(request.url);
+
     if (request.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: JSON_HEADERS });
     }
+
     if (url.pathname === "/health" && request.method === "GET") {
-      return json({ status: "ok", service: "pardehantic-ai-mcp", protocolVersion: PROTOCOL_VERSION });
+      return json({
+        status: "ok",
+        service: "pardehantic-ai-mcp",
+        transport: "streamable-http",
+        protocolVersion: PROTOCOL_VERSION,
+        tools: TOOLS.map((tool) => tool.name),
+        scope: "public-read-only-catalog",
+        inferenceEnabled: false
+      });
     }
-    if (url.pathname !== "/mcp" || request.method !== "POST") {
-      return json({ error: "Not Found" }, 404);
+
+    if (url.pathname !== "/mcp") {
+      return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
     }
-    const contentLength = Number(request.headers.get("content-length") || 0);
-    if (contentLength > MAX_BODY_BYTES) {
+
+    if (request.method === "GET" || request.method === "DELETE") {
+      return new Response(null, { status: 405, headers: { ...JSON_HEADERS, allow: "POST, OPTIONS" } });
+    }
+
+    if (request.method !== "POST") {
+      return new Response(null, { status: 405, headers: { ...JSON_HEADERS, allow: "POST, OPTIONS" } });
+    }
+
+    const declaredLength = Number(request.headers.get("content-length") || 0);
+    if (declaredLength > MAX_BODY_BYTES) {
       return json(rpcError(null, -32600, "Request too large"), 413);
     }
-    const raw = await request.text();
-    if (raw.length > MAX_BODY_BYTES) {
+
+    const raw = await readLimitedBody(request);
+    if (raw === null) {
       return json(rpcError(null, -32600, "Request too large"), 413);
     }
+
     let message;
     try {
       message = JSON.parse(raw);
     } catch {
       return json(rpcError(null, -32700, "Parse error"), 400);
     }
+
     if (Array.isArray(message)) {
       return json(rpcError(null, -32600, "JSON-RPC batch requests are not supported"), 400);
     }
+
     const handled = await handleRpc(message, env);
     if (handled.notification || !handled.response) {
       return new Response(null, { status: 202, headers: JSON_HEADERS });
     }
-    const version =
-      handled.protocolVersion || request.headers.get("mcp-protocol-version") || PROTOCOL_VERSION;
+
+    const version = handled.protocolVersion || request.headers.get("mcp-protocol-version") || PROTOCOL_VERSION;
     return json(handled.response, 200, { "mcp-protocol-version": version });
-  },
+  }
 };
 
 export default worker;
