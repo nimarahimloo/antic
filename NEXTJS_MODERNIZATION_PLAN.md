@@ -8,22 +8,22 @@
 - [x] `ServerCatalog` + `InteractiveCatalogClient` consume normalized data
 - [x] Auth cookie unified to `antic_token` (middleware + server actions + backend)
 
-## Phase 2: Server Components & Data Fetching (IN PROGRESS)
+## Phase 2: Server Components & Data Fetching — largely DONE
 - [x] Home, catalog, shop, product, curtain detail, projects list — RSC + Suspense
 - [x] About — static RSC
-- [ ] Contact — pass `getSiteContact()` into form island
-- [ ] Ensure all public links use `next/link` with prefetch
-- [ ] Add `loading.tsx` / `error.tsx` where missing under route segments
-- [ ] Use `generateStaticParams` for high-traffic dynamic routes when slug lists are stable
+- [x] Contact — `getSiteContact()` + form island with Server Action
+- [x] Public `loading.tsx` / `error.tsx`
+- [ ] Ensure all public links use `next/link` with prefetch (audit)
+- [ ] `generateStaticParams` for high-traffic dynamic routes when slug lists are stable
 
 ## Phase 3: Navigation & Routing
-- [x] Middleware for `/admin` and `/account`
+- [x] Middleware for `/admin` and `/account` (accepts `antic_token` + legacy key)
 - [ ] Audit remaining client-only navigations
 - [ ] Parallel routes for dashboard layouts (optional)
 
 ## Phase 4: Forms & Mutations
-- [x] Auth login/register/logout as Server Actions
-- [ ] Convert contact form to Server Action + progressive enhancement
+- [x] Auth login/register/logout as Server Actions (`antic_token`)
+- [x] Contact form → `submitConsultationAction` → `ConsultationRequest`
 - [ ] Admin CRUD → Server Actions + `useOptimistic` where valuable
 
 ## Phase 5: Admin Dashboard Modernization
