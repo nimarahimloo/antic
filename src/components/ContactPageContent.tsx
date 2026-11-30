@@ -1,11 +1,30 @@
 "use client";
 
 import { Phone, Mail, MapPin } from "lucide-react";
-import { SITE_PHONE_HREF, SITE_PHONE_DISPLAY, SITE_EMAIL } from "@/lib/siteContact";
+import type { SiteContact } from "@/lib/server-data";
+import {
+  SITE_PHONE_HREF as FALLBACK_PHONE_HREF,
+  SITE_PHONE_DISPLAY as FALLBACK_PHONE_DISPLAY,
+  SITE_EMAIL as FALLBACK_EMAIL,
+} from "@/lib/siteContact";
 import PageHero from "@/components/PageHero";
 import ContactForm from "@/components/ContactForm";
 
-export function ContactPageContent() {
+function toTelHref(phone: string): string {
+  const digits = phone.replace(/[^\d+]/g, "");
+  return digits.startsWith("+") || digits.startsWith("00") ? `tel:${digits}` : `tel:${digits}`;
+}
+
+interface ContactPageContentProps {
+  contact?: SiteContact;
+}
+
+export function ContactPageContent({ contact }: ContactPageContentProps) {
+  const phoneDisplay = contact?.phoneDisplay || FALLBACK_PHONE_DISPLAY;
+  const phoneHref = contact?.phone ? toTelHref(contact.phone) : FALLBACK_PHONE_HREF;
+  const email = contact?.email || FALLBACK_EMAIL;
+  const address = contact?.address || "تهران، نمایشگاه دائمی پرده";
+
   return (
     <div className="bg-background">
       <PageHero
@@ -15,7 +34,10 @@ export function ContactPageContent() {
         description="تیم ما برای پاسخگویی به سوالات و هماهنگی بازدید آماده است."
       />
 
-      <section id="contact" className="relative overflow-hidden border-t border-secondary/40 bg-background py-24 lg:py-32">
+      <section
+        id="contact"
+        className="relative overflow-hidden border-t border-secondary/40 bg-background py-24 lg:py-32"
+      >
         <div className="pointer-events-none absolute -top-32 right-1/4 h-96 w-96 rounded-full bg-primary/10 blur-[120px]" />
         <div className="pointer-events-none absolute -bottom-32 left-1/4 h-96 w-96 rounded-full bg-royal-green/8 blur-[120px]" />
 
@@ -26,27 +48,27 @@ export function ContactPageContent() {
                 بفرمایید <span className="text-gold-gradient">در ارتباط باشیم</span>
               </h2>
               <p className="mt-6 font-body text-base leading-8 text-muted-foreground">
-                نام، شماره تماس و پیام خود را بگذارید تا کارشناس ما برای هماهنگی بازدید یا پاسخ به سوالات با شما تماس بگیرد.
-                قیمت بر اساس ابعاد پنجره و نوع پارچه اعلام می‌شود.
+                نام، شماره تماس و پیام خود را بگذارید تا کارشناس ما برای هماهنگی بازدید یا پاسخ به
+                سوالات با شما تماس بگیرد. قیمت بر اساس ابعاد پنجره و نوع پارچه اعلام می‌شود.
               </p>
 
               <div className="mt-10 space-y-6">
-                <a href={SITE_PHONE_HREF} className="flex items-center gap-4 group">
+                <a href={phoneHref} className="flex items-center gap-4 group">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/40 bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                     <Phone className="h-6 w-6" />
                   </div>
                   <div>
                     <p className="font-body text-xs text-muted-foreground">تماس مستقیم</p>
-                    <p className="font-display text-lg font-bold text-foreground">{SITE_PHONE_DISPLAY}</p>
+                    <p className="font-display text-lg font-bold text-foreground">{phoneDisplay}</p>
                   </div>
                 </a>
-                <a href={`mailto:${SITE_EMAIL}`} className="flex items-center gap-4 group">
+                <a href={`mailto:${email}`} className="flex items-center gap-4 group">
                   <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-primary/40 bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors">
                     <Mail className="h-6 w-6" />
                   </div>
                   <div>
                     <p className="font-body text-xs text-muted-foreground">ایمیل</p>
-                    <p className="font-display text-lg font-bold text-foreground">{SITE_EMAIL}</p>
+                    <p className="font-display text-lg font-bold text-foreground">{email}</p>
                   </div>
                 </a>
                 <div className="flex items-center gap-4">
@@ -55,7 +77,7 @@ export function ContactPageContent() {
                   </div>
                   <div>
                     <p className="font-body text-xs text-muted-foreground">نمایشگاه دائمی</p>
-                    <p className="font-display text-lg font-bold text-foreground">تهران، خیابان ولعصر، پلاک ۱۲۳</p>
+                    <p className="font-display text-lg font-bold text-foreground">{address}</p>
                   </div>
                 </div>
               </div>
@@ -63,7 +85,7 @@ export function ContactPageContent() {
 
             <div>
               <div className="rounded-3xl border border-secondary/60 bg-card p-6 lg:p-8">
-                <ContactForm />
+                <ContactForm phoneDisplay={phoneDisplay} phoneHref={phoneHref} />
               </div>
             </div>
           </div>
