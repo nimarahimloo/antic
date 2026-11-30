@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getCurtainCategories, getCategoryCounts } from "@/actions/catalog";
+import { getCurtainCategories, getCategoryCounts } from "@/lib/server-data";
 import InteractiveCatalogClient from "./InteractiveCatalogClient";
 import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 
@@ -7,14 +7,15 @@ interface ServerCatalogProps {
   initialCategory?: string;
 }
 
+/**
+ * Server entry for /catalog — loads normalized categories once,
+ * then hands a client island for interactive filtering.
+ */
 export default async function ServerCatalog({ initialCategory }: ServerCatalogProps) {
-  // Fetch initial data on the server
-  const [categoriesData, categoryCounts] = await Promise.all([
-    getCurtainCategories(true),
-    getCategoryCounts(),
+  const [categories, categoryCounts] = await Promise.all([
+    getCurtainCategories(true).catch(() => []),
+    getCategoryCounts().catch(() => ({})),
   ]);
-
-  const categories = categoriesData?.items ?? [];
 
   return (
     <Suspense fallback={<InteractiveCatalogSkeleton />}>
