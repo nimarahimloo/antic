@@ -5,14 +5,14 @@ import {
   MessageCircle,
   X,
   Send,
-  Maximize2,
-  Minimize2,
-  Plus,
-  Volume2,
-  VolumeX,
-  ImagePlus,
   Loader2,
   Sparkles,
+  ImagePlus,
+  RotateCcw,
+  Maximize2,
+  Minimize2,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import MessageBubble, { TypingIndicator } from "@/components/agent/MessageBubble";
 import { OptimizedImage } from "@/components/ui/image";
@@ -22,6 +22,7 @@ import {
   playReceiveSound,
   unlockChatSounds,
   setChatSoundsMuted,
+  isChatSoundsMuted,
 } from "@/lib/chatSounds";
 
 export interface Message {
@@ -35,23 +36,27 @@ export interface Message {
 }
 
 interface FloatingBotProps {
+  mode?: "customer" | "admin";
+  agentName?: string;
+  storageKey?: string;
   title?: string;
   subtitle?: string;
+  context?: Record<string, unknown> | null;
   starters?: string[];
   accentClass?: string;
+  allowImage?: boolean;
 }
 
-const DEFAULT_STARTERS = [
-  "برای پذیرایی چه پرده‌ای پیشنهاد می‌کنید؟",
-  "تفاوت زبرا و شید چیست؟",
-  "هزینه نصب حدوداً چقدر است؟",
-];
-
 export default function FloatingBot({
-  title = "مشاور هوشمند",
+  mode = "customer",
+  agentName = "design_consultant",
+  storageKey = "antic_bot_customer",
+  title = "مشاور طراحی",
   subtitle = "آنلاین",
-  starters = DEFAULT_STARTERS,
+  context = null,
+  starters = [],
   accentClass = "bg-primary text-primary-foreground",
+  allowImage = false,
 }: FloatingBotProps) {
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -96,52 +101,63 @@ export default function FloatingBot({
       setLoading(true);
       setErrorBanner("");
       try {
-        const storageKey = "antic_bot_conversation";
         if (!forceNew) {
-          try {
-            const stored = localStorage.getItem(storageKey);
-            if (stored) {
-              setConversationId(stored);
-              setLoading(false);
-              return stored;
+          const stored = localStorage.getItem(storageKey);
+          if (stored) {
+            try {
+              const conv = await api.agents.getConversation(stored);
+              setConversationId(conv.id);
+              setMessages(
+                (conv.messages || []).map((m) => ({
+                  ...m,
+                  role: (m.role === "assistant" ? "assistant" : "user") as "user" | "assistant",
+                }))
+              );
+              bootstrapped.current = true;
+              return conv.id;
+            } catch {
+              localStorage.removeItem(storageKey);
             }
-          } catch {
-            /* ignore */
           }
         } else {
-          try {
-            localStorage.removeItem(storageKey);
-          } catch {
-            /* ignore */
-          }
+          localStorage.removeItem(storageKey);
+          setConversationId(null);
           setMessages([]);
+          allowReceiveSound.current = false;
+          bootstrapped.current = false;
         }
-        const conv = (await api.agent.createConversation({
-          title: forceNew ? "گفتگوی جدید" : undefined,
-        })) as { id: string };
+        const conv = await api.agents.createConversation({
+          agent_name: agentName,
+          metadata: { mode, name: title, context },
+        });
         setConversationId(conv.id);
-        try {
-          localStorage.setItem(storageKey, conv.id);
-        } catch {
-          /* ignore */
-        }
-        setLoading(false);
+        setMessages(
+          (conv.messages || []).map((m) => ({
+            ...m,
+            role: (m.role === "assistant" ? "assistant" : "user") as "user" | "assistant",
+          }))
+        );
+        bootstrapped.current = true;
+        localStorage.setItem(storageKey, conv.id);
         return conv.id;
-      } catch (err) {
-        setErrorBanner(err instanceof Error ? err.message : "خطا در شروع گفتگو");
-        setLoading(false);
+      } catch {
+        setErrorBanner("وصل نشد. یک بار دیگر باز کنید.");
         return null;
+      } finally {
+        setLoading(false);
       }
     },
-    [conversationId],
+    [conversationId, storageKey, agentName, mode, title, context]
   );
 
   useEffect(() => {
-    if (open && !bootstrapped.current) {
-      bootstrapped.current = true;
-      void ensureConversation(false);
-    }
-  }, [open, ensureConversation]);
+    if (!open) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [open]);
 
   useEffect(() => {
     setChatSoundsMuted(muted);
@@ -155,92 +171,135 @@ export default function FloatingBot({
   useEffect(() => {
     if (open) {
       setUnread(0);
-      scrollToEnd(false);
-      inputRef.current?.focus();
+      unlockChatSounds();
+      ensureConversation().then(() => {
+        setTimeout(() => inputRef.current?.focus(), 200);
+        scrollToEnd(false);
+      });
     }
-  }, [open, scrollToEnd]);
+  }, [open, ensureConversation, scrollToEnd]);
 
   useEffect(() => {
-    scrollToEnd(true);
-  }, [messages, sending, scrollToEnd]);
+    if (open) scrollToEnd(true);
+  }, [messages, sending, open, scrollToEnd]);
 
-  const sendMessage = async (text: string) => {
-    const trimmed = text.trim();
-    if ((!trimmed && !pendingImage) || sendingRef.current) return;
-    sendingRef.current = true;
-    setSending(true);
-    setErrorBanner("");
-    const localId = `local-${++localIdCounter.current}`;
-    const userMsg: Message = {
-      role: "user",
-      content: trimmed || undefined,
-      attachments: pendingImage ? [{ type: "image", url: pendingImage }] : undefined,
-      pending: true,
-      _localId: localId,
-    };
-    setMessages((prev) => [...prev, userMsg]);
-    setInput("");
-    const imageToSend = pendingImage;
-    setPendingImage(null);
-    void playSendSound();
-
-    try {
-      const cid = (await ensureConversation(false)) || conversationId;
-      if (!cid) throw new Error("گفتگو آماده نشد");
-      const res = (await api.agent.sendMessage({
-        conversationId: cid,
-        content: trimmed,
-        attachments: imageToSend ? [{ type: "image", url: imageToSend }] : undefined,
-      })) as { messages?: Message[]; assistant?: Message };
-      const next = res.messages || (res.assistant ? [...messages, userMsg, res.assistant] : null);
-      if (next) {
-        setMessages(next.map((m) => ({ ...m, pending: false })));
-      } else {
-        setMessages((prev) =>
-          prev.map((m) => (m._localId === localId ? { ...m, pending: false } : m)),
-        );
-      }
-      if (allowReceiveSound.current) void playReceiveSound();
-      allowReceiveSound.current = true;
-      if (!open) setUnread((u) => u + 1);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "ارسال ناموفق بود");
-      setMessages((prev) => prev.filter((m) => m._localId !== localId));
-    } finally {
-      sendingRef.current = false;
-      setSending(false);
+  useEffect(() => {
+    if (!bootstrapped.current) return;
+    if (!allowReceiveSound.current) return;
+    if (!messages.length) return;
+    const last = messages[messages.length - 1];
+    if (last?.role === "assistant" && !last.pending && !sending) {
+      playReceiveSound();
+      allowReceiveSound.current = false;
     }
-  };
+  }, [messages, sending]);
 
-  const onSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    void sendMessage(input);
-  };
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.min(el.scrollHeight, 120)}px`;
+  }, [input]);
 
-  const onStarter = (text: string) => {
-    void sendMessage(text);
-  };
-
-  const onFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = "";
-    if (!file) return;
+  const pickImage = async (file: File | null) => {
+    if (!file || !allowImage) return;
+    if (!file.type?.startsWith("image/")) {
+      setErrorBanner("فقط عکس بفرستید.");
+      return;
+    }
     setUploading(true);
+    setErrorBanner("");
     try {
-      const uploaded = (await api.integrations.Core.UploadFile({ file })) as { file_url?: string; url?: string };
-      const url = uploaded.file_url || uploaded.url;
+      const media = await api.media.upload(file);
+      const url = media.url;
       if (url) setPendingImage(url);
-    } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : "آپلود تصویر ناموفق بود");
+      else setErrorBanner("آپلود نشد.");
+    } catch {
+      setErrorBanner("آپلود نشد.");
     } finally {
       setUploading(false);
     }
   };
 
-  const onKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+  const send = async (text?: string) => {
+    const content = (text ?? input).trim();
+    if ((!content && !pendingImage) || sendingRef.current) return;
+
+    sendingRef.current = true;
+    unlockChatSounds();
+    playSendSound();
+
+    const attachments = pendingImage ? [{ type: "image", url: pendingImage }] : undefined;
+    localIdCounter.current += 1;
+    const localId = `local-${localIdCounter.current}`;
+    const optimistic: Message = {
+      role: "user",
+      content: content || (attachments ? "تصویر" : ""),
+      attachments,
+      pending: true,
+      _localId: localId,
+    };
+
+    setInput("");
+    setPendingImage(null);
+    setErrorBanner("");
+    setMessages((m) => [...m, optimistic]);
+    setSending(true);
+    allowReceiveSound.current = true;
+
+    try {
+      const id = await ensureConversation();
+      if (!id) throw new Error("no conversation");
+      const conv = await api.agents.addMessage(id, {
+        role: "user",
+        content: content || (attachments ? "[تصویر]" : ""),
+        attachments,
+        context: context || undefined,
+      });
+      await new Promise((r) => setTimeout(r, 650));
+
+      const next = (conv.messages || []).map((m) => ({
+        ...m,
+        role: (m.role === "assistant" ? "assistant" : "user") as "user" | "assistant",
+      }));
+      setMessages(next);
+      if (!open) {
+        const lastMsg = next[next.length - 1];
+        if (lastMsg?.role === "assistant") setUnread((u) => u + 1);
+      }
+      const last = next[next.length - 1];
+      if (last?.role === "assistant") {
+        playReceiveSound();
+        allowReceiveSound.current = false;
+      }
+    } catch {
+      allowReceiveSound.current = false;
+      setMessages((m) => [
+        ...m.filter((x) => x._localId !== localId),
+        { ...optimistic, pending: false },
+        {
+          role: "assistant",
+          content: "ارسال نشد. دوباره تلاش کنید.",
+          blocks: [
+            {
+              type: "quick_replies",
+              items: [{ label: "دوباره بفرست", message: content || "سلام" }],
+            },
+          ],
+        },
+      ]);
+      setErrorBanner("ارسال ناموفق بود.");
+    } finally {
+      sendingRef.current = false;
+      setSending(false);
+      setTimeout(() => inputRef.current?.focus(), 40);
+    }
+  };
+
+  const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      void sendMessage(input);
+      send();
     }
     if (e.key === "Escape") setOpen(false);
   };
@@ -294,13 +353,15 @@ export default function FloatingBot({
             </div>
             <div className="min-w-0 flex-1 text-right">
               <p className="truncate font-display text-sm font-black text-foreground">{title}</p>
-              <p className="truncate font-body text-[11px] text-muted-foreground">{statusLabel}</p>
+              <p className={`truncate font-body text-[10px] ${sending ? "text-primary" : "text-emerald-600"}`}>
+                {statusLabel}
+              </p>
             </div>
             <button type="button" title={muted ? "فعال‌سازی صدا" : "قطع صدا"} onClick={() => setMuted((v) => !v)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary/50 hover:text-foreground">
-              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+              {muted || isChatSoundsMuted() ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
             <button type="button" title="گفتگوی جدید" onClick={() => ensureConversation(true)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary/50 hover:text-foreground">
-              <Plus className="h-4 w-4" />
+              <RotateCcw className="h-4 w-4" />
             </button>
             <button type="button" title={expanded ? "کوچک" : "بزرگ"} onClick={() => setExpanded((v) => !v)} className="hidden h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary/50 hover:text-foreground md:flex">
               {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
@@ -310,83 +371,98 @@ export default function FloatingBot({
             </button>
           </header>
 
-          {errorBanner ? (
-            <div className="border-b border-destructive/30 bg-destructive/10 px-3 py-2 font-body text-xs text-destructive" role="alert">
+          {errorBanner && (
+            <div className="shrink-0 border-b border-destructive/30 bg-destructive/10 px-3 py-1.5 text-center font-body text-[11px] text-destructive" dir="rtl">
               {errorBanner}
             </div>
-          ) : null}
+          )}
 
-          <div ref={listRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3">
+          <div ref={listRef} dir="rtl" className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain bg-gradient-to-b from-background/50 to-card px-3 py-3">
             {loading && messages.length === 0 ? (
-              <div className="flex h-full flex-col items-center justify-center gap-2 py-10">
-                <Loader2 className="h-6 w-6 animate-spin text-primary" />
+              <div className="flex flex-col items-center justify-center gap-3 py-14">
+                <Loader2 className="h-7 w-7 animate-spin text-primary" />
                 <p className="font-body text-xs text-muted-foreground">در حال آماده‌سازی…</p>
               </div>
             ) : (
               <>
-                {messages.map((m, i) => (
-                  <MessageBubble key={m.id || m._localId || i} message={m} />
+                {messages.map((msg, idx) => (
+                  <MessageBubble
+                    key={msg._localId || msg.id || `${msg.role}-${idx}-${(msg.content || "").slice(0, 12)}`}
+                    message={msg}
+                    mode={mode}
+                    onQuickReply={(t) => send(t)}
+                    onNavigate={() => setOpen(false)}
+                  />
                 ))}
-                {sending ? <TypingIndicator /> : null}
-                {showStarters ? (
-                  <div className="flex flex-wrap gap-2 pt-2">
-                    {starters.map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => onStarter(s)}
-                        className="rounded-full border border-secondary/70 bg-background px-3 py-1.5 font-body text-xs text-foreground transition hover:border-primary hover:text-primary"
-                      >
-                        {s}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                <div ref={endRef} />
+                {sending && <TypingIndicator mode={mode} />}
+                <div ref={endRef} className="h-1" />
               </>
             )}
           </div>
 
-          <form onSubmit={onSubmit} className="shrink-0 border-t border-secondary/60 bg-background/95 p-2.5 backdrop-blur">
-            {pendingImage ? (
-              <div className="mb-2 flex items-center gap-2 rounded-xl border border-secondary/60 bg-card p-2">
-                <OptimizedImage src={pendingImage} alt="پیوست" width={48} height={48} className="h-12 w-12 rounded-lg object-cover" />
-                <p className="truncate font-body text-[11px] text-muted-foreground">آماده ارسال</p>
-                <button type="button" className="ms-auto text-xs text-destructive" onClick={() => setPendingImage(null)}>
-                  حذف
+          {showStarters && (
+            <div className="flex shrink-0 flex-wrap justify-end gap-1.5 border-t border-secondary/40 bg-background/40 px-3 py-2">
+              {starters.map((s) => (
+                <button key={s} type="button" disabled={sending} onClick={() => send(s)} className="rounded-full border border-secondary/70 bg-card px-2.5 py-1 font-body text-[10px] text-foreground transition hover:border-primary hover:text-primary active:scale-95 disabled:opacity-50">
+                  {s}
                 </button>
+              ))}
+            </div>
+          )}
+
+          {pendingImage && (
+            <div className="flex shrink-0 items-center gap-2 border-t border-secondary/40 px-3 py-2">
+              <OptimizedImage src={pendingImage} alt="" className="h-12 w-12 rounded-lg object-cover ring-1 ring-secondary" width={48} height={48} />
+              <div className="min-w-0 flex-1 text-right">
+                <p className="truncate font-body text-[11px] text-muted-foreground">آماده ارسال</p>
               </div>
-            ) : null}
-            <div className="flex items-end gap-2">
-              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onFile} />
-              <button
-                type="button"
-                disabled={uploading || sending}
-                onClick={() => fileRef.current?.click()}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-secondary/70 text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-40"
-                aria-label="ارسال تصویر"
-              >
-                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
-              </button>
-              <textarea
-                ref={inputRef}
-                value={input}
-                onChange={(e) => setInput(e.target.value)}
-                onKeyDown={onKeyDown}
-                rows={1}
-                placeholder="پیام خود را بنویسید…"
-                className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border border-secondary/70 bg-card px-3 py-2 font-body text-sm text-foreground outline-none ring-primary focus:ring-1"
-                disabled={sending}
-              />
-              <button
-                type="submit"
-                disabled={sending || (!input.trim() && !pendingImage)}
-                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition active:scale-95 disabled:opacity-40 ${accentClass}`}
-                aria-label="ارسال"
-              >
-                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+              <button type="button" className="me-2 text-xs font-bold text-destructive" onClick={() => setPendingImage(null)}>
+                حذف
               </button>
             </div>
+          )}
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              send();
+            }}
+            className="flex shrink-0 items-end gap-2 border-t border-secondary/60 bg-background/95 p-2.5 backdrop-blur"
+            dir="rtl"
+            style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}
+          >
+            {allowImage && (
+              <>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] ?? null;
+                    e.target.value = "";
+                    pickImage(f);
+                  }}
+                />
+                <button type="button" disabled={uploading || sending} onClick={() => fileRef.current?.click()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-secondary/70 text-muted-foreground transition hover:border-primary hover:text-primary disabled:opacity-40" aria-label="ارسال تصویر">
+                  {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
+                </button>
+              </>
+            )}
+            <textarea
+              ref={inputRef}
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={onKeyDown}
+              rows={1}
+              dir="rtl"
+              placeholder={mode === "admin" ? "دستور یا سوال…" : "پیامت را بنویس…"}
+              className="max-h-[120px] min-h-[40px] flex-1 resize-none rounded-xl border border-secondary bg-card px-3 py-2.5 text-right font-body text-sm leading-5 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/15 disabled:opacity-60"
+              disabled={loading && messages.length === 0}
+            />
+            <button type="submit" disabled={sending || (!input.trim() && !pendingImage)} className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition active:scale-95 disabled:opacity-40 ${accentClass}`} aria-label="ارسال">
+              {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4 -scale-x-100" />}
+            </button>
           </form>
         </div>
       )}
