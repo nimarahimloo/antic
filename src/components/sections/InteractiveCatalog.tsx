@@ -384,8 +384,9 @@ export default function InteractiveCatalog({ initialCategory }: { initialCategor
                       e.stopPropagation();
                       setSearch("");
                       // Batch state updates to prevent duplicate fetches
+                      const newCategory = cat.parentSlug || cat.slug;
                       setSelectedSubcategory(cat.isSub ? "" : "");
-                      setSelectedCategory(cat.parentSlug || cat.slug);
+                      setSelectedCategory(newCategory);
                       setFilterKey((k) => k + 1);
                     }}
                     className={`group relative h-28 w-28 shrink-0 overflow-hidden rounded-2xl border transition-all lg:h-32 lg:w-32 ${

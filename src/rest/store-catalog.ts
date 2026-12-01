@@ -192,6 +192,10 @@ export async function removeCurtainModelRelatedProject(modelId: string, projectI
 
 // Get projects for a category
 export async function getCategoryProjects(categorySlug: string, subcategory?: string, limit = 20): Promise<RelatedProject[]> {
+  // Guard: don't call API with empty category slug
+  if (!categorySlug) {
+    return [];
+  }
   const q = new URLSearchParams();
   q.set("limit", String(limit));
   if (subcategory) q.set("subcategory", subcategory);

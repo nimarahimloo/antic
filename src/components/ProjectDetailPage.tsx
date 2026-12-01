@@ -58,6 +58,9 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
     const categorySlug = (project.categorySlug as string) || "";
     const subcategory = (project.subcategory as string) || undefined;
 
+    // Don't fetch related projects if categorySlug is empty
+    if (!categorySlug) return;
+
     let cancelled = false;
 
     async function fetchRelated() {
