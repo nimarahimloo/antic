@@ -10,7 +10,7 @@ import ProductSpecs from "@/components/product/ProductSpecs";
 import RelatedProjects from "@/components/RelatedProjects";
 import ProductCard from "@/components/ProductCard";
 import { searchProducts } from "@/rest/store-catalog";
-import { ArrowRight, Phone, Truck, ShieldCheck, Headphones, Store, BadgeCheck } from "lucide-react";
+import { ArrowRight, Phone, Truck, ShieldCheck, Headphones, Store, BadgeCheck, AlertCircle } from "lucide-react";
 
 export default function ProductDetailPage({ product }: { product: Record<string, unknown> }) {
   const d = useProductDetail(
@@ -79,7 +79,7 @@ export default function ProductDetailPage({ product }: { product: Record<string,
       <div className="mx-auto max-w-2xl px-5 py-24 text-center">
         <div className="flex flex-col items-center gap-4">
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
-            <svg className="h-6 w-6 text-destructive" fill="currentColor" viewBox="0 0 24 24"><path d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" /></svg>
+            <AlertCircle className="h-6 w-6 text-destructive" />
           </div>
           <p className="font-body text-sm text-muted-foreground">{d.error}</p>
           <button onClick={d.retry} className="btn-ghost-gold">تلاش دوباره</button>

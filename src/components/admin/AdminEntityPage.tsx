@@ -234,7 +234,7 @@ export default function AdminEntityPage({
     }
     if (f.type === "image") {
       return (
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-col items-start gap-3">
           <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-secondary/60 bg-background">
             {form[f.key] ? (
               <OptimizedImage src={String(form[f.key])} alt="" fill className="object-cover" sizes="80px" />

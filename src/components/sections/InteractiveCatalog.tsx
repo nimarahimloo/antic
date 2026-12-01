@@ -90,9 +90,9 @@ export default function InteractiveCatalog({ initialCategory }: { initialCategor
       if (el.scrollLeft >= max - 2) {
         el.scrollLeft = 0;
       } else {
-        el.scrollLeft += 0.75;
+        el.scrollLeft += 1.2;
       }
-    }, 24);
+    }, 18);
     return () => clearInterval(id);
   }, [categories.length, paused]);
 
@@ -555,7 +555,7 @@ export default function InteractiveCatalog({ initialCategory }: { initialCategor
               </span>
             </div>
 
-            <div className="max-h-[560px] overflow-y-auto rounded-2xl border border-secondary/60 bg-card/50 p-3">
+            <div className="rounded-2xl border border-secondary/60 bg-card/50 p-3">
               {loading ? (
                 <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                   {[...Array(6)].map((_, i) => (
@@ -563,16 +563,22 @@ export default function InteractiveCatalog({ initialCategory }: { initialCategor
                   ))}
                 </div>
               ) : gridItems.length > 0 ? (
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                  {gridItems.map((m) => (
-                    <CatalogCard
-                      key={m.id as string}
-                      model={m as { id: string; code: string; name: string; install_image?: string; image?: string; color_code?: string; fabric?: string; color?: string }}
-                      active={selectedModel?.id === m.id}
-                      onClick={() => setSelectedModel(m)}
-                    />
-                  ))}
-                </div>
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  transition={{ duration: 0.3 }}
+                >
+                  <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                    {gridItems.map((m) => (
+                      <CatalogCard
+                        key={m.id as string}
+                        model={m as { id: string; code: string; name: string; install_image?: string; image?: string; color_code?: string; fabric?: string; color?: string }}
+                        active={selectedModel?.id === m.id}
+                        onClick={() => setSelectedModel(m)}
+                      />
+                    ))}
+                  </div>
+                </motion.div>
               ) : projectFallback.length > 0 ? (
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   {projectFallback.map((p) => (
