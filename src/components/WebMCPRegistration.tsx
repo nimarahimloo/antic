@@ -12,14 +12,21 @@ import { api } from "@/api";
 /* component unmounts (or the page is navigated away from).           */
 /* ------------------------------------------------------------------ */
 
+interface WebMCPModelContext {
+  registerTool: (
+    tool: WebMCPTool,
+    options?: { signal?: AbortSignal }
+  ) => Promise<void>;
+}
+
 declare global {
+  interface Document {
+    modelContext?: WebMCPModelContext;
+  }
+
   interface Navigator {
-    modelContext?: {
-      registerTool: (
-        tool: WebMCPTool,
-        options?: { signal?: AbortSignal }
-      ) => Promise<void>;
-    };
+    /** @deprecated Chromium 150+. Kept only for older experimental implementations. */
+    modelContext?: WebMCPModelContext;
   }
 }
 
@@ -161,9 +168,10 @@ const TOOLS: WebMCPTool[] = [
 
 export function WebMCPRegistration() {
   useEffect(() => {
-    // Only run in the browser and only when the WebMCP API is available
-    const modelContext = navigator.modelContext;
-    if (typeof window === "undefined" || !modelContext?.registerTool) {
+    // WebMCP moved from navigator to document in Chromium 150.
+    // Keep the navigator fallback for older experimental Chromium builds.
+    const modelContext = document.modelContext ?? navigator.modelContext;
+    if (!modelContext?.registerTool) {
       return undefined;
     }
 
