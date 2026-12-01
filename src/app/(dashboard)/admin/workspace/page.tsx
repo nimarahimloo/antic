@@ -22,6 +22,7 @@ import {
   ImagePlus,
   Loader2,
   MessageSquarePlus,
+  Mic,
   Paperclip,
   Send,
   Sparkles,
@@ -327,7 +328,7 @@ type PendingAttachment = {
   preview?: string;
 };
 
-type MemoryTab = "chat" | "images" | "memory";
+type MemoryTab = "chat" | "images" | "memory" | "audio";
 
 export default function AIWorkspacePage() {
   const transport = useMemo(
@@ -379,6 +380,11 @@ export default function AIWorkspacePage() {
   const [imageOutputs, setImageOutputs] = useState<AIWorkspaceFile[]>([]);
   const [generatingImage, setGeneratingImage] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
+  const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioTranscript, setAudioTranscript] = useState("");
+  const [audioDuration, setAudioDuration] = useState<number | null>(null);
+  const [transcribingAudio, setTranscribingAudio] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const referenceInputRef = useRef<HTMLInputElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -781,6 +787,24 @@ export default function AIWorkspacePage() {
     }
   }
 
+  async function transcribeAudio() {
+    if (!audioFile || transcribingAudio) return;
+    setTranscribingAudio(true);
+    setAudioError(null);
+    setAudioTranscript("");
+    setAudioDuration(null);
+    try {
+      const result = await api.ai.transcribeAudio(audioFile, "fa");
+      setAudioTranscript(result.text);
+      setAudioDuration(result.durationSeconds);
+      await refreshUsage();
+    } catch (err) {
+      setAudioError(errorMessage(err));
+    } finally {
+      setTranscribingAudio(false);
+    }
+  }
+
   if (loading) {
     return (
       <div className="flex min-h-[70vh] items-center justify-center">
@@ -804,7 +828,7 @@ export default function AIWorkspacePage() {
             فضای کاری هوش مصنوعی
           </h1>
           <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
-            گفتگوی پایدار با مدل‌های واقعی، ابزار کاتالوگ و پروژه، استودیوی تصویر، و حافظه بلندمدت.
+            گفتگوی ابزارمحور، جستجوی دانش سایت، تولید تصویر، رونویسی صوت و حافظه بلندمدت.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -899,6 +923,20 @@ export default function AIWorkspacePage() {
         >
           <Brain className="inline h-4 w-4 mr-2" />
           حافظه
+        </button>
+        <button
+          role="tab"
+          aria-selected={activeTab === "audio"}
+          onClick={() => setActiveTab("audio")}
+          className={cn(
+            "flex-1 px-4 py-2 rounded-lg text-sm font-medium transition",
+            activeTab === "audio"
+              ? "bg-primary text-primary-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          <Mic className="inline h-4 w-4 mr-2" />
+          گفتار به متن
         </button>
       </div>
 
@@ -1585,6 +1623,96 @@ export default function AIWorkspacePage() {
             </div>
           </aside>
         </div>
+      )}
+
+      {activeTab === "audio" && (
+        <section className="mx-auto w-full max-w-4xl space-y-5 rounded-2xl border border-secondary/50 bg-card p-5 sm:p-7">
+          <div className="flex items-start gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+              <Mic className="h-6 w-6" />
+            </span>
+            <div>
+              <h2 className="font-display text-lg font-bold text-foreground">تبدیل گفتار فارسی به متن</h2>
+              <p className="mt-1 text-sm leading-6 text-muted-foreground">
+                رونویسی فایل صوتی با Whisper روی Cloudflare Workers AI. فایل ذخیره نمی‌شود و پس از پایان درخواست از حافظه آزاد می‌شود.
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-xs leading-6 text-muted-foreground">
+            این قابلیت به‌صورت پیش‌فرض خاموش است. برای فعال‌سازی، در backend مقدار AI_ENABLE_CLOUDFLARE=true و AI_ENABLE_WORKERS_AI_TRANSCRIPTION=true را تنظیم کنید. سقف پیش‌فرض هر فایل ۱۰ دقیقه، ۱۲ مگابایت و ۵ درخواست در روز برای هر کاربر است.
+          </div>
+
+          <div className="space-y-2">
+            <label htmlFor="workers-ai-audio" className="block text-sm font-semibold text-foreground">
+              انتخاب فایل صوتی
+            </label>
+            <input
+              id="workers-ai-audio"
+              type="file"
+              accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/webm,audio/ogg,audio/mp4,audio/m4a,audio/flac,audio/aac"
+              onChange={(event) => {
+                const file = event.target.files?.[0] || null;
+                setAudioError(null);
+                setAudioTranscript("");
+                setAudioDuration(null);
+                setAudioFile(file);
+              }}
+              className="block w-full rounded-xl border border-secondary/60 bg-background px-3 py-3 text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary"
+            />
+            {audioFile ? (
+              <p className="text-xs text-muted-foreground">
+                {audioFile.name} · {(audioFile.size / (1024 * 1024)).toFixed(2)} MB
+              </p>
+            ) : null}
+          </div>
+
+          {audioError ? (
+            <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm leading-6 text-destructive">
+              {audioError}
+            </div>
+          ) : null}
+
+          <Button
+            type="button"
+            onClick={() => void transcribeAudio()}
+            disabled={!audioFile || transcribingAudio || audioFile.size > 12 * 1024 * 1024}
+          >
+            {transcribingAudio ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
+            {transcribingAudio ? "در حال رونویسی..." : "تبدیل به متن"}
+          </Button>
+
+          {audioTranscript ? (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <h3 className="font-display font-semibold text-foreground">متن تشخیص‌داده‌شده</h3>
+                {audioDuration ? (
+                  <span className="text-xs text-muted-foreground">
+                    {Math.floor(audioDuration / 60)}:{String(audioDuration % 60).padStart(2, "0")}
+                  </span>
+                ) : null}
+              </div>
+              <textarea
+                readOnly
+                value={audioTranscript}
+                rows={10}
+                aria-label="متن رونویسی‌شده"
+                className="w-full resize-y rounded-xl border border-secondary/60 bg-background px-4 py-3 text-sm leading-7 text-foreground outline-none"
+                style={{ direction: "rtl", textAlign: "right" }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setInput(audioTranscript);
+                  setActiveTab("chat");
+                }}
+              >
+                افزودن متن به گفتگوی هوش مصنوعی
+              </Button>
+            </div>
+          ) : null}
+        </section>
       )}
 
       {activeTab === "memory" && (
