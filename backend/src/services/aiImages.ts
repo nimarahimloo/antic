@@ -281,7 +281,7 @@ export async function generateWorkspaceImage(input: {
 
       const base64 = extractBase64(payload);
       if (!base64) {
-        throw new HttpError(502, "Cloudflare تصویری برنگرداند.");
+        throw new HttpError(502, `${providerId} پاسخ تصویری معتبر برنگرداند.`);
       }
 
       const bytes = Buffer.from(base64, "base64");
@@ -289,6 +289,9 @@ export async function generateWorkspaceImage(input: {
         throw new HttpError(502, "فایل تصویر دریافتی معتبر نیست.");
       }
       const mimeType = detectMimeType(bytes);
+      const outputMetadata = await sharp(bytes).metadata().catch(() => ({}));
+      const outputWidth = outputMetadata.width || width;
+      const outputHeight = outputMetadata.height || height;
       const extension =
         mimeType === "image/jpeg"
           ? ".jpg"
@@ -307,8 +310,8 @@ export async function generateWorkspaceImage(input: {
         prompt,
         requestKey: input.requestKey || null,
         metadata: {
-          width,
-          height,
+          width: outputWidth,
+          height: outputHeight,
           steps,
           guidance,
           referenceCount: references.length,
@@ -321,8 +324,7 @@ export async function generateWorkspaceImage(input: {
         units: estimatedUnits,
       });
       recordProviderSuccess(providerId, modelId);
-      const outputMetadata = await sharp(bytes).metadata().catch(() => ({}));
-      return { file: serializeAIFile(file), reused: false, provider: providerId, model: model.id, width: outputMetadata.width || width, height: outputMetadata.height || height, estimatedQuotaUnits: estimatedUnits };
+      return { file: serializeAIFile(file), reused: false, provider: providerId, model: model.id, width: outputWidth, height: outputHeight, estimatedQuotaUnits: estimatedUnits };
     } catch (error) {
       await completeAIUsage(usage.id, {
         status: "error",
