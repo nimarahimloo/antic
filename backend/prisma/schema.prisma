@@ -22,6 +22,7 @@ model User {
   aiConversations AIConversation[]
   aiFiles         AIFile[]
   aiUsage         AIUsage[]
+  aiImageJobs     AIImageJob[]
   aiMemories      AIMemory[]
   media           Media[]
 }
@@ -465,6 +466,29 @@ model AIFile {
 
   @@index([userId, conversationId, kind])
   @@index([createdAt])
+}
+
+/// Durable queue record for asynchronous AI image generation.
+model AIImageJob {
+  id             String   @id @default(cuid())
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  conversationId String?
+  requestKey     String?  @unique
+  status         String   @default("queued")
+  payloadJson    String
+  resultFileId   String?
+  provider       String?
+  model          String?
+  errorCode      String?
+  errorMessage   String?
+  attempts       Int      @default(0)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  completedAt    DateTime?
+
+  @@index([userId, status, createdAt])
+  @@index([status, updatedAt])
 }
 
 /// Per-request usage ledger used for daily limits and admin reporting.
