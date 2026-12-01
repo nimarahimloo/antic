@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { pageMetadata } from "@/lib/seo";
-import { connection } from "next/server";
 import ShopPageComponent from "@/components/ShopPage";
 import { ShopPageSkeleton } from "@/components/Skeletons";
 import { getShopCategories, getShopProducts } from "@/lib/server-data";
 
+/** ISR: shop listing is public and cacheable via server-data revalidate tags. */
 export const revalidate = 3600;
 
 export const metadata: Metadata = pageMetadata({
@@ -15,7 +15,6 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function ShopPageWrapper() {
-  await connection();
   const [categories, products] = await Promise.all([
     getShopCategories(),
     getShopProducts({ limit: "24", visible: "true" }),

@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { connection } from "next/server";
 import Layout from "@/components/Layout";
 import HeroSlider from "@/components/sections/HeroSlider";
 import CategoryCarousel from "@/components/sections/CategoryCarousel";
@@ -20,10 +19,10 @@ import {
 } from "@/components/Skeletons";
 import { getCollections, getCurtainCategories } from "@/lib/server-data";
 
+/** ISR: public home is cacheable; data layer uses next.revalidate + tags. */
 export const revalidate = 3600;
 
 export default async function HomePage() {
-  await connection();
   let collections: Awaited<ReturnType<typeof getCollections>> = [];
   let categories: Awaited<ReturnType<typeof getCurtainCategories>> = [];
   try {
