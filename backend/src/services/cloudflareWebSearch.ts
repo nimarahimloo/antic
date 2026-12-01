@@ -113,7 +113,7 @@ export async function performCloudflareWebSearch(
     : 15_000;
   const endpoint =
     `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.accountId)}` +
-    "/ai/websearch/";
+    "/ai/websearch";
 
   let response: Response;
   try {
