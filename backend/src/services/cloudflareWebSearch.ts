@@ -92,7 +92,11 @@ export async function performCloudflareWebSearch(
   if (!query || query.length > MAX_QUERY_LENGTH) {
     throw new HttpError(400, "عبارت جست‌وجو باید بین ۱ تا ۱۰۲۴ نویسه باشد.");
   }
-  const limit = Math.max(1, Math.min(Math.floor(input.limit ?? 5), MAX_RESULTS));
+  const configuredMax = Number(process.env.AI_WEB_SEARCH_MAX_RESULTS);
+  const maxResults = Number.isFinite(configuredMax) && configuredMax >= 1
+    ? Math.min(Math.floor(configuredMax), MAX_RESULTS)
+    : 5;
+  const limit = Math.max(1, Math.min(Math.floor(input.limit ?? maxResults), maxResults));
   const config = searchConfig();
   reserveDailySearch();
 
