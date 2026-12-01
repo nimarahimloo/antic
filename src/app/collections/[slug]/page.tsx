@@ -4,10 +4,18 @@ import { getCollections, getCollectionCategories, getCurtainCategories } from "@
 import { CollectionPageContent } from "./CollectionPageContent";
 import { CollectionPageSkeleton } from "@/components/Skeletons";
 
-// Collections are fetched from the backend at request time. The backend service
-// is not available during the frontend image build, so this route must not
-// generate static params or attempt build-time data collection.
-export const dynamic = "force-dynamic";
+export const revalidate = 3600;
+
+/** Prefer on-demand ISR; empty list if backend offline at build. */
+export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
+  try {
+    const { getCollections } = await import("@/lib/server-data");
+    const list = await getCollections(true);
+    return (list || []).map((c) => ({ slug: c.slug })).filter((c) => c.slug);
+  } catch {
+    return [];
+  }
+}
 
 interface CollectionPageProps {
   params: Promise<{ slug: string }>;

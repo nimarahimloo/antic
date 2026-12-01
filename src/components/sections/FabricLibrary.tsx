@@ -4,12 +4,9 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
-import { useCurtainCategories } from "@/hooks/useCurtainCategories";
+import { useCurtainCategories, type Category } from "@/hooks/useCurtainCategories";
 
-/** چهار بافت اصلی هارمونی — نام و کاور از جدول CurtainCategory */
-const HARMONY_SLUGS = ["cotton", "silk", "sheer", "velvet"];
-
-const FALLBACK_META = {
+const FALLBACK_META: Record<string, { name: string; blurb: string; tone: string }> = {
   cotton: {
     name: "کتان",
     blurb: "بافت طبیعی و مات؛ مناسب فضای روزمره و روشن.",
@@ -32,27 +29,71 @@ const FALLBACK_META = {
   },
 };
 
-export default function FabricLibrary() {
-  const { categories, loading } = useCurtainCategories();
+const PREFERRED_FABRIC_SLUGS = ["cotton", "silk", "sheer", "velvet"] as const;
+const DEFAULT_TONE = "from-black/70 via-black/20 to-transparent";
+
+function defaultGradient(slug: string): string {
+  switch (slug) {
+    case "velvet":
+      return "from-[#4a4035] via-[#2f2922] to-[#1a1612]";
+    case "sheer":
+      return "from-[#f5f2eb] via-[#e8e2d6] to-[#d4cdc0]";
+    case "silk":
+      return "from-[#e6d9bf] via-[#c9b48a] to-[#a89068]";
+    default:
+      return "from-[#d9cfc0] via-[#b5a48c] to-[#8f7d64]";
+  }
+}
+
+export default function FabricLibrary({
+  initialCategories,
+}: {
+  initialCategories?: Category[];
+} = {}) {
+  const { categories, loading } = useCurtainCategories({
+    catalogOnly: true,
+    initialData: initialCategories,
+  });
 
   const items = useMemo(() => {
-    const bySlug = new Map((categories || []).map((c) => [String(c.slug).toLowerCase(), c]));
-    return HARMONY_SLUGS.map((slug) => {
-      const cat = bySlug.get(slug);
-      const fb = FALLBACK_META[slug as keyof typeof FALLBACK_META];
-      // اولویت: تصویر/گرادیان تنظیم شده در ادمین، سپس فیلد image دسته، سپس گرادیان پیش‌فرض
-      const backgroundImage = cat?.backgroundImage || null;
-      const backgroundGradient = cat?.backgroundGradient || fb.tone;
+    const list = Array.isArray(categories) ? categories : [];
+    const bySlug = new Map(list.map((c) => [String(c.slug).toLowerCase(), c]));
+    const preferred = PREFERRED_FABRIC_SLUGS.map((slug) => bySlug.get(slug)).filter(
+      Boolean,
+    ) as typeof list;
+    const withBg = list.filter(
+      (c) => c.backgroundImage && !preferred.some((p) => p.slug === c.slug),
+    );
+    const pool = [...preferred, ...withBg].slice(0, 4);
+    if (pool.length === 0) {
+      return PREFERRED_FABRIC_SLUGS.map((slug) => {
+        const fb = FALLBACK_META[slug];
+        return {
+          slug,
+          name: fb.name,
+          description: fb.blurb,
+          image: null as string | null,
+          backgroundImage: null as string | null,
+          backgroundGradient: fb.tone,
+          tone: fb.tone,
+          href: `/projects/category/${encodeURIComponent(slug)}`,
+        };
+      });
+    }
+    return pool.map((cat) => {
+      const slug = String(cat.slug).toLowerCase();
+      const fb = FALLBACK_META[slug];
+      const tone = cat.backgroundGradient || fb?.tone || DEFAULT_TONE;
       return {
-        slug,
-        name: cat?.name || fb.name,
-        description: (cat?.description && String(cat.description).trim()) || fb.blurb,
-        image: cat?.image || null,
-        backgroundImage,
-        backgroundGradient,
-        tone: fb.tone,
-        // نمونه‌های اجرا شده + کاور همان دسته
-        href: `/projects/category/${encodeURIComponent(slug)}`,
+        slug: cat.slug,
+        name: cat.name || fb?.name || cat.slug,
+        description:
+          (cat.description && String(cat.description).trim()) || fb?.blurb || "",
+        image: cat.image || null,
+        backgroundImage: cat.backgroundImage || null,
+        backgroundGradient: cat.backgroundGradient || null,
+        tone,
+        href: `/projects/category/${encodeURIComponent(cat.slug)}`,
       };
     });
   }, [categories]);
@@ -68,17 +109,15 @@ export default function FabricLibrary() {
             </h2>
           </div>
           <p className="max-w-md font-body text-sm leading-7 text-muted-foreground">
-            چهار بافت اصلی را کنار هم ببینید و نمونه‌های اجرا شده هر بافت را مرور کنید.
+            بافت‌های اصلی را کنار هم ببینید و نمونه‌های اجرا شده هر بافت را مرور کنید.
           </p>
         </div>
-
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {loading &&
             !categories?.length &&
-            HARMONY_SLUGS.map((s) => (
-              <div key={s} className="aspect-[3/4] animate-pulse rounded-3xl bg-secondary/30" />
+            [0, 1, 2, 3].map((i) => (
+              <div key={i} className="aspect-[3/4] animate-pulse rounded-3xl bg-secondary/30" />
             ))}
-
           {items.map((item) => (
             <Link
               key={item.slug}
@@ -91,33 +130,24 @@ export default function FabricLibrary() {
                     src={item.backgroundImage}
                     alt={item.name}
                     fill
-                    className="h-full w-full transition-transform duration-700 group-hover:scale-105 object-cover"
-                    sizes="100vw"
+                    className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
                     priority={false}
                     quality={85}
                   />
-                ) : item.backgroundGradient ? (
-                  <div className={`h-full w-full bg-gradient-to-br ${item.backgroundGradient}`} />
                 ) : (
                   <div
                     className={`h-full w-full bg-gradient-to-br ${
-                      item.slug === "velvet"
-                        ? "from-[#4a4035] via-[#2f2922] to-[#1a1612]"
-                        : item.slug === "sheer"
-                        ? "from-[#f5f2eb] via-[#e8e2d6] to-[#d4cdc0]"
-                        : item.slug === "silk"
-                        ? "from-[#e6d9bf] via-[#c9b48a] to-[#a89068]"
-                        : "from-[#d9cfc0] via-[#b5a48c] to-[#8f7d64]"
+                      item.backgroundGradient || defaultGradient(String(item.slug))
                     }`}
                   />
                 )}
                 <div className={`absolute inset-0 bg-gradient-to-t ${item.tone}`} />
                 <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent opacity-90" />
               </div>
-
               <div className="relative mt-auto flex flex-1 flex-col justify-end p-6">
                 <span className="mb-2 font-display text-[10px] tracking-[0.35em] text-primary/90">
-                  {item.slug.toUpperCase()}
+                  {String(item.slug).toUpperCase()}
                 </span>
                 <h3 className="font-display text-2xl font-bold text-foreground drop-shadow-sm lg:text-[1.65rem]">
                   {item.name}

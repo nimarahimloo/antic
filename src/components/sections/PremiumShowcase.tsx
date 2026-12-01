@@ -4,10 +4,14 @@ import Link from "next/link";
 import { OptimizedImage } from "@/components/ui/image";
 import { motion } from "framer-motion";
 import { ArrowLeft } from "lucide-react";
-import { useCurtainCategories, pickFeaturedCategories } from "@/hooks/useCurtainCategories";
+import { useCurtainCategories, pickFeaturedCategories, type Category } from "@/hooks/useCurtainCategories";
 
-export default function PremiumShowcase() {
-  const { categories, loading } = useCurtainCategories();
+export default function PremiumShowcase({
+  initialCategories,
+}: {
+  initialCategories?: Category[];
+} = {}) {
+  const { categories, loading } = useCurtainCategories({ initialData: initialCategories });
   const items = pickFeaturedCategories(categories, 6);
 
   if (loading && !items.length) return null;
@@ -48,22 +52,17 @@ export default function PremiumShowcase() {
                     className="object-cover transition-transform duration-1200 ease-out group-hover:scale-105 motion-reduce:transition-none"
                   />
                 ) : (
-                  <div className="absolute inset-0 bg-secondary/40" />
+                  <div className="absolute inset-0 bg-gradient-to-br from-secondary via-card to-background" />
                 )}
-                <div className="absolute inset-0 bg-gradient-to-t from-background via-background/55 to-transparent" />
-                <div className="absolute inset-x-0 bottom-0 p-6 lg:p-8">
-                  <div className="mb-3 h-px w-12 bg-primary" />
-                  <h3 className="font-display text-2xl font-black text-foreground lg:text-3xl">
-                    {item.name}
-                  </h3>
-                  {item.description && (
-                    <p className="mt-2 max-w-sm font-body text-xs leading-6 text-muted-foreground lg:text-sm">
-                      {item.description}
-                    </p>
-                  )}
-                  <span className="mt-4 inline-flex items-center gap-2 font-display text-xs font-bold text-primary">
-                    مشاهده مجموعه
-                    <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" />
+                <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
+                <div className="relative flex h-full flex-col justify-end p-6 lg:p-8">
+                  <h3 className="font-display text-2xl font-bold text-foreground lg:text-3xl">{item.name}</h3>
+                  {item.description ? (
+                    <p className="mt-2 line-clamp-2 font-body text-sm text-muted-foreground">{item.description}</p>
+                  ) : null}
+                  <span className="mt-4 inline-flex items-center gap-1.5 font-display text-xs font-bold text-primary">
+                    مشاهده مدل‌ها
+                    <ArrowLeft className="h-3.5 w-3.5" />
                   </span>
                 </div>
               </Link>

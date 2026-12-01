@@ -18,56 +18,42 @@ import {
   CatalogTeaserSkeleton,
   ContactCTASkeleton,
 } from "@/components/Skeletons";
-import { getCollections } from "@/lib/server-data";
+import { getCollections, getCurtainCategories } from "@/lib/server-data";
 
 export const revalidate = 3600;
 
-/**
- * صفحه اول — جریان خواندن RTL از هیرو تا مشاوره
- */
 export default async function HomePage() {
   await connection();
-  let collections: Array<{
-    id: string;
-    title: string;
-    slug: string;
-    description: string;
-    coverImage: string | null;
-    order: number;
-    active: boolean;
-  }> = [];
-
+  let collections: Awaited<ReturnType<typeof getCollections>> = [];
+  let categories: Awaited<ReturnType<typeof getCurtainCategories>> = [];
   try {
-    collections = await getCollections(true);
+    const [cols, cats] = await Promise.all([
+      getCollections(true),
+      getCurtainCategories(true),
+    ]);
+    collections = cols;
+    categories = cats;
   } catch {
     collections = [];
+    categories = [];
   }
-
   return (
     <Layout>
       <div className="bg-background" dir="rtl">
-        <Suspense fallback={<HeroSliderSkeleton />}>
-          <HeroSlider />
-        </Suspense>
+        <Suspense fallback={<HeroSliderSkeleton />}><HeroSlider /></Suspense>
         <Suspense fallback={<CategoryCarouselSkeleton />}>
-          <CategoryCarousel />
+          <CategoryCarousel initialCategories={categories} />
         </Suspense>
         <Suspense fallback={<PremiumShowcaseSkeleton />}>
-          <PremiumShowcase />
+          <PremiumShowcase initialCategories={categories} />
         </Suspense>
         <Suspense fallback={<FabricLibrarySkeleton />}>
-          <FabricLibrary />
+          <FabricLibrary initialCategories={categories} />
         </Suspense>
-        <Suspense fallback={<ProductSliderSkeleton />}>
-          <ProductSlider />
-        </Suspense>
-        <Suspense fallback={<CatalogTeaserSkeleton />}>
-          <CatalogTeaser />
-        </Suspense>
+        <Suspense fallback={<ProductSliderSkeleton />}><ProductSlider /></Suspense>
+        <Suspense fallback={<CatalogTeaserSkeleton />}><CatalogTeaser /></Suspense>
         <CollectionsSection collections={collections} />
-        <Suspense fallback={<ContactCTASkeleton />}>
-          <ContactCTA />
-        </Suspense>
+        <Suspense fallback={<ContactCTASkeleton />}><ContactCTA /></Suspense>
       </div>
     </Layout>
   );

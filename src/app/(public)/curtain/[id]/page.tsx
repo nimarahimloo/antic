@@ -10,6 +10,18 @@ import { CurtainDetailPageSkeleton } from "@/components/Skeletons";
 
 export const revalidate = 3600; // ISR: revalidate curtain model every hour
 
+export async function generateStaticParams(): Promise<Array<{ id: string }>> {
+  try {
+    const { getCurtainModels } = await import("@/lib/server-data");
+    const models = await getCurtainModels({}, 50);
+    return (models || [])
+      .map((m) => ({ id: String((m as { id?: string }).id || "") }))
+      .filter((m) => m.id);
+  } catch {
+    return [];
+  }
+}
+
 interface CurtainDetailPageProps {
   params: Promise<{ id: string }>;
 }
@@ -33,7 +45,6 @@ async function getModel(id: string) {
   const model = await getCurtainModel(id);
   if (!model) return null;
 
-  // Fetch related projects
   let relatedProjects: Array<{ id: string; title: string; cover_image?: string }> = [];
   if ((model as CurtainModel).category_slug) {
     try {
@@ -82,13 +93,9 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
     <div className="bg-background pb-24">
       <div className="mx-auto max-w-7xl px-5 pt-8 lg:px-10">
         <nav className="flex items-center gap-2 font-body text-xs text-muted-foreground">
-          <Link href="/" className="transition-colors hover:text-primary">
-            خانه
-          </Link>
+          <Link href="/" className="transition-colors hover:text-primary">خانه</Link>
           <span className="mx-1" aria-hidden>›</span>
-          <Link href="/catalog" className="transition-colors hover:text-primary">
-            کاتالوگ
-          </Link>
+          <Link href="/catalog" className="transition-colors hover:text-primary">کاتالوگ</Link>
           <span className="mx-1" aria-hidden>›</span>
           <span className="text-foreground">{String(model.code || model.name)}</span>
         </nav>
@@ -100,7 +107,6 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
             <CurtainPreview fabric={model} publicMode />
             {hasInstall && (
               <div className="mt-3 flex items-center gap-2 text-[11px] text-primary">
-                <svg className="h-3.5 w-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
                 <span>نمای نصب این مدل</span>
               </div>
             )}
@@ -141,7 +147,6 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
               )}
 
               <a href={SITE_PHONE_HREF} className="btn-gold mt-8 flex w-full items-center justify-center">
-                <svg className="mr-2 h-4 w-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35-.03.74-.25 1.02l-2.2 2.2z"/></svg>
                 <span>مشاوره و سفارش</span>
               </a>
               <Link href="/catalog" className="btn-ghost-gold mt-3 flex w-full items-center justify-center">
@@ -149,7 +154,6 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
               </Link>
             </div>
 
-            {/* Related Projects Section */}
             {relatedProjects.length > 0 && (
               <div className="mt-10">
                 <div className="mb-4 flex items-center justify-between">
@@ -159,7 +163,6 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
                     className="font-body text-xs text-primary hover:underline flex items-center gap-1"
                   >
                     مشاهده همه
-                    <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>
                   </Link>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -170,7 +173,6 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
               </div>
             )}
 
-            {/* Client-side interactive components */}
             <Suspense fallback={<div className="h-64 flex items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /></div>}>
               <CurtainDetailClient model={model} relatedProjects={relatedProjects} />
             </Suspense>

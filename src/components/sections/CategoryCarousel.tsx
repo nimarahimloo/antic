@@ -4,13 +4,20 @@ import { OptimizedImage } from "@/components/ui/image";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useCurtainCategories } from "@/hooks/useCurtainCategories";
+import { useCurtainCategories, type Category } from "@/hooks/useCurtainCategories";
 import { getRootCategories, parseSubs } from "@/lib/categoryTree";
 import { autoplayRailStep, scrollRailBy } from "@/lib/rtl-scroll";
 
 /** RTL-first category rail under the hero */
-export default function CategoryCarousel() {
-  const { categories: allCats, loading } = useCurtainCategories({ catalogOnly: true });
+export default function CategoryCarousel({
+  initialCategories,
+}: {
+  initialCategories?: Category[];
+} = {}) {
+  const { categories: allCats, loading } = useCurtainCategories({
+    catalogOnly: true,
+    initialData: initialCategories,
+  });
 
   const categories = useMemo(() => {
     const roots = getRootCategories(allCats, { includeSpace: false });
