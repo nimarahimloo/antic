@@ -422,13 +422,24 @@ export default function AIWorkspacePage() {
   }, [configuredProviders, selectedModelKey]);
   const availableImageModels = useMemo(
     () => configuredProviders.flatMap((provider) =>
-      provider.imageModels.map((model) => ({
-        provider: provider.id,
-        ...model,
-      })),
+      provider.imageModels
+        .filter((model) => imageReferences.length === 0 || model.supportsReferences)
+        .map((model) => ({
+          provider: provider.id,
+          ...model,
+        })),
     ),
-    [configuredProviders],
+    [configuredProviders, imageReferences.length],
   );
+  useEffect(() => {
+    if (
+      selectedImageModel !== "auto" &&
+      !availableImageModels.some((model) => selectedImageModel === model.provider + "::" + model.id)
+    ) {
+      setSelectedImageModel("auto");
+    }
+  }, [availableImageModels, selectedImageModel]);
+
   const isStreaming = status === "submitted" || status === "streaming";
 
   async function refreshConversations() {
