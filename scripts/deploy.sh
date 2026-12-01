@@ -72,9 +72,30 @@ case "${DATABASE_URL:-}" in
   *) fail "DATABASE_URL must point to PostgreSQL. Run the approved SQLite-to-PostgreSQL migration first." ;;
 esac
 
-for required_command in bun pm2 pg_dump curl git; do
+for required_command in bun pm2 pg_dump pg_isready curl git node df awk find; do
   command -v "$required_command" >/dev/null || fail "$required_command is required."
 done
+
+# Fail early when the host cannot safely build or the database is unavailable.
+AVAILABLE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
+MIN_FREE_KB="${ANTIC_MIN_FREE_KB:-1048576}"
+[[ "$AVAILABLE_KB" =~ ^[0-9]+$ ]] || fail "Could not determine free disk space."
+(( AVAILABLE_KB >= MIN_FREE_KB )) ||
+  fail "Only $((AVAILABLE_KB / 1024)) MiB free; at least $((MIN_FREE_KB / 1024)) MiB is required."
+
+pg_isready --dbname="$DATABASE_URL" --quiet ||
+  fail "PostgreSQL is not accepting connections; no deployment changes were made."
+pm2 ping >/dev/null 2>&1 || fail "PM2 daemon is not responding."
+
+if command -v nginx >/dev/null 2>&1; then
+  nginx -t || fail "Existing Nginx configuration is invalid; refusing deployment."
+fi
+
+# Remove abandoned temporary/failed builds from earlier interrupted runs.
+# Keep previous builds until the new release passes all post-deploy checks.
+find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
+  \( -name '.next-staging-*' -o -name '.next-failed-*' \) \
+  -exec rm -rf -- {} +
 
 # Never reset, restore, stash, or overwrite server-side changes. An absent
 # tracked backup artifact (*.bak*) is preserved as-is if it is the only local
@@ -243,9 +264,19 @@ if [[ -z "$DEPLOY_FAILURE" ]] && command -v nginx >/dev/null && [[ -f "$ROOT/dep
   fi
 fi
 
+EXPECTED_BUILD_ID="$(cat "$ROOT/.next/BUILD_ID")"
+
 health_check() {
-  curl -fsS --max-time 8 http://127.0.0.1:3001/api/health >/dev/null &&
-    curl -fsS --max-time 8 http://127.0.0.1:3000/ >/dev/null
+  local api_state web_state current_build_id
+  api_state="$(pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s);const p=a.find(x=>x.name==="antic-api");process.stdout.write(p?.pm2_env?.status||"missing")}catch{process.stdout.write("invalid")}})')"
+  web_state="$(pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s);const p=a.find(x=>x.name==="antic-web");process.stdout.write(p?.pm2_env?.status||"missing")}catch{process.stdout.write("invalid")}})')"
+  current_build_id="$(cat "$ROOT/.next/BUILD_ID" 2>/dev/null || true)"
+
+  [[ "$api_state" == "online" && "$web_state" == "online" ]] &&
+    [[ "$current_build_id" == "$EXPECTED_BUILD_ID" ]] &&
+    curl -fsS --max-time 8 http://127.0.0.1:3001/api/health >/dev/null &&
+    curl -fsS --max-time 10 http://127.0.0.1:3000/ >/dev/null &&
+    curl -fsS --max-time 10 http://127.0.0.1:3000/login >/dev/null
 }
 
 HEALTH_OK=0
@@ -261,11 +292,22 @@ if [[ -z "$DEPLOY_FAILURE" ]]; then
 fi
 
 if [[ "$HEALTH_OK" -eq 1 ]]; then
-  pm2 save || echo "WARNING: PM2 process list could not be saved." >&2
-  echo "Deployment successful."
-  if [[ "$PREVIOUS_BUILD_MOVED" -eq 1 ]]; then
-    echo "Previous frontend build retained at: $ROOT/$PREVIOUS_DIST_DIR"
+  # Run the repository declared post-deploy data/upload integrity check.
+  if ! (cd "$ROOT/backend" && bun run postdeploy); then
+    DEPLOY_FAILURE="Backend post-deploy integrity check failed."
+    HEALTH_OK=0
   fi
+fi
+
+if [[ "$HEALTH_OK" -eq 1 ]]; then
+  pm2 save || echo "WARNING: PM2 process list could not be saved." >&2
+
+  # Healthy release: discard every rollback/staging artifact. .next is canonical.
+  find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
+    \( -name '.next-staging-*' -o -name '.next-previous-*' -o -name '.next-failed-*' \) \
+    -exec rm -rf -- {} +
+
+  echo "Deployment successful. Active Next.js BUILD_ID: $EXPECTED_BUILD_ID"
   exit 0
 fi
 
