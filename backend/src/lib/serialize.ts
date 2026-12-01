@@ -237,6 +237,12 @@ export function toApi(row: AnyRec | null | undefined): AnyRec | null {
   for (const [k, v] of Object.entries(row)) {
     if (k === "passwordHash") continue;
     const key = FIELD_MAP[k] || k;
+    // Transitional: emit both catalog-membership spellings; keep them in sync.
+    if (k === "inCatalog") {
+      out.inCatalog = v;
+      out.in_catalog = v;
+      continue;
+    }
     if (JSON_FIELDS.has(k) || JSON_FIELDS.has(key)) {
       if (typeof v === "string") {
         try {
