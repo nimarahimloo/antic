@@ -16,36 +16,70 @@ OUT_DIR="${1:-$ROOT/release}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 NAME="antic-release-${STAMP}"
 WORK="$OUT_DIR/$NAME"
+WEB_DIST_DIR=".next-staging-${STAMP}"
+API_DIST_DIR="$ROOT/backend/.dist-release-${STAMP}"
 
-echo "==> پاک‌سازی"
+if [[ -e "$ROOT/$WEB_DIST_DIR" || -e "$API_DIST_DIR" ]]; then
+  echo "ERROR: A release staging directory already exists for $STAMP." >&2
+  exit 1
+fi
+
+cleanup() {
+  # Remove only the uniquely named staging outputs created by this invocation.
+  if [[ "$WEB_DIST_DIR" == .next-staging-[0-9]* && -d "$ROOT/$WEB_DIST_DIR" ]]; then
+    rm -rf -- "$ROOT/$WEB_DIST_DIR"
+  fi
+  if [[ "$API_DIST_DIR" == "$ROOT/backend/.dist-release-$STAMP" && -d "$API_DIST_DIR" ]]; then
+    rm -rf -- "$API_DIST_DIR"
+  fi
+}
+trap cleanup EXIT
+
+echo "==> آماده‌سازی بسته"
 rm -rf "$WORK"
 mkdir -p "$WORK"
 
-echo "==> build فرانت (Next.js standalone)"
-rm -rf .next
-NEXT_OUTPUT_STANDALONE=true NEXT_TELEMETRY_DISABLED=1 bun run build
+echo "==> build فرانت (Next.js standalone، بدون دست‌زدن به .next فعال)"
+NEXT_BUILD_DIST_DIR="$WEB_DIST_DIR" NEXT_OUTPUT_STANDALONE=true NEXT_TELEMETRY_DISABLED=1 bun run build
+
+[[ -s "$ROOT/$WEB_DIST_DIR/BUILD_ID" ]] || {
+  echo "ERROR: Next.js did not produce a valid staging BUILD_ID." >&2
+  exit 1
+}
+[[ -s "$ROOT/$WEB_DIST_DIR/standalone/server.js" ]] || {
+  echo "ERROR: Next.js standalone server.js is missing." >&2
+  exit 1
+}
+[[ -d "$ROOT/$WEB_DIST_DIR/static" ]] || {
+  echo "ERROR: Next.js staging static assets are missing." >&2
+  exit 1
+}
 
 mkdir -p "$WORK/web"
-cp -r .next/standalone/. "$WORK/web/"
+cp -a "$ROOT/$WEB_DIST_DIR/standalone/." "$WORK/web/"
 mkdir -p "$WORK/web/.next"
-cp -r .next/static "$WORK/web/.next/static"
-cp -r public "$WORK/web/public"
+cp -a "$ROOT/$WEB_DIST_DIR/static" "$WORK/web/.next/static"
+cp -a "$ROOT/public" "$WORK/web/public"
 
-echo "==> build بک‌اند (tsc → dist)"
+echo "==> build بک‌اند (خروجی staging، بدون حذف dist فعال)"
 cd "$ROOT/backend"
 bun install
 bunx prisma generate
-rm -rf dist && bun run build
+bunx tsc --project tsconfig.json --outDir "$API_DIST_DIR"
+[[ -s "$API_DIST_DIR/src/index.js" ]] || {
+  echo "ERROR: Backend staging build did not produce src/index.js." >&2
+  exit 1
+}
 
 cd "$ROOT"
 mkdir -p "$WORK/api"
-cp -r backend/dist "$WORK/api/dist"
+cp -a "$API_DIST_DIR" "$WORK/api/dist"
 mkdir -p "$WORK/api/prisma"
 cp backend/prisma/schema.prisma "$WORK/api/prisma/"
-cp -r backend/prisma/migrations "$WORK/api/prisma/"
+cp -a backend/prisma/migrations "$WORK/api/prisma/"
 cp backend/prisma/seed.ts "$WORK/api/prisma/"
 cp backend/package.json "$WORK/api/"
-cp -r backend/node_modules "$WORK/api/node_modules"
+cp -a backend/node_modules "$WORK/api/node_modules"
 # دیتابیس هرگز نباید داخل بستهٔ انتشار برود
 mkdir -p "$WORK/api/uploads"
 
