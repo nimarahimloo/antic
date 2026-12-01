@@ -294,9 +294,9 @@ export async function generateWorkspaceImage(input: {
         throw new HttpError(502, "فایل تصویر دریافتی معتبر نیست.");
       }
       const mimeType = detectMimeType(bytes);
-      const outputMetadata = await sharp(bytes).metadata().catch(() => ({}));
-      const outputWidth = outputMetadata.width || width;
-      const outputHeight = outputMetadata.height || height;
+      const outputMetadata = await sharp(bytes).metadata().catch(() => null);
+      const outputWidth = outputMetadata?.width || width;
+      const outputHeight = outputMetadata?.height || height;
       const extension =
         mimeType === "image/jpeg"
           ? ".jpg"
