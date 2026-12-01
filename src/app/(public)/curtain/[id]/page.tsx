@@ -167,7 +167,7 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                   {relatedProjects.slice(0, 6).map((p) => (
-                    <ProjectCard key={pp.id} project={p} />
+                    <ProjectCard key={p.id} project={p} />
                   ))}
                 </div>
               </div>
