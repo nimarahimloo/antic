@@ -499,17 +499,8 @@ router.post("/workers/transcribe", (req: AuthedRequest, res) => {
       });
       usageId = usage.id;
 
-      const normalizedMediaType =
-        mimeType === "audio/mp3"
-          ? "audio/mpeg"
-          : mimeType === "audio/x-wav"
-            ? "audio/wav"
-            : mimeType === "audio/x-m4a" || mimeType === "audio/m4a"
-              ? "audio/mp4"
-              : mimeType;
       const result = await transcribeWorkersAIAudio(
         new Uint8Array(req.file.buffer),
-        normalizedMediaType,
         body.language,
       );
       await completeAIUsage(usage.id, { status: "success", units: estimatedUnits });
@@ -925,7 +916,7 @@ router.post("/chat", async (req: AuthedRequest, res) => {
           try {
             const [usageData, providerMetadata] = await Promise.all([
               result.usage,
-              result.providerMetadata.catch(() => undefined),
+              Promise.resolve(result.providerMetadata).catch(() => undefined),
             ]);
             const inputTokens = usageData.inputTokens || 0;
             const outputTokens = usageData.outputTokens || 0;
