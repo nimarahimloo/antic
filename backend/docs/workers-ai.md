@@ -81,3 +81,16 @@ bun run test:ai-provider-gating
 ```
 
 A successful TypeScript build and tests must be confirmed in CI or on a clean checkout before merging. This branch does not merge or deploy itself.
+
+
+## Cloudflare Web Search API
+
+The admin AI workspace has an optional `web_search` tool for live public-web search. This is separate from the existing AI Search RAG integration, which retrieves indexed content from `pardehantic.ir`.
+
+The feature is disabled by default. Configure `CLOUDFLARE_ACCOUNT_ID`, a dedicated `CLOUDFLARE_WEB_SEARCH_API_TOKEN` with Account > Workers AI: Read and Account > AI Gateway: Read, `CLOUDFLARE_WEB_SEARCH_GATEWAY_ID`, `CLOUDFLARE_WEB_SEARCH_PROVIDER` (`ceramic`, `exa`, or `linkup`), and `CLOUDFLARE_WEB_SEARCH_BYOK_ALIAS` matching a provider key alias stored on that gateway. Then explicitly set `AI_ENABLE_WEB_SEARCH=true`.
+
+A BYOK alias is mandatory: omitting it can silently bill AI Gateway credits when no default provider key exists. With an explicit alias, a missing key fails closed. The selected search provider bills its own account according to its pricing; verify its pricing and account limits before enabling.
+
+The model can submit only a query and capped result count (maximum 10). Provider, gateway, BYOK alias, timeout, and daily request limit are server-controlled. Search results are treated as untrusted input and only HTTPS result URLs are returned. This tool returns search results but does not automatically fetch the linked pages.
+
+The integration calls Cloudflare's documented Web Search REST endpoint from the existing Bun/Express backend. It does not add a Worker binding and does not replace the current AI Search RAG pipeline.
