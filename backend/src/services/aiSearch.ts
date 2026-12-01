@@ -5,6 +5,13 @@
  * Search failures are deliberately fail-open and never block chat.
  */
 
+import { completeAIUsage, reserveAIUsage } from "./aiUsage.js";
+import {
+  isWorkersAIFeatureEnabled,
+  rerankWorkersAIDocuments,
+  WORKERS_AI_MODELS,
+} from "./cloudflareWorkersAI.js";
+
 type SearchChunk = {
   text?: unknown;
   score?: unknown;
@@ -25,7 +32,8 @@ type SearchResponse = {
 const DEFAULT_INSTANCE_ID =
   "search-for-agents-10f9aad114d7e3bd93120d4cf202121d";
 const DEFAULT_NAMESPACE = "default";
-const MAX_RESULTS = 4;
+const MAX_RESULTS = 8;
+const MAX_CONTEXT_RESULTS = 4;
 const MAX_CHUNK_CHARS = 1_600;
 const REQUEST_TIMEOUT_MS = 3_500;
 
@@ -120,7 +128,7 @@ function buildKnowledgeContext(chunks: SearchChunk[]): string | null {
     entries.push(
       `[منبع ${entries.length + 1}] ${title}\nURL: ${url}\nمحتوا:\n${content}`,
     );
-    if (entries.length >= MAX_RESULTS) break;
+    if (entries.length >= MAX_CONTEXT_RESULTS) break;
   }
 
   if (!entries.length) return null;
@@ -135,12 +143,82 @@ function buildKnowledgeContext(chunks: SearchChunk[]): string | null {
 }
 
 /**
+ * Optional second-stage reranking. The retrieval API remains authoritative;
+ * reranking only changes the order of already retrieved, domain-validated chunks.
+ * A quota or provider failure is fail-open and falls back to retrieval ordering.
+ */
+async function rerankSiteChunks(
+  query: string,
+  chunks: SearchChunk[],
+  userId: string,
+): Promise<SearchChunk[]> {
+  if (!isWorkersAIFeatureEnabled("reranking")) return chunks;
+
+  const candidates = chunks
+    .map((chunk, originalIndex) => ({
+      chunk,
+      originalIndex,
+      url: allowedSourceUrl(chunk.item?.key),
+      content: cleanChunkText(chunk.text),
+      score: typeof chunk.score === "number" && Number.isFinite(chunk.score)
+        ? chunk.score
+        : 0,
+    }))
+    .filter((item) => item.url && item.content && item.score >= 0.35)
+    .slice(0, MAX_RESULTS);
+
+  if (candidates.length < 2) return chunks;
+
+  const estimatedTokens = Math.ceil(
+    (query.length + candidates.reduce((sum, item) => sum + item.content.length, 0)) / 4,
+  );
+  const estimatedUnits = Math.max(1, Math.ceil((estimatedTokens * 283) / 1_000_000));
+  let usageId: string | null = null;
+
+  try {
+    const usage = await reserveAIUsage({
+      userId,
+      provider: "cloudflare",
+      model: WORKERS_AI_MODELS.reranking,
+      operation: "rerank",
+      estimatedUnits,
+    });
+    usageId = usage.id;
+    const ranking = await rerankWorkersAIDocuments(
+      query,
+      candidates.map((item) => item.content),
+      MAX_CONTEXT_RESULTS,
+    );
+    await completeAIUsage(usage.id, { status: "success", units: estimatedUnits });
+    usageId = null;
+
+    const ranked = ranking
+      .map((item) => candidates[item.originalIndex]?.chunk)
+      .filter((item): item is SearchChunk => Boolean(item));
+    return ranked.length ? ranked : chunks;
+  } catch (error) {
+    if (usageId) {
+      await completeAIUsage(usageId, {
+        status: "error",
+        errorCode: "rerank_failed",
+      }).catch(() => undefined);
+    }
+    const name = error && typeof error === "object" && "name" in error
+      ? String((error as { name?: unknown }).name || "Error")
+      : "Error";
+    console.warn("[AI Search] Reranking unavailable; using retrieval order.", { name });
+    return chunks;
+  }
+}
+
+/**
  * Retrieve site knowledge for a domain-related user question.
  * Returns a prompt section, or null when disabled, unavailable, irrelevant,
  * over the local request budget, or no sufficiently relevant result exists.
  */
 export async function searchSiteKnowledgeContext(
   rawQuery: string,
+  userId: string,
 ): Promise<string | null> {
   const query = rawQuery.trim().slice(0, 1_200);
   if (!query || !isSiteKnowledgeQuery(query)) return null;
@@ -195,7 +273,9 @@ export async function searchSiteKnowledgeContext(
       return null;
     }
 
-    return buildKnowledgeContext(payload.result?.chunks || []);
+    const chunks = payload.result?.chunks || [];
+    const rankedChunks = await rerankSiteChunks(query, chunks, userId);
+    return buildKnowledgeContext(rankedChunks);
   } catch (error) {
     const name =
       error && typeof error === "object" && "name" in error
