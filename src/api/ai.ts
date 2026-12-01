@@ -89,7 +89,7 @@ export const aiApi = {
       body: { query, documents, topN },
     }) as Promise<{
       model: string;
-      results: Array<{ originalIndex: number; score: number }>;
+      results: Array<{ originalIndex: number }>;
       estimatedQuotaUnits: number;
     }>;
   },
