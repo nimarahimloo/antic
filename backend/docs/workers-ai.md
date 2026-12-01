@@ -6,7 +6,7 @@ This backend uses the official Cloudflare Agents AI SDK provider for Workers AI 
 - Runtime: Bun (Node.js >= 22 compatible)
 - AI SDK: v7
 - Gateway: `CLOUDFLARE_AI_GATEWAY_ID` (defaults to the existing `nvidia-m` gateway)
-- Gateway logging is disabled in the SDK configuration (`collectLog: false)); response caching is not enabled here.
+- Gateway logging is disabled in the SDK configuration (`collectLog: false`) response caching is not enabled here.
 
 ## Required credentials and permissions
 
@@ -66,7 +66,7 @@ All routes inherit the AI workspace admin authentication middleware. Embedding a
 
 ## AI Search
 
-The existing Cloudflare AI Search REST integration remains retrieval-only. Optional Workers AI reranking reorders only retrieved chunks that have passed the existing domain and relevance checks. Reranking is disabled unless `AI_ENABLE_WORKERS_AI_RERANKING=true`, is separately quota-accounted, and fails open to the original retrieval order.
+The existing Cloudflare AI Search REST integration remains retrieval-only. Optional Workers AI reranking reorders only retrieved chunks that have passed the existing domain and relevance checks. Reranking is disabled unless `AI_ENABLE_WORKERS_AI_RERANKING=true`, is separately quota-accounted, and fails open to the original retrieval order. The catalog entry `@cf/baai/bge-reranker-base` is not documented as Persian-specialized; validate it on a representative Persian evaluation set before enabling it in production.
 
 AI Search itself has a separate Cloudflare product quota. The process-local `AI_SEARCH_DAILY_QUERY_LIMIT` does not impose an account-wide limit on other clients or on MCP.
 
