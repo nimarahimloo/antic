@@ -39,7 +39,8 @@ src/pages.vite.bak/
 backend/uploads/*
 !backend/uploads/.gitkeep
 backend/data/*.sql
-backend/data/ai/
+backend/data/ai/*
+!backend/data/ai/.gitkeep
 backend/**/*.db
 backend/**/*.db-journal
 backend/**/*.db-shm
