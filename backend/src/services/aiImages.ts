@@ -89,7 +89,7 @@ function extractBase64(payload: unknown): string | null {
       )
       .filter(Boolean)
       .join("؛ ");
-    throw new HttpError(502, message || "Cloudflare درخواست تصویر را رد کرد.");
+    throw new HttpError(502, message || "ارائه‌دهندهٔ تولید تصویر درخواست را رد کرد.");
   }
 
   if (typeof root.b64_image === "string" && root.b64_image.length) return root.b64_image;
