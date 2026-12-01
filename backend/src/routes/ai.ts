@@ -93,6 +93,7 @@ const upload = multer({
 const AUDIO_MIME_TYPES = new Set([
   "audio/aac",
   "audio/flac",
+  "audio/mp3",
   "audio/mp4",
   "audio/m4a",
   "audio/mpeg",
@@ -498,9 +499,17 @@ router.post("/workers/transcribe", (req: AuthedRequest, res) => {
       });
       usageId = usage.id;
 
+      const normalizedMediaType =
+        mimeType === "audio/mp3"
+          ? "audio/mpeg"
+          : mimeType === "audio/x-wav"
+            ? "audio/wav"
+            : mimeType === "audio/x-m4a" || mimeType === "audio/m4a"
+              ? "audio/mp4"
+              : mimeType;
       const result = await transcribeWorkersAIAudio(
         new Uint8Array(req.file.buffer),
-        mimeType,
+        normalizedMediaType,
         body.language,
       );
       await completeAIUsage(usage.id, { status: "success", units: estimatedUnits });
