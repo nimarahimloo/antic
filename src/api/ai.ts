@@ -5,6 +5,7 @@ import type {
   AIWorkspaceConversation,
   AIWorkspaceFile,
   AIWorkspaceProvider,
+  AIProviderId,
   AIWorkspaceUsage,
   AIWorkspaceMemory,
   AIMemoryTypeInfo,
@@ -119,6 +120,7 @@ export const aiApi = {
     body: {
       conversationId?: string;
       prompt: string;
+      provider?: AIProviderId;
       model?: string;
       referenceFileIds?: string[];
       width?: number;
@@ -130,6 +132,7 @@ export const aiApi = {
   ): Promise<{
     file: AIWorkspaceFile;
     reused: boolean;
+    provider: AIProviderId;
     model: string;
     width: number;
     height: number;
