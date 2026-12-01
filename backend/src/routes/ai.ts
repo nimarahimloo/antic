@@ -756,7 +756,7 @@ router.post("/chat", async (req: AuthedRequest, res) => {
       .reverse()
       .find((message) => message.role === "user");
     const siteKnowledgeContext = latestUserMessage
-      ? await searchSiteKnowledgeContext(messageText(latestUserMessage))
+      ? await searchSiteKnowledgeContext(messageText(latestUserMessage), ownerId)
       : null;
     const systemPromptWithKnowledge = siteKnowledgeContext
       ? `${systemPromptWithMemory}\n\n${siteKnowledgeContext}`
