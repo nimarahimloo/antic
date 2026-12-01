@@ -350,6 +350,30 @@ const worker = {
       });
     }
 
+    if (url.pathname === "/internal/ai-jobs" && request.method === "POST") {
+      const expectedToken = String(env?.MCP_WORKER_TOKEN || "");
+      if (!expectedToken || request.headers.get("authorization") !== `Bearer ${expectedToken}`) {
+        return json({ error: "Unauthorized" }, 401);
+      }
+      if (!env?.AI_JOBS || typeof env.AI_JOBS.send !== "function") {
+        return json({ error: "Queue binding is unavailable" }, 503);
+      }
+      const raw = await readLimitedBody(request);
+      if (raw === null) return json({ error: "Request too large" }, 413);
+      let payload;
+      try { payload = JSON.parse(raw); } catch { return json({ error: "Invalid JSON" }, 400); }
+      if (!isRecord(payload) || typeof payload.jobId !== "string" || !/^[a-zA-Z0-9_-]{8,64}$/.test(payload.jobId)) {
+        return json({ error: "Invalid jobId" }, 400);
+      }
+      try {
+        await env.AI_JOBS.send({ jobId: payload.jobId });
+        return json({ accepted: true, jobId: payload.jobId }, 202);
+      } catch (error) {
+        console.error("[AI queue] enqueue failed", error instanceof Error ? error.message : "unknown");
+        return json({ error: "Queue enqueue failed" }, 503);
+      }
+    }
+
     if (url.pathname !== "/mcp") {
       return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
     }
