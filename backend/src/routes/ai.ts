@@ -396,7 +396,7 @@ router.post("/images/generate", async (req: AuthedRequest, res) => {
         referenceFileIds: z.array(z.string().trim().min(1)).max(4).default([]),
         width: z.number().int().min(256).max(1_920).optional(),
         height: z.number().int().min(256).max(1_920).optional(),
-        steps: z.number().int().min(1).max(20).optional(),
+        steps: z.number().int().min(1).max(100).optional(),
         guidance: z.number().min(0).max(10).optional(),
         requestKey: z.string().trim().min(8).max(120).optional(),
       })
