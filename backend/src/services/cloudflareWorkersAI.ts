@@ -161,10 +161,21 @@ export async function rerankWorkersAIDocuments(
     documents,
     topN,
   });
-  return rerankedDocuments.map((item) => ({
-    originalIndex: item.originalIndex,
-    score: item.score,
-  }));
+
+  // AI SDK v7 returns the ranked document strings, not score/index objects.
+  // Resolve each occurrence back to the input index without losing duplicates.
+  const remainingIndexes = new Map<string, number[]>();
+  documents.forEach((document, index) => {
+    const indexes = remainingIndexes.get(document) ?? [];
+    indexes.push(index);
+    remainingIndexes.set(document, indexes);
+  });
+
+  return rerankedDocuments.flatMap((document) => {
+    const indexes = remainingIndexes.get(document);
+    const originalIndex = indexes?.shift();
+    return originalIndex === undefined ? [] : [{ originalIndex }];
+  });
 }
 
 export async function transcribeWorkersAIAudio(
