@@ -145,7 +145,8 @@ router.post("/internal/jobs/process", async (req: AuthedRequest, res) => {
     }
     // Duplicate deliveries must not start a second provider request while the first is active.
     if (job.status === "processing" && Date.now() - job.updatedAt.getTime() < 5 * 60 * 1000) {
-      res.status(200).json({ ok: true, status: "processing" });
+      // Keep the Queue delivery alive; the active attempt may still complete or the lease may need recovery.
+      res.status(503).json({ ok: true, status: "processing" });
       return;
     }
 
@@ -755,13 +756,25 @@ router.post("/images/generate", async (req: AuthedRequest, res) => {
 
       let job = requestKey ? await prisma.aIImageJob.findUnique({ where: { requestKey } }) : null;
       if (job && job.userId !== ownerId) throw new HttpError(409, "کلید تکراری درخواست تصویر معتبر نیست.");
-      if (job?.status === "completed" && job.resultFileId) {
-        const resultFile = await prisma.aIFile.findFirst({ where: { id: job.resultFileId, userId: ownerId } });
+      if (job?.status === "completed") {
+        const resultFile = job.resultFileId
+          ? await prisma.aIFile.findFirst({ where: { id: job.resultFileId, userId: ownerId } })
+          : null;
         if (resultFile) {
           const metadata = job.resultJson ? JSON.parse(job.resultJson) as Record<string, unknown> : {};
           res.status(200).json({ file: serializeAIFile(resultFile), reused: true, provider: job.provider, model: job.model, ...metadata });
           return;
         }
+        job = await prisma.aIImageJob.update({
+          where: { id: job.id },
+          data: { status: "queued", payloadJson: JSON.stringify(imageInput), resultFileId: null, resultJson: null, provider: null, model: null, errorCode: null, errorMessage: null, attempts: 0, completedAt: null },
+        });
+      }
+      if (job?.status === "processing" && Date.now() - job.updatedAt.getTime() >= 5 * 60 * 1000) {
+        job = await prisma.aIImageJob.update({
+          where: { id: job.id },
+          data: { status: "queued", payloadJson: JSON.stringify(imageInput), attempts: 0, errorCode: null, errorMessage: null, completedAt: null },
+        });
       }
       if (job?.status === "failed" || job?.status === "enqueue_failed") {
         job = await prisma.aIImageJob.update({ where: { id: job.id }, data: { status: "queued", payloadJson: JSON.stringify(imageInput), errorCode: null, errorMessage: null, attempts: 0, completedAt: null } });
