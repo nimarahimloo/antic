@@ -1,6 +1,7 @@
 import { Router } from "express";
 import multer from "multer";
 import { randomUUID } from "crypto";
+import { parseBuffer } from "music-metadata";
 import { z } from "zod";
 import {
   convertToModelMessages,
@@ -24,6 +25,15 @@ import {
   type AIProviderId,
 } from "../services/aiProviders.js";
 import { AI_SYSTEM_PROMPT, createAITools } from "../services/aiTools.js";
+import {
+  embedWorkersAITexts,
+  getWorkersAICapabilities,
+  getWorkersAIErrorDetails,
+  isWorkersAIFeatureEnabled,
+  rerankWorkersAIDocuments,
+  transcribeWorkersAIAudio,
+  WORKERS_AI_MODELS,
+} from "../services/cloudflareWorkersAI.js";
 import { searchSiteKnowledgeContext } from "../services/aiSearch.js";
 import {
   getPrivateAIFile,
@@ -74,6 +84,33 @@ const upload = multer({
   fileFilter: (_req, file, cb) => {
     if (!isAllowedAIFileMime(file.mimetype)) {
       cb(new Error("نوع فایل پشتیبانی نمی‌شود."));
+      return;
+    }
+    cb(null, true);
+  },
+});
+
+const AUDIO_MIME_TYPES = new Set([
+  "audio/aac",
+  "audio/flac",
+  "audio/mp3",
+  "audio/mp4",
+  "audio/m4a",
+  "audio/mpeg",
+  "audio/mpga",
+  "audio/ogg",
+  "audio/wav",
+  "audio/webm",
+  "audio/x-m4a",
+  "audio/x-wav",
+]);
+const audioUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 12 * 1024 * 1024, files: 1 },
+  fileFilter: (_req, file, cb) => {
+    const mimeType = file.mimetype.split(";")[0]?.trim().toLowerCase();
+    if (!mimeType || !AUDIO_MIME_TYPES.has(mimeType)) {
+      cb(new Error("فرمت صوتی پشتیبانی نمی‌شود."));
       return;
     }
     cb(null, true);
@@ -308,6 +345,189 @@ router.get("/usage", async (req: AuthedRequest, res) => {
   }
 });
 
+router.get("/workers/capabilities", (_req, res) => {
+  res.json(getWorkersAICapabilities());
+});
+
+router.post("/workers/embeddings", async (req: AuthedRequest, res) => {
+  let usageId: string | null = null;
+  let estimatedUnits = 0;
+  try {
+    const ownerId = userId(req);
+    if (!isWorkersAIFeatureEnabled("embeddings")) {
+      throw new HttpError(503, "قابلیت Embeddings در تنظیمات backend فعال نیست.");
+    }
+    const body = z.object({
+      texts: z.array(z.string().trim().min(1).max(12_000)).min(1).max(20),
+    }).parse(req.body || {});
+    const estimatedTokens = body.texts.reduce(
+      (sum, value) => sum + Math.ceil(value.length / 4),
+      0,
+    );
+    estimatedUnits = Math.max(1, Math.ceil((estimatedTokens * 1_075) / 1_000_000));
+    const usage = await reserveAIUsage({
+      userId: ownerId,
+      provider: "cloudflare",
+      model: WORKERS_AI_MODELS.embeddings,
+      operation: "embedding",
+      estimatedUnits,
+    });
+    usageId = usage.id;
+
+    const embeddings = await embedWorkersAITexts(body.texts);
+    await completeAIUsage(usage.id, { status: "success", units: estimatedUnits });
+    usageId = null;
+    res.json({
+      model: WORKERS_AI_MODELS.embeddings,
+      dimensions: embeddings[0]?.length || 0,
+      embeddings,
+      estimatedQuotaUnits: estimatedUnits,
+    });
+  } catch (error) {
+    if (usageId) {
+      await completeAIUsage(usageId, {
+        status: "error",
+        units: 0,
+        errorCode: error instanceof HttpError ? String(error.status) : "embedding_failed",
+      }).catch(() => undefined);
+    }
+    const details = getWorkersAIErrorDetails(error);
+    if (details) console.error("[Workers AI] Embedding request failed", details);
+    sendError(res, error instanceof z.ZodError ? new HttpError(400, error.message) : error);
+  }
+});
+
+router.post("/workers/rerank", async (req: AuthedRequest, res) => {
+  let usageId: string | null = null;
+  let estimatedUnits = 0;
+  try {
+    const ownerId = userId(req);
+    if (!isWorkersAIFeatureEnabled("reranking")) {
+      throw new HttpError(503, "قابلیت Reranking در تنظیمات backend فعال نیست.");
+    }
+    const body = z.object({
+      query: z.string().trim().min(1).max(2_000),
+      documents: z.array(z.string().trim().min(1).max(8_000)).min(2).max(20),
+      topN: z.number().int().min(1).max(10).optional(),
+    }).parse(req.body || {});
+    const estimatedTokens = Math.ceil(
+      (body.query.length + body.documents.reduce((sum, value) => sum + value.length, 0)) / 4,
+    );
+    estimatedUnits = Math.max(1, Math.ceil((estimatedTokens * 283) / 1_000_000));
+    const usage = await reserveAIUsage({
+      userId: ownerId,
+      provider: "cloudflare",
+      model: WORKERS_AI_MODELS.reranking,
+      operation: "rerank",
+      estimatedUnits,
+    });
+    usageId = usage.id;
+
+    const ranked = await rerankWorkersAIDocuments(
+      body.query,
+      body.documents,
+      body.topN || 4,
+    );
+    await completeAIUsage(usage.id, { status: "success", units: estimatedUnits });
+    usageId = null;
+    res.json({
+      model: WORKERS_AI_MODELS.reranking,
+      results: ranked,
+      estimatedQuotaUnits: estimatedUnits,
+    });
+  } catch (error) {
+    if (usageId) {
+      await completeAIUsage(usageId, {
+        status: "error",
+        units: 0,
+        errorCode: error instanceof HttpError ? String(error.status) : "rerank_failed",
+      }).catch(() => undefined);
+    }
+    const details = getWorkersAIErrorDetails(error);
+    if (details) console.error("[Workers AI] Rerank request failed", details);
+    sendError(res, error instanceof z.ZodError ? new HttpError(400, error.message) : error);
+  }
+});
+
+router.post("/workers/transcribe", (req: AuthedRequest, res) => {
+  audioUpload.single("file")(req, res, async (uploadError) => {
+    if (uploadError) {
+      sendError(res, new HttpError(400, uploadError.message || "بارگذاری صوت ناموفق بود."));
+      return;
+    }
+
+    let usageId: string | null = null;
+    let estimatedUnits = 0;
+    try {
+      const ownerId = userId(req);
+      if (!isWorkersAIFeatureEnabled("transcription")) {
+        throw new HttpError(503, "قابلیت رونویسی صوتی در تنظیمات backend فعال نیست.");
+      }
+      if (!req.file) throw new HttpError(400, "فایل صوتی ارسال نشده است.");
+      const mimeType = req.file.mimetype.split(";")[0]?.trim().toLowerCase();
+      if (!mimeType || !AUDIO_MIME_TYPES.has(mimeType)) {
+        throw new HttpError(415, "فرمت صوتی پشتیبانی نمی‌شود.");
+      }
+      const body = z.object({
+        language: z.enum(["fa", "en"]).default("fa"),
+      }).parse(req.body || {});
+
+      const metadata = await parseBuffer(req.file.buffer, {
+        mimeType,
+        size: req.file.buffer.length,
+      }).catch(() => null);
+      const durationSeconds = metadata?.format.duration;
+      if (!durationSeconds || !Number.isFinite(durationSeconds) || durationSeconds <= 0) {
+        throw new HttpError(400, "مدت فایل صوتی قابل تشخیص نیست؛ فایل MP3، WAV، M4A یا WebM معتبر ارسال کنید.");
+      }
+      const configuredDuration = Number(process.env.AI_TRANSCRIPTION_MAX_DURATION_SECONDS);
+      const maxDurationSeconds =
+        Number.isFinite(configuredDuration) && configuredDuration >= 30
+          ? Math.min(Math.floor(configuredDuration), 900)
+          : 600;
+      if (durationSeconds > maxDurationSeconds) {
+        throw new HttpError(413, `مدت فایل صوتی از سقف مجاز ${Math.floor(maxDurationSeconds / 60)} دقیقه بیشتر است.`);
+      }
+
+      estimatedUnits = Math.max(1, Math.ceil((durationSeconds / 60) * 46.63));
+      const usage = await reserveAIUsage({
+        userId: ownerId,
+        provider: "cloudflare",
+        model: WORKERS_AI_MODELS.transcription,
+        operation: "transcription",
+        estimatedUnits,
+      });
+      usageId = usage.id;
+
+      const result = await transcribeWorkersAIAudio(
+        new Uint8Array(req.file.buffer),
+        body.language,
+      );
+      await completeAIUsage(usage.id, { status: "success", units: estimatedUnits });
+      usageId = null;
+      res.json({
+        text: result.text,
+        language: result.language,
+        durationSeconds: Math.round(durationSeconds),
+        model: WORKERS_AI_MODELS.transcription,
+        estimatedQuotaUnits: estimatedUnits,
+      });
+    } catch (error) {
+      if (usageId) {
+        await completeAIUsage(usageId, {
+          status: "error",
+          units: 0,
+          errorCode: error instanceof HttpError ? String(error.status) : "transcription_failed",
+        }).catch(() => undefined);
+      }
+      const details = getWorkersAIErrorDetails(error);
+      if (details) console.error("[Workers AI] Transcription request failed", details);
+      sendError(res, error instanceof z.ZodError ? new HttpError(400, error.message) : error);
+    }
+  });
+});
+
+
 router.post("/files", (req: AuthedRequest, res) => {
   upload.single("file")(req, res, async (uploadError) => {
     if (uploadError) {
@@ -536,7 +756,7 @@ router.post("/chat", async (req: AuthedRequest, res) => {
       .reverse()
       .find((message) => message.role === "user");
     const siteKnowledgeContext = latestUserMessage
-      ? await searchSiteKnowledgeContext(messageText(latestUserMessage))
+      ? await searchSiteKnowledgeContext(messageText(latestUserMessage), ownerId)
       : null;
     const systemPromptWithKnowledge = siteKnowledgeContext
       ? `${systemPromptWithMemory}\n\n${siteKnowledgeContext}`
@@ -694,7 +914,10 @@ router.post("/chat", async (req: AuthedRequest, res) => {
         },
         onEnd: async ({ responseMessage, outcome, isAborted, isContinuation }) => {
           try {
-            const usageData = await result.usage;
+            const [usageData, providerMetadata] = await Promise.all([
+              result.usage,
+              Promise.resolve(result.providerMetadata).catch(() => undefined),
+            ]);
             const inputTokens = usageData.inputTokens || 0;
             const outputTokens = usageData.outputTokens || 0;
             const totalTokens = usageData.totalTokens || 0;
@@ -709,7 +932,10 @@ router.post("/chat", async (req: AuthedRequest, res) => {
               inputTokens,
               outputTokens,
             );
-            const actualNeurons = extractActualNeurons(usageData, providerId);
+            const actualNeurons = extractActualNeurons(
+              { ...usageData, providerMetadata },
+              providerId,
+            );
             const quotaUnits =
               providerId === "cloudflare" && actualNeurons !== null
                 ? actualNeurons
@@ -1021,25 +1247,42 @@ function extractActualNeurons(
 ): number | null {
   if (providerId !== "cloudflare") return null;
 
-  // Check common locations where the SDK might surface provider-specific
-  // usage metadata (e.g. Cloudflare's `neurons` field). Cast through
-  // `any` to avoid strict unknown-type errors when probing nested fields.
+  // AI SDK v7 exposes provider metadata separately from token usage.
   const raw = usageData as Record<string, unknown> & {
     neurons?: unknown;
     cloudflareNeurons?: unknown;
     providerMetadata?: Record<string, unknown> | null;
     usage?: Record<string, unknown> | null;
+    raw?: Record<string, unknown> | null;
   };
+  const cloudflareMetadata = raw.providerMetadata?.cloudflare;
+  const cloudflare = (
+    cloudflareMetadata && typeof cloudflareMetadata === "object"
+      ? cloudflareMetadata
+      : {}
+  ) as Record<string, unknown>;
+  const rawUsage =
+    raw.raw && typeof raw.raw === "object" ? raw.raw : {};
 
   const candidates: unknown[] = [
     raw.neurons,
     raw.cloudflareNeurons,
     raw.providerMetadata?.["neurons"],
+    cloudflare.neurons,
+    cloudflare.cloudflareNeurons,
+    cloudflare.usage && typeof cloudflare.usage === "object"
+      ? (cloudflare.usage as Record<string, unknown>).neurons
+      : undefined,
     raw.usage?.["neurons"],
+    rawUsage.neurons,
   ];
 
   for (const candidate of candidates) {
-    if (typeof candidate === "number" && candidate >= 0) {
+    if (
+      typeof candidate === "number" &&
+      Number.isFinite(candidate) &&
+      candidate >= 0
+    ) {
       return candidate;
     }
   }

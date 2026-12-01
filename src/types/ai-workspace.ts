@@ -61,15 +61,22 @@ export type AIWorkspaceUsage = {
   window: { startsAt: string; endsAt: string; timezone: string };
   limits: {
     chatRequests: number;
-    imageRequests: number;
+    imageCount: number;
+    embeddingRequests: number;
+    rerankRequests: number;
+    transcriptionRequests: number;
     totalTokens: number;
     cloudflareQuotaUnits: number;
   };
   used: {
     chatRequests: number;
     imageRequests: number;
+    embeddingRequests: number;
+    rerankRequests: number;
+    transcriptionRequests: number;
     totalTokens: number;
-    cloudflareQuotaUnits: number;
+    cloudflareQuotaUnits?: number;
+    providerUnits?: Record<string, number>;
   };
   recent: Array<{
     id: string;

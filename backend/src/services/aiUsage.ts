@@ -16,6 +16,9 @@ export function getAILimits() {
     dailyChatRequests: envInt("AI_DAILY_CHAT_REQUESTS", 50),
     /** Max generated images per day (requirement: up to 50). */
     dailyImageCount: envInt("AI_DAILY_IMAGE_COUNT", 50),
+    dailyEmbeddingRequests: envInt("AI_DAILY_EMBEDDING_REQUESTS", 30),
+    dailyRerankRequests: envInt("AI_DAILY_RERANK_REQUESTS", 20),
+    dailyTranscriptionRequests: envInt("AI_DAILY_TRANSCRIPTION_REQUESTS", 5),
     dailyTotalTokens: envInt("AI_DAILY_TOTAL_TOKENS", 200_000),
     /** Per-provider daily unit (neuron/credit) guards. */
     dailyCloudflareQuotaUnits: envInt("AI_CLOUDFLARE_DAILY_QUOTA_UNITS", 9_000),
@@ -33,7 +36,7 @@ export type ReserveAIUsageInput = {
   userId: string;
   provider: string;
   model: string;
-  operation: "chat" | "image";
+  operation: "chat" | "image" | "embedding" | "rerank" | "transcription";
   estimatedUnits?: number;
 };
 
@@ -56,16 +59,23 @@ export async function reserveAIUsage(input: ReserveAIUsageInput) {
       _count: { _all: true },
     });
 
-    const requestLimit =
-      input.operation === "chat"
-        ? limits.dailyChatRequests
-        : limits.dailyImageCount;
+    const requestLimit = {
+      chat: limits.dailyChatRequests,
+      image: limits.dailyImageCount,
+      embedding: limits.dailyEmbeddingRequests,
+      rerank: limits.dailyRerankRequests,
+      transcription: limits.dailyTranscriptionRequests,
+    }[input.operation];
     if (operationAggregate._count._all >= requestLimit) {
       throw new HttpError(
         429,
-        input.operation === "chat"
-          ? "سقف درخواست‌های گفتگوی امروز تکمیل شده است."
-          : "سقف تولید تصاویر روزانه تکمیل شده است.",
+        ({
+          chat: "سقف درخواست‌های گفتگوی امروز تکمیل شده است.",
+          image: "سقف تولید تصاویر روزانه تکمیل شده است.",
+          embedding: "سقف درخواست‌های Embedding امروز تکمیل شده است.",
+          rerank: "سقف درخواست‌های Reranking امروز تکمیل شده است.",
+          transcription: "سقف رونویسی صوتی امروز تکمیل شده است.",
+        } as const)[input.operation],
         { limit: requestLimit, window: "utc-day" },
       );
     }
@@ -172,6 +182,15 @@ export async function getAIUsageSummary(userId: string) {
   const imageRequests = rows.filter(
     (row) => row.operation === "image" && row.status !== "error",
   ).length;
+  const embeddingRequests = rows.filter(
+    (row) => row.operation === "embedding" && row.status !== "error",
+  ).length;
+  const rerankRequests = rows.filter(
+    (row) => row.operation === "rerank" && row.status !== "error",
+  ).length;
+  const transcriptionRequests = rows.filter(
+    (row) => row.operation === "transcription" && row.status !== "error",
+  ).length;
   const totalTokens = rows.reduce((sum, row) => sum + row.totalTokens, 0);
   const providerUnits: Record<string, number> = {};
   for (const row of rows) {
@@ -187,6 +206,9 @@ export async function getAIUsageSummary(userId: string) {
     limits: {
       chatRequests: limits.dailyChatRequests,
       imageCount: limits.dailyImageCount,
+      embeddingRequests: limits.dailyEmbeddingRequests,
+      rerankRequests: limits.dailyRerankRequests,
+      transcriptionRequests: limits.dailyTranscriptionRequests,
       totalTokens: limits.dailyTotalTokens,
       cloudflareQuotaUnits: limits.dailyCloudflareQuotaUnits,
       nvidiaCredits: limits.dailyNVIDIACredits,
@@ -194,6 +216,9 @@ export async function getAIUsageSummary(userId: string) {
     used: {
       chatRequests,
       imageRequests,
+      embeddingRequests,
+      rerankRequests,
+      transcriptionRequests,
       totalTokens,
       providerUnits,
     },

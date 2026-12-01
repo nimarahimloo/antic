@@ -2,6 +2,7 @@ import type { LanguageModel } from "ai";
 import { createGoogle } from "@ai-sdk/google";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { HttpError } from "../lib/errors.js";
+import { getWorkersAIChatModel } from "./cloudflareWorkersAI.js";
 
 export type AIProviderId = "cloudflare" | "google" | "nvidia" | "openrouter";
 
@@ -282,23 +283,7 @@ export function getChatModel(providerId: AIProviderId, modelId: string): Languag
   getAIModelInfo(providerId, modelId);
 
   if (providerId === "cloudflare") {
-    const { accountId, apiToken } = cloudflareCredentials();
-    if (!accountId || !apiToken) {
-      throw new HttpError(503, "تنظیمات Cloudflare Workers AI کامل نیست.");
-    }
-    const baseURL =
-      process.env.CLOUDFLARE_AI_BASE_URL?.replace(/\/$/, "") ||
-      `https://api.cloudflare.com/client/v4/accounts/${accountId}/ai/v1`;
-    const gatewayId =
-      process.env.CLOUDFLARE_AI_GATEWAY_ID?.trim() || "nvidia-m";
-    const provider = createOpenAICompatible({
-      name: "cloudflare-workers-ai",
-      baseURL,
-      apiKey: apiToken,
-      headers: { "cf-aig-gateway-id": gatewayId },
-      includeUsage: true,
-    });
-    return provider(modelId);
+    return getWorkersAIChatModel(modelId);
   }
 
   if (providerId === "google") {
