@@ -1,123 +1,141 @@
-# AGENTS.md — پرده آنتیک (local)
+# AGENTS.md — پرده آنتیک
 
-دستورالعمل‌های عملیاتی برای ایجنت‌های این ریپو. هر سطر فقط چیزی است که احتمالاً یک ایجنت بدون راهنمایی از دست می‌دهد، یا چیزی که باعث اشتباه می‌شود.
+دستورالعمل‌های عملیاتی برای ایجنت‌های این ریپو. هر سطر چیزی است که احتمالاً یک ایجنت بدون راهنمایی از دست می‌دهد. **منبع حقیقت فایل‌های اجرایی** (`package.json`, `*.config.*`, `.gitignore`, CI) است، نه این متن. سایر منابع: `README.md`, `CLAUDE.md` (→ این فایل), `.agents/skills/antic/SKILL.md`, `API_MAP.md`, `backend/HOW_TO_RUN.md`, `AI_WORKSPACE_PROVIDER_SETUP.md`, `docs/`.
 
-استک (self-hosted): Next.js 16 App Router + React 19 (`:3000`) و Express/Bun/Prisma/PostgreSQL (`:3001`). دو دامنه از هم جدا: **کاتالوگ پرده** (`CurtainCategory`) و **فروشگاه اکسسوری** (`ShopCategory`) — هرگز مخلوط نشوند.
+## استک و چیدمان
 
-## راه‌اندازی لوکال (دو ترمینال، اجباری قبل از تست)
+- **Bun 1.4.5** (`packageManager`; Node ≥22). **دو پکیج جدا، نه workspace:** ریشه فرانت **Next.js 16 App Router + React 19** (`:3000`, `src/`, `@/*`→`src/*`); `backend/` **Express 4 + Prisma 6 + PostgreSQL** (`:3001`). `bun install` جدا در ریشه و `backend/`.
+- `bun.lock` / `backend/bun.lock` در `.gitignore`؛ commit نمی‌شوند.
+- `middleware.ts`: `/admin/*`,`/account/*` با cookie `antic_token` (legacy `antic_access_token`); enforcement ادمین سمت بک‌اند (`requireAdmin`).
+- `my-agent/` و `cloudflare/workers/nvidia-mcp-server/` پکیج‌های جدا؛ root lint `my-agent/` را ignore می‌کند.
+
+### دو دامنه داده — هرگز مخلوط نکنید
+
+| دامنه | مدل | API | UI |
+|-------|-----|-----|----|
+| کاتالوگ پرده | `CurtainCategory` (+`CurtainModel`) | `/api/entities/CurtainCategory` | `useCurtainCategories` |
+| فروشگاه اکسسوری | `ShopCategory` + `Product.categoryId` | `/api/catalog/categories` | `store-catalog` / `useShop` |
+
+- فروشگاه **فقط اکسسوری**؛ به `CurtainCategory` وصل نیست. `CurtainCategory` ≠ `ShopCategory`.
+- سکشن‌های غیر-`/shop` از `useCurtainCategories`؛ **slug هاردکد ننویس.**
+- کمک‌ها: `src/lib/categoryTree.ts` (`parseSubs`,`getRootCategories`,`getSubOptionsForParent`,`collectSubSlugs`), `src/lib/installCategories.ts` (`isInstallCategory`,`filterInstallCategories`), `src/lib/curtainStyleResolve.ts` (`resolveStyle`). `@/rest/store-catalog` (`searchProducts`,`queryCategories`).
+- `inCatalog`/`in_catalog` هر دو فیلد موقتاند و همگام نگه داشته میشوند: `normalizeCurtainCategory`/`normalizeCategory` هردو را مینویسند؛ `backend/src/lib/serialize.ts::toApi` هر دو را در خروجی قرار میدهد.
+- normalization کاتالوگ: `src/lib/server-data.ts` canonical (`normalizeCurtainCategory`,`parseSubcategories`); `src/hooks/useCurtainCategories.ts` (`normalizeCategory`,`parseSubs`) فقط چون client offline seed/cache دارد. single source ترجیح است.
+- `backend/prisma/migrations-sqlite-legacy/` historical only; **هرگز روی PostgreSQL production اجرا نشود.**
+
+## SSR / hydration safety
+
+- `window`/`document`/`localStorage` در module scope یا `useState` initializer سمت سرور ممنوع. `src/lib/app-params.ts` فقط `process.env` در module scope; `clearAccessTokenIfRequested()` داخل `useEffect`.
+- mute/theme/prefs: `useState(false)` + `useEffect` بعد از mount (`antic_bot_muted` در `FloatingBot`). cache دستهها browser-only (`typeof window !== "undefined"`). `isIframe()` تابع است، نه constant سطح ماژول.
+- `PageTransition` / framer-motion: `initial={false}` (or reduced-motion zero duration) تا tree سرو و first client paint یکسان باشد.
+
+## قرارداد API / Agent UI
+
+- `api.agents.createConversation` / `api.agents.addMessage` / `api.media.upload` ترجیح; **هرگز** `api.agent` (singular) یا `api.integrations.Core.UploadFile`.
+- `MessageBubble`: `onQuickReply` الزامی; `mode`/`onNavigate` اختیاری. `FloatingBot` props را حفظ کن: `mode`,`agentName`,`storageKey`,`context`,`allowImage`,`starters`,`title`,`subtitle`,`accentClass`. typo در این props هم frontend هم Docker CI را میشکند.
+
+## راه‌اندازی لوکال (دو ترمینال قبل از تست)
 
 ```bash
 # ترمینال ۱ — بک‌اند
-cd backend
-cp .env.example .env      # backend/.env گیت‌نوراشد و در ریپو نیست؛ نمونه فایل وجود دارد
-bun install
-bun run db:setup          # prisma generate + migrate deploy + seed
-bun run dev               # :3001 (tsx watch src/index.ts)
-
+cd backend && cp .env.example .env && bun install
+bun run db:setup        # prisma generate + migrate deploy + seed
+bun run dev             # :3001  bun --watch src/index.ts
 # ترمینال ۲ — فرانت
-bun install
-bun run dev               # :3000 — /api و /uploads و /.well-known و /auth.md به بک‌اند پراکسی می‌شوند
+bun install && bun run dev   # :3000
 ```
 
-- پکیج‌منیجر: **Bun** (`bun.lock` و `backend/bun.lock`). CI و Docker با Bun وابستگی‌ها را نصب و اسکریپت‌ها را اجرا می‌کنند.
-- ادمین: `admin@antic.local` / `admin123` → `/login` → `/admin`
-- سلامت API: `GET http://localhost:3001/api/health`
-- توکن JWT در `localStorage` کلید `antic_access_token` (`src/api/token.ts`)
+- **PostgreSQL باید در حال اجرا باشد** + `DATABASE_URL`. `db:setup` قبل از تست؛ `db:migrate` قبل از `db:seed`.
+- `backend/.env` gitignored؛ `backend/.env.example`. ادمین seed: `admin@antic.local` / `admin123`. health `GET :3001/api/health`.
+- JWT: **httpOnly `antic_token`** (`backend/src/lib/cookies.ts`,`src/api/constants.ts`,`middleware.ts`, ۷روز) + localStorage `antic_access_token` (`TOKEN_KEY`,`src/api/token.ts`) Bearer.
 
-## محیط و secreto (env)
+### پروکسی فرانت→بک‌اند (`next.config.mjs`)
 
-- روت `.env` / `.env.example`: فقط متغیرهای فرانت (مثل `NEXT_PUBLIC_API_BASE`), کامنت شده به پیش‌فرض. هرگز کلید/رمز در `NEXT_PUBLIC_*` نباشد.
-- `backend/.env`: gitignored، نمونه `backend/.env.example`. شامل `JWT_SECRET` (۳۲+ نویسه)، `ADMIN_*`, `MCP_WORKER_TOKEN`, `AI_*`.
-- `BACKEND_INTERNAL_URL` در زمان `build` Next.js در `routes-manifest.json` ثابت می‌شود؛ اگر آدرس بک‌اند عوض شد، دوباره build بگیرید (در داکر از طریق `build.args`).
-- استنتاج AI فقط سمت بک‌اند؛ فایل‌های AI در `AI_PRIVATE_DIR`، هرگز زیر `/uploads` عمومی سرو نمی‌شوند.
+`NEXT_PUBLIC_API_BASE=/api`; rewrite `/api/:path*`,`/uploads/:path*`→`$BACKEND_INTERNAL_URL/...`; `BACKEND_INTERNAL_URL` پیش‌فرض `http://localhost:3001`, **در build ثابت می‌شود؛ عوض شد rebuild** (Docker `build.args`,`http://backend:3001`). `/.well-known/*`,`/auth.md`,`/api/health`,`/api/mcp` backend است، frontend rewrite نمی‌کند.
 
-## دستورات (ریشه)
+## محیط (env) و نباید commit شود
+
+- ریشه `.env`/`.env.example`: `NEXT_PUBLIC_API_BASE`,`NEXT_PUBLIC_*`,`BACKEND_INTERNAL_URL`,`NEXT_BUILD_DIST_DIR`,`NEXT_OUTPUT_STANDALONE`,`NEXT_PUBLIC_SITE_URL`,`NEXT_TELEMETRY_DISABLED`, Docker `POSTGRES_*`,`DATABASE_URL`,`JWT_SECRET`,`ADMIN_*`,`CORS_ORIGIN`,`FRONTEND_URL`,`PUBLIC_BASE_URL`,`MCP_WORKER_TOKEN`,`CLOUDFLARE_*`. **هرگز کلید/رمز در `NEXT_PUBLIC_*`.**
+- `backend/.env`/`.env.example`: `PORT`,`DATABASE_URL`,**`JWT_SECRET` ۳۲+**,`ADMIN_*`,`CORS_ORIGIN`,`FRONTEND_URL`,`PUBLIC_BASE_URL`,`UPLOAD_DIR`,`AI_PRIVATE_DIR`,`MCP_WORKER_TOKEN`,`AI_*`,SMTP,`KAVENEGAR_*`,Cloudflare/NVIDIA/Google/OpenRouter + `AI_ENABLE_*`.
+- **AI inference backend-only; `AI_PRIVATE_DIR` (`backend/data/ai`); هرگز زیر `/uploads`.**
+- `.gitignore`: no `.env`,`backend/.env.*`,`backend/**/*.db*`,`backend/uploads/*`,`backend/data/ai/*`,`backend/data/*.sql`,`dist/`,`.next`,`backend/keploy/`,`backend/keploy.yml`,`backend/FILE`,`pnpm-lock.yaml`. `.env.example` مجاز.
+- **Keploy** (`keploy.yml`, skill `keploy-mocking`): offline mocking; `keploy mock status`; artifacts commit نشوند.
+
+## دستورات — ریشه (فرانت)
 
 ```bash
 bun install
-bun run lint      # ESLint flat config (backend/، scripts/، prisma/، my-agent/ نادیده گرفته می‌شوند)
-bun run typecheck # tsc --noEmit
-bun run build     # next build (Turbopack پیش‌فرض Next.js 16)
-
+bun run lint        # eslint . flat
+bun run lint:fix
+bun run typecheck   # tsc --noEmit
+bun run build       # next build (Turbopack)
+bun run dev         # next dev --port 3000
 ```
+
+`lint` ignores `backend/**`,`my-agent/**`,`scripts/**`,`prisma/**`,`.agents/**`,`.next/**`,`node_modules`,`out`,`next-env.d.ts`,`public/sw.js`,`public/workbox-*`,`public/swe-worker-*`,`**/*.bak`. **backend lint ندارد.** `tsconfig` strict/noEmit/isolatedModules/`@/*`. مسیر: **lint → typecheck → test**.
+
+## دستورات — `backend/`
 
 ```bash
 cd backend
-bun install
-bun run typecheck      # tsc --noEmit
-bun run db:generate    # prisma generate
-bun run db:migrate     # apply committed PostgreSQL migrations
-bun run db:migrate:status # inspect migration status
-bun run db:migrate:dev --name describe_change # create and apply a dev migration
-bun run db:migrate:create --name describe_change # create a migration for review
-bun run db:seed        # tsx prisma/seed.ts
-bun run db:setup       # generate + migrate deploy + seed
-bun run dev            # tsx watch src/index.ts
-bun run build          # tsc → dist/ ; bun start → node dist/src/index.js
+bun run typecheck
+bun run db:generate                    # prisma generate
+bun run db:migrate                     # prisma migrate deploy
+bun run db:migrate:status
+bun run db:migrate:dev --name X        # create+apply
+bun run db:migrate:create --name X     # create-only
+bun run db:seed                        # bun prisma/seed.ts
+bun run db:setup                       # generate + migrate deploy + seed
+bun run admin:create
+bun run dev                            # bun --watch src/index.ts
+bun run build                          # tsc → dist/ ; bun run start → bun dist/src/index.js
 ```
+
+`db:generate` قبل از typecheck/build. `db:migrate` committed PostgreSQL migrations. `db:migrate:sqlite-to-postgres` + `scripts/migrate-production-to-postgres.sh`/`migrate-sqlite-to-postgres.py` legacy SQLite→Postgres.
+
+## کلاینت API
+
+`src/api` barrel `src/api/index.ts`. `src/api/client.ts` re-export backward-compatible؛ **`@/api` ترجیح.**
+
+```ts
+import { api, setToken, clearToken, getToken, getAccessToken, ApiError, isApiError } from "@/api";
+```
+
+`API_BASE`=`NEXT_PUBLIC_API_BASE||"/api"`. `AUTH_EVENT`=`antic:auth:unauthorized`. **`.ts`/`.tsx` فقط؛ `.js` هم‌نام با `.ts` بساز نه** (Next `.js` را زودتر resolve می‌کند). **UI فارسی؛ کد انگلیسی.** `OptimizedImage` (`src/components/ui/image.tsx`) `unoptimized={false}`؛ parent `fill` `relative`+ابعاد.
+
+## دیتابیس
+
+**اسکیمای واحد `backend/prisma/schema.prisma`.** PostgreSQL dev&prod. `DATABASE_URL`. seed `backend/prisma/seed.ts`. `db:migrate` (`migrate deploy`).
 
 ## تست
 
 ```bash
-# فرانت (Node test runner، بدون نیاز به سرور)
-node --test tests/functional/categoryTree.test.ts
-node --test tests/functional/installCategories.test.ts
-node --test tests/functional/curtainStyleResolve.test.ts
-
-# بک‌اند (نیازمند سرور در حال اجرا روی :3001)
-cd backend && bun run test        # smoke + functional
-cd backend && bun run smoke       # فقط smoke-test.ts
-cd backend && bun run test:functional  # فقط functional-test.ts
-
-# E2E (Playwright Chromium)
+# فرانت — Node test runner، بدون سرور
+node --test tests/functional/categoryTree.test.ts tests/functional/installCategories.test.ts tests/functional/curtainStyleResolve.test.ts
+# بک‌اند واحد — PostgreSQL لازم؛ بدون server
+cd backend && bun run test                 # NOT smoke+functional
+cd backend && bun run test:database && bun run test:ai-provider-gating
+cd backend && bun run test:mcp:integration
+# بک‌اند API — سرور seeded :3001 (`BASE`,`ADMIN_*`)
+cd backend && bun run test:api             # smoke + test:functional
+cd backend && bun run smoke && bun run test:functional
+# E2E
 bunx playwright test --workers=1 --project=chromium
 ```
 
-CI (`.github/workflows/typescript-checks.yml`): typecheck فرانت و بک‌اند، تست گیت ارائهدهنده AI، تست Worker MCP، یکپارچگی MCP، و runtime داکر. (تست‌های پرداخت/ZarinPal حذف شدهاند.)
-
-## دیتابیس
-
-اسکیمای واحد: `backend/prisma/schema.prisma`. دیتابیس توسعه و تولید PostgreSQL است؛ `DATABASE_URL` را فقط در `backend/.env` نگه دارید. برای تست، PostgreSQL مجزا لازم است. مهاجرت SQLite تولیدی فقط با `scripts/migrate-production-to-postgres.sh` و پس از شناسایی فایل authoritative انجام می‌شود؛ منبع SQLite تا پایان اعتبارسنجی حذف نشود.
-
-## دو دامنه دسته (هرگز مخلوط نکنید)
-
-| دامنه | مدل | API | UI |
-| کاتالوگ پرده | `CurtainCategory` | `/api/entities/CurtainCategory` | `useCurtainCategories` |
-| فروشگاه اکدرسوری | `ShopCategory` + `Product.categoryId` | `/api/catalog/categories` | `store-catalog` / `useShop` |
-
-- فروشگاه فقط اکدرسوری؛ به `CurtainCategory` وصل نیست.
-- سکشنهای غیر-`/shop` دسته را از `useCurtainCategories` بخوانند — **لیست slug هاردکد ننویسید.**
-- کمکها: `src/lib/categoryTree.ts` (`parseSubs`, `getRootCategories`, `getSubOptionsForParent`, `collectSubSlugs`)، `src/lib/installCategories.js` (`isInstallCategory`)، `src/lib/curtainStyleResolve.ts` (`resolveStyle`).
-
-## کلاینت API (تغییر مهم)
-
-`src/api/client.ts` حذف شده؛ ماژولهای `src/api/` barrels_export شدهاند در `src/api/index.ts`:
-
-```ts
-import { api, setToken, clearToken } from "@/api";
-import { useCurtainCategories } from "@/hooks/useCurtainCategories";
-import { useShop } from "@/hooks/useShop";
-import { searchProducts, queryCategories } from "@/rest/store-catalog";
-```
-
-- همه ماژولهای فرانت `.ts`/`.tsx` — فایل `.js` همنام با `.ts` بسازید نه (Next.js `.js` را زودتر resolve می‌کند).
-- UI فارسی، شناسههای کد انگلیسی.
-- پس از تغییر معنادار: `bun run lint` در روت.
-- `OptimizedImage` (`src/components/ui/image.tsx`) همیشه `unoptimized={false}` است؛ تصویر بهینه‌سازی میشود و والدین fill همه `relative` + ابعاد دارند.
+Playwright `webServer` backend+frontend start می‌کند (`reuseExistingServer` محلی); PostgreSQL seeded لازم. CI `.github/workflows/typescript-checks.yml`: frontend typecheck+lint; backend PG16+`migrate deploy`+`migrate diff --exit-code`+`test`+`test:database`+`test:ai-provider-gating`; Cloudflare `node --test ...worker.test.mjs`; MCP `bun test scripts/mcp-integration.test.ts`; Docker. `scripts/auto-fix-and-update.sh` (`main-update.yml`): lint→typecheck→test→E2E→**`scripts/update-agents-md.js` no-op (AGENTS.md manual; not regenerated/reverted); `scripts/update-readme-md.js` regenerate README.** `nextjs-agent-rules` block `next dev` re-add.
 
 ## سفارش (تماس با ادمین)
 
-- هیچ سبد خرید، پرداخت آنلاین، درگاه مالی یا checkout در محصول وجود ندارد؛ ثبت سفارش فقط از طریق تماس تلفنی با ادمین انجام می‌شود.
-- محصولات فقط از طریق تماس با ادمین سفارش میشوند (صفحه `/contact` و دکمههای "تماس بگیرید" در کارت محصول).
-- کارت محصول فقط دکمهٔ «ثبت سفارش تلفنی» دارد و مستقیماً با ادمین تماس می‌گیرد.
+**هیچ سبد خرید، پرداخت آنلاین، درگاه مالی، checkout، مبلغ یا فیلد مالی.** ثبت سفارش فقط **تماس تلفنی با ادمین**. `/contact`. کارت محصول «ثبت سفارش تلفنی»/«تماس بگیرید».
 
 ## اینها را انجام ندهید
 
-- `CurtainCategory` را با `ShopCategory` مخلوط نکنید.
-- `backend/**/*.db` یا هر `.env` را commit نکنید.
-- `@/api/client` را import نکنید (حذف شده؛ `@/api` استفاده کنید).
-- فایل `.js` همنام با `.ts` موجود بسازید.
-- هیچ درگاه پرداخت، سبد خرید، checkout، مبلغ یا فیلد مالی را به محصول اضافه نکنید.
+- `CurtainCategory` با `ShopCategory` مخلوط نکن.
+- `.env`,`.env.*`,`backend/**/*.db*`,`backend/uploads/*`,`backend/data/ai/*`,`backend/keploy*`,`backend/FILE`,`dist/`,`.next`,`bun.lock`/`backend/bun.lock` commit نکن.
+- `@/api/client` ترجیح نه؛ `@/api`. `.js` هم‌نام `.ts` بساز نه.
+- پرداخت/سبد/checkout/مبلغ/فیلد مالی به محصول اضافه نکن. Base44 SDK/Wix REST بازنشانی نکن.
+- `BACKEND_INTERNAL_URL` بدون rebuild عوض نکن. راز در `NEXT_PUBLIC_*`/`.env.example` نگذار.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
@@ -128,4 +146,3 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
-

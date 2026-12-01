@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { appParams } from "@/lib/app-params";
+import { appParams, clearAccessTokenIfRequested } from "@/lib/app-params";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
@@ -30,6 +30,10 @@ function OAuthConsentContent() {
   const [decided, setDecided] = useState("");
   const [error, setError] = useState("");
   const [reconnect, setReconnect] = useState("");
+
+  useEffect(() => {
+    clearAccessTokenIfRequested();
+  }, []);
 
   useEffect(() => {
     (async () => {

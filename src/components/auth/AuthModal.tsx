@@ -237,6 +237,7 @@ export function AuthModal({
                   onChange={(e) => setIdentifier(e.target.value)}
                   required
                   disabled={loading}
+                  placeholder="admin@antic.local"
                   className="h-11 pr-10"
                 />
               </Field>

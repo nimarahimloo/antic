@@ -49,8 +49,8 @@ export default function InteractiveCatalogClient({
             subcategories: c.subcategories?.length
               ? c.subcategories
               : parseSubs(c.subcategories as unknown),
-            inCatalog: c.inCatalog !== false,
-            in_catalog: c.inCatalog !== false,
+            inCatalog: (c.in_catalog ?? c.inCatalog ?? true) !== false,
+            in_catalog: (c.in_catalog ?? c.inCatalog ?? true) !== false,
             backgroundImage: c.backgroundImage,
             backgroundGradient: c.backgroundGradient,
           }));

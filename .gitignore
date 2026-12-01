@@ -33,6 +33,8 @@ tsconfig.tsbuildinfo
 # Legacy Vite / backup artifacts
 *.bak
 **/*.bak
+ecosystem.config.cjs.bak-*
+**/ecosystem.config.cjs.bak-*
 src/pages.vite.bak/
 
 # Backend runtime data (server-only)

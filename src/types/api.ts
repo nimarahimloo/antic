@@ -13,6 +13,8 @@ export interface CurtainCategory {
   mechanism: string | null;
   subcategories: Array<{ name: string; slug: string }>;
   inCatalog: boolean;
+  /** @deprecated alias for inCatalog — kept for transitional client code */
+  in_catalog: boolean;
   backgroundImage: string | null;
   backgroundGradient: string | null;
 }
