@@ -1,13 +1,13 @@
 # AGENTS.md — پرده آنتیک
 
-دستورالعمل‌های عملیاتی برای ایجنت‌های این ریپو. هر سطر چیزی است که احتمالاً یک ایجنت بدون راهنمایی از دست می‌دهد. **منبع حقیقت فایل‌های اجرایی** (`package.json`, `*.config.*`, `.gitignore`, CI) است، نه این متن. سایر منابع: `README.md`, `CLAUDE.md` (→ این فایل), `.agents/skills/antic/SKILL.md`, `API_MAP.md`, `backend/HOW_TO_RUN.md`, `AI_WORKSPACE_PROVIDER_SETUP.md`, `docs/`.
+دستورالعمل‌های عملیاتی برای ایجنت‌های این ریپو. هر سطر چیزی است که احتمالاً یک ایجنت بدون راهنمایی از دست می‌دهد. **منبع حقیقت فایل‌های اجرایی** (`package.json`, `*.config.*`, `.gitignore`) است، نه این متن. سایر منابع: `README.md`, `CLAUDE.md` (→ این فایل), `.agents/skills/antic/SKILL.md`, `API_MAP.md`, `backend/HOW_TO_RUN.md`, `AI_WORKSPACE_PROVIDER_SETUP.md`, `docs/`.
 
 ## استک و چیدمان
 
 - **Bun 1.4.5** (`packageManager`; Node ≥22). **دو پکیج جدا، نه workspace:** ریشه فرانت **Next.js 16 App Router + React 19** (`:3000`, `src/`, `@/*`→`src/*`); `backend/` **Express 4 + Prisma 6 + PostgreSQL** (`:3001`). `bun install` جدا در ریشه و `backend/`.
 - `bun.lock` / `backend/bun.lock` در `.gitignore`؛ commit نمی‌شوند.
 - `middleware.ts`: `/admin/*`,`/account/*` با cookie `antic_token` (legacy `antic_access_token`); enforcement ادمین سمت بک‌اند (`requireAdmin`).
-- `my-agent/` و `cloudflare/workers/nvidia-mcp-server/` پکیج‌های جدا؛ root lint `my-agent/` را ignore می‌کند.
+- `my-agent/` و `cloudflare/workers/` (`nvidia-mcp-server/`, `pardehantic-ai-workflows/`) پکیج‌های جدا؛ root lint `my-agent/` را ignore می‌کند.
 
 ### دو دامنه داده — هرگز مخلوط نکنید
 
@@ -123,7 +123,21 @@ cd backend && bun run smoke && bun run test:functional
 bunx playwright test --workers=1 --project=chromium
 ```
 
-Playwright `webServer` backend+frontend start می‌کند (`reuseExistingServer` محلی); PostgreSQL seeded لازم. CI `.github/workflows/typescript-checks.yml`: frontend typecheck+lint; backend PG16+`migrate deploy`+`migrate diff --exit-code`+`test`+`test:database`+`test:ai-provider-gating`; Cloudflare `node --test ...worker.test.mjs`; MCP `bun test scripts/mcp-integration.test.ts`; Docker. `scripts/auto-fix-and-update.sh` (`main-update.yml`): lint→typecheck→test→E2E→**`scripts/update-agents-md.js` no-op (AGENTS.md manual; not regenerated/reverted); `scripts/update-readme-md.js` regenerate README.** `nextjs-agent-rules` block `next dev` re-add.
+Playwright `webServer` backend+frontend start می‌کند (`reuseExistingServer` محلی); PostgreSQL seeded لازم. `scripts/auto-fix-and-update.sh`: lint→typecheck→test→E2E→**`scripts/update-agents-md.js` no-op (AGENTS.md manual; not regenerated/reverted); `scripts/update-readme-md.js` regenerate README.** `nextjs-agent-rules` block `next dev` re-add.
+
+## Cloudflare Workers
+
+- `cloudflare/workers/nvidia-mcp-server/`: public MCP transport at `mcp.pardehantic.ir/mcp` (read-only catalog/project tools). Bindings: `MCP_PUBLIC_API_URL`, `MCP_BACKEND_URL`, `MCP_CATALOG_CACHE` (KV).
+- `cloudflare/workers/pardehantic-ai-workflows/`: Workflow `pardehantic-catalog-refresh` scheduled every 15 min via Workers Cron Trigger; refreshes MCP Worker cache.
+- Deploy via Wrangler; **not** part of `bun run build`/`dev`.
+
+## AI Workspace
+
+- Provider priority (fail-over order): Cloudflare Workers AI → NVIDIA NIM → Google Gemini → OpenRouter (all free-tier only).
+- All providers disabled by default (`AI_ENABLE_*`). Enable only after verifying current quota/billing.
+- Circuit breakers: trip after 3 failures, auto-recover after 5 min. Returns 503 if no provider available — never silent paid fallback.
+- `AI_PRIVATE_DIR` (`backend/data/ai`) for private AI files; never under `/uploads`.
+- See `AI_WORKSPACE_PROVIDER_SETUP.md` for setup steps and `backend/src/services/aiRouting.ts` for routing logic.
 
 ## سفارش (تماس با ادمین)
 
