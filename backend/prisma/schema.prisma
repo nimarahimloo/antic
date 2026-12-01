@@ -478,6 +478,7 @@ model AIImageJob {
   status         String   @default("queued")
   payloadJson    String
   resultFileId   String?
+  resultJson     String?
   provider       String?
   model          String?
   errorCode      String?
