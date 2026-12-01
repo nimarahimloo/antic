@@ -78,7 +78,7 @@ done
 
 # Fail early when the host cannot safely build or the database is unavailable.
 AVAILABLE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
-MIN_FREE_KB="${ANTIC_MIN_FREE_KB:-1048576}"
+MIN_FREE_KB="${ANTIC_MIN_FREE_KB:-2097152}"
 [[ "$AVAILABLE_KB" =~ ^[0-9]+$ ]] || fail "Could not determine free disk space."
 (( AVAILABLE_KB >= MIN_FREE_KB )) ||
   fail "Only $((AVAILABLE_KB / 1024)) MiB free; at least $((MIN_FREE_KB / 1024)) MiB is required."
@@ -91,11 +91,6 @@ if command -v nginx >/dev/null 2>&1; then
   nginx -t || fail "Existing Nginx configuration is invalid; refusing deployment."
 fi
 
-# Remove abandoned temporary/failed builds from earlier interrupted runs.
-# Keep previous builds until the new release passes all post-deploy checks.
-find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
-  \( -name '.next-staging-*' -o -name '.next-failed-*' \) \
-  -exec rm -rf -- {} +
 
 # Never reset, restore, stash, or overwrite server-side changes. An absent
 # tracked backup artifact (*.bak*) is preserved as-is if it is the only local
@@ -164,6 +159,11 @@ for index in "${!PRE_PULL_BACKUP_DELETIONS[@]}"; do
     fail "The set of locally absent backup artifacts changed during pull."
 done
 
+# Remove abandoned artifacts only after the Git worktree has been validated and updated.
+find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
+  \( -name '.next-staging-*' -o -name '.next-failed-*' \) \
+  -exec rm -rf -- {} +
+
 mkdir -p "$BACKUP_DIR"
 
 # Verify production prerequisites and take backups before database/schema work.
@@ -218,6 +218,9 @@ bunx prisma generate --schema=prisma/schema.prisma
 # have completed the one-time SQLite -> PostgreSQL cutover.
 bunx prisma migrate deploy --schema=prisma/schema.prisma
 bun run build
+
+# Validate the deployed data/upload references before touching live processes.
+(bun run postdeploy) || fail "Backend post-deploy integrity check failed; live services were not restarted."
 cd "$ROOT"
 
 # Swap the validated build atomically on the same filesystem.
@@ -291,13 +294,6 @@ if [[ -z "$DEPLOY_FAILURE" ]]; then
   done
 fi
 
-if [[ "$HEALTH_OK" -eq 1 ]]; then
-  # Run the repository declared post-deploy data/upload integrity check.
-  if ! (cd "$ROOT/backend" && bun run postdeploy); then
-    DEPLOY_FAILURE="Backend post-deploy integrity check failed."
-    HEALTH_OK=0
-  fi
-fi
 
 if [[ "$HEALTH_OK" -eq 1 ]]; then
   pm2 save || echo "WARNING: PM2 process list could not be saved." >&2
