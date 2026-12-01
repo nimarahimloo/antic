@@ -7,7 +7,7 @@ import { api } from "@/api";
 /* WebMCP — expose site tools to AI agents via the browser            */
 /* https://webmachinelearning.github.io/webmcp/                       */
 /*                                                                    */
-/* Tools are registered via navigator.modelContext.registerTool() on  */
+/* Tools are registered via document.modelContext.registerTool() on    */
 /* page load. An AbortController is used to unregister them when the  */
 /* component unmounts (or the page is navigated away from).           */
 /* ------------------------------------------------------------------ */
