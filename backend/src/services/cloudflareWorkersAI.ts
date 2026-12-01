@@ -123,10 +123,17 @@ function getWorkersAIProvider(): WorkersAIProvider {
 
 /** Uses the official Agents SDK provider for Workers AI @cf/* language models. */
 export function getWorkersAIChatModel(modelId: string) {
-  if (!(WORKERS_AI_MODELS.chat as readonly string[]).includes(modelId)) {
-    throw new HttpError(400, "مدل Workers AI در فهرست مجاز پروژه وجود ندارد.");
+  const provider = getWorkersAIProvider();
+  switch (modelId) {
+    case "@cf/zai-org/glm-4.7-flash":
+      return provider("@cf/zai-org/glm-4.7-flash");
+    case "@cf/openai/gpt-oss-20b":
+      return provider("@cf/openai/gpt-oss-20b");
+    case "@cf/openai/gpt-oss-120b":
+      return provider("@cf/openai/gpt-oss-120b");
+    default:
+      throw new HttpError(400, "مدل Workers AI در فهرست مجاز پروژه وجود ندارد.");
   }
-  return getWorkersAIProvider()(modelId);
 }
 
 export async function embedWorkersAITexts(values: string[]) {
@@ -148,13 +155,13 @@ export async function rerankWorkersAIDocuments(
   if (!isWorkersAIFeatureEnabled("reranking")) {
     throw new HttpError(503, "قابلیت Reranking غیرفعال است؛ AI_ENABLE_WORKERS_AI_RERANKING را فعال کنید.");
   }
-  const { ranking } = await rerank({
+  const { rerankedDocuments } = await rerank({
     model: getWorkersAIProvider().reranking(WORKERS_AI_MODELS.reranking),
     query,
     documents,
     topN,
   });
-  return ranking.map((item) => ({
+  return rerankedDocuments.map((item) => ({
     originalIndex: item.originalIndex,
     score: item.score,
   }));
@@ -162,7 +169,6 @@ export async function rerankWorkersAIDocuments(
 
 export async function transcribeWorkersAIAudio(
   audio: Uint8Array,
-  mediaType: string,
   language = "fa",
 ) {
   if (!isWorkersAIFeatureEnabled("transcription")) {
@@ -172,7 +178,6 @@ export async function transcribeWorkersAIAudio(
   const result = await transcribe({
     model: getWorkersAIProvider().transcription(WORKERS_AI_MODELS.transcription),
     audio,
-    mediaType,
     providerOptions: {
       cloudflare: {
         language,
