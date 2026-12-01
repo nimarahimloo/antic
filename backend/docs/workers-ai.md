@@ -19,7 +19,7 @@ CLOUDFLARE_AI_GATEWAY_ID=nvidia-m
 AI_ENABLE_CLOUDFLARE=false
 ```
 
-The API token needs the Workers AI Read permission. Because the integration is configured to use the AI Gateway, grant AI Gateway Run as required by the gateway route and token policy. The implementation does not create gateways, alter gateway billing, add provider keys, or change account settings.
+The API token needs Workers AI Read for the Workers AI `@cf/*` string model IDs used here. AI Gateway Run is needed when passing vendor model objects; this integration does not do that. The implementation does not create gateways, alter gateway billing, add provider keys, or change account settings.
 
 Cloudflare chat models are allowlisted in `backend/src/services/aiProviders.ts`. Do not add a model by guessing its id or price. Keep chat failover in the application's existing `aiRouting` layer so manual model selection remains pinned and automatic mode can preserve its provider priority.
 
