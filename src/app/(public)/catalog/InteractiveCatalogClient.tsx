@@ -10,7 +10,8 @@ import { useCurtainCategories, Category, parseSubs } from "@/hooks/useCurtainCat
 import type { CurtainCategory } from "@/lib/server-data";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
 import { getRootCategories } from "@/lib/categoryTree";
-import { searchProducts, getCurtainModelRelatedProjects, RelatedProject, ProductsResponse } from "@/rest/store-catalog";
+import { getCurtainModelRelatedProjects, RelatedProject } from "@/rest/store-catalog";
+import { api } from "@/api";
 import { CatalogCardSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 import { ModelGrid } from "./ModelGrid";
@@ -32,6 +33,20 @@ export default function InteractiveCatalogClient({
     catalogOnly: true,
     initialData: initialCategories,
   });
+
+  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "");
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>("");
+  const [filterKey, setFilterKey] = useState(0);
+  const [gridItems, setGridItems] = useState<Record<string, unknown>[]>([]);
+  const [projectFallback, setProjectFallback] = useState<Record<string, unknown>[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [selectedModel, setSelectedModel] = useState<Record<string, unknown> | null>(null);
+  const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [categoryCounts] = useState<Record<string, number>>(initialCategoryCounts);
+  const countsLoaded = useRef(false);
+  const [relatedProjects, setRelatedProjects] = useState<RelatedProject[]>([]);
+  const [relatedProjectsLoading, setRelatedProjectsLoading] = useState(false);
 
   // دسته‌های مادر + زیردسته‌ها به صورت لیست شسته (flat) تا هر دو در UI نمایش داده شوند
   const categories = useMemo(() => {
@@ -58,7 +73,7 @@ export default function InteractiveCatalogClient({
     const roots = getRootCategories(cats, { includeSpace: false });
     const flat: Array<{ slug: string; name: string; image: string | null; isSub: boolean; parentSlug?: string }> = [];
     for (const root of roots) {
-      flat.push({ slug: root.slug, name: root.name, image: root.image || null, isSub: false });
+      flat.push({ slug: root.slug, name: root.name, image: root.image || null, isSub: false, parentSlug: undefined });
       for (const sub of parseSubs(root.subcategories)) {
         flat.push({ slug: sub.slug, name: sub.name, image: null, isSub: true, parentSlug: root.slug });
       }
@@ -66,19 +81,47 @@ export default function InteractiveCatalogClient({
     return flat;
   }, [allCats, initialCategories]);
 
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory || "");
-  const [selectedSubcategory, setSelectedSubcategory] = useState("");
-  const [filterKey, setFilterKey] = useState(0);
-  const [gridItems, setGridItems] = useState<Record<string, unknown>[]>([]);
-  const [projectFallback, setProjectFallback] = useState<Array<Record<string, unknown>>>([]);
-  const [loading, setLoading] = useState(true);
-  const [selectedModel, setSelectedModel] = useState<Record<string, unknown> | null>(null);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [categoryCounts] = useState<Record<string, number>>(initialCategoryCounts);
-  const countsLoaded = useRef(false);
-  const [relatedProjects, setRelatedProjects] = useState<RelatedProject[]>([]);
-  const [relatedProjectsLoading, setRelatedProjectsLoading] = useState(false);
+  // Find the selected category and subcategory info from the flat categories list
+  // Also get full category info (description, background image, etc.) from allCats
+  const selectedCategoryInfo = useMemo(() => {
+    if (!selectedCategory) return null;
+    
+    // Find in flat categories to check if it's a subcategory
+    const flatCat = categories.find((c) => c.slug === selectedCategory);
+    const isSub = flatCat?.isSub ?? false;
+    const parentSlug = flatCat?.parentSlug;
+    
+    // For subcategories, we display using the parent category's info
+    // and the subcategory name as the title
+    if (isSub && parentSlug) {
+      const parentCat = allCats.find((c) => c.slug === parentSlug);
+      return {
+        id: parentCat?.id ?? "",
+        name: flatCat.name,
+        slug: selectedCategory,
+        image: parentCat?.image ?? null,
+        description: parentCat?.description ?? "",
+        order: parentCat?.order ?? 0,
+        mechanism: parentCat?.mechanism,
+        subcategories: parentCat?.subcategories ?? [],
+        inCatalog: parentCat?.inCatalog ?? true,
+        in_catalog: parentCat?.in_catalog ?? true,
+        backgroundImage: parentCat?.backgroundImage,
+        backgroundGradient: parentCat?.backgroundGradient,
+        parent_slug: parentSlug,
+        isSub: true,
+      };
+    }
+    
+    // For main categories, return full info directly
+    const cat = allCats.find((c) => c.slug === selectedCategory);
+    if (!cat) return null;
+    
+    return {
+      ...cat,
+      isSub: false,
+    };
+  }, [selectedCategory, categories, allCats]);
 
   const scrollerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({
@@ -168,17 +211,38 @@ export default function InteractiveCatalogClient({
     let cancelled = false;
     setLoading(true);
 
-    searchProducts({
-      categoryId: selectedCategory,
-      search: debouncedSearch,
-      limit: 50,
-    })
-      .then((res: ProductsResponse) => {
+    const params: Record<string, string> = {
+      category_slug: selectedCategory,
+    };
+    if (selectedSubcategory) {
+      params.subcategory = selectedSubcategory;
+    }
+
+    api.entities.CurtainModel.filter(params, { search: debouncedSearch, limit: 50 })
+      .then((items: unknown[]) => {
         if (!cancelled) {
-          const items = res?.products ?? [];
-          setGridItems(items);
-          if (!selectedSubcategory) {
-            setProjectFallback(items.slice(0, 6));
+          const typedItems = items as Record<string, unknown>[];
+          setGridItems(typedItems.map((item) => ({
+            ...item,
+            image: item.image ?? null,
+            install_image: item.install_image ?? null,
+            color: item.color ?? null,
+            color_code: item.color_code ?? null,
+            fabric: item.fabric ?? null,
+            texture: item.texture ?? null,
+            material: item.material ?? null,
+            description: item.description ?? null,
+            category_slug: item.category_slug ?? null,
+            subcategory: item.subcategory ?? null,
+          })));
+          if (!selectedSubcategory && typedItems.length > 0) {
+            setProjectFallback(typedItems.slice(0, 6).map((item) => ({
+              ...item,
+              image: item.image ?? null,
+              install_image: item.install_image ?? null,
+            })));
+          } else {
+            setProjectFallback([]);
           }
         }
       })
@@ -265,6 +329,7 @@ export default function InteractiveCatalogClient({
   }
 
   const renderModelsGrid = () => {
+    // When a model is selected, show model detail view
     if (selectedModel) {
       return (
         <motion.div
@@ -274,7 +339,7 @@ export default function InteractiveCatalogClient({
         >
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold">
-              مدل‌های دسته «{categories.find((c) => c.slug === selectedCategory)?.name}»
+              مدل «{String(selectedModel?.name) || String(selectedModel?.code)}»
             </h2>
             <button
               onClick={clearSelection}
@@ -286,10 +351,10 @@ export default function InteractiveCatalogClient({
           </div>
           <CurtainPreview
             fabric={{
-              install_image: (selectedModel.install_image as string) || undefined,
-              image: (selectedModel.image as string) || undefined,
-              name: selectedModel.name as string,
-              code: selectedModel.code as string,
+              install_image: selectedModel?.install_image as string | undefined,
+              image: selectedModel?.image as string | undefined,
+              name: selectedModel?.name as string | undefined,
+              code: selectedModel?.code as string | undefined,
             }}
             publicMode
           />
@@ -299,10 +364,36 @@ export default function InteractiveCatalogClient({
 
     return (
       <>
+        {/* Category header with description and background */}
+        {selectedCategoryInfo && (
+          <div className="mb-6">
+            <h2 className="font-display text-2xl font-bold mb-2">
+              {selectedCategoryInfo.name}
+              {selectedCategoryInfo.isSub && " (فرزند دسته)"}
+            </h2>
+            {selectedCategoryInfo.description && (
+              <p className="font-body text-sm text-muted-foreground mb-3">
+                {selectedCategoryInfo.description}
+              </p>
+            )}
+            {/* Background image or gradient for the category */}
+            {selectedCategoryInfo.image && (
+              <div className="relative h-48 rounded-xl overflow-hidden -mx-4 -mt-4 mb-4">
+                <OptimizedImage
+                  src={selectedCategoryInfo.image}
+                  alt={selectedCategoryInfo.name}
+                  fill
+                  className="object-cover"
+                />
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-display text-xl font-bold">
-            {selectedCategory
-              ? `مدل‌های ${categories.find((c) => c.slug === selectedCategory)?.name ?? "دسته"}`
+            {selectedCategoryInfo
+              ? `مدل‌های ${selectedCategoryInfo.name}`
               : "دسته‌ای انتخاب نشده"}
           </h2>
           {selectedCategory && (

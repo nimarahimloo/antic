@@ -17,8 +17,8 @@ export function ModelGrid({ gridItems, selectedModel, handleModelClick }: ModelG
         const itemId = String(item.id);
         const modelProps = {
           id: itemId,
-          code: String(item.code),
-          name: String(item.name),
+          code: String(item.code ?? ""),
+          name: String(item.name ?? ""),
           install_image: item.install_image as string | undefined,
           image: item.image as string | undefined,
           color_code: item.color_code as string | undefined,
