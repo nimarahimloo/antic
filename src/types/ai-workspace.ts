@@ -62,14 +62,21 @@ export type AIWorkspaceUsage = {
   limits: {
     chatRequests: number;
     imageRequests: number;
+    embeddingRequests: number;
+    rerankRequests: number;
+    transcriptionRequests: number;
     totalTokens: number;
     cloudflareQuotaUnits: number;
   };
   used: {
     chatRequests: number;
     imageRequests: number;
+    embeddingRequests: number;
+    rerankRequests: number;
+    transcriptionRequests: number;
     totalTokens: number;
-    cloudflareQuotaUnits: number;
+    cloudflareQuotaUnits?: number;
+    providerUnits?: Record<string, number>;
   };
   recent: Array<{
     id: string;
