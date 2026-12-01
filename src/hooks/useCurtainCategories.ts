@@ -18,7 +18,16 @@ export interface Category {
   backgroundGradient: string | null;
 }
 
+/** Client-only module cache. Must stay empty on the server so concurrent
+ *  SSR requests never leak data into each other or cause hydration text mismatches. */
 let cache: Category[] | null = null;
+const isBrowser = () => typeof window !== "undefined";
+function readCache(): Category[] | null {
+  return isBrowser() ? cache : null;
+}
+function writeCache(list: Category[] | null) {
+  if (isBrowser()) cache = list;
+}
 
 export function parseSubs(raw: unknown): Array<{ name: string; slug: string }> {
   if (!raw) return [];
@@ -26,7 +35,7 @@ export function parseSubs(raw: unknown): Array<{ name: string; slug: string }> {
     return raw
       .map((s) => {
         if (typeof s === "string") return { name: s, slug: s };
-        return { name: s.name || s.slug || "", slug: s.slug || s.name || "" };
+        return { name: (s as { name?: string; slug?: string }).name || (s as { slug?: string }).slug || "", slug: (s as { slug?: string }).slug || (s as { name?: string }).name || "" };
       })
       .filter((s) => s.slug);
   }
@@ -106,17 +115,18 @@ export function useCurtainCategories({
       const list = initialData
         .map((row) => normalizeCategory(row as Record<string, unknown>))
         .filter((c): c is Category => c !== null);
-      // Seed module cache so Footer / other islands skip a cold fetch.
-      if (!cache && list.length) cache = list;
+      // Seed browser cache only — never during SSR.
+      if (list.length && !readCache()) writeCache(list);
       return list;
     }
-    return cache || [];
+    return readCache() || [];
   });
-  const [loading, setLoading] = useState(!cache && !(initialData && initialData.length));
+  const [loading, setLoading] = useState(!readCache() && !(initialData && initialData.length));
   const [error, setError] = useState<string | null>(null);
 
   const fetchCategories = useCallback(async (force = false): Promise<Category[]> => {
-    if (!force && cache) return cache;
+    const hit = readCache();
+    if (!force && hit) return hit;
 
     return deduplicateRequest("curtain-categories", async () => {
       const rows = await api.entities.CurtainCategory.list("order", 200);
@@ -124,7 +134,7 @@ export function useCurtainCategories({
         .map((row) => normalizeCategory(row as Record<string, unknown>))
         .filter((c): c is Category => c !== null && !!c.slug)
         .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name, "fa"));
-      cache = list;
+      writeCache(list);
       return list;
     }).then((list) => list);
   }, []);
@@ -145,8 +155,8 @@ export function useCurtainCategories({
   );
 
   useEffect(() => {
-    // Only fetch on mount if there is no module-level cache AND no initial data.
-    if (!cache && !initialData) {
+    // Only fetch on mount if there is no browser cache AND no initial data.
+    if (!readCache() && !initialData) {
       let alive = true;
       reload(false).then(() => {
         if (!alive) {
@@ -158,7 +168,9 @@ export function useCurtainCategories({
       };
     }
     const onVis = () => {
-      if (document.visibilityState === "visible") reload(true);
+      if (document.visibilityState === "visible" && !readCache() && !initialData) {
+        reload(false);
+      }
     };
     document.addEventListener("visibilitychange", onVis);
     return () => {
@@ -171,11 +183,11 @@ export function useCurtainCategories({
 }
 
 export function refreshCurtainCategories() {
-  cache = null;
+  writeCache(null);
 }
 
 export function getCategoryMechanismMap(): Record<string, string> {
-  const list = cache || [];
+  const list = readCache() || [];
   const map: Record<string, string> = {};
   for (const c of list) {
     if (c.slug && c.mechanism) map[c.slug] = c.mechanism;
