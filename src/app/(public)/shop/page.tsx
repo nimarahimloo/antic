@@ -5,7 +5,7 @@ import ShopPageComponent from "@/components/ShopPage";
 import { ShopPageSkeleton } from "@/components/Skeletons";
 import { getShopCategories, getShopProducts } from "@/lib/server-data";
 
-/** ISR: shop listing is public and cacheable via server-data revalidate tags. */
+/** ISR after deploy; build-time prerender must not depend on a live backend. */
 export const revalidate = 3600;
 
 export const metadata: Metadata = pageMetadata({
@@ -14,18 +14,58 @@ export const metadata: Metadata = pageMetadata({
   path: "/shop",
 });
 
+type ShopCategory = {
+  id: string;
+  name: string;
+  slug: string;
+  image: string | null;
+  description?: string;
+  visible?: boolean;
+  order?: number;
+};
+
+type ShopProduct = {
+  id: string;
+  slug: string;
+  name: string;
+  description?: string;
+  image?: string;
+  categoryId?: string;
+  visible?: boolean;
+  ribbon?: string;
+  sortOrder?: number;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+/**
+ * Docker Compose builds the frontend image *before* starting backend.
+ * BACKEND_INTERNAL_URL (http://backend:3001) is fixed at Next build time and
+ * is unreachable during `docker compose up --build`. Do not hit the API while
+ * `next build` is prerendering this route (AGENTS.md: offline-safe builds).
+ */
+function isNextProductionBuild(): boolean {
+  return process.env.NEXT_PHASE === "phase-production-build";
+}
+
 export default async function ShopPageWrapper() {
-  // Build/CI (Docker frontend image) has no backend — never fail the route.
-  const [categories, products] = await Promise.all([
-    getShopCategories().catch(() => []),
-    getShopProducts({ limit: "24", visible: "true" }).catch(() => []),
-  ]);
+  let categories: ShopCategory[] = [];
+  let products: ShopProduct[] = [];
+
+  if (!isNextProductionBuild()) {
+    const [cats, prods] = await Promise.all([
+      getShopCategories().catch(() => [] as ShopCategory[]),
+      getShopProducts({ limit: "24", visible: "true" }).catch(() => [] as ShopProduct[]),
+    ]);
+    categories = cats as ShopCategory[];
+    products = prods as ShopProduct[];
+  }
 
   return (
     <Suspense fallback={<ShopPageSkeleton />}>
       <ShopPageComponent
-        initialCategories={categories as Array<{ id: string; name: string; slug: string; image: string | null; description?: string; visible?: boolean; order?: number }>}
-        initialProducts={products as Array<{ id: string; slug: string; name: string; description?: string; image?: string; categoryId?: string; visible?: boolean; ribbon?: string; sortOrder?: number; createdAt?: string; updatedAt?: string }>}
+        initialCategories={categories}
+        initialProducts={products}
       />
     </Suspense>
   );
