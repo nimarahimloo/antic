@@ -13,7 +13,7 @@ The public Worker at `mcp.pardehantic.ir/mcp` is a read-only MCP transport for t
 | `MCP_WORKER_TOKEN` | Secret text | Required for async image jobs | Shared secret used to authenticate Backend enqueue requests and Worker-to-Backend job callbacks. The Backend `MCP_WORKER_TOKEN` must match exactly. |
 | `AI_QUEUE_BACKEND_URL` | Text | No | Backend internal job callback URL. Defaults to `https://pardehantic.ir/api/ai/internal/jobs/process`. |
 
-The Worker calls the Backend public-read entity API directly. `CurtainCategory`, `CurtainModel`, and `Project` are declared public-read by the Backend. The Worker applies explicit field projections and never forwards complete entity rows, authentication data, admin endpoints, or private AI data. The legacy `MCP_WORKER_TOKEN` secret may remain attached during migration, but this Worker no longer uses it.
+The Worker calls the Backend public-read entity API directly. `CurtainCategory`, `CurtainModel`, and `Project` are declared public-read by the Backend. The Worker applies explicit field projections and never forwards complete entity rows, authentication data, admin endpoints, or private AI data. The public MCP catalog calls do not use `MCP_WORKER_TOKEN`; the secret is used only by the authenticated private queue producer and Backend callback.
 
 ## KV cache policy
 
