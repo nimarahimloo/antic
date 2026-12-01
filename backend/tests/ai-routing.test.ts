@@ -91,6 +91,12 @@ async function main() {
         !withReferences.candidates.some((candidate) => candidate.providerId === "nvidia"),
         "NVIDIA Cosmos must not be selected for reference-image editing",
       );
+      assert.ok(
+        !automatic.candidates.some((candidate) =>
+          candidate.providerId === "google" || candidate.providerId === "openrouter"
+        ),
+        "Google and OpenRouter image models must stay excluded from free-only image routing",
+      );
     } finally {
       if (previousEnabled === undefined) delete process.env.AI_ENABLE_NVIDIA;
       else process.env.AI_ENABLE_NVIDIA = previousEnabled;
