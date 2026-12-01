@@ -143,6 +143,11 @@ router.post("/internal/jobs/process", async (req: AuthedRequest, res) => {
       res.status(200).json({ ok: true, status: job.status });
       return;
     }
+    // Duplicate deliveries must not start a second provider request while the first is active.
+    if (job.status === "processing" && Date.now() - job.updatedAt.getTime() < 5 * 60 * 1000) {
+      res.status(200).json({ ok: true, status: "processing" });
+      return;
+    }
 
     await prisma.aIImageJob.update({
       where: { id: job.id },
@@ -763,7 +768,7 @@ router.post("/images/generate", async (req: AuthedRequest, res) => {
       } else if (!job) {
         job = await prisma.aIImageJob.create({ data: { userId: ownerId, conversationId, requestKey, payloadJson: JSON.stringify(imageInput) } });
       }
-      if (job.status === "queued" || job.status === "processing") {
+      if (job.status === "queued") {
         try {
           await enqueueAIImageJob(job.id);
         } catch (error) {
