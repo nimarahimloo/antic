@@ -40,6 +40,8 @@
   "dependencies": {
     "@ai-sdk/google": "^4.0.124",
     "@ai-sdk/openai-compatible": "^3.0.94",
+    "agents": "^0.34.1",
+    "music-metadata": "^13.0.3",
     "@prisma/client": "^6.5.0",
     "@types/dompurify": "^3.0.5",
     "@types/jsdom": "^30.0.0",
