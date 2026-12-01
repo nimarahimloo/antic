@@ -91,6 +91,6 @@ The feature is disabled by default. Configure `CLOUDFLARE_ACCOUNT_ID`, a dedicat
 
 A BYOK alias is mandatory: omitting it can silently bill AI Gateway credits when no default provider key exists. With an explicit alias, a missing key fails closed. The selected search provider bills its own account according to its pricing; verify its pricing and account limits before enabling.
 
-The model can submit only a query and capped result count (maximum 10). Provider, gateway, BYOK alias, timeout, and daily request limit are server-controlled. Search results are treated as untrusted input and only HTTPS result URLs are returned. This tool returns search results but does not automatically fetch the linked pages.
+The model can submit only a query and capped result count (maximum 10). Provider, gateway, BYOK alias, timeout, daily request limit, and maximum result count (`AI_WEB_SEARCH_MAX_RESULTS`, default 5) are server-controlled. Search results are treated as untrusted input and only HTTPS result URLs are returned. This tool returns search results but does not automatically fetch the linked pages.
 
 The integration calls Cloudflare's documented Web Search REST endpoint from the existing Bun/Express backend. It does not add a Worker binding and does not replace the current AI Search RAG pipeline.
