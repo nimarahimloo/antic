@@ -1,0 +1,200 @@
+import { createAI, CloudflareAIError } from "agents/models/ai-sdk";
+import { embedMany, rerank, transcribe } from "ai";
+import { HttpError } from "../lib/errors.js";
+
+export const WORKERS_AI_MODELS = {
+  chat: [
+    "@cf/zai-org/glm-4.7-flash",
+    "@cf/openai/gpt-oss-20b",
+    "@cf/openai/gpt-oss-120b",
+  ],
+  embeddings: "@cf/qwen/qwen3-embedding-0.6b",
+  reranking: "@cf/baai/bge-reranker-base",
+  transcription: "@cf/openai/whisper-large-v3-turbo",
+} as const;
+
+type WorkersAIProvider = ReturnType<typeof createAI>;
+
+let cachedProvider: WorkersAIProvider | null = null;
+let cachedConfiguration = "";
+
+function envFlag(name: string, defaultValue = false): boolean {
+  const value = process.env[name]?.trim().toLowerCase();
+  if (value === undefined || value === "") return defaultValue;
+  return value === "true" || value === "1";
+}
+
+export function isWorkersAIEnabled(): boolean {
+  return (
+    envFlag("AI_ENABLE_CLOUDFLARE") &&
+    Boolean(
+      process.env.CLOUDFLARE_ACCOUNT_ID?.trim() &&
+        process.env.CLOUDFLARE_API_TOKEN?.trim(),
+    )
+  );
+}
+
+export function isWorkersAIFeatureEnabled(
+  feature: "embeddings" | "reranking" | "transcription",
+): boolean {
+  const flags = {
+    embeddings: "AI_ENABLE_WORKERS_AI_EMBEDDINGS",
+    reranking: "AI_ENABLE_WORKERS_AI_RERANKING",
+    transcription: "AI_ENABLE_WORKERS_AI_TRANSCRIPTION",
+  } as const;
+  return isWorkersAIEnabled() && envFlag(flags[feature]);
+}
+
+export function getWorkersAICapabilities() {
+  const enabled = isWorkersAIEnabled();
+  return {
+    provider: "cloudflare-workers-ai",
+    enabled,
+    gateway: process.env.CLOUDFLARE_AI_GATEWAY_ID?.trim() || "nvidia-m",
+    models: WORKERS_AI_MODELS,
+    capabilities: {
+      chat: { available: enabled, sdk: "agents/models/ai-sdk" },
+      imageGeneration: {
+        available: enabled,
+        sdk: "existing Workers AI REST integration",
+        models: [
+          "@cf/black-forest-labs/flux-2-klein-4b",
+          "@cf/black-forest-labs/flux-2-klein-9b",
+          "@cf/black-forest-labs/flux-2-dev",
+        ],
+      },
+      embeddings: {
+        available: isWorkersAIFeatureEnabled("embeddings"),
+        enabled: envFlag("AI_ENABLE_WORKERS_AI_EMBEDDINGS"),
+        model: WORKERS_AI_MODELS.embeddings,
+      },
+      reranking: {
+        available: isWorkersAIFeatureEnabled("reranking"),
+        enabled: envFlag("AI_ENABLE_WORKERS_AI_RERANKING"),
+        model: WORKERS_AI_MODELS.reranking,
+      },
+      transcription: {
+        available: isWorkersAIFeatureEnabled("transcription"),
+        enabled: envFlag("AI_ENABLE_WORKERS_AI_TRANSCRIPTION"),
+        model: WORKERS_AI_MODELS.transcription,
+        languages: ["multilingual", "fa"],
+      },
+      speechGeneration: {
+        available: false,
+        reason:
+          "در کاتالوگ تأییدشدهٔ این پروژه مدل تولید گفتار با پشتیبانی مستند فارسی وجود ندارد؛ مدل‌های انگلیسی/اسپانیایی جایگزین فارسی نمی‌شوند.",
+      },
+    },
+    privacy: {
+      collectGatewayLogs: false,
+      gatewayCacheTtlSeconds: 0,
+    },
+    requiredTokenPermissions: ["Workers AI Read", "AI Gateway Run"],
+  };
+}
+
+function getWorkersAIProvider(): WorkersAIProvider {
+  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
+  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
+  const gateway = process.env.CLOUDFLARE_AI_GATEWAY_ID?.trim() || "nvidia-m";
+
+  if (!envFlag("AI_ENABLE_CLOUDFLARE")) {
+    throw new HttpError(503, "Workers AI با AI_ENABLE_CLOUDFLARE غیرفعال است.");
+  }
+  if (!accountId || !apiToken) {
+    throw new HttpError(503, "CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN تنظیم نشده‌اند.");
+  }
+
+  const fingerprint = [accountId, apiToken, gateway].join(":");
+  if (!cachedProvider || cachedConfiguration !== fingerprint) {
+    cachedProvider = createAI({
+      accountId,
+      apiToken,
+      gateway,
+      collectLog: false,
+      requestTimeoutMs: 60_000,
+    });
+    cachedConfiguration = fingerprint;
+  }
+  return cachedProvider;
+}
+
+/** Uses the official Agents SDK provider for Workers AI @cf/* language models. */
+export function getWorkersAIChatModel(modelId: string) {
+  if (!(WORKERS_AI_MODELS.chat as readonly string[]).includes(modelId)) {
+    throw new HttpError(400, "مدل Workers AI در فهرست مجاز پروژه وجود ندارد.");
+  }
+  return getWorkersAIProvider()(modelId);
+}
+
+export async function embedWorkersAITexts(values: string[]) {
+  if (!isWorkersAIFeatureEnabled("embeddings")) {
+    throw new HttpError(503, "قابلیت Embeddings غیرفعال است؛ AI_ENABLE_WORKERS_AI_EMBEDDINGS را فعال کنید.");
+  }
+  const { embeddings } = await embedMany({
+    model: getWorkersAIProvider().embedding(WORKERS_AI_MODELS.embeddings),
+    values,
+  });
+  return embeddings;
+}
+
+export async function rerankWorkersAIDocuments(
+  query: string,
+  documents: string[],
+  topN = 4,
+) {
+  if (!isWorkersAIFeatureEnabled("reranking")) {
+    throw new HttpError(503, "قابلیت Reranking غیرفعال است؛ AI_ENABLE_WORKERS_AI_RERANKING را فعال کنید.");
+  }
+  const { rerankedDocuments } = await rerank({
+    model: getWorkersAIProvider().reranking(WORKERS_AI_MODELS.reranking),
+    query,
+    documents,
+    topN,
+  });
+  return rerankedDocuments.map((item) => ({
+    originalIndex: item.originalIndex,
+    score: item.score,
+  }));
+}
+
+export async function transcribeWorkersAIAudio(
+  audio: Uint8Array,
+  mediaType: string,
+  language = "fa",
+) {
+  if (!isWorkersAIFeatureEnabled("transcription")) {
+    throw new HttpError(503, "قابلیت Transcription غیرفعال است؛ AI_ENABLE_WORKERS_AI_TRANSCRIPTION را فعال کنید.");
+  }
+
+  const result = await transcribe({
+    model: getWorkersAIProvider().transcription(WORKERS_AI_MODELS.transcription),
+    audio,
+    mediaType,
+    providerOptions: {
+      cloudflare: {
+        language,
+        task: "transcribe",
+      },
+    },
+  });
+
+  return {
+    text: result.text,
+    language: result.language ?? language,
+    segments: result.segments?.length ?? 0,
+  };
+}
+
+/** Safe, structured diagnostics without exposing credentials or user content. */
+export function getWorkersAIErrorDetails(error: unknown) {
+  if (error instanceof CloudflareAIError) {
+    return {
+      status: error.status,
+      code: error.code,
+      model: error.model,
+      logId: error.logId,
+    };
+  }
+  return null;
+}
