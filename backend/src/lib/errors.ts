@@ -38,6 +38,7 @@ function codeForStatus(status: number): string {
     case 404: return ErrorCode.NOT_FOUND;
     case 409: return ErrorCode.CONFLICT;
     case 422: return ErrorCode.VALIDATION;
+    case 429: return ErrorCode.RATE_LIMIT;
     case 502: return ErrorCode.EXTERNAL;
     case 503: return ErrorCode.SERVICE_UNAVAILABLE;
     default: return ErrorCode.INTERNAL;
@@ -64,6 +65,7 @@ export const ErrorCode = {
   FORBIDDEN: "FORBIDDEN",
   NOT_FOUND: "NOT_FOUND",
   CONFLICT: "CONFLICT",
+  RATE_LIMIT: "RATE_LIMIT_EXCEEDED",
   BAD_REFERENCE: "BAD_REFERENCE",
   DATABASE: "DATABASE_ERROR",
   EXTERNAL: "EXTERNAL_SERVICE_ERROR",
