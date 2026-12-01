@@ -331,6 +331,42 @@ async function handleRpc(message, env) {
 }
 
 const worker = {
+  async queue(batch, env) {
+    const backendUrl = env?.AI_QUEUE_BACKEND_URL || "https://pardehantic.ir/api/ai/internal/jobs/process";
+    const token = String(env?.MCP_WORKER_TOKEN || "");
+    if (!token) {
+      for (const message of batch.messages) message.retry({ delaySeconds: 30 });
+      return;
+    }
+    for (const message of batch.messages) {
+      const jobId = message.body && typeof message.body.jobId === "string" ? message.body.jobId : "";
+      if (!/^[a-zA-Z0-9_-]{8,64}$/.test(jobId)) {
+        console.error("[AI queue] discarded malformed message");
+        message.ack();
+        continue;
+      }
+      try {
+        const response = await fetch(backendUrl, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+            "x-queue-attempt": String(message.attempts || 1)
+          },
+          body: JSON.stringify({ jobId }),
+          signal: AbortSignal.timeout(240000)
+        });
+        if (response.ok) message.ack();
+        else {
+          console.error("[AI queue] backend rejected job", { jobId, status: response.status, attempt: message.attempts || 1 });
+          message.retry({ delaySeconds: Math.min(60, Math.max(5, Number(message.attempts || 1) * 5)) });
+        }
+      } catch (error) {
+        console.error("[AI queue] backend request failed", { jobId, message: error instanceof Error ? error.message : "unknown" });
+        message.retry({ delaySeconds: Math.min(60, Math.max(5, Number(message.attempts || 1) * 5)) });
+      }
+    }
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
 
