@@ -72,6 +72,39 @@ async function main() {
     assert.ok(Array.isArray(route.candidates), "image candidates should be an array");
   });
 
+  // 4a. NVIDIA Cosmos is exposed only when its provider key and feature flag exist.
+  check("NVIDIA Cosmos free image model is routable when enabled", () => {
+    const previousEnabled = process.env.AI_ENABLE_NVIDIA;
+    const previousKey = process.env.NVIDIA_API_KEY;
+    process.env.AI_ENABLE_NVIDIA = "true";
+    process.env.NVIDIA_API_KEY = "test-key";
+    try {
+      const automatic = selectImageRoute();
+      assert.ok(
+        automatic.candidates.some((candidate) =>
+          candidate.providerId === "nvidia" && candidate.modelId === "nvidia/cosmos3-nano"
+        ),
+        "NVIDIA Cosmos should be included in automatic image failover",
+      );
+      const withReferences = selectImageRoute({ requireReferences: true });
+      assert.ok(
+        !withReferences.candidates.some((candidate) => candidate.providerId === "nvidia"),
+        "NVIDIA Cosmos must not be selected for reference-image editing",
+      );
+      assert.ok(
+        !automatic.candidates.some((candidate) =>
+          candidate.providerId === "google" || candidate.providerId === "openrouter"
+        ),
+        "Google and OpenRouter image models must stay excluded from free-only image routing",
+      );
+    } finally {
+      if (previousEnabled === undefined) delete process.env.AI_ENABLE_NVIDIA;
+      else process.env.AI_ENABLE_NVIDIA = previousEnabled;
+      if (previousKey === undefined) delete process.env.NVIDIA_API_KEY;
+      else process.env.NVIDIA_API_KEY = previousKey;
+    }
+  });
+
   console.log("\n=== Error Classification ===");
 
   // 5. HTTP 429 is retryable

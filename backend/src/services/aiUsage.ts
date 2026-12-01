@@ -48,6 +48,9 @@ export async function reserveAIUsage(input: ReserveAIUsageInput) {
       where: {
         userId: input.userId,
         operation: input.operation,
+        // Provider/model fallback attempts that ended in error are not
+        // separate user-visible requests and must not consume the daily cap.
+        status: { not: "error" },
         createdAt: { gte: start },
       },
       _count: { _all: true },

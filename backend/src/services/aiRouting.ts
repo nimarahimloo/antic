@@ -28,6 +28,8 @@ export type AIRouteCandidate = {
   modelId: string;
   model: AIModelInfo;
   label: string;
+  supportsReferences?: boolean;
+  maxReferences?: number;
 };
 
 /** Quota snapshot for a provider on the current UTC day. */
@@ -163,31 +165,27 @@ export function getChatCandidates({
   return candidates;
 }
 
-/** Priority-ordered image-generation candidates. Cloudflare FLUX.2 is primary;
- *  a second Cloudflare FLUX variant is the fallback. NVIDIA does not expose a
- *  free image-generation model in its catalog, so image fallbacks stay within
- *  configured free providers. */
-export function getImageCandidates(): AIRouteCandidate[] {
+/** Free image routing: Cloudflare FLUX first, NVIDIA Cosmos text-to-image next.
+ * Reference-image editing only uses models that explicitly support references. */
+export function getImageCandidates({ requireReferences = false }: { requireReferences?: boolean } = {}): AIRouteCandidate[] {
   const providers = listAIProviders();
-  const configured = new Map(
-    providers.filter((p) => p.configured).map((p) => [p.id, p]),
-  );
-
-  const cloudflare = configured.get("cloudflare");
-  if (!cloudflare) return [];
-
+  const priority: AIProviderId[] = ["cloudflare", "nvidia"];
+  const configured = new Map(providers.filter((p) => p.configured).map((p) => [p.id, p]));
   const candidates: AIRouteCandidate[] = [];
-  for (const model of cloudflare.imageModels) {
-    candidates.push({
-      providerId: "cloudflare",
-      modelId: model.id,
-      model: {
-        id: model.id,
-        label: model.label,
-        supportsTools: false,
-      },
-      label: `cloudflare:${model.id}`,
-    });
+  for (const providerId of priority) {
+    const provider = configured.get(providerId);
+    if (!provider) continue;
+    for (const imageModel of provider.imageModels) {
+      if (requireReferences && !imageModel.supportsReferences) continue;
+      candidates.push({
+        providerId,
+        modelId: imageModel.id,
+        model: { id: imageModel.id, label: imageModel.label, supportsTools: false },
+        label: `${providerId}:${imageModel.id}`,
+        supportsReferences: imageModel.supportsReferences,
+        maxReferences: imageModel.maxReferences,
+      });
+    }
   }
   return candidates;
 }
@@ -229,11 +227,11 @@ export function selectChatRoute({
   return { candidates: healthy, primary };
 }
 
-export function selectImageRoute(): {
+export function selectImageRoute({ requireReferences = false }: { requireReferences?: boolean } = {}): {
   candidates: AIRouteCandidate[];
   primary: AIRouteCandidate | null;
 } {
-  const candidates = getImageCandidates();
+  const candidates = getImageCandidates({ requireReferences });
   const healthy = candidates.filter((c) => {
     const state = getBreaker(c.providerId, c.modelId);
     return !isBreakerOpen(state);

@@ -422,13 +422,21 @@ export default function AIWorkspacePage() {
   }, [configuredProviders, selectedModelKey]);
   const availableImageModels = useMemo(
     () => configuredProviders.flatMap((provider) =>
-      provider.imageModels.map((model) => ({
-        provider: provider.id,
-        ...model,
-      })),
+      provider.imageModels
+        .filter((model) => imageReferences.length === 0 || model.supportsReferences)
+        .map((model) => ({
+          provider: provider.id,
+          ...model,
+        })),
     ),
-    [configuredProviders],
+    [configuredProviders, imageReferences.length],
   );
+  const effectiveSelectedImageModel =
+    selectedImageModel !== "auto" &&
+    availableImageModels.some((model) => selectedImageModel === model.provider + "::" + model.id)
+      ? selectedImageModel
+      : "auto";
+
   const isStreaming = status === "submitted" || status === "streaming";
 
   async function refreshConversations() {
@@ -752,7 +760,10 @@ export default function AIWorkspacePage() {
       const result = await api.ai.generateImage({
         conversationId: id,
         prompt,
-        ...(selectedImageModel !== "auto" ? { model: selectedImageModel } : {}),
+        ...(effectiveSelectedImageModel !== "auto" ? {
+          provider: effectiveSelectedImageModel.split("::")[0] as AIWorkspaceProvider["id"],
+          model: effectiveSelectedImageModel.split("::").slice(1).join("::"),
+        } : {}),
         referenceFileIds: imageReferences.map((file) => file.id),
         width: imageWidth,
         height: imageHeight,
@@ -1134,14 +1145,14 @@ export default function AIWorkspacePage() {
                 <label className="block text-xs text-muted-foreground">
                   مدل تصویر
                   <select
-                    value={selectedImageModel}
+                    value={effectiveSelectedImageModel}
                     onChange={(event) => setSelectedImageModel(event.target.value)}
                     disabled={generatingImage}
                     className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
                   >
                     <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
                     {availableImageModels.map((model) => (
-                      <option key={model.provider + "::" + model.id} value={model.id}>
+                      <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
                         {model.provider} · {model.label}
                       </option>
                     ))}
@@ -1405,14 +1416,14 @@ export default function AIWorkspacePage() {
                 <label className="block text-xs text-muted-foreground">
                   مدل تصویر
                   <select
-                    value={selectedImageModel}
+                    value={effectiveSelectedImageModel}
                     onChange={(event) => setSelectedImageModel(event.target.value)}
                     disabled={generatingImage}
                     className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
                   >
                     <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
                     {availableImageModels.map((model) => (
-                      <option key={model.provider + "::" + model.id} value={model.id}>
+                      <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
                         {model.provider} · {model.label}
                       </option>
                     ))}

@@ -144,24 +144,12 @@ const NVIDIA_MODELS: AIModelInfo[] = [
 ];
 
 const CLOUDFLARE_IMAGE_MODELS: AIImageModelInfo[] = [
-  {
-    id: "@cf/black-forest-labs/flux-2-klein-4b",
-    label: "FLUX.2 Klein 4B",
-    supportsReferences: true,
-    maxReferences: 4,
-  },
-  {
-    id: "@cf/black-forest-labs/flux-2-klein-9b",
-    label: "FLUX.2 Klein 9B",
-    supportsReferences: true,
-    maxReferences: 4,
-  },
-  {
-    id: "@cf/black-forest-labs/flux-2-dev",
-    label: "FLUX.2 Dev",
-    supportsReferences: true,
-    maxReferences: 4,
-  },
+  { id: "@cf/black-forest-labs/flux-2-klein-4b", label: "FLUX.2 Klein 4B", supportsReferences: true, maxReferences: 4 },
+  { id: "@cf/black-forest-labs/flux-2-klein-9b", label: "FLUX.2 Klein 9B", supportsReferences: true, maxReferences: 4 },
+  { id: "@cf/black-forest-labs/flux-2-dev", label: "FLUX.2 Dev", supportsReferences: true, maxReferences: 4 },
+];
+const NVIDIA_IMAGE_MODELS: AIImageModelInfo[] = [
+  { id: "nvidia/cosmos3-nano", label: "Cosmos 3 Nano (Free Preview)", supportsReferences: false, maxReferences: 0 },
 ];
 
 function enabled(name: string, defaultValue = false) {
@@ -247,7 +235,7 @@ export function listAIProviders(): AIProviderInfo[] {
           ? "NVIDIA_API_KEY تنظیم نشده است. کلید را از build.nvidia.com/settings دریافت کنید."
           : "NVIDIA با AI_ENABLE_NVIDIA=false غیرفعال شده است.",
       models: NVIDIA_MODELS,
-      imageModels: [],
+      imageModels: nvidiaReady ? NVIDIA_IMAGE_MODELS : [],
     },
     {
       id: "openrouter",
@@ -282,15 +270,11 @@ export function getAIModelInfo(providerId: AIProviderId, modelId?: string): AIMo
   return model;
 }
 
-export function getAIImageModelInfo(modelId?: string): AIImageModelInfo {
-  const provider = providerInfo("cloudflare");
-  if (!provider.configured) {
-    throw new HttpError(503, provider.configurationMessage);
-  }
+export function getAIImageModelInfo(providerId: AIProviderId, modelId?: string): AIImageModelInfo {
+  const provider = providerInfo(providerId);
+  if (!provider.configured) throw new HttpError(503, provider.configurationMessage);
   const model = provider.imageModels.find((item) => item.id === modelId);
-  if (!model) {
-    throw new HttpError(400, "مدل تولید تصویر انتخاب‌شده معتبر نیست.");
-  }
+  if (!model) throw new HttpError(400, "مدل تولید تصویر انتخاب‌شده برای این ارائه‌دهنده معتبر نیست.");
   return model;
 }
 

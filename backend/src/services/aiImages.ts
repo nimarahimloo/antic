@@ -2,7 +2,7 @@ import path from "path";
 import sharp from "sharp";
 import { prisma } from "../lib/prisma.js";
 import { HttpError } from "../lib/errors.js";
-import { getAIImageModelInfo } from "./aiProviders.js";
+import { getAIImageModelInfo, type AIProviderId } from "./aiProviders.js";
 import {
   getPrivateAIFile,
   readPrivateAIFile,
@@ -17,13 +17,19 @@ const CLOUDFLARE_AI_ROOT = "https://api.cloudflare.com/client/v4";
 function cloudflareCredentials() {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
   const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
-  if (!accountId || !apiToken) {
-    throw new HttpError(
-      503,
-      "CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN تنظیم نشده‌اند.",
-    );
-  }
+  if (!accountId || !apiToken) throw new HttpError(503, "CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN تنظیم نشده‌اند.");
   return { accountId, apiToken };
+}
+function nvidiaCredentials() {
+  const apiKey = process.env.NVIDIA_API_KEY?.trim();
+  if (!apiKey) throw new HttpError(503, "NVIDIA_API_KEY تنظیم نشده است.");
+  return { apiKey };
+}
+function cosmosResolution(width: number, height: number) {
+  const ratio = width / height;
+  const choices = [{ ratio: 1, suffix: "1_1" }, { ratio: 16/9, suffix: "16_9" }, { ratio: 9/16, suffix: "9_16" }, { ratio: 4/3, suffix: "4_3" }, { ratio: 3/4, suffix: "3_4" }];
+  const closest = choices.reduce((best, current) => Math.abs(current.ratio-ratio) < Math.abs(best.ratio-ratio) ? current : best);
+  return `720_${closest.suffix}`;
 }
 
 function normaliseDimension(value: number, fallback: number) {
@@ -83,9 +89,10 @@ function extractBase64(payload: unknown): string | null {
       )
       .filter(Boolean)
       .join("؛ ");
-    throw new HttpError(502, message || "Cloudflare درخواست تصویر را رد کرد.");
+    throw new HttpError(502, message || "ارائه‌دهندهٔ تولید تصویر درخواست را رد کرد.");
   }
 
+  if (typeof root.b64_image === "string" && root.b64_image.length) return root.b64_image;
   const result = root.result;
   if (typeof result === "string") {
     return result.includes(",") ? result.slice(result.indexOf(",") + 1) : result;
@@ -131,7 +138,7 @@ export async function generateWorkspaceImage(input: {
   userId: string;
   conversationId?: string | null;
   prompt: string;
-  modelCandidates: string[];
+  modelCandidates: Array<{ providerId: AIProviderId; modelId: string }>;
   referenceFileIds: string[];
   width: number;
   height: number;
@@ -172,71 +179,78 @@ export async function generateWorkspaceImage(input: {
   const guidance = Math.min(Math.max(Number(input.guidance || 3.5), 0), 10);
 
   let lastError: unknown = null;
+  const exhaustedProviders = new Set<AIProviderId>();
 
-  for (const modelId of input.modelCandidates) {
-    const model = getAIImageModelInfo(modelId);
-    const steps =
-      modelId.endsWith("flux-2-dev")
-        ? Math.min(Math.max(Math.floor(input.steps || 8), 1), 20)
+  for (const candidate of input.modelCandidates) {
+    const { providerId, modelId } = candidate;
+    if (exhaustedProviders.has(providerId)) continue;
+    const model = getAIImageModelInfo(providerId, modelId);
+    const steps = providerId === "cloudflare" && modelId.endsWith("flux-2-dev")
+      ? Math.min(Math.max(Math.floor(input.steps || 8), 1), 20)
+      : providerId === "nvidia"
+        ? Math.min(Math.max(Math.floor(input.steps || 35), 1), 100)
         : 4;
+    const estimatedUnits = providerId === "cloudflare"
+      ? estimateImageQuotaUnits({ modelId, width, height, referenceCount: references.length, steps })
+      : 0;
 
-    const estimatedUnits = estimateImageQuotaUnits({
-      modelId,
-      width,
-      height,
-      referenceCount: references.length,
-      steps,
-    });
-
-    // Reserve quota for this specific provider/model. If quota is exhausted,
-    // reserveAIUsage throws 429 → we catch and try the next candidate.
     let usage;
     try {
-      usage = await reserveAIUsage({
-        userId: input.userId,
-        provider: "cloudflare",
-        model: modelId,
-        operation: "image",
-        estimatedUnits,
-      });
+      usage = await reserveAIUsage({ userId: input.userId, provider: providerId, model: modelId, operation: "image", estimatedUnits });
     } catch (error) {
+      const data = error instanceof HttpError && error.data && typeof error.data === "object"
+        ? error.data as Record<string, unknown> : null;
+      if (error instanceof HttpError && error.status === 429) {
+        if (!data?.provider) throw error;
+        exhaustedProviders.add(providerId);
+      }
       lastError = error;
-      recordProviderFailure("cloudflare", modelId);
+      recordProviderFailure(providerId, modelId);
       continue;
     }
-
-    const { accountId, apiToken } = cloudflareCredentials();
-    const form = new FormData();
-    form.append("prompt", prompt);
-    form.append("width", String(width));
-    form.append("height", String(height));
-    form.append("guidance", String(guidance));
-    if (modelId.endsWith("flux-2-dev")) {
-      form.append("steps", String(steps));
-    }
-    references.forEach((buffer, index) => {
-      form.append(
-        `input_image_${index}`,
-        new Blob([new Uint8Array(buffer)], { type: "image/jpeg" }),
-        `reference-${index}.jpg`,
-      );
-    });
 
     let upstreamStatus: number | undefined;
     let upstreamRayId: string | null = null;
 
     try {
-      const response = await fetch(
-        `${CLOUDFLARE_AI_ROOT}/accounts/${accountId}/ai/run/${modelId}`,
-        {
+      let response: Response;
+      if (providerId === "cloudflare") {
+        const { accountId, apiToken } = cloudflareCredentials();
+        const form = new FormData();
+        form.append("prompt", prompt);
+        form.append("width", String(width));
+        form.append("height", String(height));
+        form.append("guidance", String(guidance));
+        if (modelId.endsWith("flux-2-dev")) form.append("steps", String(steps));
+        references.forEach((buffer, index) => form.append(
+          `input_image_${index}`,
+          new Blob([new Uint8Array(buffer)], { type: "image/jpeg" }),
+          `reference-${index}.jpg`,
+        ));
+        response = await fetch(`${CLOUDFLARE_AI_ROOT}/accounts/${accountId}/ai/run/${modelId}`, {
           method: "POST",
           headers: { Authorization: `Bearer ${apiToken}` },
-          // FLUX.2 multipart requests go directly to Workers AI; the
-          // AI Gateway routing options do not apply to this request format.
           body: form,
           signal: AbortSignal.timeout(120_000),
-        },
-      );
+        });
+      } else if (providerId === "nvidia" && modelId === "nvidia/cosmos3-nano") {
+        if (references.length) throw new HttpError(400, "مدل NVIDIA Cosmos تصویر مرجع نمی‌پذیرد؛ برای ویرایش تصویر مرجع از مدل Cloudflare FLUX استفاده کنید.");
+        const { apiKey } = nvidiaCredentials();
+        response = await fetch("https://ai.api.nvidia.com/v1/cosmos/nvidia/cosmos3-nano", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify({
+            model_mode: "text2image",
+            prompt,
+            resolution: cosmosResolution(width, height),
+            num_inference_steps: steps,
+            guidance_scale: Math.min(Math.max(guidance, 1), 7),
+          }),
+          signal: AbortSignal.timeout(180_000),
+        });
+      } else {
+        throw new HttpError(400, "ارائه‌دهندهٔ تولید تصویر پشتیبانی نمی‌شود.");
+      }
       upstreamStatus = response.status;
       upstreamRayId = response.headers.get("cf-ray");
       const payload = await response.json().catch(() => null);
@@ -266,22 +280,13 @@ export async function generateWorkspaceImage(input: {
               .slice(0, 5)
           : [];
 
-        console.error("[AI image] Cloudflare Workers AI rejected request", {
-          modelId,
-          status: upstreamStatus,
-          rayId: upstreamRayId,
-          errors,
-        });
-
-        throw new HttpError(
-          response.status >= 500 ? 502 : response.status,
-          `Cloudflare Workers AI returned HTTP ${response.status}.`,
-        );
+        console.error("[AI image] Provider rejected request", { providerId, modelId, status: upstreamStatus, rayId: upstreamRayId, errors });
+        throw new HttpError(response.status >= 500 ? 502 : response.status, `${providerId} image API returned HTTP ${response.status}.`);
       }
 
       const base64 = extractBase64(payload);
       if (!base64) {
-        throw new HttpError(502, "Cloudflare تصویری برنگرداند.");
+        throw new HttpError(502, `${providerId} پاسخ تصویری معتبر برنگرداند.`);
       }
 
       const bytes = Buffer.from(base64, "base64");
@@ -289,6 +294,9 @@ export async function generateWorkspaceImage(input: {
         throw new HttpError(502, "فایل تصویر دریافتی معتبر نیست.");
       }
       const mimeType = detectMimeType(bytes);
+      const outputMetadata = await sharp(bytes).metadata().catch(() => ({}));
+      const outputWidth = outputMetadata.width || width;
+      const outputHeight = outputMetadata.height || height;
       const extension =
         mimeType === "image/jpeg"
           ? ".jpg"
@@ -302,13 +310,13 @@ export async function generateWorkspaceImage(input: {
         originalName: `ai-${Date.now()}${extension}`,
         mimeType,
         buffer: bytes,
-        provider: "cloudflare",
+        provider: providerId,
         model: modelId,
         prompt,
         requestKey: input.requestKey || null,
         metadata: {
-          width,
-          height,
+          width: outputWidth,
+          height: outputHeight,
           steps,
           guidance,
           referenceCount: references.length,
@@ -320,25 +328,22 @@ export async function generateWorkspaceImage(input: {
         status: "success",
         units: estimatedUnits,
       });
-      recordProviderSuccess("cloudflare", modelId);
-      return {
-        file: serializeAIFile(file),
-        reused: false,
-        model: model.id,
-        width,
-        height,
-        estimatedQuotaUnits: estimatedUnits,
-      };
+      recordProviderSuccess(providerId, modelId);
+      return { file: serializeAIFile(file), reused: false, provider: providerId, model: model.id, width: outputWidth, height: outputHeight, estimatedQuotaUnits: estimatedUnits };
     } catch (error) {
       await completeAIUsage(usage.id, {
         status: "error",
         errorCode: error instanceof HttpError ? String(error.status) : "provider_error",
       });
-      recordProviderFailure("cloudflare", modelId);
+      recordProviderFailure(providerId, modelId);
       lastError = error;
 
-      const classified = classifyProviderError("cloudflare", modelId, error);
+      const classified = classifyProviderError(providerId, modelId, error);
+      if (classified.status === 429 || classified.status === 402 || classified.status === 503) {
+        exhaustedProviders.add(providerId);
+      }
       console.error("[AI image] Provider attempt failed", {
+        providerId,
         modelId,
         upstreamStatus,
         rayId: upstreamRayId,
@@ -350,8 +355,8 @@ export async function generateWorkspaceImage(input: {
             : "Unknown provider error",
       });
 
-      // Retry transient upstream failures (including 5xx) with the next
-      // configured FLUX model. Invalid requests and auth failures stay fatal.
+      // Retry transient failures with the next configured free provider/model.
+      // Invalid requests and auth failures stay fatal.
       if (!classified.retryable) throw error;
       continue;
     }
@@ -360,5 +365,5 @@ export async function generateWorkspaceImage(input: {
 
   // All candidates exhausted.
   if (lastError instanceof HttpError) throw lastError;
-  throw new HttpError(502, "تولید تصویر با هیچ ارائه‌دهندهٔ مجازی انجام نشد.");
+  throw new HttpError(502, "تولید تصویر با هیچ‌یک از ارائه‌دهندگان فعال انجام نشد.");
 }

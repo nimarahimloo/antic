@@ -157,6 +157,40 @@ async function main() {
 
     await Promise.all(checks);
 
+    // A failed provider/model fallback attempt must not consume one of the
+    // user's daily image-generation request slots.
+    await prisma.aIUsage.deleteMany({
+      where: { userId: testUserId, createdAt: { gte: start } },
+    });
+    await prisma.aIUsage.create({
+      data: {
+        userId: testUserId,
+        provider: "cloudflare",
+        model: "@cf/test",
+        operation: "image",
+        status: "error",
+        units: 0,
+      },
+    });
+    let retryReservationAllowed = false;
+    try {
+      await reserveAIUsage({
+        userId: testUserId,
+        provider: "cloudflare",
+        model: "@cf/test",
+        operation: "image",
+        estimatedUnits: 1,
+      });
+      retryReservationAllowed = true;
+    } catch {}
+    if (retryReservationAllowed) {
+      passed++;
+      console.log("  PASS: failed model attempts do not consume the daily image request cap");
+    } else {
+      failed++;
+      console.log("  FAIL: failed model attempts incorrectly consume the daily image request cap");
+    }
+
     console.log(`\n=== Results: ${passed} passed, ${failed} failed ===`);
   } finally {
     // Cleanup test data
