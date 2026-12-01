@@ -9,7 +9,7 @@ import {
   savePrivateAIFile,
   serializeAIFile,
 } from "./aiFiles.js";
-import { recordProviderFailure, recordProviderSuccess } from "./aiRouting.js";
+import { classifyProviderError, recordProviderFailure, recordProviderSuccess } from "./aiRouting.js";
 import { completeAIUsage, reserveAIUsage } from "./aiUsage.js";
 
 const CLOUDFLARE_AI_ROOT = "https://api.cloudflare.com/client/v4";
@@ -223,27 +223,61 @@ export async function generateWorkspaceImage(input: {
     });
 
     try {
+      let upstreamStatus: number | undefined;
+      let upstreamRayId: string | null = null;
+
       const response = await fetch(
-        `${CLOUDFLARE_AI_ROOT}/accounts/${accountId}/ai/run/${modelId}`,
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${apiToken}`,
-            "cf-aig-gateway-id":
-              process.env.CLOUDFLARE_AI_GATEWAY_ID?.trim() || "nvidia-m",
+          `${CLOUDFLARE_AI_ROOT}/accounts/${accountId}/ai/run/${modelId}`,
+          {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${apiToken}`,
+            },
+            // FLUX.2 multipart requests go directly to Workers AI. Cloudflare
+            // documents that AI Gateway routing options do not apply here.
+            body: form,
+            signal: AbortSignal.timeout(120_000),
           },
-          body: form,
-          signal: AbortSignal.timeout(120_000),
-        },
-      );
+        );
+      upstreamStatus = response.status;
+      upstreamRayId = response.headers.get("cf-ray");
       const payload = await response.json().catch(() => null);
+
       if (!response.ok) {
-        const message = extractBase64(payload);
+        const root =
+            payload && typeof payload === "object"
+              ? (payload as Record<string, unknown>)
+              : null;
+        const errors = Array.isArray(root?.errors)
+            ? root.errors
+                .map((item) => {
+                  if (!item || typeof item !== "object") return "";
+                  const error = item as Record<string, unknown>;
+                  const code =
+                    typeof error.code === "string" ||
+                    typeof error.code === "number"
+                      ? String(error.code)
+                      : "";
+                  const message =
+                    typeof error.message === "string"
+                      ? error.message.slice(0, 240)
+                      : "";
+                  return [code, message].filter(Boolean).join(": ");
+                })
+                .filter(Boolean)
+                .slice(0, 5)
+            : [];
+
+        console.error("[AI image] Cloudflare Workers AI rejected request", {
+            modelId,
+            status: upstreamStatus,
+            rayId: upstreamRayId,
+            errors,
+          });
+
         throw new HttpError(
-          502,
-          message
-            ? "پاسخ نامعتبر از Cloudflare دریافت شد."
-            : `Cloudflare خطای ${response.status} برگرداند.`,
+          response.status >= 500 ? 502 : response.status,
+          `Cloudflare Workers AI returned HTTP ${response.status}.`,
         );
       }
 
@@ -251,7 +285,10 @@ export async function generateWorkspaceImage(input: {
       if (!base64) {
         throw new HttpError(502, "Cloudflare تصویری برنگرداند.");
       }
-      const bytes = Buffer.from(base64, "base64");
+      if (!base64) {
+        throw new HttpError(502, "Cloudflare تصویری برنگرداند.");
+      }
+        const bytes = Buffer.from(base64, "base64");
       if (!bytes.length || bytes.length > 20 * 1024 * 1024) {
         throw new HttpError(502, "فایل تصویر دریافتی معتبر نیست.");
       }
@@ -288,27 +325,40 @@ export async function generateWorkspaceImage(input: {
         units: estimatedUnits,
       });
       recordProviderSuccess("cloudflare", modelId);
-      return {
-        file: serializeAIFile(file),
-        reused: false,
-        model: model.id,
-        width,
-        height,
-        estimatedQuotaUnits: estimatedUnits,
-      };
-    } catch (error) {
-      await completeAIUsage(usage.id, {
-        status: "error",
-        errorCode: error instanceof HttpError ? String(error.status) : "provider_error",
-      });
-      recordProviderFailure("cloudflare", modelId);
-      lastError = error;
-      // If quota/rate-limit (429/402), try next candidate. Otherwise rethrow.
-      if (error instanceof HttpError && error.status !== 429 && error.status !== 402 && error.status !== 503) {
-        throw error;
+        return {
+          file: serializeAIFile(file),
+          reused: false,
+          model: model.id,
+          width,
+          height,
+          estimatedQuotaUnits: estimatedUnits,
+        };
+      } catch (error) {
+        await completeAIUsage(usage.id, {
+          status: "error",
+          errorCode: error instanceof HttpError ? String(error.status) : "provider_error",
+        });
+        recordProviderFailure("cloudflare", modelId);
+        lastError = error;
+
+        const classified = classifyProviderError("cloudflare", modelId, error);
+        console.error("[AI image] Provider attempt failed", {
+          modelId,
+          upstreamStatus,
+          rayId: upstreamRayId,
+          status: classified.status,
+          retryable: classified.retryable,
+          message:
+            error instanceof Error
+              ? error.message.slice(0, 300)
+              : "Unknown provider error",
+        });
+
+        // Retry transient upstream failures (including 5xx) with the next
+        // configured FLUX model. Invalid requests and auth failures stay fatal.
+        if (!classified.retryable) throw error;
+        continue;
       }
-      continue;
-    }
   }
 
   // All candidates exhausted.
