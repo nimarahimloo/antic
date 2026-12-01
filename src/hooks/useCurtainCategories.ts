@@ -103,13 +103,16 @@ export function useCurtainCategories({
 }: UseCurtainCategoriesOptions = {}) {
   const [categories, setCategories] = useState<Category[]>(() => {
     if (initialData && initialData.length > 0) {
-      return initialData
+      const list = initialData
         .map((row) => normalizeCategory(row as Record<string, unknown>))
         .filter((c): c is Category => c !== null);
+      // Seed module cache so Footer / other islands skip a cold fetch.
+      if (!cache && list.length) cache = list;
+      return list;
     }
     return cache || [];
   });
-  const [loading, setLoading] = useState(!cache && !initialData);
+  const [loading, setLoading] = useState(!cache && !(initialData && initialData.length));
   const [error, setError] = useState<string | null>(null);
 
   const fetchCategories = useCallback(async (force = false): Promise<Category[]> => {
