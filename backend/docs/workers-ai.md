@@ -6,7 +6,7 @@ This backend uses the official Cloudflare Agents AI SDK provider for Workers AI 
 - Runtime: Bun (Node.js >= 22 compatible)
 - AI SDK: v7
 - Gateway: `CLOUDFLARE_AI_GATEWAY_ID` (defaults to the existing `nvidia-m` gateway)
-- Gateway logging is disabled in the SDK configuration (`collectLog: false`) response caching is not enabled here.
+- Gateway logging is disabled in the SDK configuration (`collectLog: false`); response caching is not enabled here.
 
 ## Required credentials and permissions
 
