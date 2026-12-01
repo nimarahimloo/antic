@@ -24,6 +24,7 @@ import {
   type AIProviderId,
 } from "../services/aiProviders.js";
 import { AI_SYSTEM_PROMPT, createAITools } from "../services/aiTools.js";
+import { searchSiteKnowledgeContext } from "../services/aiSearch.js";
 import {
   getPrivateAIFile,
   hydratePrivateAIFileUrls,
@@ -531,6 +532,16 @@ router.post("/chat", async (req: AuthedRequest, res) => {
     }
     contextMessages = contextMessages.slice(-80);
 
+    const latestUserMessage = [...contextMessages]
+      .reverse()
+      .find((message) => message.role === "user");
+    const siteKnowledgeContext = latestUserMessage
+      ? await searchSiteKnowledgeContext(messageText(latestUserMessage))
+      : null;
+    const systemPromptWithKnowledge = siteKnowledgeContext
+      ? `${systemPromptWithMemory}\n\n${siteKnowledgeContext}`
+      : systemPromptWithMemory;
+
     const validatedContext = await validateUIMessages({
       messages: contextMessages,
       tools: toolDefinitions,
@@ -640,7 +651,7 @@ router.post("/chat", async (req: AuthedRequest, res) => {
 
       const result = streamText({
         model: getChatModel(providerId, modelId),
-        instructions: systemPromptWithMemory,
+        instructions: systemPromptWithKnowledge,
         messages: modelMessages,
         tools: activeTools,
         stopWhen: isStepCount(6),
@@ -654,6 +665,7 @@ router.post("/chat", async (req: AuthedRequest, res) => {
         "X-AI-Conversation-Id": conversation.id,
         "X-AI-Provider": providerId,
         "X-AI-Model": modelId,
+        "X-AI-Knowledge": siteKnowledgeContext ? "used" : "skipped",
       });
 
       // Use a generator that produces unique IDs per request by incorporating
