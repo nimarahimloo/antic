@@ -13,6 +13,12 @@
 
 import assert from "node:assert";
 import {
+  getWorkersAICapabilities,
+  isWorkersAIFeatureEnabled,
+  isWorkersAIEnabled,
+  WORKERS_AI_MODELS,
+} from "../src/services/cloudflareWorkersAI.ts";
+import {
   selectChatRoute,
   selectImageRoute,
   classifyProviderError,
@@ -102,6 +108,63 @@ async function main() {
       else process.env.AI_ENABLE_NVIDIA = previousEnabled;
       if (previousKey === undefined) delete process.env.NVIDIA_API_KEY;
       else process.env.NVIDIA_API_KEY = previousKey;
+    }
+  });
+
+
+  check("Workers AI capabilities are disabled without explicit opt-in", () => {
+    const names = [
+      "AI_ENABLE_CLOUDFLARE",
+      "AI_ENABLE_WORKERS_AI_EMBEDDINGS",
+      "AI_ENABLE_WORKERS_AI_RERANKING",
+      "AI_ENABLE_WORKERS_AI_TRANSCRIPTION",
+      "CLOUDFLARE_ACCOUNT_ID",
+      "CLOUDFLARE_API_TOKEN",
+    ];
+    const previous = new Map(names.map((name) => [name, process.env[name]]));
+    try {
+      for (const name of names) delete process.env[name];
+      assert.strictEqual(isWorkersAIEnabled(), false);
+      assert.strictEqual(isWorkersAIFeatureEnabled("embeddings"), false);
+      assert.strictEqual(isWorkersAIFeatureEnabled("reranking"), false);
+      assert.strictEqual(isWorkersAIFeatureEnabled("transcription"), false);
+      assert.strictEqual(getWorkersAICapabilities().capabilities.speechGeneration.available, false);
+      assert.strictEqual(WORKERS_AI_MODELS.transcription, "@cf/openai/whisper-large-v3-turbo");
+    } finally {
+      for (const [name, value] of previous) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
+
+  check("Workers AI optional modalities require both provider and feature flags", () => {
+    const names = [
+      "AI_ENABLE_CLOUDFLARE",
+      "AI_ENABLE_WORKERS_AI_EMBEDDINGS",
+      "AI_ENABLE_WORKERS_AI_RERANKING",
+      "AI_ENABLE_WORKERS_AI_TRANSCRIPTION",
+      "CLOUDFLARE_ACCOUNT_ID",
+      "CLOUDFLARE_API_TOKEN",
+    ];
+    const previous = new Map(names.map((name) => [name, process.env[name]]));
+    try {
+      process.env.AI_ENABLE_CLOUDFLARE = "true";
+      process.env.CLOUDFLARE_ACCOUNT_ID = "test-account";
+      process.env.CLOUDFLARE_API_TOKEN = "test-token";
+      process.env.AI_ENABLE_WORKERS_AI_EMBEDDINGS = "true";
+      assert.strictEqual(isWorkersAIEnabled(), true);
+      assert.strictEqual(isWorkersAIFeatureEnabled("embeddings"), true);
+      assert.strictEqual(isWorkersAIFeatureEnabled("reranking"), false);
+      process.env.AI_ENABLE_WORKERS_AI_RERANKING = "true";
+      process.env.AI_ENABLE_WORKERS_AI_TRANSCRIPTION = "true";
+      assert.strictEqual(isWorkersAIFeatureEnabled("reranking"), true);
+      assert.strictEqual(isWorkersAIFeatureEnabled("transcription"), true);
+    } finally {
+      for (const [name, value] of previous) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
   });
 
