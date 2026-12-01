@@ -184,7 +184,7 @@ async function rerankSiteChunks(
       estimatedUnits,
     });
     usageId = usage.id;
-    const ranking = await rerankWorkersAIDocuments(
+    const rerankedDocuments = await rerankWorkersAIDocuments(
       query,
       candidates.map((item) => item.content),
       MAX_CONTEXT_RESULTS,
@@ -192,7 +192,7 @@ async function rerankSiteChunks(
     await completeAIUsage(usage.id, { status: "success", units: estimatedUnits });
     usageId = null;
 
-    const ranked = ranking
+    const ranked = rerankedDocuments
       .map((item) => candidates[item.originalIndex]?.chunk)
       .filter((item): item is SearchChunk => Boolean(item));
     return ranked.length ? ranked : chunks;
