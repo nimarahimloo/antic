@@ -422,3 +422,40 @@ test('body at exactly 64 KiB is accepted', async () => {
   assert.equal(response.status, 200);
   assert.deepEqual(payload.result, {});
 });
+
+
+test('AI queue producer endpoint requires the shared bearer token and publishes only the job ID', async () => {
+  const sent = [];
+  const env = { MCP_WORKER_TOKEN: TOKEN, AI_JOBS: { async send(body) { sent.push(body); } } };
+  const unauthorized = await worker.fetch(makeRequest('/internal/ai-jobs', { method: 'POST', body: { jobId: 'cm12345678' } }), env);
+  assert.equal(unauthorized.status, 401);
+  const request = makeRequest('/internal/ai-jobs', {
+    method: 'POST', body: { jobId: 'cm12345678' },
+    headers: { authorization: `Bearer ${TOKEN}`, 'content-type': 'application/json' }
+  });
+  const response = await worker.fetch(request, env);
+  assert.equal(response.status, 202);
+  assert.deepEqual(await response.json(), { accepted: true, jobId: 'cm12345678' });
+  assert.deepEqual(sent, [{ jobId: 'cm12345678' }]);
+});
+
+test('AI queue consumer acknowledges successful Backend processing', async () => {
+  const calls = [];
+  const message = { body: { jobId: 'cm12345678' }, attempts: 1, ack() { calls.push('ack'); }, retry() { calls.push('retry'); } };
+  await withFetchMock(async (url, init) => {
+    assert.equal(String(url), 'https://pardehantic.ir/api/ai/internal/jobs/process');
+    assert.equal(init.method, 'POST');
+    assert.equal(init.headers.authorization, `Bearer ${TOKEN}`);
+    assert.deepEqual(JSON.parse(init.body), { jobId: 'cm12345678' });
+    assert.equal(init.headers['x-queue-attempt'], '1');
+    return Response.json({ ok: true });
+  }, async () => worker.queue({ messages: [message] }, { MCP_WORKER_TOKEN: TOKEN }));
+  assert.deepEqual(calls, ['ack']);
+});
+
+test('AI queue consumer retries Backend failures instead of acknowledging them', async () => {
+  const calls = [];
+  const message = { body: { jobId: 'cm12345678' }, attempts: 2, ack() { calls.push('ack'); }, retry(options) { calls.push(options); } };
+  await withFetchMock(async () => new Response('unavailable', { status: 503 }), async () => worker.queue({ messages: [message] }, { MCP_WORKER_TOKEN: TOKEN }));
+  assert.deepEqual(calls, [{ delaySeconds: 10 }]);
+});
