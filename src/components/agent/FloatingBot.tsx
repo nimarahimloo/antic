@@ -69,13 +69,16 @@ export default function FloatingBot({
   const [uploading, setUploading] = useState(false);
   const [errorBanner, setErrorBanner] = useState("");
   const [unread, setUnread] = useState(0);
-  const [muted, setMuted] = useState(() => {
+  // Always start false so SSR HTML matches the first client paint (React #418).
+  const [muted, setMuted] = useState(false);
+
+  useEffect(() => {
     try {
-      return localStorage.getItem("antic_bot_muted") === "1";
+      if (localStorage.getItem("antic_bot_muted") === "1") setMuted(true);
     } catch {
-      return false;
+      /* ignore */
     }
-  });
+  }, []);
 
   const endRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);

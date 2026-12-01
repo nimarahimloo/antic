@@ -6,22 +6,19 @@ import { motion, useReducedMotion } from "framer-motion";
 
 /**
  * Subtle enter motion on App Router navigations.
+ * Always renders the same element tree so SSR and client hydrate without mismatch (#418).
  */
 export function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
 
-  if (reduceMotion) {
-    return <>{children}</>;
-  }
-
   return (
     <motion.div
       key={pathname}
-      initial={{ opacity: 0, y: 8 }}
+      initial={reduceMotion ? false : { opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{
-        duration: 0.32,
+        duration: reduceMotion ? 0 : 0.32,
         ease: [0.22, 1, 0.36, 1],
       }}
     >
