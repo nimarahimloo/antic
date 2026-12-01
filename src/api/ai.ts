@@ -68,6 +68,59 @@ export const aiApi = {
   async usage(): Promise<AIWorkspaceUsage> {
     return request("/ai/usage") as Promise<AIWorkspaceUsage>;
   },
+
+  async workersAICapabilities() {
+    return request("/ai/workers/capabilities") as Promise<Record<string, unknown>>;
+  },
+  async embedTexts(texts: string[]) {
+    return request("/ai/workers/embeddings", {
+      method: "POST",
+      body: { texts },
+    }) as Promise<{
+      model: string;
+      dimensions: number;
+      embeddings: number[][];
+      estimatedQuotaUnits: number;
+    }>;
+  },
+  async rerankDocuments(query: string, documents: string[], topN = 4) {
+    return request("/ai/workers/rerank", {
+      method: "POST",
+      body: { query, documents, topN },
+    }) as Promise<{
+      model: string;
+      results: Array<{ originalIndex: number; score: number }>;
+      estimatedQuotaUnits: number;
+    }>;
+  },
+  async transcribeAudio(file: File, language: "fa" | "en" = "fa") {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("language", language);
+    const headers: Record<string, string> = {};
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+    const res = await fetch(`${API_BASE}/ai/workers/transcribe`, {
+      method: "POST",
+      headers,
+      body: form,
+      credentials: "include",
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(
+        (data as { error?: string }).error || "رونویسی صوت ناموفق بود.",
+        { cause: { status: res.status, data } },
+      );
+    }
+    return data as {
+      text: string;
+      language: string;
+      durationSeconds: number;
+      model: string;
+      estimatedQuotaUnits: number;
+    };
+  },
   async uploadFile(file: File, conversationId?: string) {
     const form = new FormData();
     form.append("file", file);
