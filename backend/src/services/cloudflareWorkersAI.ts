@@ -77,7 +77,7 @@ export function getWorkersAICapabilities() {
         available: isWorkersAIFeatureEnabled("transcription"),
         enabled: envFlag("AI_ENABLE_WORKERS_AI_TRANSCRIPTION"),
         model: WORKERS_AI_MODELS.transcription,
-        languages: ["multilingual", "fa"],
+        languages: ["fa", "en"],
       },
       speechGeneration: {
         available: false,
@@ -89,7 +89,9 @@ export function getWorkersAICapabilities() {
       collectGatewayLogs: false,
       gatewayCacheTtlSeconds: 0,
     },
-    requiredTokenPermissions: ["Workers AI Read", "AI Gateway Run"],
+    requiredTokenPermissions: ["Workers AI Read"],
+    additionalPermissionNote:
+      "AI Gateway Run is required when using vendor model objects; this integration uses Workers AI @cf/* model IDs.",
   };
 }
 
