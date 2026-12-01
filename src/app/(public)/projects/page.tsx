@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { pageMetadata } from "@/lib/seo";
-import { connection } from "next/server";
 import { getCurtainCategories } from "@/lib/server-data";
 import { ProjectsPageSkeleton } from "@/components/Skeletons";
 import ProjectsListClientWrapper from "./ProjectsListClientWrapper";
 
+/** ISR: projects index is public; categories come from cached server-data. */
 export const revalidate = 3600;
 
 export const metadata: Metadata = pageMetadata({
@@ -15,7 +15,6 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function ProjectsPage() {
-  await connection();
   let categories: Array<{ id: string; name: string; slug: string; image: string | null; description: string }> = [];
 
   try {
