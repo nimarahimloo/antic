@@ -27,7 +27,32 @@ flock -n 9 || fail "Another antic deployment is already running."
 cd "$ROOT"
 export PATH="$PATH:/root/.bun/bin:/root/.nvm/versions/node/v22.23.4/bin"
 
+NEXT_ENV_BACKUP=""
+TSCONFIG_BACKUP=""
+BUILD_CONFIG_BACKUP_READY=0
+
+restore_build_config() {
+  [[ "$BUILD_CONFIG_BACKUP_READY" -eq 1 ]] || return 0
+
+  local restore_failed=0
+  cp -p -- "$NEXT_ENV_BACKUP" "$ROOT/next-env.d.ts" || restore_failed=1
+  cp -p -- "$TSCONFIG_BACKUP" "$ROOT/tsconfig.json" || restore_failed=1
+
+  if [[ "$restore_failed" -eq 0 ]]; then
+    BUILD_CONFIG_BACKUP_READY=0
+    rm -f -- "$NEXT_ENV_BACKUP" "$TSCONFIG_BACKUP"
+    NEXT_ENV_BACKUP=""
+    TSCONFIG_BACKUP=""
+  else
+    echo "CRITICAL: Could not restore Next.js-generated TypeScript configuration files." >&2
+    return 1
+  fi
+}
+
 cleanup() {
+  # Restore tracked files that Next.js may rewrite when building with a custom distDir.
+  restore_build_config || true
+
   # Only remove the uniquely named staging directory created by this run.
   if [[ "$STAGING_DIST_DIR" == .next-staging-[0-9]* && -d "$ROOT/$STAGING_DIST_DIR" ]]; then
     rm -rf -- "$ROOT/$STAGING_DIST_DIR"
@@ -145,7 +170,19 @@ export NEXT_TELEMETRY_DISABLED=1
 [[ ! -e "$ROOT/$STAGING_DIST_DIR" ]] || fail "Staging directory already exists: $STAGING_DIST_DIR"
 [[ ! -e "$ROOT/$PREVIOUS_DIST_DIR" ]] || fail "Previous-build directory already exists: $PREVIOUS_DIST_DIR"
 bun install
+
+# Next.js 16 may rewrite these tracked files to reference the temporary distDir.
+# Snapshot the post-pull source versions and restore them on both success and failure.
+NEXT_ENV_BACKUP="$(mktemp "${TMPDIR:-/tmp}/antic-next-env.XXXXXX")"
+TSCONFIG_BACKUP="$(mktemp "${TMPDIR:-/tmp}/antic-tsconfig.XXXXXX")"
+cp -p -- "$ROOT/next-env.d.ts" "$NEXT_ENV_BACKUP"
+cp -p -- "$ROOT/tsconfig.json" "$TSCONFIG_BACKUP"
+BUILD_CONFIG_BACKUP_READY=1
+
 NEXT_BUILD_DIST_DIR="$STAGING_DIST_DIR" bun run build
+restore_build_config || fail "Could not restore Next.js-generated TypeScript configuration files."
+git diff --quiet -- next-env.d.ts tsconfig.json ||
+  fail "Next.js build left tracked TypeScript configuration changes behind."
 [[ -s "$ROOT/$STAGING_DIST_DIR/BUILD_ID" ]] ||
   fail "Next.js build did not produce $STAGING_DIST_DIR/BUILD_ID; live build was not replaced."
 [[ -d "$ROOT/$STAGING_DIST_DIR/server" ]] ||
