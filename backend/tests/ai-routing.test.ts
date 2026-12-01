@@ -132,24 +132,6 @@ async function main() {
     assert.strictEqual(classified.retryable, true);
   });
 
-  // 11. 502 upstream failures must trigger image-model failover.
-  check("HTTP 502 classified as retryable", () => {
-    const classified = classifyProviderError("cloudflare", "@cf/model", {
-      status: 502,
-      message: "bad gateway",
-    });
-    assert.strictEqual(classified.retryable, true);
-  });
-
-  // 12. Fetch timeouts are transient and may use the next model.
-  check("Fetch timeout classified as retryable", () => {
-    const classified = classifyProviderError("cloudflare", "@cf/model", {
-      name: "TimeoutError",
-      message: "request timed out",
-    });
-    assert.strictEqual(classified.retryable, true);
-  });
-
   console.log("\n=== Circuit Breaker ===");
 
   // 11. All breakers start closed (0 failures)

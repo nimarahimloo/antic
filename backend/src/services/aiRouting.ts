@@ -264,9 +264,6 @@ export function classifyProviderError(
     const e = error as Record<string, unknown>;
     if (typeof e.status === "number") status = e.status;
     if (typeof e.message === "string") message = e.message;
-    if (e.name === "AbortError" || e.name === "TimeoutError") {
-      retryable = true;
-    }
     if (typeof e.code === "string") {
       // Node network errors
       const code = e.code as string;
