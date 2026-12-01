@@ -146,13 +146,13 @@ export async function rerankWorkersAIDocuments(
   if (!isWorkersAIFeatureEnabled("reranking")) {
     throw new HttpError(503, "قابلیت Reranking غیرفعال است؛ AI_ENABLE_WORKERS_AI_RERANKING را فعال کنید.");
   }
-  const { rerankedDocuments } = await rerank({
+  const { ranking } = await rerank({
     model: getWorkersAIProvider().reranking(WORKERS_AI_MODELS.reranking),
     query,
     documents,
     topN,
   });
-  return rerankedDocuments.map((item) => ({
+  return ranking.map((item) => ({
     originalIndex: item.originalIndex,
     score: item.score,
   }));
