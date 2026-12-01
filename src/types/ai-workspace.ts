@@ -61,7 +61,7 @@ export type AIWorkspaceUsage = {
   window: { startsAt: string; endsAt: string; timezone: string };
   limits: {
     chatRequests: number;
-    imageRequests: number;
+    imageCount: number;
     embeddingRequests: number;
     rerankRequests: number;
     transcriptionRequests: number;
