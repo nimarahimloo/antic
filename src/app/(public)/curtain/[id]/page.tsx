@@ -10,6 +10,18 @@ import { CurtainDetailPageSkeleton } from "@/components/Skeletons";
 
 export const revalidate = 3600; // ISR: revalidate curtain model every hour
 
+export async function generateStaticParams(): Promise<Array<{ id: string }>> {
+  try {
+    const { getCurtainModels } = await import("@/lib/server-data");
+    const models = await getCurtainModels({}, 50);
+    return (models || [])
+      .map((m) => ({ id: String((m as { id?: string }).id || "") }))
+      .filter((m) => m.id);
+  } catch {
+    return [];
+  }
+}
+
 interface CurtainDetailPageProps {
   params: Promise<{ id: string }>;
 }
@@ -128,7 +140,7 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
 
               <div className="mt-6 grid grid-cols-2 gap-3">
                 {model.fabric && <Spec label="نوع پارچه" value={String(model.fabric)} />}
-                {model.color && <Spec label="رنگ" value={String(model.color)} />}
+                {model.color && <Spec label="رنگ" value={String(model..color)} />}
                 {model.texture && <Spec label="بافت" value={String(model.texture)} />}
                 {model.material && <Spec label="جنس" value={String(model.material)} />}
                 {model.category_slug && <Spec label="دسته" value={String(model.category_slug)} />}
@@ -149,7 +161,6 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
               </Link>
             </div>
 
-            {/* Related Projects Section */}
             {relatedProjects.length > 0 && (
               <div className="mt-10">
                 <div className="mb-4 flex items-center justify-between">
@@ -159,7 +170,6 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
                     className="font-body text-xs text-primary hover:underline flex items-center gap-1"
                   >
                     مشاهده همه
-                    <svg className="h-3 w-3" fill="currentColor" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/></svg>
                   </Link>
                 </div>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -170,7 +180,6 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
               </div>
             )}
 
-            {/* Client-side interactive components */}
             <Suspense fallback={<div className="h-64 flex items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /></div>}>
               <CurtainDetailClient model={model} relatedProjects={relatedProjects} />
             </Suspense>
