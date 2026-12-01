@@ -67,7 +67,7 @@ describe("Cloudflare Web Search", () => {
     );
 
     expect(capturedUrl).toBe(
-      "https://api.cloudflare.com/client/v4/accounts/test-account/ai/websearch/",
+      "https://api.cloudflare.com/client/v4/accounts/test-account/ai/websearch",
     );
     expect((capturedInit?.headers as Record<string, string>).Authorization).toBe("Bearer test-token");
     const body = JSON.parse(String(capturedInit?.body));
