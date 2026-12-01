@@ -16,19 +16,40 @@ OUT_DIR="${1:-$ROOT/release}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 NAME="antic-release-${STAMP}"
 WORK="$OUT_DIR/$NAME"
+STAGING_DIST_DIR=".next-staging-${STAMP}"
+
+cleanup() {
+  # Never touch the live .next directory; only remove this run's staging build.
+  if [[ -d "$ROOT/$STAGING_DIST_DIR" ]]; then
+    rm -rf -- "$ROOT/$STAGING_DIST_DIR"
+  fi
+}
+trap cleanup EXIT
 
 echo "==> پاک‌سازی"
 rm -rf "$WORK"
 mkdir -p "$WORK"
 
-echo "==> build فرانت (Next.js standalone)"
-rm -rf .next
-NEXT_OUTPUT_STANDALONE=true NEXT_TELEMETRY_DISABLED=1 bun run build
+echo "==> build فرانت (Next.js standalone, isolated staging output)"
+[[ ! -e "$ROOT/$STAGING_DIST_DIR" ]] || {
+  echo "Staging directory already exists: $ROOT/$STAGING_DIST_DIR" >&2
+  exit 1
+}
+NEXT_BUILD_DIST_DIR="$STAGING_DIST_DIR" NEXT_OUTPUT_STANDALONE=true NEXT_TELEMETRY_DISABLED=1 bun run build
+
+[[ -s "$ROOT/$STAGING_DIST_DIR/BUILD_ID" ]] || {
+  echo "Next.js build did not produce $STAGING_DIST_DIR/BUILD_ID" >&2
+  exit 1
+}
+[[ -d "$ROOT/$STAGING_DIST_DIR/standalone" && -d "$ROOT/$STAGING_DIST_DIR/static" ]] || {
+  echo "Next.js standalone build output is incomplete in $STAGING_DIST_DIR" >&2
+  exit 1
+}
 
 mkdir -p "$WORK/web"
-cp -r .next/standalone/. "$WORK/web/"
+cp -r "$STAGING_DIST_DIR/standalone/." "$WORK/web/"
 mkdir -p "$WORK/web/.next"
-cp -r .next/static "$WORK/web/.next/static"
+cp -r "$STAGING_DIST_DIR/static" "$WORK/web/.next/static"
 cp -r public "$WORK/web/public"
 
 echo "==> build بک‌اند (tsc → dist)"
