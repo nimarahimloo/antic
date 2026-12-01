@@ -431,14 +431,11 @@ export default function AIWorkspacePage() {
     ),
     [configuredProviders, imageReferences.length],
   );
-  useEffect(() => {
-    if (
-      selectedImageModel !== "auto" &&
-      !availableImageModels.some((model) => selectedImageModel === model.provider + "::" + model.id)
-    ) {
-      setSelectedImageModel("auto");
-    }
-  }, [availableImageModels, selectedImageModel]);
+  const effectiveSelectedImageModel =
+    selectedImageModel !== "auto" &&
+    availableImageModels.some((model) => selectedImageModel === model.provider + "::" + model.id)
+      ? selectedImageModel
+      : "auto";
 
   const isStreaming = status === "submitted" || status === "streaming";
 
@@ -763,9 +760,9 @@ export default function AIWorkspacePage() {
       const result = await api.ai.generateImage({
         conversationId: id,
         prompt,
-        ...(selectedImageModel !== "auto" ? {
-          provider: selectedImageModel.split("::")[0] as AIWorkspaceProvider["id"],
-          model: selectedImageModel.split("::").slice(1).join("::"),
+        ...(effectiveSelectedImageModel !== "auto" ? {
+          provider: effectiveSelectedImageModel.split("::")[0] as AIWorkspaceProvider["id"],
+          model: effectiveSelectedImageModel.split("::").slice(1).join("::"),
         } : {}),
         referenceFileIds: imageReferences.map((file) => file.id),
         width: imageWidth,
@@ -1148,7 +1145,7 @@ export default function AIWorkspacePage() {
                 <label className="block text-xs text-muted-foreground">
                   مدل تصویر
                   <select
-                    value={selectedImageModel}
+                    value={effectiveSelectedImageModel}
                     onChange={(event) => setSelectedImageModel(event.target.value)}
                     disabled={generatingImage}
                     className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
@@ -1419,7 +1416,7 @@ export default function AIWorkspacePage() {
                 <label className="block text-xs text-muted-foreground">
                   مدل تصویر
                   <select
-                    value={selectedImageModel}
+                    value={effectiveSelectedImageModel}
                     onChange={(event) => setSelectedImageModel(event.target.value)}
                     disabled={generatingImage}
                     className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
