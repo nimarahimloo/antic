@@ -60,7 +60,9 @@ async function request<T>(
 
     if (res.status === 401) {
       clearToken();
-      if (typeof window !== "undefined") {
+      // Guest session probes (e.g. /auth/me) pass suppressAuthEvent so public
+      // pages are not forced to /login by AuthProvider's AUTH_EVENT handler.
+      if (!options.suppressAuthEvent && typeof window !== "undefined") {
         window.dispatchEvent(new Event(AUTH_EVENT));
       }
     }

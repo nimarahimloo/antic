@@ -118,6 +118,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isRegistering, setIsRegistering] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
   const authRetryRef = React.useRef(0);
+  /** Tracks whether we had a session so AUTH_EVENT can distinguish guest vs expired session. */
+  const wasAuthenticatedRef = React.useRef(false);
 
   const navigateToLogin = useCallback(
     (returnUrl?: string) => {
@@ -153,43 +155,47 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         });
       }
 
-      if (hasStoredToken()) {
-        try {
-          const currentUser = await api.auth.me();
-          const user = normalizeUser(currentUser);
-          if (user) {
-            setUser(user);
-            setIsAuthenticated(true);
-          } else {
-            clearToken();
-            setUser(null);
-            setIsAuthenticated(false);
-          }
-          setIsLoadingAuth(false);
-          setAuthChecked(true);
-        } catch (error) {
-          if (isApiError(error) && error.isAuthError) {
-            clearToken();
-            setUser(null);
-            setIsAuthenticated(false);
-            setIsLoadingAuth(false);
-            setAuthChecked(true);
-          } else {
-            setAuthError({
-              type: "network",
-              message: error instanceof Error ? error.message : "Network error during auth check",
-            });
-            setTimeout(() => {
-              authRetryRef.current += 1;
-              initializeAuthRef.current();
-            }, 2000);
-          }
+      // Probe /auth/me with credentials:include so httpOnly cookie sessions work.
+      // api.auth.me uses suppressAuthEvent — guest 401 must not redirect public pages.
+      try {
+        const currentUser = await api.auth.me();
+        const nextUser = normalizeUser(currentUser);
+        if (nextUser) {
+          setUser(nextUser);
+          setIsAuthenticated(true);
+          wasAuthenticatedRef.current = true;
+        } else {
+          clearToken();
+          setUser(null);
+          setIsAuthenticated(false);
+          wasAuthenticatedRef.current = false;
         }
-      } else {
-        setUser(null);
-        setIsAuthenticated(false);
         setIsLoadingAuth(false);
         setAuthChecked(true);
+      } catch (error) {
+        if (isApiError(error) && error.isAuthError) {
+          clearToken();
+          setUser(null);
+          setIsAuthenticated(false);
+          wasAuthenticatedRef.current = false;
+          setIsLoadingAuth(false);
+          setAuthChecked(true);
+        } else if (!hasStoredToken()) {
+          setUser(null);
+          setIsAuthenticated(false);
+          wasAuthenticatedRef.current = false;
+          setIsLoadingAuth(false);
+          setAuthChecked(true);
+        } else {
+          setAuthError({
+            type: "network",
+            message: error instanceof Error ? error.message : "Network error during auth check",
+          });
+          setTimeout(() => {
+            authRetryRef.current += 1;
+            initializeAuthRef.current();
+          }, 2000);
+        }
       }
     } catch (error) {
       setAuthError({
@@ -214,13 +220,23 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   useEffect(() => {
     const onUnauthorized = () => {
-      if (typeof window !== "undefined" && window.location.pathname.startsWith("/admin")) {
+      const path = typeof window !== "undefined" ? window.location.pathname : "";
+      const hadSession = wasAuthenticatedRef.current;
+
+      clearToken();
+      setUser(null);
+      setIsAuthenticated(false);
+      wasAuthenticatedRef.current = false;
+      setAuthChecked(true);
+
+      // Admin shell: soft modal, do not bounce the whole app.
+      if (path.startsWith("/admin")) {
         setShowLoginModal(true);
-      } else {
-        clearToken();
-        setUser(null);
-        setIsAuthenticated(false);
-        setAuthChecked(true);
+        return;
+      }
+
+      // Only redirect when a real session expired mid-navigation — never for guests.
+      if (hadSession) {
         navigateToLogin();
       }
     };
@@ -236,15 +252,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const res = await api.auth.login(email, password);
       const userData = res && typeof res === "object" && "user" in res ? (res as { user: unknown }).user : res;
-      const user = normalizeUser(userData);
-      if (!user) throw new Error("Invalid user data from server");
-      // flushSync ensures AuthContext consumers (especially AdminLayout) see the
-      // authenticated admin state *before* the login page calls router.push.
-      // Without this, a race causes AdminLayout to see isAdmin=false and redirect
-      // back to /login even though the JWT and /auth/me are valid.
+      const nextUser = normalizeUser(userData);
+      if (!nextUser) throw new Error("Invalid user data from server");
       flushSync(() => {
-        setUser(user);
+        setUser(nextUser);
         setIsAuthenticated(true);
+        wasAuthenticatedRef.current = true;
         setAuthChecked(true);
         setIsLoadingAuth(false);
       });
@@ -264,11 +277,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     try {
       const res = await api.auth.register(email, password, fullName);
       const userData = res && typeof res === "object" && "user" in res ? (res as { user: unknown }).user : res;
-      const user = normalizeUser(userData);
-      if (!user) throw new Error("Invalid user data from server");
+      const nextUser = normalizeUser(userData);
+      if (!nextUser) throw new Error("Invalid user data from server");
       flushSync(() => {
-        setUser(user);
+        setUser(nextUser);
         setIsAuthenticated(true);
+        wasAuthenticatedRef.current = true;
         setAuthChecked(true);
         setIsLoadingAuth(false);
       });
@@ -289,6 +303,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       clearToken();
       setUser(null);
       setIsAuthenticated(false);
+      wasAuthenticatedRef.current = false;
       setAuthChecked(true);
     }
   }, []);
