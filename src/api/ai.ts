@@ -191,10 +191,7 @@ export const aiApi = {
     height: number;
     estimatedQuotaUnits: number;
   }> {
-    return request("/ai/images/generate", {
-      method: "POST",
-      body,
-    }) as Promise<{
+    type ImageResult = {
       file: AIWorkspaceFile;
       reused: boolean;
       provider: AIProviderId;
@@ -202,7 +199,45 @@ export const aiApi = {
       width: number;
       height: number;
       estimatedQuotaUnits: number;
-    }>;
+    };
+    type QueuedResponse = { job?: { id: string; status: string } };
+    const response = await request("/ai/images/generate", {
+      method: "POST",
+      body,
+    }) as ImageResult & QueuedResponse;
+    if (!response.job?.id) return response as ImageResult;
+
+    const deadline = Date.now() + 6 * 60 * 1000;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      const state = await request(
+        `/ai/images/jobs/${encodeURIComponent(response.job.id)}`,
+      ) as {
+        job: { status: string; errorMessage?: string | null };
+        file: AIWorkspaceFile | null;
+        provider?: AIProviderId | null;
+        model?: string | null;
+        width?: number;
+        height?: number;
+        estimatedQuotaUnits?: number;
+        reused?: boolean;
+      };
+      if (state.job.status === "completed" && state.file) {
+        return {
+          file: state.file,
+          reused: Boolean(state.reused),
+          provider: state.provider || response.provider,
+          model: state.model || response.model,
+          width: state.width || body.width || 1024,
+          height: state.height || body.height || 1024,
+          estimatedQuotaUnits: state.estimatedQuotaUnits || 0,
+        };
+      }
+      if (state.job.status === "failed") {
+        throw new Error(state.job.errorMessage || "تولید تصویر در صف ناموفق بود.");
+      }
+    }
+    throw new Error(`درخواست تصویر همچنان در صف پردازش است. شناسه: ${response.job.id}`);
   },
 
   // Memory management
