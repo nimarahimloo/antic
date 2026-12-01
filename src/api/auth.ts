@@ -3,8 +3,12 @@ import { clearToken, getToken, setToken } from "./token";
 import { request } from "./core";
 
 export const authApi = {
+  /**
+   * Session probe. Guest 401 is expected and must not trigger AUTH_EVENT redirects.
+   * Cookie sessions still work via credentials:include on the shared request helper.
+   */
   async me() {
-    return request("/auth/me");
+    return request("/auth/me", { suppressAuthEvent: true });
   },
   async login(identifier: string, password: string) {
     const body: Record<string, unknown> = { password };
@@ -72,7 +76,7 @@ export const authApi = {
   setToken,
   logout(redirectUrl?: string) {
     clearToken();
-    request("/auth/logout", { method: "POST" }).catch(() => {});
+    request("/auth/logout", { method: "POST", suppressAuthEvent: true }).catch(() => {});
     if (typeof window !== "undefined" && redirectUrl) {
       navigateTo(redirectUrl);
     }
