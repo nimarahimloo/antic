@@ -179,9 +179,11 @@ export async function generateWorkspaceImage(input: {
   const guidance = Math.min(Math.max(Number(input.guidance || 3.5), 0), 10);
 
   let lastError: unknown = null;
+  const exhaustedProviders = new Set<AIProviderId>();
 
   for (const candidate of input.modelCandidates) {
     const { providerId, modelId } = candidate;
+    if (exhaustedProviders.has(providerId)) continue;
     const model = getAIImageModelInfo(providerId, modelId);
     const steps = providerId === "cloudflare" && modelId.endsWith("flux-2-dev")
       ? Math.min(Math.max(Math.floor(input.steps || 8), 1), 20)
@@ -198,7 +200,10 @@ export async function generateWorkspaceImage(input: {
     } catch (error) {
       const data = error instanceof HttpError && error.data && typeof error.data === "object"
         ? error.data as Record<string, unknown> : null;
-      if (error instanceof HttpError && error.status === 429 && !data?.provider) throw error;
+      if (error instanceof HttpError && error.status === 429) {
+        if (!data?.provider) throw error;
+        exhaustedProviders.add(providerId);
+      }
       lastError = error;
       recordProviderFailure(providerId, modelId);
       continue;
@@ -334,6 +339,9 @@ export async function generateWorkspaceImage(input: {
       lastError = error;
 
       const classified = classifyProviderError(providerId, modelId, error);
+      if (classified.status === 429 || classified.status === 402 || classified.status === 503) {
+        exhaustedProviders.add(providerId);
+      }
       console.error("[AI image] Provider attempt failed", {
         providerId,
         modelId,
