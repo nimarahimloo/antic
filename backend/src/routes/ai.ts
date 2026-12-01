@@ -923,7 +923,10 @@ router.post("/chat", async (req: AuthedRequest, res) => {
         },
         onEnd: async ({ responseMessage, outcome, isAborted, isContinuation }) => {
           try {
-            const usageData = await result.usage;
+            const [usageData, providerMetadata] = await Promise.all([
+              result.usage,
+              result.providerMetadata.catch(() => undefined),
+            ]);
             const inputTokens = usageData.inputTokens || 0;
             const outputTokens = usageData.outputTokens || 0;
             const totalTokens = usageData.totalTokens || 0;
@@ -938,7 +941,10 @@ router.post("/chat", async (req: AuthedRequest, res) => {
               inputTokens,
               outputTokens,
             );
-            const actualNeurons = extractActualNeurons(usageData, providerId);
+            const actualNeurons = extractActualNeurons(
+              { ...usageData, providerMetadata },
+              providerId,
+            );
             const quotaUnits =
               providerId === "cloudflare" && actualNeurons !== null
                 ? actualNeurons
@@ -1250,25 +1256,42 @@ function extractActualNeurons(
 ): number | null {
   if (providerId !== "cloudflare") return null;
 
-  // Check common locations where the SDK might surface provider-specific
-  // usage metadata (e.g. Cloudflare's `neurons` field). Cast through
-  // `any` to avoid strict unknown-type errors when probing nested fields.
+  // AI SDK v7 exposes provider metadata separately from token usage.
   const raw = usageData as Record<string, unknown> & {
     neurons?: unknown;
     cloudflareNeurons?: unknown;
     providerMetadata?: Record<string, unknown> | null;
     usage?: Record<string, unknown> | null;
+    raw?: Record<string, unknown> | null;
   };
+  const cloudflareMetadata = raw.providerMetadata?.cloudflare;
+  const cloudflare = (
+    cloudflareMetadata && typeof cloudflareMetadata === "object"
+      ? cloudflareMetadata
+      : {}
+  ) as Record<string, unknown>;
+  const rawUsage =
+    raw.raw && typeof raw.raw === "object" ? raw.raw : {};
 
   const candidates: unknown[] = [
     raw.neurons,
     raw.cloudflareNeurons,
     raw.providerMetadata?.["neurons"],
+    cloudflare.neurons,
+    cloudflare.cloudflareNeurons,
+    cloudflare.usage && typeof cloudflare.usage === "object"
+      ? (cloudflare.usage as Record<string, unknown>).neurons
+      : undefined,
     raw.usage?.["neurons"],
+    rawUsage.neurons,
   ];
 
   for (const candidate of candidates) {
-    if (typeof candidate === "number" && candidate >= 0) {
+    if (
+      typeof candidate === "number" &&
+      Number.isFinite(candidate) &&
+      candidate >= 0
+    ) {
       return candidate;
     }
   }
