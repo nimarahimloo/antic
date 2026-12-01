@@ -12,7 +12,8 @@ export async function enqueueAIImageJob(jobId: string) {
   if (!token) {
     throw new HttpError(503, "MCP_WORKER_TOKEN برای اتصال امن به Cloudflare Queue تنظیم نشده است.");
   }
-  const endpoint = (process.env.AI_QUEUE_WORKER_URL?.trim() || DEFAULT_QUEUE_WORKER_URL).replace(/\\/+$/, "");
+  let endpoint = process.env.AI_QUEUE_WORKER_URL?.trim() || DEFAULT_QUEUE_WORKER_URL;
+  while (endpoint.endsWith("/")) endpoint = endpoint.slice(0, -1);
   let response: Response;
   try {
     response = await fetch(endpoint, {
