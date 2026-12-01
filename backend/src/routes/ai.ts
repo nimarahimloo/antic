@@ -390,8 +390,8 @@ router.post("/images/generate", async (req: AuthedRequest, res) => {
       .object({
         conversationId: z.string().trim().min(1).optional(),
         prompt: z.string().trim().min(1).max(4_000),
-        // Optional explicit FLUX model. When omitted, use the automatic
-        // Cloudflare image-model fallback chain.
+        // Optional provider/model pair. Omitted means automatic free-provider failover.
+        provider: z.enum(["cloudflare", "google", "nvidia", "openrouter"]).optional(),
         model: z.string().trim().min(1).max(200).optional(),
         referenceFileIds: z.array(z.string().trim().min(1)).max(4).default([]),
         width: z.number().int().min(256).max(1_920).optional(),
@@ -404,11 +404,9 @@ router.post("/images/generate", async (req: AuthedRequest, res) => {
     const conversationId = body.conversationId || null;
     if (conversationId) await ownedConversation(conversationId, ownerId);
 
-    // Automatic image routing can fail over between FLUX variants. A manual
-    // model selection is validated against the configured image-model catalog.
-    const route = selectImageRoute();
+    const route = selectImageRoute({ requireReferences: body.referenceFileIds.length > 0 });
     const candidates = body.model
-      ? route.candidates.filter((candidate) => candidate.modelId === body.model)
+      ? route.candidates.filter((candidate) => candidate.modelId === body.model && (!body.provider || candidate.providerId === body.provider))
       : route.candidates;
     if (!candidates.length) {
       throw new HttpError(
@@ -423,7 +421,7 @@ router.post("/images/generate", async (req: AuthedRequest, res) => {
       userId: ownerId,
       conversationId,
       prompt: body.prompt,
-      modelCandidates: candidates.map((c) => c.modelId),
+      modelCandidates: candidates.map((c) => ({ providerId: c.providerId, modelId: c.modelId })),
       referenceFileIds: body.referenceFileIds,
       width: body.width || 1024,
       height: body.height || 1024,
