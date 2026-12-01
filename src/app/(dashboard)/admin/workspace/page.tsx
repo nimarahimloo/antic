@@ -752,7 +752,10 @@ export default function AIWorkspacePage() {
       const result = await api.ai.generateImage({
         conversationId: id,
         prompt,
-        ...(selectedImageModel !== "auto" ? { model: selectedImageModel } : {}),
+        ...(selectedImageModel !== "auto" ? {
+          provider: selectedImageModel.split("::")[0] as AIWorkspaceProvider["id"],
+          model: selectedImageModel.split("::").slice(1).join("::"),
+        } : {}),
         referenceFileIds: imageReferences.map((file) => file.id),
         width: imageWidth,
         height: imageHeight,
@@ -1141,7 +1144,7 @@ export default function AIWorkspacePage() {
                   >
                     <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
                     {availableImageModels.map((model) => (
-                      <option key={model.provider + "::" + model.id} value={model.id}>
+                      <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
                         {model.provider} · {model.label}
                       </option>
                     ))}
@@ -1412,7 +1415,7 @@ export default function AIWorkspacePage() {
                   >
                     <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
                     {availableImageModels.map((model) => (
-                      <option key={model.provider + "::" + model.id} value={model.id}>
+                      <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
                         {model.provider} · {model.label}
                       </option>
                     ))}
