@@ -15,9 +15,10 @@ export const metadata: Metadata = pageMetadata({
 });
 
 export default async function ShopPageWrapper() {
+  // Build/CI (Docker frontend image) has no backend — never fail the route.
   const [categories, products] = await Promise.all([
-    getShopCategories(),
-    getShopProducts({ limit: "24", visible: "true" }),
+    getShopCategories().catch(() => []),
+    getShopProducts({ limit: "24", visible: "true" }).catch(() => []),
   ]);
 
   return (
