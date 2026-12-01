@@ -22,17 +22,14 @@ bun run dev               # :3000 — /api و /uploads و /.well-known و /auth.
 - پکیج‌منیجر: **Bun** (`bun.lock` و `backend/bun.lock`). CI و Docker با Bun وابستگی‌ها را نصب و اسکریپت‌ها را اجرا می‌کنند.
 - ادمین: `admin@antic.local` / `admin123` → `/login` → `/admin`
 - سلامت API: `GET http://localhost:3001/api/health`
-- JWT:
-  - ترجیحی (Server Actions / middleware): cookie `antic_token` (httpOnly)
-  - transitional (کلاینت): localStorage کلید `antic_access_token` (`src/api/token.ts`)
-  تا پایان مهاجرت، هر دو مسیر باید کار کنند.
+- توکن JWT در `localStorage` کلید `antic_access_token` (`src/api/token.ts`)
 
 ## محیط و secreto (env)
 
 - روت `.env` / `.env.example`: فقط متغیرهای فرانت (مثل `NEXT_PUBLIC_API_BASE`), کامنت شده به پیش‌فرض. هرگز کلید/رمز در `NEXT_PUBLIC_*` نباشد.
 - `backend/.env`: gitignored، نمونه `backend/.env.example`. شامل `JWT_SECRET` (۳۲+ نویسه)، `ADMIN_*`, `MCP_WORKER_TOKEN`, `AI_*`.
 - `BACKEND_INTERNAL_URL` در زمان `build` Next.js در `routes-manifest.json` ثابت می‌شود؛ اگر آدرس بک‌اند عوض شد، دوباره build بگیرید (در داکر از طریق `build.args`).
-- استنتاج AI فقط سمت بک‌اند؛ فایل‌های AI در `AI_PRIVATE_DIR` (معمولاً `backend/data/ai`)، هرگز زیر `/uploads` عمومی سرو نمی‌شوند و نباید commit شوند.
+- استنتاج AI فقط سمت بک‌اند؛ فایل‌های AI در `AI_PRIVATE_DIR`، هرگز زیر `/uploads` عمومی سرو نمی‌شوند.
 
 ## دستورات (ریشه)
 
@@ -76,25 +73,25 @@ cd backend && bun run test:functional  # فقط functional-test.ts
 bunx playwright test --workers=1 --project=chromium
 ```
 
-CI (`.github/workflows/typescript-checks.yml`): typecheck فرانت و بک‌اند، تست گیت ارائه‌دهنده AI، تست Worker MCP، یکپارچگی MCP، و runtime داکر.
+CI (`.github/workflows/typescript-checks.yml`): typecheck فرانت و بک‌اند، تست گیت ارائهدهنده AI، تست Worker MCP، یکپارچگی MCP، و runtime داکر. (تست‌های پرداخت/ZarinPal حذف شدهاند.)
 
 ## دیتابیس
 
-اسکیمای واحد: `backend/prisma/schema.prisma`. دیتابیس توسعه و تولید PostgreSQL است؛ `DATABASE_URL` را فقط در `backend/.env` نگه دارید. برای تست، PostgreSQL مجزا لازم است. مهاجرت SQLite تولیدی فقط با `scripts/migrate-production-to-postgres.sh` و پس از شناسایی فایل authoritative انجام می‌شود؛ منبع SQLite تا پایان اعتبارسنجی حذف نشود. پوشه `backend/prisma/migrations-sqlite-legacy/` فقط تاریخی است و نباید روی Postgres production اجرا شود.
+اسکیمای واحد: `backend/prisma/schema.prisma`. دیتابیس توسعه و تولید PostgreSQL است؛ `DATABASE_URL` را فقط در `backend/.env` نگه دارید. برای تست، PostgreSQL مجزا لازم است. مهاجرت SQLite تولیدی فقط با `scripts/migrate-production-to-postgres.sh` و پس از شناسایی فایل authoritative انجام می‌شود؛ منبع SQLite تا پایان اعتبارسنجی حذف نشود.
 
 ## دو دامنه دسته (هرگز مخلوط نکنید)
 
 | دامنه | مدل | API | UI |
-| کاتالوگ پرده | `CurtainCategory` | `/api/entities/CurtainCategory` | `useCurtainCategories` / `server-data` |
-| فروشگاه اکسسوری | `ShopCategory` + `Product.categoryId` | `/api/catalog/categories` | `store-catalog` / `useShop` |
+| کاتالوگ پرده | `CurtainCategory` | `/api/entities/CurtainCategory` | `useCurtainCategories` |
+| فروشگاه اکدرسوری | `ShopCategory` + `Product.categoryId` | `/api/catalog/categories` | `store-catalog` / `useShop` |
 
-- فروشگاه فقط اکسسوری؛ به `CurtainCategory` وصل نیست.
-- سکشن‌های غیر-`/shop` دسته را از `useCurtainCategories` یا `getCurtainCategories` بخوانند — **لیست slug هاردکد ننویسید.**
-- کمک‌ها: `src/lib/categoryTree.ts`، `src/lib/installCategories.js`، `src/lib/curtainStyleResolve.ts`.
+- فروشگاه فقط اکدرسوری؛ به `CurtainCategory` وصل نیست.
+- سکشنهای غیر-`/shop` دسته را از `useCurtainCategories` بخوانند — **لیست slug هاردکد ننویسید.**
+- کمکها: `src/lib/categoryTree.ts` (`parseSubs`, `getRootCategories`, `getSubOptionsForParent`, `collectSubSlugs`)، `src/lib/installCategories.js` (`isInstallCategory`)، `src/lib/curtainStyleResolve.ts` (`resolveStyle`).
 
-## کلاینت API
+## کلاینت API (تغییر مهم)
 
-منبع اصلی: `src/api/index.ts` (barrel).
+`src/api/client.ts` حذف شده؛ ماژولهای `src/api/` barrels_export شدهاند در `src/api/index.ts`:
 
 ```ts
 import { api, setToken, clearToken } from "@/api";
@@ -103,27 +100,24 @@ import { useShop } from "@/hooks/useShop";
 import { searchProducts, queryCategories } from "@/rest/store-catalog";
 ```
 
-- `src/api/client.ts` **حذف نشده**؛ فقط re-export نازک برای deep importهای قدیمی `@/api/client` است. کد جدید همیشه از `@/api` import کند.
-- Agents: `api.agents` (جمع) — `createConversation` / `getConversation` / `addMessage`.
-- آپلود رسانه: `api.media.upload` (نه integrations.Core.UploadFile).
-- همه ماژول‌های فرانت `.ts`/`.tsx` — فایل `.js` همنام با `.ts` نسازید (Next.js `.js` را زودتر resolve می‌کند).
-- UI فارسی، شناسه‌های کد انگلیسی.
+- همه ماژولهای فرانت `.ts`/`.tsx` — فایل `.js` همنام با `.ts` بسازید نه (Next.js `.js` را زودتر resolve می‌کند).
+- UI فارسی، شناسههای کد انگلیسی.
 - پس از تغییر معنادار: `bun run lint` در روت.
-- Hydration: هرگز `localStorage` / `window` را در initializerی `useState` یا module scope نخوانید؛ از `useState(false)` + `useEffect` استفاده کنید.
+- `OptimizedImage` (`src/components/ui/image.tsx`) همیشه `unoptimized={false}` است؛ تصویر بهینه‌سازی میشود و والدین fill همه `relative` + ابعاد دارند.
 
 ## سفارش (تماس با ادمین)
 
 - هیچ سبد خرید، پرداخت آنلاین، درگاه مالی یا checkout در محصول وجود ندارد؛ ثبت سفارش فقط از طریق تماس تلفنی با ادمین انجام می‌شود.
-- محصولات فقط از طریق تماس با ادمین سفارش می‌شوند (صفحه `/contact` و دکمه‌های «تماس بگیرید» در کارت محصول).
+- محصولات فقط از طریق تماس با ادمین سفارش میشوند (صفحه `/contact` و دکمههای "تماس بگیرید" در کارت محصول).
+- کارت محصول فقط دکمهٔ «ثبت سفارش تلفنی» دارد و مستقیماً با ادمین تماس می‌گیرد.
 
 ## اینها را انجام ندهید
 
 - `CurtainCategory` را با `ShopCategory` مخلوط نکنید.
-- `backend/**/*.db`، `backend/data/ai/**`، یا هر `.env` را commit نکنید.
-- برای کد جدید از `@/api/client` import نکنید؛ از `@/api` استفاده کنید.
-- فایل `.js` همنام با `.ts` موجود نسازید.
+- `backend/**/*.db` یا هر `.env` را commit نکنید.
+- `@/api/client` را import نکنید (حذف شده؛ `@/api` استفاده کنید).
+- فایل `.js` همنام با `.ts` موجود بسازید.
 - هیچ درگاه پرداخت، سبد خرید، checkout، مبلغ یا فیلد مالی را به محصول اضافه نکنید.
-- `api.agent` (singular) اختراع نکنید؛ `api.agents` است.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
@@ -134,3 +128,4 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
