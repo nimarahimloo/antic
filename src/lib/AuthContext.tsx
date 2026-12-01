@@ -153,43 +153,45 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         });
       }
 
-      if (hasStoredToken()) {
-        try {
-          const currentUser = await api.auth.me();
-          const user = normalizeUser(currentUser);
-          if (user) {
-            setUser(user);
-            setIsAuthenticated(true);
-          } else {
-            clearToken();
-            setUser(null);
-            setIsAuthenticated(false);
-          }
-          setIsLoadingAuth(false);
-          setAuthChecked(true);
-        } catch (error) {
-          if (isApiError(error) && error.isAuthError) {
-            clearToken();
-            setUser(null);
-            setIsAuthenticated(false);
-            setIsLoadingAuth(false);
-            setAuthChecked(true);
-          } else {
-            setAuthError({
-              type: "network",
-              message: error instanceof Error ? error.message : "Network error during auth check",
-            });
-            setTimeout(() => {
-              authRetryRef.current += 1;
-              initializeAuthRef.current();
-            }, 2000);
-          }
+      // Prefer httpOnly cookie session; localStorage Bearer is optional/legacy.
+      // Always probe /auth/me (credentials:include) so cookie-only sessions work
+      // with Next.js middleware / RSC authenticated routes.
+      try {
+        const currentUser = await api.auth.me();
+        const user = normalizeUser(currentUser);
+        if (user) {
+          setUser(user);
+          setIsAuthenticated(true);
+        } else {
+          clearToken();
+          setUser(null);
+          setIsAuthenticated(false);
         }
-      } else {
-        setUser(null);
-        setIsAuthenticated(false);
         setIsLoadingAuth(false);
         setAuthChecked(true);
+      } catch (error) {
+        if (isApiError(error) && error.isAuthError) {
+          clearToken();
+          setUser(null);
+          setIsAuthenticated(false);
+          setIsLoadingAuth(false);
+          setAuthChecked(true);
+        } else if (!hasStoredToken()) {
+          // No cookie session and no local token — guest, not a network failure.
+          setUser(null);
+          setIsAuthenticated(false);
+          setIsLoadingAuth(false);
+          setAuthChecked(true);
+        } else {
+          setAuthError({
+            type: "network",
+            message: error instanceof Error ? error.message : "Network error during auth check",
+          });
+          setTimeout(() => {
+            authRetryRef.current += 1;
+            initializeAuthRef.current();
+          }, 2000);
+        }
       }
     } catch (error) {
       setAuthError({
@@ -240,8 +242,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       if (!user) throw new Error("Invalid user data from server");
       // flushSync ensures AuthContext consumers (especially AdminLayout) see the
       // authenticated admin state *before* the login page calls router.push.
-      // Without this, a race causes AdminLayout to see isAdmin=false and redirect
-      // back to /login even though the JWT and /auth/me are valid.
       flushSync(() => {
         setUser(user);
         setIsAuthenticated(true);
