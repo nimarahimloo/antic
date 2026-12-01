@@ -144,6 +144,7 @@ export const aiApi = {
     }) as Promise<{
       file: AIWorkspaceFile;
       reused: boolean;
+      provider: AIProviderId;
       model: string;
       width: number;
       height: number;
