@@ -1650,7 +1650,7 @@ export default function AIWorkspacePage() {
             <input
               id="workers-ai-audio"
               type="file"
-              accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/webm,audio/ogg,audio/mp4,audio/m4a,audio/flac,audio/aac"
+              accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/webm,audio/ogg,audio/mp4,audio/m4a,audio/x-m4a,audio/flac,audio/aac"
               onChange={(event) => {
                 const file = event.target.files?.[0] || null;
                 setAudioError(null);
