@@ -316,7 +316,7 @@ export default function DiagnosticsPage() {
             پیگیری سریع مشکلات توسعه و وضعیت تولید برای نگهداری پروژه در زمان طولانی
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button onClick={() => fetchData()} disabled={loading}>
             <RefreshCw className="h-4 w-4 mr-2" />
             بازخوانی
@@ -548,6 +548,7 @@ export default function DiagnosticsPage() {
                             variant="destructive"
                             onClick={() => handleDeleteProblem(p.id)}
                             aria-label="حذف مشکل"
+                            className="h-10 w-10 shrink-0"
                           >
                             <Trash2 className="h-3 w-3" />
                           </Button>
@@ -569,7 +570,7 @@ export default function DiagnosticsPage() {
             <h3 className="text-sm font-medium text-foreground mb-4">
               {editingId ? "ویرایش مشکل" : "مشکل جدید"}
             </h3>
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} className="min-w-0 space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div className="space-y-2">
                   <Label>عنوان مشکل *</Label>
@@ -695,11 +696,11 @@ export default function DiagnosticsPage() {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-4">
-                <Button type="button" variant="outline" onClick={() => setShowForm(false)}>
+              <div className="flex flex-col-reverse gap-2 pt-4 sm:flex-row sm:justify-end">
+                <Button type="button" variant="outline" className="w-full sm:w-auto" onClick={() => setShowForm(false)}>
                   لغو
                 </Button>
-                <Button type="submit" disabled={saving}>
+                <Button type="submit" className="w-full sm:w-auto" disabled={saving}>
                   {saving ? "در حال ذخیره..." : editingId ? "به‌روزرسانی" : "ثبت"}
                 </Button>
               </div>

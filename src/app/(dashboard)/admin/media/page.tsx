@@ -149,13 +149,13 @@ export default function AdminMediaLibraryPage() {
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
+        <div className="min-w-0 flex-1">
           <h1 className="font-display text-xl font-black text-foreground">کتابخانه رسانه</h1>
           <p className="font-body text-xs text-muted-foreground">
             تمام تصاویر آپلود‌شده در اینجا ذخیره می‌شوند و قابل استفاده مجدد در تمامی بخش‌های سایت هستند.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex w-full flex-wrap items-stretch gap-2 sm:w-auto sm:flex-nowrap">
           <AdminAIImageAssistant
             contextKey="admin:media-library:generic"
             contextTitle="تصویر عمومی کتابخانهٔ Media"
@@ -168,7 +168,7 @@ export default function AdminMediaLibraryPage() {
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
-            className="btn-gold flex items-center gap-2"
+            className="btn-gold flex min-h-11 flex-1 items-center justify-center gap-2 whitespace-normal px-3 sm:flex-none"
           >
             <Plus className="h-4 w-4" /> افزودن جدید
           </button>
@@ -176,13 +176,13 @@ export default function AdminMediaLibraryPage() {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive">
+        <div className="break-words rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive">
           {error}
         </div>
       )}
 
-      <div className="flex items-center gap-3">
-        <div className="relative flex-1">
+      <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:gap-3">
+        <div className="relative min-w-0 w-full flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <input
             type="search"
@@ -192,7 +192,7 @@ export default function AdminMediaLibraryPage() {
               setOffset(0);
             }}
             placeholder="جستجو بر اساس نام فایل، توضیحات…"
-            className="w-full rounded-lg border border-secondary/60 bg-background px-3 py-2 pl-9 text-sm text-foreground focus:border-primary focus:outline-none"
+            className="min-h-11 w-full min-w-0 rounded-lg border border-secondary/60 bg-background px-3 py-2 pl-9 text-base text-foreground focus:border-primary focus:outline-none sm:text-sm"
           />
         </div>
         <select
@@ -201,7 +201,7 @@ export default function AdminMediaLibraryPage() {
             setMimeFilter(e.target.value);
             setOffset(0);
           }}
-          className="rounded-lg border border-secondary/60 bg-background px-2 py-1.5 text-xs text-foreground focus:border-primary focus:outline-none"
+          className="min-h-11 w-full max-w-full rounded-lg border border-secondary/60 bg-background px-2 py-2 text-sm text-foreground focus:border-primary focus:outline-none sm:w-auto sm:max-w-[45%] sm:text-xs"
         >
           <option value="">همه فرمت‌ها</option>
           {ALLOWED_MIMES.map((m) => (
@@ -212,13 +212,13 @@ export default function AdminMediaLibraryPage() {
 
       <div className="rounded-2xl border border-secondary/60 bg-card overflow-hidden">
         {loading && (
-          <div className="p-16 flex flex-col items-center justify-center">
+          <div className="flex flex-col items-center justify-center p-8 sm:p-16">
             <Loader2 className="h-8 w-8 animate-spin text-primary mb-3" />
             <p className="font-body text-xs text-muted-foreground">در حال بارگذاری…</p>
           </div>
         )}
         {!loading && items.length === 0 && (
-          <div className="p-16 flex flex-col items-center justify-center text-center">
+          <div className="flex flex-col items-center justify-center p-8 text-center sm:p-16">
             <ImageIcon className="h-10 w-10 text-muted-foreground/40 mb-3" />
             <p className="font-body text-xs text-muted-foreground">
               رسانه‌ای یافت نشد. تصویر جدید اضافه کنید.
@@ -248,20 +248,20 @@ export default function AdminMediaLibraryPage() {
                   </div>
                 </div>
                 <div className="p-3">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <input
                       type="text"
                       value={media.alt || ""}
                       onChange={(e) => void handleUpdate(media, "alt", e.target.value)}
                       placeholder="متن جایگزین (alt)"
-                      className="rounded border border-secondary/60 bg-background px-2 py-1 text-[11px] text-foreground focus:border-primary focus:outline-none"
+                      className="min-h-11 w-full min-w-0 flex-1 rounded border border-secondary/60 bg-background px-2 py-2 text-base text-foreground focus:border-primary focus:outline-none sm:text-xs"
                     />
-                    <div className="flex gap-1">
+                    <div className="flex shrink-0 gap-2">
                       <button
                         type="button"
                         onClick={() => handleDelete(media.id)}
                         disabled={deleting === media.id}
-                        className="flex h-6 w-6 items-center justify-center rounded border border-destructive/20 text-[11px] text-destructive hover:bg-destructive/5 disabled:opacity-40"
+                        className="flex h-11 w-11 items-center justify-center rounded border border-destructive/20 text-[11px] text-destructive hover:bg-destructive/5 disabled:opacity-40"
                         aria-label="حذف"
                       >
                         {deleting === media.id ? (
@@ -274,7 +274,7 @@ export default function AdminMediaLibraryPage() {
                         <button
                           type="button"
                           onClick={() => handleForceDelete(media.id)}
-                          className="flex h-6 w-6 items-center justify-center rounded border border-accent/20 text-[11px] text-accent hover:bg-accent/5"
+                          className="flex h-11 w-11 items-center justify-center rounded border border-accent/20 text-[11px] text-accent hover:bg-accent/5"
                           aria-label="حذف قوالی"
                           title="این رسانه در جای‌های دیگری استفاده شده است"
                         >
@@ -294,7 +294,7 @@ export default function AdminMediaLibraryPage() {
           </div>
         )}
 
-        <div className="flex items-center justify-between px-4 py-3 border-t border-secondary/60 bg-background/50">
+        <div className="flex flex-col items-stretch justify-between gap-2 border-t border-secondary/60 bg-background/50 px-3 py-2 sm:flex-row sm:items-center sm:px-4 sm:py-3">
           <div className="font-body text-xs text-muted-foreground">
             نمایش {offset + 1}–{Math.min(offset + items.length, total)} از {total}
           </div>
@@ -304,7 +304,7 @@ export default function AdminMediaLibraryPage() {
               aria-label="صفحه قبلی"
               onClick={() => setOffset((p) => Math.max(0, p - PAGE_SIZE))}
               disabled={offset === 0 || loading}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40"
             >
               <ChevronRight className="h-4 w-4" />
             </button>
@@ -313,7 +313,7 @@ export default function AdminMediaLibraryPage() {
               aria-label="صفحه بعدی"
               onClick={() => setOffset((p) => p + PAGE_SIZE)}
               disabled={offset + items.length >= total || loading}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40"
             >
               <ChevronLeft className="h-4 w-4" />
             </button>

@@ -320,7 +320,7 @@ export default function AdminSettingsPage() {
       <p className="mt-1 font-body text-xs text-muted-foreground">لوگو، بنر هیرو و وضعیت استقرار</p>
 
       <div className="mt-6 space-y-6">
-        <div className="rounded-2xl border border-secondary/60 bg-card p-5">
+        <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/50 text-primary">
               <ImageIcon className="h-5 w-5" />
@@ -379,7 +379,7 @@ export default function AdminSettingsPage() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-secondary/60 bg-card p-5">
+        <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/50 text-primary">
@@ -390,7 +390,7 @@ export default function AdminSettingsPage() {
                 <p className="font-body text-xs text-muted-foreground">تصویر، عنوان و توضیح هر اسلاید</p>
               </div>
             </div>
-            <button type="button" onClick={addSlide} className="btn-ghost-gold text-xs">
+            <button type="button" onClick={addSlide} className="btn-ghost-gold min-h-11 text-xs">
               <Plus className="h-3.5 w-3.5" /> افزودن اسلاید
             </button>
           </div>
@@ -419,12 +419,12 @@ export default function AdminSettingsPage() {
                     </div>
                     <div className="sm:col-span-2">
                       <label className={labelCls}>تصویر</label>
-                      <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-3">
                         <div className="relative flex h-16 w-24 items-center justify-center overflow-hidden rounded-lg border border-secondary/60 bg-background">
                           {s.image ? <OptimizedImage src={s.image} alt="" fill className="object-cover" sizes="96px" /> : <Upload className="h-4 w-4 text-muted-foreground" />}
                         </div>
-                        <div className="flex gap-1">
-                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
+                        <div className="flex flex-wrap gap-1">
+                          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
                           {uploadingSlide === idx ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                           {uploadingSlide === idx ? "آپلود…" : s.image ? "تعویض" : "انتخاب"}
                           <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" disabled={uploadingSlide === idx} onChange={(e) => { const f = e.target.files?.[0] || null; e.target.value = ""; if (f) onSlideImage(idx, f); }} />
@@ -433,7 +433,7 @@ export default function AdminSettingsPage() {
                           type="button"
                           onClick={() => setSlidePickerOpen({ open: true, idx })}
                           aria-label={`انتخاب تصویر اسلاید ${idx + 1} از کتابخانه`}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploadingSlide === idx}
                         >
                           <LibImage className="h-3 w-3" />

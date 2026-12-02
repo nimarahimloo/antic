@@ -324,7 +324,7 @@ export default function AdminBulkUploadPage() {
 
   return (
     <div className="bg-background min-h-dvh">
-      <div className="mx-auto max-w-5xl px-5 py-8 lg:px-10 lg:py-12">
+      <div className="mx-auto max-w-5xl px-3 py-6 sm:px-5 sm:py-8 lg:px-10 lg:py-12">
         <div className="mb-6">
           <h1 className="font-display text-xl font-black text-foreground">بارگذاری گروهی پارچه</h1>
           <p className="mt-1 font-body text-xs text-muted-foreground">
@@ -333,7 +333,7 @@ export default function AdminBulkUploadPage() {
         </div>
 
         {/* انتخاب دسته‌بندی مقصد */}
-        <Card className="p-5 mb-6">
+        <Card className="mb-6 p-4 sm:p-5">
           <p className="mb-3 font-display text-xs font-bold text-foreground">دسته‌بندی مقصد</p>
           <div className="flex flex-wrap gap-2">
             {categories.map((cat) => (
@@ -344,7 +344,7 @@ export default function AdminBulkUploadPage() {
                   setSelectedCategory(cat.slug);
                   setSubcategory("");
                 }}
-                className={`rounded-full border px-4 py-2 font-body text-xs transition-colors ${
+                className={`min-h-11 rounded-full border px-4 py-2 font-body text-xs transition-colors ${
                   selectedCategory === cat.slug
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-secondary/60 text-muted-foreground hover:border-primary/60"
@@ -363,7 +363,7 @@ export default function AdminBulkUploadPage() {
                     key={sub.slug}
                     disabled={creating}
                     onClick={() => setSubcategory(sub.slug)}
-                    className={`rounded-full border px-3.5 py-1.5 font-body text-xs transition-colors ${
+                    className={`min-h-11 rounded-full border px-3.5 py-2 font-body text-xs transition-colors ${
                       subcategory === sub.slug
                         ? "border-primary bg-primary/10 text-primary"
                         : "border-secondary/60 text-muted-foreground hover:border-primary/50"
@@ -378,7 +378,7 @@ export default function AdminBulkUploadPage() {
         </Card>
 
         {/* ناحیه بارگذاری */}
-        <Card className="p-10 mb-6">
+        <Card className="mb-6 p-3 sm:p-5">
           <div
             onClick={() => fileRef.current?.click()}
             onDragOver={(e) => e.preventDefault()}
@@ -386,7 +386,7 @@ export default function AdminBulkUploadPage() {
               e.preventDefault();
               handleFiles(e.dataTransfer.files);
             }}
-            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-secondary/60 bg-card/40 p-10 text-center transition-colors hover:border-primary/60"
+            className="flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-secondary/60 bg-card/40 p-5 text-center transition-colors hover:border-primary/60 sm:p-10"
           >
             {uploading ? (
               <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -412,13 +412,13 @@ export default function AdminBulkUploadPage() {
               type="button"
               onClick={() => setBulkPickerOpen(true)}
               onClickCapture={(e) => e.stopPropagation()}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-4 py-2 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
+              className="mt-4 inline-flex min-h-11 max-w-full items-center justify-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-4 py-2 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
               disabled={uploading || creating}
             >
               <LibImage className="h-4 w-4" /> انتخاب از کتابخانه رسانه
             </button>
           </div>
-          <div className="mt-4 flex justify-center">
+          <div className="mt-4 flex justify-center [&>div>button]:min-h-11">
             <AdminAIImageAssistant
               contextKey="admin:bulk-upload:fabric-swatch"
               contextTitle={`نمونهٔ پارچه برای ${category?.name || "دستهٔ انتخاب‌شده"}`}
@@ -449,28 +449,30 @@ export default function AdminBulkUploadPage() {
 
         {/* فهرست پارچه‌های آماده ثبت */}
         {items.length > 0 && (
-          <Card className="p-5 mb-6">
-            <div className="mb-3 flex items-center justify-between">
-              <span className="font-display text-xs font-bold text-foreground">
-                {items.length} پارچه آماده ثبت
-              </span>
-              {(createdCount > 0 || failedCount > 0) && (
-                <span className="font-body text-[11px] text-muted-foreground" aria-live="polite">
-                  {createdCount} موفق · {failedCount} ناموفق
+          <Card className="mb-6 p-3 sm:p-5">
+            <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="font-display text-xs font-bold text-foreground">
+                  {items.length} پارچه آماده ثبت
                 </span>
-              )}
-              <div className="flex gap-2">
+                {(createdCount > 0 || failedCount > 0) && (
+                  <span className="font-body text-[11px] text-muted-foreground" aria-live="polite">
+                    {createdCount} موفق · {failedCount} ناموفق
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-2">
                 <button
                   onClick={autoNumber}
                   disabled={creating}
-                  className="rounded-lg border border-secondary/60 px-3 py-1.5 font-body text-[11px] text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary"
+                  className="min-h-11 rounded-lg border border-secondary/60 px-3 py-2 font-body text-[11px] text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary"
                 >
                   شماره‌گذاری خودکار
                 </button>
                 <button
                   onClick={() => setItems([])}
                   disabled={creating}
-                  className="rounded-lg border border-secondary/60 px-3 py-1.5 font-body text-[11px] text-muted-foreground transition-colors hover:border-destructive/60 hover:text-destructive"
+                  className="min-h-11 rounded-lg border border-secondary/60 px-3 py-2 font-body text-[11px] text-muted-foreground transition-colors hover:border-destructive/60 hover:text-destructive"
                 >
                   پاک کردن همه
                 </button>
@@ -479,7 +481,7 @@ export default function AdminBulkUploadPage() {
 
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {items.map((it) => (
-                <div key={it.id} className="rounded-xl border border-secondary/60 bg-card p-3">
+                <div key={it.id} className="min-w-0 rounded-xl border border-secondary/60 bg-card p-3">
                   <div className="relative mb-3 h-28">
                     <OptimizedImage
                       src={it.image}
@@ -493,7 +495,7 @@ export default function AdminBulkUploadPage() {
                       onClick={() => removeItem(it.id)}
                       disabled={creating}
                       aria-label="حذف تصویر از صف بارگذاری"
-                      className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 backdrop-blur-md transition-colors hover:bg-destructive hover:text-destructive-foreground"
+                      className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-background/80 backdrop-blur-md transition-colors hover:bg-destructive hover:text-destructive-foreground"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -526,14 +528,14 @@ export default function AdminBulkUploadPage() {
                       </p>
                     )}
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     <input
                       type="text"
                       value={it.code}
                       onChange={(e) => updateItem(it.id, "code", e.target.value)}
                       placeholder="کد"
                       disabled={creating || it.status === "created"}
-                      className="rounded-lg border border-secondary/60 bg-background px-2.5 py-1.5 font-body text-xs text-foreground outline-none focus:border-primary"
+                      className="min-h-11 w-full min-w-0 rounded-lg border border-secondary/60 bg-background px-2.5 py-2 font-body text-sm text-foreground outline-none focus:border-primary"
                     />
                     <input
                       type="text"
@@ -541,7 +543,7 @@ export default function AdminBulkUploadPage() {
                       onChange={(e) => updateItem(it.id, "name", e.target.value)}
                       placeholder="نام (اختیاری)"
                       disabled={creating || it.status === "created"}
-                      className="rounded-lg border border-secondary/60 bg-background px-2.5 py-1.5 font-body text-xs text-foreground outline-none focus:border-primary"
+                      className="min-h-11 w-full min-w-0 rounded-lg border border-secondary/60 bg-background px-2.5 py-2 font-body text-sm text-foreground outline-none focus:border-primary"
                     />
                     <input
                       type="text"
@@ -549,7 +551,7 @@ export default function AdminBulkUploadPage() {
                       onChange={(e) => updateItem(it.id, "color", e.target.value)}
                       placeholder="رنگ (اختیاری)"
                       disabled={creating || it.status === "created"}
-                      className="rounded-lg border border-secondary/60 bg-background px-2.5 py-1.5 font-body text-xs text-foreground outline-none focus:border-primary"
+                      className="min-h-11 w-full min-w-0 rounded-lg border border-secondary/60 bg-background px-2.5 py-2 font-body text-sm text-foreground outline-none focus:border-primary"
                     />
                     <input
                       type="text"
@@ -557,7 +559,7 @@ export default function AdminBulkUploadPage() {
                       onChange={(e) => updateItem(it.id, "color_code", e.target.value)}
                       placeholder="کد رنگ hex"
                       disabled={creating || it.status === "created"}
-                      className="rounded-lg border border-secondary/60 bg-background px-2.5 py-1.5 font-body text-xs text-foreground outline-none focus:border-primary"
+                      className="min-h-11 w-full min-w-0 rounded-lg border border-secondary/60 bg-background px-2.5 py-2 font-body text-sm text-foreground outline-none focus:border-primary"
                     />
                   </div>
                 </div>
@@ -582,7 +584,7 @@ export default function AdminBulkUploadPage() {
         )}
 
         {items.length === 0 && (
-          <Card className="p-10 text-center">
+          <Card className="p-5 text-center sm:p-10">
             <UploadCloud className="mx-auto h-10 w-10 text-muted-foreground/50" />
             <p className="mt-3 font-body text-sm text-muted-foreground">
               هنوز تصویری بارگذاری نشده است. تصاویر پارچه را از کاتالوگ فیزیکی انتخاب کنید.

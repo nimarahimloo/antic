@@ -18,7 +18,7 @@ import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant"
 import { buildEntityImagePrompt } from "@/lib/adminImagePrompts";
 
 const inputCls =
-  "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
+  "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary sm:text-sm";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
 const WIDE_TYPES = ["textarea", "list", "sublist", "image", "gallery", "multiselect"];
 const GALLERY_MAX = 20;
@@ -779,14 +779,14 @@ export default function AdminEntityPage({
             </p>
           )}
         </div>
-        <div className="flex w-full gap-3 sm:w-auto">
+        <div className="flex w-full min-w-0 gap-2 sm:w-auto sm:gap-3">
           <input
             type="search"
             aria-label={`جستجو در ${title}`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="جستجو…"
-            className={`${inputCls} sm:w-56`}
+            className={`${inputCls} min-w-0 flex-1 sm:w-56 sm:flex-none`}
           />
           <button
             type="button"
@@ -808,7 +808,7 @@ export default function AdminEntityPage({
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-secondary/60 bg-card">
+      <div className="hidden overflow-hidden rounded-2xl border border-secondary/60 bg-card md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px]">
             <thead>
@@ -876,6 +876,62 @@ export default function AdminEntityPage({
         </div>
       </div>
 
+      <div className="space-y-3 md:hidden" aria-label={`فهرست ${title}`}>
+        {!loading && !tableError && filtered.length === 0 && (
+          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center font-body text-sm text-muted-foreground">
+            {records.length === 0 ? "هنوز موردی ثبت نشده است." : "نتیجه‌ای برای این جستجو پیدا نشد."}
+          </div>
+        )}
+        {loading && (
+          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center" role="status">
+            <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" aria-hidden="true" />
+            <span className="sr-only">در حال بارگذاری اطلاعات</span>
+          </div>
+        )}
+        {!loading && !tableError && filtered.map((record) => {
+          const titleValue = String(record.name || record.title || record.code || record.slug || record.id || "این مورد");
+          return (
+            <article key={String(record.id)} className="min-w-0 rounded-2xl border border-secondary/60 bg-card p-3 sm:p-4">
+              <div className="mb-3 flex min-w-0 items-start justify-between gap-3">
+                <h2 className="min-w-0 break-words font-display text-sm font-bold text-foreground">{titleValue}</h2>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(record)}
+                    aria-label={`ویرایش ${titleValue}`}
+                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
+                  >
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(record)}
+                    aria-label={`حذف ${titleValue}`}
+                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+              <dl className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
+                {columns.map((column) => (
+                  <div key={column.key} className="min-w-0 rounded-lg bg-background/50 px-3 py-2">
+                    <dt className="mb-1 font-body text-xs text-muted-foreground">{column.label}</dt>
+                    <dd className="min-w-0 break-words font-body text-sm text-foreground">
+                      {column.render
+                        ? column.render(record[column.key], record)
+                        : record[column.key] != null
+                          ? String(record[column.key])
+                          : "—"}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </article>
+          );
+        })}
+      </div>
+
       {editing !== null && (
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/80" />
@@ -891,11 +947,11 @@ export default function AdminEntityPage({
                 returnFocus.focus();
               }
             }}
-            className="fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-secondary/60 bg-card p-6 text-foreground outline-none lg:p-8"
+            className="admin-shell fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-secondary/60 bg-card p-4 text-foreground outline-none sm:p-6 lg:p-8"
           >
             <form onSubmit={submit} noValidate aria-describedby={error ? `${idPrefix}-form-error` : undefined}>
-              <div className="mb-6 flex items-center justify-between">
-                <Dialog.Title ref={dialogTitleRef} tabIndex={-1} className="font-display text-lg font-black text-foreground">
+              <div className="mb-5 flex items-start justify-between gap-3 sm:mb-6">
+                <Dialog.Title ref={dialogTitleRef} tabIndex={-1} className="min-w-0 break-words pt-2 font-display text-lg font-black text-foreground">
                   {editing?.id ? `ویرایش ${title}` : `افزودن ${title}`}
                 </Dialog.Title>
                 <Dialog.Description className="sr-only">
@@ -906,7 +962,7 @@ export default function AdminEntityPage({
                   onClick={closeModal}
                   disabled={saving || Boolean(uploadingField)}
                   aria-label="بستن پنجرهٔ ویرایش"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -946,11 +1002,11 @@ export default function AdminEntityPage({
               )}
               {error && <p id={`${idPrefix}-form-error`} className="mt-3 font-body text-xs text-destructive" role="alert" aria-live="assertive">{error}</p>}
 
-              <div className="mt-6 flex justify-end gap-3">
-                <button type="button" onClick={closeModal} disabled={saving || Boolean(uploadingField)} className="btn-ghost-gold">
+              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+                <button type="button" onClick={closeModal} disabled={saving || Boolean(uploadingField)} className="btn-ghost-gold w-full sm:w-auto">
                   انصراف
                 </button>
-                <button type="submit" disabled={saving} aria-busy={saving} className="btn-gold">
+                <button type="submit" disabled={saving} aria-busy={saving} className="btn-gold w-full justify-center sm:w-auto">
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                   {editing?.id ? "ذخیره تغییرات" : "ثبت"}
                 </button>

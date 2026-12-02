@@ -358,3 +358,25 @@
     animation: none !important;
   }
 }
+
+/* Keep admin forms comfortable on touch devices without changing public-page controls. */
+@media (max-width: 1023px) {
+  .admin-shell button {
+    min-height: 2.75rem;
+  }
+
+  .admin-shell button[aria-label] {
+    min-width: 2.75rem;
+  }
+
+  .admin-shell a[aria-current="page"] {
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .admin-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+    min-height: 2.75rem;
+    font-size: 16px;
+  }
+}

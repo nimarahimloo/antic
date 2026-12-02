@@ -367,3 +367,59 @@ test("bulk upload keeps per-item results and retries only unresolved items", asy
   expect(createAttempts["CODE-D"] || 0).toBe(0);
   expect(storedModels).toHaveLength(3);
 });
+
+test("admin forms and request details fit narrow mobile and tablet viewports", async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem("antic_access_token", "responsive-test-token"));
+  await page.route("**/api/auth/me", async (route) => {
+    await route.fulfill({ json: { id: "responsive-admin", fullName: "Admin Test", role: "admin" } });
+  });
+  await page.route("**/api/app/public-settings", async (route) => {
+    await route.fulfill({ json: { public_settings: {} } });
+  });
+  await page.route("**/api/entities/CurtainCategory**", async (route) => {
+    await route.fulfill({ json: [] });
+  });
+  await page.route("**/api/entities/Collection**", async (route) => {
+    await route.fulfill({ json: [] });
+  });
+  await page.route("**/api/entities/ConsultationRequest**", async (route) => {
+    await route.fulfill({
+      json: [{
+        id: "responsive-request",
+        name: "درخواست آزمایشی برای بررسی نمایش موبایل",
+        phone: "+989120000000",
+        reference: "صفحهٔ محصول",
+        space_type: "اتاق نشیمن",
+        message: "توضیحی طولانی برای اطمینان از نمایش کامل بدون hover و بدون سرریز. ".repeat(5),
+        created_date: "2026-12-02T12:00:00.000Z",
+        status: "new",
+      }],
+    });
+  });
+
+  for (const viewport of [{ width: 320, height: 720 }, { width: 390, height: 844 }, { width: 768, height: 1024 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("http://localhost:3000/admin/categories", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
+    await expect(page.getByRole("heading", { name: "دسته‌بندی" })).toBeVisible();
+    await page.getByRole("button", { name: "افزودن", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "افزودن دسته‌بندی" });
+    await expect(dialog).toBeVisible();
+    const bounds = await dialog.boundingBox();
+    expect(bounds).not.toBeNull();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(viewport.width + 1);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+
+    await page.goto("http://localhost:3000/admin/requests", {
+      waitUntil: "domcontentloaded",
+      timeout: 60000,
+    });
+    await expect(page.locator('[aria-label="فهرست درخواست‌ها"]').getByText("توضیحی طولانی برای اطمینان از نمایش کامل بدون hover و بدون سرریز.", { exact: false })).toBeVisible();
+    const hasHorizontalOverflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+    expect(hasHorizontalOverflow).toBeFalsy();
+  }
+});

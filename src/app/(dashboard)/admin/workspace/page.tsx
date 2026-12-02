@@ -207,7 +207,7 @@ function ToolPart({ part }: { part: WorkspaceToolPart }) {
         <span className="text-muted-foreground">· {status}</span>
       </summary>
       {details !== undefined ? (
-        <pre className="max-h-64 overflow-auto border-t border-primary/15 bg-background px-3 py-2 text-sm font-mono text-right text-muted-foreground">
+        <pre className="max-h-64 max-w-full overflow-auto whitespace-pre-wrap break-words border-t border-primary/15 bg-background px-3 py-2 text-sm font-mono text-right text-muted-foreground">
           {JSON.stringify(details, null, 2)}
         </pre>
       ) : null}
@@ -221,7 +221,7 @@ function WorkspaceMessage({ message }: { message: UIMessage }) {
     <article
       dir="rtl"
       className={cn(
-        "flex gap-3 py-4",
+        "flex min-w-0 gap-3 py-4",
         isUser ? "justify-end" : "justify-start",
       )}
     >
@@ -237,7 +237,7 @@ function WorkspaceMessage({ message }: { message: UIMessage }) {
       </div>
       <div
         className={cn(
-          "max-w-[86%] space-y-2 rounded-2xl px-4 py-3 text-right",
+          "min-w-0 max-w-[86%] flex-1 space-y-2 break-words rounded-2xl px-4 py-3 text-right [overflow-wrap:anywhere]",
           isUser
             ? "bg-secondary/70 text-foreground"
             : "border border-secondary/50 bg-card text-card-foreground",
@@ -250,7 +250,7 @@ function WorkspaceMessage({ message }: { message: UIMessage }) {
               return (
                 <p
                   key={`${message.id}-text-${index}`}
-                  className="whitespace-pre-wrap text-sm leading-7"
+                  className="whitespace-pre-wrap break-words text-sm leading-7 [overflow-wrap:anywhere]"
                 >
                   {part.text}
                 </p>
@@ -259,7 +259,7 @@ function WorkspaceMessage({ message }: { message: UIMessage }) {
             return (
               <div
                 key={`${message.id}-text-${index}`}
-                className="workspace-markdown text-sm leading-7"
+                className="workspace-markdown min-w-0 text-sm leading-7 [overflow-wrap:anywhere] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:whitespace-pre-wrap [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
               >
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>{part.text}</ReactMarkdown>
               </div>
@@ -850,7 +850,7 @@ export default function AIWorkspacePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1800px] space-y-5">
+    <div className="mx-auto min-w-0 max-w-[1800px] space-y-5">
       <header className="flex flex-col gap-4 rounded-2xl border border-secondary/50 bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex items-center gap-2 text-primary">
@@ -860,7 +860,7 @@ export default function AIWorkspacePage() {
           <h1 className="mt-2 font-display text-2xl font-black text-foreground">
             فضای کاری هوش مصنوعی
           </h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+          <p className="mt-1 max-w-2xl break-words text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">
             گفتگوی ابزارمحور، جستجوی دانش سایت، تولید تصویر، رونویسی صوت و حافظه بلندمدت.
           </p>
         </div>
@@ -928,7 +928,7 @@ export default function AIWorkspacePage() {
                   {provider.configured ? "آماده" : "تنظیم نشده"}
                 </span>
               </div>
-              <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+              <p className="mt-2 break-words text-[11px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
                 {provider.configurationMessage}
               </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
@@ -951,7 +951,7 @@ export default function AIWorkspacePage() {
                 <summary className="cursor-pointer text-[11px] font-medium text-primary">
                   جزئیات سهمیه و هزینه
                 </summary>
-                <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{provider.pricingNote}</p>
+                <p className="mt-2 break-words text-[11px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{provider.pricingNote}</p>
               </details>
             </article>
           ))}
@@ -982,13 +982,13 @@ export default function AIWorkspacePage() {
       ) : null}
 
       {/* Tab Navigation */}
-      <div className="flex gap-2 rounded-xl border border-secondary/50 bg-card p-1" role="tablist">
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-secondary/50 bg-card p-1 sm:flex sm:gap-2" role="tablist">
         <button
           role="tab"
           aria-selected={activeTab === "chat"}
           onClick={() => setActiveTab("chat")}
           className={cn(
-            "flex-1 px-4 py-2 rounded-lg text-sm font-medium transition",
+            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
             activeTab === "chat"
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",
@@ -1002,7 +1002,7 @@ export default function AIWorkspacePage() {
           aria-selected={activeTab === "images"}
           onClick={() => setActiveTab("images")}
           className={cn(
-            "flex-1 px-4 py-2 rounded-lg text-sm font-medium transition",
+            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
             activeTab === "images"
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",
@@ -1016,7 +1016,7 @@ export default function AIWorkspacePage() {
           aria-selected={activeTab === "memory"}
           onClick={() => setActiveTab("memory")}
           className={cn(
-            "flex-1 px-4 py-2 rounded-lg text-sm font-medium transition",
+            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
             activeTab === "memory"
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",
@@ -1030,7 +1030,7 @@ export default function AIWorkspacePage() {
           aria-selected={activeTab === "audio"}
           onClick={() => setActiveTab("audio")}
           className={cn(
-            "flex-1 px-4 py-2 rounded-lg text-sm font-medium transition",
+            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
             activeTab === "audio"
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",
@@ -1043,7 +1043,7 @@ export default function AIWorkspacePage() {
 
       {activeTab === "chat" && (
         <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="order-2 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
+          <aside className="order-2 flex min-w-0 max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
             <div className="border-b border-secondary/50 p-4">
               <h2 className="font-display font-bold text-foreground">تاریخچهٔ گفتگوها</h2>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -1172,7 +1172,7 @@ export default function AIWorkspacePage() {
               </div>
             ) : null}
 
-            <form onSubmit={submitChat} className="border-t border-secondary/50 p-4">
+            <form onSubmit={submitChat} className="border-t border-secondary/50 p-3 sm:p-4">
               {attachments.length ? (
                 <div className="mb-3 flex flex-wrap gap-2">
                   {attachments.map((attachment) => (
@@ -1202,7 +1202,7 @@ export default function AIWorkspacePage() {
                   ))}
                 </div>
               ) : null}
-              <div className="flex items-end gap-2 rounded-2xl border border-secondary/60 bg-background/70 p-2 focus-within:border-primary/60">
+              <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-secondary/60 bg-background/70 p-2 focus-within:border-primary/60">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1218,7 +1218,7 @@ export default function AIWorkspacePage() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={attachments.length >= 4 || isStreaming}
-                  className="rounded-xl p-2.5 text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-40"
+                  className="min-h-11 min-w-11 shrink-0 rounded-xl p-2.5 text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-40"
                   aria-label="افزودن پیوست"
                 >
                   <Paperclip className="h-5 w-5" />
@@ -1234,7 +1234,7 @@ export default function AIWorkspacePage() {
                   }}
                   rows={2}
                   placeholder="پیام خود را بنویسید؛ Enter برای ارسال و Shift+Enter برای خط جدید"
-                  className="max-h-40 min-h-12 flex-1 resize-none rounded-xl border border-secondary bg-card px-3 py-2 text-sm text-right text-foreground outline-none placeholder:text-muted-foreground"
+                  className="max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-secondary bg-card px-3 py-2 text-sm text-right text-foreground outline-none placeholder:text-muted-foreground"
                   style={{ direction: "rtl", textAlign: "right" }}
                 />
                 {isStreaming ? (
@@ -1720,15 +1720,15 @@ export default function AIWorkspacePage() {
                       />
                     </label>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <Button
-                      className="flex-1"
+                      className="min-h-11 w-full flex-1 sm:w-auto"
                       onClick={editingMemory ? updateMemory : createMemory}
                       disabled={!memoryFormData.content.trim()}
                     >
                       {editingMemory ? "ذخیره تغییرات" : "افزودن خاطره"}
                     </Button>
-                    <Button variant="outline" className="flex-1" onClick={cancelMemoryForm}>
+                    <Button variant="outline" className="min-h-11 w-full flex-1 sm:w-auto" onClick={cancelMemoryForm}>
                       انصراف
                     </Button>
                   </div>
@@ -1805,7 +1805,7 @@ export default function AIWorkspacePage() {
                             {memory.type === "correction" && <Wrench className="h-4 w-4" />}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [overflow-wrap:anywhere]">
                               <span className="font-semibold text-foreground">{typeInfo?.label || memory.type}</span>
                               {memory.category && (
                                 <span className="px-2 py-0.5 rounded-full bg-secondary/50 text-muted-foreground">
@@ -1821,8 +1821,8 @@ export default function AIWorkspacePage() {
                                 اهمیت: {memory.importance}/5
                               </span>
                             </div>
-                            <p className="mt-1 text-sm leading-6 text-foreground whitespace-pre-wrap">{memory.content}</p>
-                            <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+                            <p className="mt-1 break-words text-sm leading-6 text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">{memory.content}</p>
+                            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                               <span>ایجاد: {formatDate(memory.createdAt)}</span>
                               {memory.updatedAt !== memory.createdAt && (
                                 <>

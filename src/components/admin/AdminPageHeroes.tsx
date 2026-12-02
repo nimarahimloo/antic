@@ -106,7 +106,7 @@ export default function AdminPageHeroes({
   }
 
   return (
-    <div className="rounded-2xl border border-secondary/60 bg-card p-5">
+    <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/50 text-primary">
           <ImageIcon className="h-5 w-5" />
@@ -146,7 +146,7 @@ export default function AdminPageHeroes({
                   </div>
                   <div className="sm:col-span-2">
                     <label className={labelCls}>تصویر پس‌زمینه</label>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-3">
                       <div className="relative flex h-16 w-28 items-center justify-center overflow-hidden rounded-lg border border-secondary/60 bg-background">
                         {h.image ? (
                           <OptimizedImage src={h.image} alt="" fill className="object-cover" sizes="112px" />
@@ -154,8 +154,8 @@ export default function AdminPageHeroes({
                           <Upload className="h-4 w-4 text-muted-foreground" />
                         )}
                       </div>
-                      <div className="flex gap-1">
-                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
+                      <div className="flex flex-wrap gap-1">
+                        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
                           {uploadingPage === d.key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                           {uploadingPage === d.key ? "آپلود…" : h.image ? "تعویض تصویر" : "بارگذاری تصویر"}
                           <input
@@ -174,7 +174,7 @@ export default function AdminPageHeroes({
                           type="button"
                           onClick={() => setHeroPickerKey(d.key)}
                           aria-label={`انتخاب تصویر Hero صفحه ${d.label} از کتابخانه`}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploadingPage === d.key}
                         >
                           <LibImage className="h-3 w-3" />

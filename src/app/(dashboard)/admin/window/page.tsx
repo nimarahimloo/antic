@@ -56,7 +56,7 @@ function WindowColorsPanel({
   ];
 
   return (
-    <Card className="p-6 mb-8">
+    <Card className="mb-6 p-4 sm:mb-8 sm:p-6">
       <div className="flex items-center gap-3 mb-4">
         <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/50 text-primary">
           <Palette className="h-5 w-5" />
@@ -138,7 +138,7 @@ function ViewImagePanel({
   };
 
   return (
-    <Card className="p-6 mb-8">
+    <Card className="mb-6 p-4 sm:mb-8 sm:p-6">
       <div className="flex items-center gap-3 mb-4">
         <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/50 text-primary">
           <ImageIcon className="h-5 w-5" />
@@ -153,7 +153,7 @@ function ViewImagePanel({
 
       <div className="rounded-xl border border-secondary/60 bg-background p-4">
         <div className="flex flex-wrap items-center gap-4">
-          <div className="relative flex h-32 w-48 items-center justify-center overflow-hidden rounded-xl border border-secondary/60 bg-background/50">
+          <div className="relative flex h-32 w-full max-w-48 items-center justify-center overflow-hidden rounded-xl border border-secondary/60 bg-background/50">
             {viewImage ? (
               <OptimizedImage src={viewImage} alt="نمای پنجره" fill className="object-cover" sizes="192px" />
             ) : (
@@ -163,10 +163,10 @@ function ViewImagePanel({
               </div>
             )}
           </div>
-          <div className="flex flex-col items-center gap-2">
-            <div className="flex gap-1">
+          <div className="flex min-w-0 flex-col items-start gap-2">
+            <div className="flex flex-wrap gap-1">
               <label
-                className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-4 py-2.5 font-body text-xs font-bold text-primary hover:bg-primary/10 transition-colors ${
+                className={`inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-4 py-2.5 font-body text-xs font-bold text-primary hover:bg-primary/10 transition-colors ${
                   isUploading ? "opacity-50 cursor-not-allowed" : ""
                 }`}
               >
@@ -184,7 +184,7 @@ function ViewImagePanel({
                 type="button"
                 onClick={() => setPickerOpen(true)}
                 aria-label="انتخاب تصویر از کتابخانه"
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2.5 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2.5 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                 disabled={isUploading}
               >
                 <LibImage className="h-3 w-3" />
@@ -205,7 +205,7 @@ function ViewImagePanel({
               <button
                 type="button"
                 onClick={() => onUpdate("")}
-                className="rounded-xl border border-secondary/70 px-3 py-2.5 text-xs text-muted-foreground hover:border-destructive hover:text-destructive"
+                className="min-h-11 rounded-xl border border-secondary/70 px-3 py-2.5 text-xs text-muted-foreground hover:border-destructive hover:text-destructive"
               >
                 حذف
               </button>
@@ -350,8 +350,8 @@ export default function AdminWindowPage() {
   return (
     <div className="bg-background min-h-dvh">
       <div className="mx-auto max-w-6xl px-5 py-8 lg:px-10 lg:py-12">
-        <div className="flex items-center justify-between mb-8">
-          <div>
+        <div className="mb-6 flex flex-col gap-4 sm:mb-8 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
             <h1 className="font-display text-2xl font-black text-foreground">قالب نصب و تنظیمات پنجره</h1>
             <p className="mt-1 font-body text-xs text-muted-foreground">
               تنظیم رنگ دیواره، فریم و ریل ص  پنجره + تصویر نمای (view) برای پیش‌نمایش مدل‌ها.
@@ -362,7 +362,7 @@ export default function AdminWindowPage() {
             type="button"
             onClick={handleSave}
             disabled={saving || loading || Boolean(loadError)}
-            className="inline-flex items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-4 py-2.5 font-body text-xs font-bold text-primary hover:bg-primary/10 transition-colors disabled:opacity-50"
+            className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-4 py-2.5 font-body text-xs font-bold text-primary hover:bg-primary/10 transition-colors disabled:opacity-50 sm:w-auto"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
             {saving ? "ذخیره…" : "ذخیره تنظیمات"}

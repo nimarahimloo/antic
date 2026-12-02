@@ -164,10 +164,10 @@ export function RenderTemplateManager() {
   }
 
   return (
-    <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
+    <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-3 sm:p-5">
       <div className="mb-3">
         <span className="eyebrow mb-2 block">قالب سبز (chroma) — دسته‌های فنی</span>
-        <p className="max-w-3xl text-xs leading-6 text-muted-foreground">
+        <p className="max-w-3xl break-words text-xs leading-6 text-muted-foreground">
           برای هر دسته یک <strong>عکس باکیفیت با ناحیه پارچه سبز chroma</strong> آپلود کنید (مثل رومن تاشو، زبرا نواری، پنل، کرکره).
           بدون این آپلود، رندر مدل‌ها ضعیف یا کارتونی می‌شود. ساخت خودکار هندسی حذف شده است.
         </p>
@@ -187,14 +187,14 @@ export function RenderTemplateManager() {
           دسته‌ای برای رندر پیدا نشد. دسته‌های واقعی پرده را با slug معتبر در کاتالوگ ثبت کنید.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {installCats.map((cat) => {
             const img = imageOf(cat.slug) ?? undefined;
             const hasImg = Boolean(img);
             return (
               <div
                 key={cat.id || cat.slug}
-                className="rounded-xl border border-secondary/60 bg-background p-2"
+                className="min-w-0 rounded-xl border border-secondary/60 bg-background p-3 sm:p-2"
               >
                 <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-secondary/30">
                   {hasImg ? (
@@ -214,12 +214,12 @@ export function RenderTemplateManager() {
                     </div>
                   )}
                 </div>
-                <p className="mt-2 text-xs font-bold text-foreground truncate">{cat.name}</p>
-                <p className="mt-0.5 font-mono text-[11px] text-muted-foreground" dir="ltr">
+                <p className="mt-2 break-words text-xs font-bold text-foreground">{cat.name}</p>
+                <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground" dir="ltr">
                   {cat.slug}
                 </p>
-                <div className="mt-2 flex gap-1.5">
-                  <div className="flex-1">
+                <div className="mt-2 flex flex-wrap items-stretch gap-2 [&>div>button]:min-h-11">
+                  <div className="min-w-0 flex-1">
                     <input
                       type="file"
                       id={`upload-${cat.slug}`}
@@ -235,7 +235,7 @@ export function RenderTemplateManager() {
                     />
                     <label
                       htmlFor={`upload-${cat.slug}`}
-                      className="flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-primary/50 py-1.5 text-[11px] font-bold text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-primary/50 px-2 py-2 text-center text-[11px] font-bold leading-4 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {busy === cat.slug ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -250,7 +250,7 @@ export function RenderTemplateManager() {
                     onClick={() => setPickerSlug(cat.slug)}
                     aria-label="انتخاب قالب سبز از کتابخانه رسانه"
                     title="انتخاب از کتابخانه رسانه"
-                    className="flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                    className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-3 py-2 text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                     disabled={busy === cat.slug}
                   >
                     <LibImage className="h-3 w-3" />
@@ -284,7 +284,7 @@ export function RenderTemplateManager() {
                       disabled={busy === cat.slug}
                       onClick={() => handleRemove(cat)}
                       aria-label="حذف قالب"
-                      className="rounded-lg border border-secondary/70 px-2 text-muted-foreground hover:border-destructive hover:text-destructive"
+                      className="min-h-11 min-w-11 rounded-lg border border-secondary/70 px-3 text-muted-foreground hover:border-destructive hover:text-destructive"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>

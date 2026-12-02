@@ -115,7 +115,7 @@ export default function AdminLayout({
           <button
             type="button"
             onClick={() => setSidebarState({ pathname, open: false })}
-            className="lg:hidden p-2.5 rounded-xl text-muted-foreground hover:bg-secondary/50"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-secondary/50 lg:hidden"
             aria-label="بستن منو"
           >
             <X className="h-5 w-5" />
@@ -134,7 +134,7 @@ export default function AdminLayout({
                     onClick={() => setSidebarState({ pathname, open: false })}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm transition-colors",
+                      "flex min-h-11 items-center gap-3 rounded-xl px-3 py-3 font-body text-sm transition-colors",
                       active
                         ? "bg-primary/10 text-primary font-semibold"
                         : "text-foreground/90 hover:bg-secondary/40 hover:text-foreground"
@@ -151,7 +151,7 @@ export default function AdminLayout({
           <div className="mt-6 border-t border-secondary/60 pt-6">
             <button
               onClick={handleLogout}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm text-destructive transition-colors hover:bg-destructive/10"
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm text-destructive transition-colors hover:bg-destructive/10"
             >
               <LogOut className="h-5 w-5" />
               خروج
@@ -166,7 +166,7 @@ export default function AdminLayout({
           <button
             type="button"
             onClick={() => setSidebarState({ pathname, open: true })}
-            className="lg:hidden p-2.5 rounded-lg text-muted-foreground hover:bg-secondary/50"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary/50 lg:hidden"
             aria-label="باز کردن منوی مدیریت"
             aria-expanded={sidebarOpen}
             aria-controls="admin-sidebar"
@@ -184,7 +184,7 @@ export default function AdminLayout({
           </div>
         </header>
 
-        <main key={refreshKey} className="p-4 lg:p-6">{children}</main>
+        <main key={refreshKey} className="admin-shell min-w-0 p-3 sm:p-4 lg:p-6">{children}</main>
       </div>
 
       {/* Login modal — shown when the admin token expires (401/403) */}

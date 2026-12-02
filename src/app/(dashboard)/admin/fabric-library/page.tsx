@@ -23,7 +23,7 @@ const FALLBACK_NAMES: Record<string, string> = {
 };
 
 const inputCls =
-  "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
+  "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary sm:text-sm";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
 
 export default function AdminFabricLibraryPage() {
@@ -122,7 +122,7 @@ export default function AdminFabricLibraryPage() {
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
         </div>
       ) : (
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {HARMONY_SLUGS.map((slug) => {
             const _cat = categories.find((c) => c.slug === slug);
             const data = formData[slug] || { backgroundImage: "", backgroundGradient: "" };
@@ -130,7 +130,7 @@ export default function AdminFabricLibraryPage() {
             const _hasGradient = Boolean(data.backgroundGradient);
 
             return (
-              <div key={slug} className="rounded-2xl border border-secondary/50 bg-card p-5">
+              <div key={slug} className="min-w-0 rounded-2xl border border-secondary/50 bg-card p-4 sm:p-5">
                 <div className="mb-4 flex items-center gap-3">
                   <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     <Palette className="h-6 w-6" />
@@ -152,9 +152,9 @@ export default function AdminFabricLibraryPage() {
                         <ImageIcon className="h-6 w-6 text-muted-foreground" />
                       )}
                     </div>
-                    <div className="flex flex-col gap-2">
-                      <div className="flex gap-1">
-                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
+                    <div className="flex min-w-0 flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-2 [&>div>button]:min-h-11">
+                        <label className="inline-flex min-h-11 cursor-pointer items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
                           {uploading === slug ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                           {uploading === slug ? "آپلود…" : hasImage ? "تعویض" : "انتخاب"}
                           <input
@@ -170,7 +170,7 @@ export default function AdminFabricLibraryPage() {
                           onClick={() => setPickerSlug(slug)}
                           aria-label="انتخاب تصویر پس‌زمینه از کتابخانه رسانه"
                           title="انتخاب از کتابخانه رسانه"
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploading === slug}
                         >
                           <LibImage className="h-3 w-3" />
@@ -191,7 +191,7 @@ export default function AdminFabricLibraryPage() {
                         />
                       </div>
                       {hasImage && (
-                        <button type="button" onClick={() => removeImage(slug)} className="rounded-xl border border-secondary/70 px-3 py-2 text-xs text-muted-foreground hover:border-destructive hover:text-destructive">حذف تصویر</button>
+                        <button type="button" onClick={() => removeImage(slug)} className="min-h-11 rounded-xl border border-secondary/70 px-3 py-2 text-xs text-muted-foreground hover:border-destructive hover:text-destructive">حذف تصویر</button>
                       )}
                     </div>
                   </div>

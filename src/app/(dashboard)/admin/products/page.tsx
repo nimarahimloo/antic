@@ -294,7 +294,7 @@ export default function AdminProductsPage() {
   }
 
   const inputCls =
-    "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
+    "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary sm:text-sm";
   const busy = uploadingCover || uploadingGallery || saving;
 
   return (
@@ -321,7 +321,7 @@ export default function AdminProductsPage() {
         </div>
       )}
 
-      <div className="overflow-hidden rounded-2xl border border-secondary/60 bg-card">
+      <div className="hidden overflow-hidden rounded-2xl border border-secondary/60 bg-card md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px]">
             <thead>
@@ -386,15 +386,53 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
+      <div className="space-y-3 md:hidden" aria-label="فهرست محصولات">
+        {!loading && rows.length === 0 && (
+          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+            محصولی نیست.
+          </div>
+        )}
+        {loading && (
+          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center" role="status">
+            <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+            <span className="sr-only">در حال بارگذاری محصولات</span>
+          </div>
+        )}
+        {!loading && rows.map((product) => {
+          const imageUrl = product.media?.main?.image?.url;
+          const productName = String(product.name || "محصول بدون نام");
+          return (
+            <article key={String(product.id)} className="flex min-w-0 items-center gap-3 rounded-2xl border border-secondary/60 bg-card p-3">
+              {imageUrl ? (
+                <OptimizedImage src={String(imageUrl)} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-secondary/40 text-xs text-muted-foreground">بی‌تصویر</div>
+              )}
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words font-display text-sm font-bold text-foreground">{productName}</h2>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => openEdit(product)} aria-label={`ویرایش ${productName}`} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-secondary/70 px-3 text-sm text-muted-foreground hover:border-primary hover:text-primary">
+                    <Pencil className="h-4 w-4" /> <span>ویرایش</span>
+                  </button>
+                  <button type="button" onClick={() => remove(product)} aria-label={`حذف ${productName}`} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-secondary/70 px-3 text-sm text-muted-foreground hover:border-destructive hover:text-destructive">
+                    <Trash2 className="h-4 w-4" /> <span>حذف</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
       {editing !== null && (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto bg-black/80 p-4 lg:p-6"
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/80 p-2 sm:p-4 lg:p-6"
           onClick={closeModal}
         >
           <form
             onSubmit={save}
             onClick={(e) => e.stopPropagation()}
-            className="mx-auto my-8 w-full max-w-lg lg:max-w-2xl rounded-2xl border border-secondary/60 bg-card p-6 lg:p-8"
+            className="admin-shell mx-auto my-2 w-full max-w-lg rounded-2xl border border-secondary/60 bg-card p-4 sm:my-8 sm:p-6 lg:max-w-2xl lg:p-8"
             noValidate
           >
             <div className="mb-6 flex items-center justify-between">
@@ -507,7 +545,7 @@ export default function AdminProductsPage() {
                             gallery: (f.gallery || []).filter((_, i) => i !== idx),
                           }))
                         }
-                        className="absolute inset-0 bg-black/50 text-[11px] text-white opacity-0 hover:opacity-100"
+                        className="absolute start-1 top-1 flex h-10 w-10 items-center justify-center rounded-full bg-black/75 text-white opacity-100 shadow-sm"
                         aria-label="حذف"
                       >
                         <X className="h-3 w-3" />
@@ -664,7 +702,7 @@ export default function AdminProductsPage() {
               </div>
               {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
               {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
-              <div className="mt-6 flex gap-3">
+              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
                 <button type="button" onClick={closeModal} className="btn-ghost-gold flex-1">
                   انصراف
                 </button>
