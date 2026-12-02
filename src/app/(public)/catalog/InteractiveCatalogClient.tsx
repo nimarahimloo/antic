@@ -60,7 +60,6 @@ export default function InteractiveCatalogClient({
             image: c.image,
             description: c.description || "",
             order: c.order || 0,
-            mechanism: c.mechanism,
             subcategories: c.subcategories?.length
               ? c.subcategories
               : parseSubs(c.subcategories as unknown),
@@ -102,7 +101,6 @@ export default function InteractiveCatalogClient({
         image: parentCat?.image ?? null,
         description: parentCat?.description ?? "",
         order: parentCat?.order ?? 0,
-        mechanism: parentCat?.mechanism,
         subcategories: parentCat?.subcategories ?? [],
         inCatalog: parentCat?.inCatalog ?? true,
         in_catalog: parentCat?.in_catalog ?? true,

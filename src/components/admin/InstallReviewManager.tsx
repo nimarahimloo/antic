@@ -28,7 +28,6 @@ interface CurtainModelRow {
   categorySlug?: string;
   subcategory?: string;
   fabric?: string;
-  mechanism?: string;
 }
 
 export function InstallReviewManager() {
@@ -178,7 +177,7 @@ export function InstallReviewManager() {
     <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
       <span className="eyebrow mb-2 block">بازبینی هوشمند نماهای واقعی</span>
       <p className="mb-4 text-xs leading-6 text-muted-foreground">
-        هر نما قبل از نمایش با پارچهٔ اصلی و نمونه‌های اجراشدهٔ شما مقایسه می‌شود (سازوکار، یراق‌آلات، تطابق پارچه، هم‌راستایی طرح، واقع‌گرایی).
+        هر نما قبل از نمایش با پارچهٔ اصلی و نمونه‌های اجراشدهٔ شما مقایسه می‌شود (تطابق فرم، یراق‌آلات، تطابق پارچه، هم‌راستایی طرح، واقع‌گرایی).
         فقط نماهای تأییدشده به مشتری نشان داده می‌شوند؛ تصمیم نهایی با شماست.
       </p>
       {error && <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">{error}</p>}

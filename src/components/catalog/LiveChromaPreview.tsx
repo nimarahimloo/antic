@@ -14,7 +14,6 @@ type ModelLike = {
   code?: unknown;
   material?: unknown;
   category_slug?: unknown;
-  mechanism?: unknown;
   subcategory?: unknown;
   curtain_style?: unknown;
   style?: unknown;
@@ -27,7 +26,7 @@ function text(value: unknown) {
 }
 
 function styleKeys(model: ModelLike) {
-  return [model.category_slug, model.mechanism, model.subcategory, model.curtain_style, model.style]
+  return [model.category_slug, model.subcategory, model.curtain_style, model.style]
     .map(text)
     .filter(Boolean)
     .map((value) => value.toLowerCase());

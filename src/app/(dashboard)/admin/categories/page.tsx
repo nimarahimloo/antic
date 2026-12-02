@@ -3,7 +3,7 @@
 import { OptimizedImage } from "@/components/ui/image";
 import { useEffect, useMemo, useState } from "react";
 import AdminEntityPage from "@/components/admin/AdminEntityPage";
-import { useCurtainCategories, allCategorySelectOptions } from "@/hooks/useCurtainCategories";
+import { useCurtainCategories } from "@/hooks/useCurtainCategories";
 import { api } from "@/api";
 import { parseSubs, collectSubSlugs } from "@/lib/categoryTree";
 
@@ -120,11 +120,6 @@ export default function AdminCategoriesPage() {
       getInitialValue: (record: Record<string, unknown>) => String(parentSlugMap.get(record.id as string) || ""),
       treeOptions,
     },
-    {
-      key: "mechanism",
-      label: "دسته بندی",
-      type: "select",
-    },
     { key: "order", label: "ترتیب", type: "number", placeholder: "1" },
     {
       key: "in_catalog",
@@ -185,15 +180,6 @@ export default function AdminCategoriesPage() {
     },
     { key: "slug", label: "شناسه" },
     {
-      key: "mechanism",
-      label: "دسته بندی",
-      render: (v: unknown) => {
-        if (!v) return "—";
-        const cat = categories.find((c) => c.slug === String(v).toLowerCase());
-        return cat?.name || String(v);
-      },
-    },
-    {
       key: "in_catalog",
       label: "کاتالوگ",
       render: (v: unknown) =>
@@ -214,7 +200,6 @@ export default function AdminCategoriesPage() {
       columns={columns}
       sortBy="order"
       options={{
-        mechanism: allCategorySelectOptions(categories),
         collectionIds: collectionOptions,
         treeOptions,
       }}

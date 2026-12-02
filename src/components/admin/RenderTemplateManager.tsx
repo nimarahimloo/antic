@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Upload, Trash2, Image as LibImage } from "lucide-react";
 import { api } from "@/api";
-import { resolveStyle, MECHANISM_LABELS } from "@/lib/curtainStyleResolve";
 import { filterInstallCategories } from "@/lib/installCategories";
 import { apiErrorMessage } from "@/lib/apiError";
 import { adminToasts } from "@/lib/adminToast";
@@ -16,7 +15,6 @@ interface CurtainCategoryItem {
   id?: string;
   name: string;
   slug: string;
-  mechanism?: string;
 }
 
 interface RenderTemplateRow {
@@ -98,18 +96,6 @@ export function RenderTemplateManager() {
       await api.entities.RenderTemplate.create({ style: cat.slug, image: url });
     }
 
-    // آینه روی mechanism تا مدل‌هایی که فقط با سازوکار match می‌شوند هم پیدا کنند
-    const mechanism = cat.mechanism || resolveStyle({ category_slug: cat.slug });
-    if (mechanism && mechanism !== cat.slug) {
-      const mechRow = templates.find(
-        (r) => String(r.style || "").toLowerCase() === String(mechanism).toLowerCase()
-      );
-      if (mechRow) {
-        await api.entities.RenderTemplate.update(mechRow.id, { image: url });
-      } else {
-        await api.entities.RenderTemplate.create({ style: mechanism, image: url });
-      }
-    }
   };
 
   const saveFromLibrary = async (cat: CurtainCategoryItem, url: string) => {
@@ -120,14 +106,6 @@ export function RenderTemplateManager() {
       await api.entities.RenderTemplate.create({ style: cat.slug, image: url });
     }
 
-    const mechanism = cat.mechanism || resolveStyle({ category_slug: cat.slug });
-    if (mechanism && mechanism !== cat.slug) {
-      const mechRow = templates.find(
-        (r) => String(r.style || "").toLowerCase() === String(mechanism).toLowerCase()
-      );
-      if (mechRow) await api.entities.RenderTemplate.update(mechRow.id, { image: url });
-      else await api.entities.RenderTemplate.create({ style: mechanism, image: url });
-    }
   };
 
   const handleMultiUpload = async (cat: CurtainCategoryItem, files: File[]) => {
@@ -201,13 +179,11 @@ export function RenderTemplateManager() {
 
       {!installCats.length ? (
         <p className="rounded-xl border border-dashed border-secondary/70 p-6 text-center text-xs text-muted-foreground">
-          دسته فنی نیست. در دسته‌بندی کاتالوگ، برای دسته فیلد مکانیزم بگذارید.
+          دسته‌ای برای رندر پیدا نشد. دسته‌های واقعی پرده را با slug معتبر در کاتالوگ ثبت کنید.
         </p>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {installCats.map((cat) => {
-            const mechanism = cat.mechanism || resolveStyle({ category_slug: cat.slug });
-            const mechLabel = (MECHANISM_LABELS as Record<string, string>)[mechanism] || mechanism;
             const img = imageOf(cat.slug) ?? undefined;
             const hasImg = Boolean(img);
             return (
@@ -236,9 +212,6 @@ export function RenderTemplateManager() {
                 <p className="mt-2 text-xs font-bold text-foreground truncate">{cat.name}</p>
                 <p className="mt-0.5 font-mono text-[9px] text-muted-foreground" dir="ltr">
                   {cat.slug}
-                </p>
-                <p className="mt-0.5 text-[9px] text-muted-foreground">
-                  سازوکار: {mechLabel}
                 </p>
                 <div className="mt-2 flex gap-1.5">
                   <div className="flex-1">

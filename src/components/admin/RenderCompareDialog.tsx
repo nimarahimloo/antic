@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { api } from "@/api";
-import { resolveStyle, MECHANISM_LABELS } from "@/lib/curtainStyleResolve";
+import { resolveStyle } from "@/lib/curtainStyleResolve";
 import { OptimizedImage } from "@/components/ui/image";
 
 interface CurtainModelRow {
@@ -19,7 +19,6 @@ interface CurtainModelRow {
   categorySlug?: string;
   subcategory?: string;
   fabric?: string;
-  mechanism?: string;
 }
 
 interface InstallReferenceRow {
@@ -46,11 +45,10 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
       name: model.name,
       code: model.code,
       fabric: model.fabric,
-      mechanism: model.mechanism,
     });
   }, [model]);
 
-  const styleLabel = (MECHANISM_LABELS as Record<string, string>)[style] || style;
+  const styleLabel = style;
   const catSlug = String(model?.category_slug || model?.categorySlug || "").toLowerCase();
 
   useEffect(() => {
@@ -106,7 +104,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
         </div>
 
         <p className="mb-3 font-body text-[11px] text-muted-foreground">
-          دسته: <strong>{catSlug || "—"}</strong> · سازوکار تشخیص‌داده‌شده:{" "}
+          دسته: <strong>{catSlug || "—"}</strong> · سبک تشخیص‌داده‌شده: {" "}
           <strong>{styleLabel}</strong> ({style})
         </p>
 
@@ -144,7 +142,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
         </div>
 
         <p className="mb-2 mt-4 text-[11px] font-bold text-foreground">
-          عکس‌های واقعی مرجع (InstallReference) برای این دسته / سازوکار
+          عکس‌های واقعی مرجع (InstallReference) برای این دسته / سبک
         </p>
         {!refs ? (
           <Loader2 className="mx-auto h-4 w-4 animate-spin text-primary" />

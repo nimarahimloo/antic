@@ -1,7 +1,7 @@
 /**
  * windowStyles — سبک‌های اجرای «واقعی» هر مدل پرده (مسیر تعاملی WebGL)
  *
- * تشخیص سازوکار از @/lib/curtainStyleResolve — یک منبع با کاتالوگ عکس‌محور و بک‌اند.
+ * تشخیص سبک از @/lib/curtainStyleResolve — یک منبع با کاتالوگ عکس‌محور و بک‌اند.
  */
 
 export { resolveStyle } from "@/lib/curtainStyleResolve";

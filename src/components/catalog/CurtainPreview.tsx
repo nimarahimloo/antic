@@ -15,7 +15,6 @@ interface Fabric {
   code?: string;
   material?: string;
   category_slug?: string;
-  mechanism?: string;
   subcategory?: string;
   curtain_style?: string;
   style?: string;

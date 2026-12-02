@@ -10,7 +10,7 @@ export interface Category {
   image: string | null;
   description: string;
   order: number;
-  mechanism: string | null;
+  mechanism?: string | null;
   subcategories: Array<{ name: string; slug: string }>;
   inCatalog: boolean;
   in_catalog: boolean;
@@ -214,23 +214,10 @@ export function pickVisualCategories(categories: Category[], limit = 6): Categor
   return pool.slice(0, limit);
 }
 
-const SYSTEM_MECHANISMS = new Set([
-  "shade",
-  "double",
-  "roman",
-  "zebra",
-  "roller",
-  "panel",
-  "pleated-manual",
-  "pleated-chain",
-  "pleated-sheer",
-]);
-
 export function pickSystemCategories(categories: Category[], limit = 6): Category[] {
   if (!categories?.length) return [];
   const system = categories.filter(
     (c) =>
-      (c.mechanism && SYSTEM_MECHANISMS.has(c.mechanism)) ||
       (c.subcategories && c.subcategories.length > 0),
   );
   const pool = system.length >= 2 ? system : categories;

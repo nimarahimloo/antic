@@ -15,7 +15,6 @@ interface CurtainCategoryItem {
   id?: string;
   name: string;
   slug: string;
-  mechanism?: string;
 }
 
 interface InstallReferenceRow {
@@ -142,7 +141,7 @@ export function InstallReferenceManager() {
 
       {!installCats.length ? (
         <p className="rounded-xl border border-dashed border-secondary/70 p-6 text-center text-xs text-muted-foreground">
-          دسته فنی ثبت نشده. از «دسته‌بندی کاتالوگ» دسته با سازوکار نصب (شید، رومن، …) اضافه کنید.
+          دسته قابل رندر ثبت نشده. ابتدا دسته‌های واقعی پرده را با slug معتبر در کاتالوگ اضافه کنید.
         </p>
       ) : (
         <div className="space-y-3">
@@ -158,7 +157,6 @@ export function InstallReferenceManager() {
                     <p className="text-xs font-bold text-foreground">{cat.name}</p>
                     <p className="font-mono text-[9px] text-muted-foreground" dir="ltr">
                       {slug}
-                      {cat.mechanism ? ` · ${cat.mechanism}` : ""}
                     </p>
                   </div>
                   <div className="flex gap-1">
