@@ -28,29 +28,6 @@ export function CatalogCardSkeleton() {
 }
 
 /**
- * Skeleton loader for ProjectCard - matches the project card dimensions
- */
-export function ProjectCardSkeleton() {
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className="group relative flex aspect-[4/3] flex-col overflow-hidden rounded-3xl border border-secondary/50 bg-card shadow-[0_8px_40px_-20px_rgba(0,0,0,0.35)]"
-    >
-      <div className="absolute inset-0 animate-pulse bg-secondary/30">
-        <div className="absolute inset-0 bg-gradient-to-r from-secondary/20 via-secondary/40 to-secondary/20 animate-[shimmer_1.5s_infinite]" />
-      </div>
-      <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent opacity-90" />
-      <div className="relative mt-auto flex flex-1 flex-col justify-end p-6">
-        <div className="h-2 w-1/3 animate-pulse rounded bg-primary/30" />
-        <div className="mt-2 h-5 w-3/4 animate-pulse rounded bg-secondary/40" />
-        <div className="mt-2 h-4 w-1/2 animate-pulse rounded bg-secondary/30" />
-      </div>
-    </motion.div>
-  );
-}
-
-/**
  * Skeleton loader for CurtainPreview - matches the preview panel dimensions
  */
 export function CurtainPreviewSkeleton() {
