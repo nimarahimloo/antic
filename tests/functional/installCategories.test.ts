@@ -16,8 +16,8 @@ interface Category {
 }
 
 describe("isInstallCategory", () => {
-  it("accepts categories with mechanism", () => {
-    assert.equal(isInstallCategory({ slug: "custom", mechanism: "roman" } as Category), true);
+  it("accepts technical categories without mechanism metadata", () => {
+    assert.equal(isInstallCategory({ slug: "roman", name: "رومن" } as Category), true);
   });
 
   it("accepts fabric-hint slugs", () => {
