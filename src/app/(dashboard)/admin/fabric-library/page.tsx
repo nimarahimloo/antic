@@ -170,7 +170,7 @@ export default function AdminFabricLibraryPage() {
                           onClick={() => setPickerSlug(slug)}
                           aria-label="انتخاب تصویر پس‌زمینه از کتابخانه رسانه"
                           title="انتخاب از کتابخانه رسانه"
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploading === slug}
                         >
                           <LibImage className="h-3 w-3" />
@@ -210,7 +210,7 @@ export default function AdminFabricLibraryPage() {
                     placeholder="مثال: from-[#c4b59a]/90 via-[#a8926e]/40 to-transparent"
                     dir="ltr"
                   />
-                  <p className="mt-1 text-[10px] text-muted-foreground">
+                  <p className="mt-1 text-[11px] text-muted-foreground">
                     اولویت با تصویر است. اگر تصویر تنظیم شده باشد، گرادیان نمایش داده نمی‌شود.
                   </p>
                 </div>
@@ -229,7 +229,7 @@ export default function AdminFabricLibraryPage() {
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
                   </div>
-                  <div className="p-3 text-center font-body text-[10px] text-muted-foreground bg-background/50 border-t border-secondary/50">
+                  <div className="p-3 text-center font-body text-[11px] text-muted-foreground bg-background/50 border-t border-secondary/50">
                     پیش‌نمایش کارت
                   </div>
                 </div>

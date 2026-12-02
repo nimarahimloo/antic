@@ -176,7 +176,7 @@ export default function AdminMediaLibraryPage() {
       </div>
 
       {error && (
-        <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[10px] text-destructive">
+        <div className="rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive">
           {error}
         </div>
       )}
@@ -237,7 +237,7 @@ export default function AdminMediaLibraryPage() {
                     className="object-cover"
                     sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                   />
-                  <div className="absolute top-2 right-2 flex h-5 items-center rounded bg-black/60 px-1.5 text-[10px] text-white backdrop-blur">
+                  <div className="absolute top-2 right-2 flex h-5 items-center rounded bg-black/60 px-1.5 text-[11px] text-white backdrop-blur">
                     {media.width}×{media.height}
                   </div>
                   <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-2">
@@ -254,14 +254,14 @@ export default function AdminMediaLibraryPage() {
                       value={media.alt || ""}
                       onChange={(e) => void handleUpdate(media, "alt", e.target.value)}
                       placeholder="متن جایگزین (alt)"
-                      className="rounded border border-secondary/60 bg-background px-2 py-1 text-[10px] text-foreground focus:border-primary focus:outline-none"
+                      className="rounded border border-secondary/60 bg-background px-2 py-1 text-[11px] text-foreground focus:border-primary focus:outline-none"
                     />
                     <div className="flex gap-1">
                       <button
                         type="button"
                         onClick={() => handleDelete(media.id)}
                         disabled={deleting === media.id}
-                        className="flex h-6 w-6 items-center justify-center rounded border border-destructive/20 text-[10px] text-destructive hover:bg-destructive/5 disabled:opacity-40"
+                        className="flex h-6 w-6 items-center justify-center rounded border border-destructive/20 text-[11px] text-destructive hover:bg-destructive/5 disabled:opacity-40"
                         aria-label="حذف"
                       >
                         {deleting === media.id ? (
@@ -274,7 +274,7 @@ export default function AdminMediaLibraryPage() {
                         <button
                           type="button"
                           onClick={() => handleForceDelete(media.id)}
-                          className="flex h-6 w-6 items-center justify-center rounded border border-accent/20 text-[10px] text-accent hover:bg-accent/5"
+                          className="flex h-6 w-6 items-center justify-center rounded border border-accent/20 text-[11px] text-accent hover:bg-accent/5"
                           aria-label="حذف قوالی"
                           title="این رسانه در جای‌های دیگری استفاده شده است"
                         >
@@ -284,7 +284,7 @@ export default function AdminMediaLibraryPage() {
                     </div>
                   </div>
                   <div className="mt-1 flex items-center gap-1">
-                    <span className="text-[9px] text-muted-foreground">
+                    <span className="text-[11px] text-muted-foreground">
                      {media.usageCount ?? 0} استفاده
                     </span>
                   </div>
@@ -300,6 +300,8 @@ export default function AdminMediaLibraryPage() {
           </div>
           <div className="flex items-center gap-2">
             <button
+              type="button"
+              aria-label="صفحه قبلی"
               onClick={() => setOffset((p) => Math.max(0, p - PAGE_SIZE))}
               disabled={offset === 0 || loading}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40"
@@ -307,6 +309,8 @@ export default function AdminMediaLibraryPage() {
               <ChevronRight className="h-4 w-4" />
             </button>
             <button
+              type="button"
+              aria-label="صفحه بعدی"
               onClick={() => setOffset((p) => p + PAGE_SIZE)}
               disabled={offset + items.length >= total || loading}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40"

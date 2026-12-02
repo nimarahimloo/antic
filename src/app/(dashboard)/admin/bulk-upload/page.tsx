@@ -489,8 +489,10 @@ export default function AdminBulkUploadPage() {
                       sizes="100vw"
                     />
                     <button
+                      type="button"
                       onClick={() => removeItem(it.id)}
                       disabled={creating}
+                      aria-label="حذف تصویر از صف بارگذاری"
                       className="absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-background/80 backdrop-blur-md transition-colors hover:bg-destructive hover:text-destructive-foreground"
                     >
                       <X className="h-3.5 w-3.5" />

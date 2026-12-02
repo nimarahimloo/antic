@@ -547,6 +547,7 @@ export default function DiagnosticsPage() {
                             size="sm"
                             variant="destructive"
                             onClick={() => handleDeleteProblem(p.id)}
+                            aria-label="حذف مشکل"
                           >
                             <Trash2 className="h-3 w-3" />
                           </Button>

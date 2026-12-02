@@ -157,7 +157,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
                   className="object-cover"
                   sizes="200px"
                 />
-                <span className="absolute inset-x-1 bottom-1 block truncate rounded bg-background/80 px-1 font-mono text-[9px] text-muted-foreground" dir="ltr">
+                <span className="absolute inset-x-1 bottom-1 block truncate rounded bg-background/80 px-1 font-mono text-[11px] text-muted-foreground" dir="ltr">
                   style={r.style}
                 </span>
               </div>

@@ -58,13 +58,13 @@ function Field({
       </Label>
       <div className="relative">
         {icon ? (
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true">
+          <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true">
             {icon}
           </span>
         ) : null}
         {children}
         {trailing ? (
-          <span className="absolute left-3 top-1/2 z-10 -translate-y-1/2">{trailing}</span>
+          <span className="absolute end-3 top-1/2 z-10 -translate-y-1/2">{trailing}</span>
         ) : null}
       </div>
     </div>
@@ -195,11 +195,10 @@ export function AuthModal({
         </DialogHeader>
 
         {mode !== "forgot" && (
-          <div className="flex border-b border-border" role="tablist" aria-label="انتخاب نوع حساب">
+          <div className="flex border-b border-border" role="group" aria-label="انتخاب نوع حساب">
             <button
               type="button"
-              role="tab"
-              aria-selected={mode === "login"}
+              aria-pressed={mode === "login"}
               className={cn(
                 "flex-1 py-3 font-body text-sm font-semibold transition-colors",
                 mode === "login" ? "border-b-2 border-primary text-primary" : "text-muted-foreground",
@@ -210,8 +209,7 @@ export function AuthModal({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={mode === "register"}
+              aria-pressed={mode === "register"}
               className={cn(
                 "flex-1 py-3 font-body text-sm font-semibold transition-colors",
                 mode === "register" ? "border-b-2 border-primary text-primary" : "text-muted-foreground",
@@ -243,7 +241,7 @@ export function AuthModal({
                   required
                   disabled={loading}
                   placeholder="admin@antic.local"
-                  className="h-11 pr-10"
+                  className="h-11 ps-10"
                 />
               </Field>
               <Field
@@ -270,7 +268,7 @@ export function AuthModal({
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pl-10 pr-10"
+                  className="h-11 ps-10 pe-10"
                 />
               </Field>
               <div className="flex justify-end">
@@ -281,7 +279,7 @@ export function AuthModal({
               <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>
                 {loading ? (
                   <>
-                    <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
                     در حال ورود…
                   </>
                 ) : (
@@ -302,7 +300,7 @@ export function AuthModal({
                   onChange={(e) => setFullName(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pr-10"
+                  className="h-11 ps-10"
                 />
               </Field>
               <Field id={`${formId}-reg-email`} label="ایمیل" icon={<Mail className="h-4 w-4" />}>
@@ -314,7 +312,7 @@ export function AuthModal({
                   onChange={(e) => setIdentifier(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pr-10"
+                  className="h-11 ps-10"
                 />
               </Field>
               <Field
@@ -341,7 +339,7 @@ export function AuthModal({
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pl-10 pr-10"
+                  className="h-11 ps-10 pe-10"
                 />
               </Field>
               {password.length > 0 && (
@@ -376,13 +374,13 @@ export function AuthModal({
                   onChange={(e) => setPasswordConfirm(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pr-10"
+                  className="h-11 ps-10"
                 />
               </Field>
               <Button type="submit" className="h-11 w-full font-semibold" disabled={loading || !passwordsMatch}>
                 {loading ? (
                   <>
-                    <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
                     در حال ثبت‌نام…
                   </>
                 ) : (
@@ -409,13 +407,13 @@ export function AuthModal({
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
                       disabled={loading}
-                      className="h-11 pr-10"
+                      className="h-11 ps-10"
                     />
                   </Field>
                   <Button type="submit" className="h-11 w-full" disabled={loading}>
                     {loading ? (
                       <>
-                        <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                        <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
                         در حال ارسال…
                       </>
                     ) : (

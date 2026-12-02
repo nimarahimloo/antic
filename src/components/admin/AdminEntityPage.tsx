@@ -456,7 +456,7 @@ export default function AdminEntityPage({
                 <button
                   type="button"
                   aria-label={`حذف تصویر ${i + 1}`}
-                  className="absolute inset-0 bg-black/50 text-[10px] text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                  className="absolute inset-0 bg-black/50 text-[11px] text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                   onClick={() =>
                     setForm((s) => ({
                       ...s,

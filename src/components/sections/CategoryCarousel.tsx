@@ -179,7 +179,13 @@ export default function CategoryCarousel({
         {categories.map((cat) => (
           <Link key={cat.slug} data-card href={`/catalog?category=${cat.slug}`} className="group relative h-44 w-44 shrink-0 overflow-hidden rounded-2xl border border-secondary/60 bg-card transition-all duration-500 hover:border-primary lg:h-56 lg:w-56" draggable={false}>
             {cat.image ? (
-              <OptimizedImage src={cat.image} alt={cat.name} fill className="pointer-events-none h-full w-full object-cover transition-transform duration-700 group-hover:scale-110" />
+              <OptimizedImage
+                src={cat.image}
+                alt={cat.name}
+                fill
+                sizes="(max-width: 1024px) 176px, 224px"
+                className="pointer-events-none h-full w-full object-cover transition-transform duration-700 group-hover:scale-110"
+              />
             ) : (
               <div className="flex h-full w-full items-center justify-center bg-secondary/40">
                 <span className="font-display text-sm font-bold text-muted-foreground">{cat.name}</span>

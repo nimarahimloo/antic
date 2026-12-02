@@ -175,13 +175,14 @@ export default function AccountAddressesPage() {
                   <button
                     type="button"
                     onClick={() => startEdit(a)}
-                    className="rounded-lg border border-secondary/70 px-2 py-1 text-[10px] text-muted-foreground hover:text-primary"
+                    className="rounded-lg border border-secondary/70 px-2 py-1 text-[11px] text-muted-foreground hover:text-primary"
                   >
                     ویرایش
                   </button>
                   <button
                     type="button"
                     onClick={() => remove(String(a.id))}
+                    aria-label="حذف آدرس"
                     className="rounded-lg border border-secondary/70 p-1.5 text-muted-foreground hover:text-destructive"
                   >
                     <Trash2 className="h-3.5 w-3.5" />

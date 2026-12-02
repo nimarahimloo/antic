@@ -166,7 +166,7 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
       </div>
 
       {showPanel && (
-        <div className="absolute right-0 left-0 top-[calc(100%+8px)] z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-secondary/60 bg-card shadow-xl md:right-0 md:w-[min(100vw-2rem,22rem)]">
+        <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-secondary/60 bg-card shadow-xl md:end-auto md:start-0 md:w-[min(100vw_-_2rem,22rem)]">
           {!loading && results.length === 0 && (
             <p className="px-4 py-6 text-center font-body text-xs text-muted-foreground">
               نتیجه‌ای برای «{q.trim()}» پیدا نشد
@@ -178,6 +178,7 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
             return (
               <button
                 key={`${item.type}-${item.id}`}
+                type="button"
                 onClick={(e) => {
                   e.preventDefault();
                   go(item.href);
@@ -200,7 +201,7 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
                     {item.subtitle || meta.label}
                   </p>
                 </div>
-                <span className="shrink-0 rounded-full bg-secondary/50 px-2 py-0.5 font-body text-[10px] text-muted-foreground">
+                <span className="shrink-0 rounded-full bg-secondary/50 px-2 py-0.5 font-body text-[11px] text-muted-foreground">
                   {meta.label}
                 </span>
               </button>

@@ -49,7 +49,7 @@ export default function BottomTabBar() {
               />
             </div>
             <span
-              className={`font-body text-[10px] leading-none ${
+              className={`font-body text-[11px] leading-none ${
                 isActive ? "text-primary font-bold" : "text-muted-foreground"
               }`}
             >

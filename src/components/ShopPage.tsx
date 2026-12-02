@@ -59,11 +59,11 @@ export default function ShopPage({
                     <ThumbnailImage src={imgSrc} alt={c.name} size={80} className="object-cover" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center bg-secondary/40 px-1">
-                      <span className="font-display text-[10px] font-bold text-muted-foreground">{c.name}</span>
+                      <span className="font-display text-[11px] font-bold text-muted-foreground">{c.name}</span>
                     </div>
                   )}
                   <div className="absolute inset-0 bg-gradient-to-t from-background/90 to-transparent" />
-                  <span className="absolute inset-x-0 bottom-1 px-1 text-center font-display text-[10px] font-bold text-foreground">
+                  <span className="absolute inset-x-0 bottom-1 px-1 text-center font-display text-[11px] font-bold text-foreground">
                     {c.name}
                   </span>
                 </button>

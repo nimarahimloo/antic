@@ -105,12 +105,18 @@ export default function LiveChromaPreview({ model }: { model: ModelLike }) {
     return (
       <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-[#e8e3da] sm:aspect-[4/5]">
         {fallbackSrc ? (
-          <OptimizedImage src={fallbackSrc} alt={text(model.name) || text(model.code) || "پرده"} fill className="object-contain" />
+          <OptimizedImage
+            src={fallbackSrc}
+            alt={text(model.name) || text(model.code) || "پرده"}
+            fill
+            sizes="(max-width: 1024px) 100vw, 420px"
+            className="object-contain"
+          />
         ) : (
           <div className="flex h-full items-center justify-center px-6 text-center text-xs text-muted-foreground">{message}</div>
         )}
         {message && fallbackSrc && (
-          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-black/65 px-3 py-2 text-center text-[10px] leading-5 text-white">{message}</div>
+          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-black/65 px-3 py-2 text-center text-[11px] leading-5 text-white">{message}</div>
         )}
       </div>
     );
@@ -126,7 +132,7 @@ export default function LiveChromaPreview({ model }: { model: ModelLike }) {
         </div>
       )}
       {state === "ready" && (
-        <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[10px] text-white backdrop-blur-sm">
+        <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[11px] text-white backdrop-blur-sm">
           <Sparkles className="h-3 w-3 text-primary" /> رندر زنده
         </div>
       )}

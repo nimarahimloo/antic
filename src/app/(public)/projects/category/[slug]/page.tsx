@@ -94,6 +94,7 @@ function PortfolioCategoryPageContent({
                 src={category.image}
                 alt={category.name}
                 fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
                 className="h-full w-full object-cover"
                 priority
               />

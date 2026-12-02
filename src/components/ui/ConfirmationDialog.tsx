@@ -98,7 +98,7 @@ export function ConfirmationDialog({
         >
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p aria-hidden="true" className="mb-1 font-body text-[10px] font-bold text-muted-foreground">
+              <p aria-hidden="true" className="mb-1 font-body text-[11px] font-bold text-muted-foreground">
                 {variantLabels[variant]}
               </p>
               <AlertDialog.Title className="font-display text-lg font-black text-foreground">

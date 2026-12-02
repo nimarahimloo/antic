@@ -340,7 +340,7 @@ export default function AdminSettingsPage() {
                 {logoUrl ? (
                   <OptimizedImage src={logoUrl} alt="لوگو" fill className="object-contain" sizes="80px" />
                 ) : (
-                  <OptimizedImage src="/brand/mark.svg" alt="پیش‌فرض" fill className="h-12 w-12 object-contain opacity-70" priority />
+                  <OptimizedImage src="/brand/mark.svg" alt="پیش‌فرض" fill sizes="80px" className="h-12 w-12 object-contain opacity-70" priority />
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -432,7 +432,8 @@ export default function AdminSettingsPage() {
                         <button
                           type="button"
                           onClick={() => setSlidePickerOpen({ open: true, idx })}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          aria-label={`انتخاب تصویر اسلاید ${idx + 1} از کتابخانه`}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploadingSlide === idx}
                         >
                           <LibImage className="h-3 w-3" />
@@ -501,7 +502,7 @@ export default function AdminSettingsPage() {
             </div>
           </div>
           <div className="mt-4 rounded-xl border border-secondary/60 bg-background p-3">
-            <p className="font-body text-[10px] text-muted-foreground">آدرس پایه</p>
+            <p className="font-body text-[11px] text-muted-foreground">آدرس پایه</p>
             <code className="mt-1 block overflow-x-auto font-mono text-xs text-primary" dir="ltr">{appUrl}/api</code>
           </div>
         </div>

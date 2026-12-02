@@ -362,6 +362,7 @@ export default function AdminProductsPage() {
                           <button
                             type="button"
                             onClick={() => openEdit(p)}
+                            aria-label="ویرایش محصول"
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -369,6 +370,7 @@ export default function AdminProductsPage() {
                           <button
                             type="button"
                             onClick={() => remove(p)}
+                            aria-label="حذف محصول"
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -457,6 +459,7 @@ export default function AdminProductsPage() {
                     <button
                       type="button"
                       onClick={() => setCoverPickerOpen(true)}
+                      aria-label="انتخاب تصویر کاور از کتابخانه"
                       className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-3 py-2.5 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
                       disabled={uploadingCover}
                     >
@@ -504,7 +507,7 @@ export default function AdminProductsPage() {
                             gallery: (f.gallery || []).filter((_, i) => i !== idx),
                           }))
                         }
-                        className="absolute inset-0 bg-black/50 text-[10px] text-white opacity-0 hover:opacity-100"
+                        className="absolute inset-0 bg-black/50 text-[11px] text-white opacity-0 hover:opacity-100"
                         aria-label="حذف"
                       >
                         <X className="h-3 w-3" />
@@ -522,7 +525,7 @@ export default function AdminProductsPage() {
                         ) : (
                           <>
                             <Upload className="h-4 w-4" />
-                            <span className="text-[9px] font-bold">افزودن</span>
+                            <span className="text-[11px] font-bold">افزودن</span>
                           </>
                         )}
                         <input
@@ -545,7 +548,7 @@ export default function AdminProductsPage() {
                         disabled={uploadingGallery}
                       >
                         <LibImage className="h-4 w-4" />
-                        <span className="text-[9px] font-bold">کتابخانه</span>
+                        <span className="text-[11px] font-bold">کتابخانه</span>
                       </button>
                       <AdminAIImageAssistant
                         contextKey="admin:product:gallery"
@@ -564,7 +567,7 @@ export default function AdminProductsPage() {
                     </div>
                   )}
                 </div>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-[11px] text-muted-foreground">
                   {(form.gallery || []).length}/{GALLERY_MAX} — JPG/PNG/WebP — در صفحه محصول زیر تصویر اصلی
                 </p>
               </div>
@@ -580,6 +583,7 @@ export default function AdminProductsPage() {
                         <span className="font-body text-xs text-primary">{col?.title || cid}</span>
                         <button
                           type="button"
+                          aria-label="حذف مجموعه از محصول"
                           onClick={() =>
                             setForm((f) => ({
                               ...f,

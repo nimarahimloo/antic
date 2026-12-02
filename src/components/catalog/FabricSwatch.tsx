@@ -35,7 +35,15 @@ export default function FabricSwatch({ fabric, className }: FabricSwatchProps) {
 
   if (hasPhoto) {
     return (
-      <OptimizedImage src={String(fabric.image)} alt={`نمونه پارچه ${String(fabric?.code || "")}`} fill className={className} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} onError={() => setImgFailed(true)} />
+      <OptimizedImage
+        src={String(fabric.image)}
+        alt={`نمونه پارچه ${String(fabric?.code || "")}`}
+        fill
+        sizes="96px"
+        className={className}
+        style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }}
+        onError={() => setImgFailed(true)}
+      />
     );
   }
 

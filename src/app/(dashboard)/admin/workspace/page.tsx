@@ -914,12 +914,12 @@ export default function AIWorkspacePage() {
             <article key={provider.id} className="min-w-0 rounded-xl border border-secondary/50 bg-background/40 p-3">
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{provider.label}</h3>
-                <span className="rounded-full border border-secondary/60 px-2 py-0.5 text-[10px] text-muted-foreground">
+                <span className="rounded-full border border-secondary/60 px-2 py-0.5 text-[11px] text-muted-foreground">
                   {provider.kind === "gateway" ? "Gateway" : "Inference"}
                 </span>
                 <span
                   className={cn(
-                    "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
                     provider.configured
                       ? "bg-emerald-500/10 text-emerald-700"
                       : "bg-secondary/60 text-muted-foreground",
@@ -935,7 +935,7 @@ export default function AIWorkspacePage() {
                 {provider.models.map((model) => (
                   <span
                     key={model.id}
-                    className="rounded-md border border-secondary/50 bg-card px-2 py-1 text-[10px] text-foreground"
+                    className="rounded-md border border-secondary/50 bg-card px-2 py-1 text-[11px] text-foreground"
                     title={model.id}
                   >
                     {model.label}

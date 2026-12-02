@@ -84,7 +84,7 @@ export default function Header() {
           />
           <span className="hidden flex-col leading-none sm:flex">
             <span className="font-display text-lg font-bold text-foreground">پرده آنتیک</span>
-            <span className="font-body text-[10px] tracking-wider text-primary">ANTIC CURTAIN</span>
+            <span className="font-body text-[11px] tracking-wider text-primary">ANTIC CURTAIN</span>
           </span>
         </Link>
 
@@ -195,7 +195,7 @@ export default function Header() {
                   <SheetTitle className="font-display text-base font-bold text-foreground">
                     پرده آنتیک
                   </SheetTitle>
-                  <SheetDescription className="font-body text-[10px] tracking-wider text-primary">
+                  <SheetDescription className="font-body text-[11px] tracking-wider text-primary">
                     ANTIC CURTAIN
                   </SheetDescription>
                 </div>

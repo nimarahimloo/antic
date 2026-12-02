@@ -168,7 +168,13 @@ export default function ProductSlider() {
                 <article key={(p as { id: string }).id} className="group flex w-56 shrink-0 flex-col overflow-hidden rounded-2xl border border-secondary/60 bg-card sm:w-64">
                   <Link href={`/product/${(p as { slug: string }).slug}`} className="relative aspect-[4/5] overflow-hidden bg-secondary/20">
                     {img ? (
-                      <OptimizedImage src={img} alt={(p as { name: string }).name} fill className="object-cover transition-transform duration-700 group-hover:scale-105" />
+                      <OptimizedImage
+                        src={img}
+                        alt={(p as { name: string }).name}
+                        fill
+                        sizes="(max-width: 640px) 224px, 256px"
+                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
                     ) : (
                       <div className="flex h-full items-center justify-center font-body text-xs text-muted-foreground">بدون تصویر</div>
                     )}

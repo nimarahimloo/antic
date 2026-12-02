@@ -37,7 +37,13 @@ export default function CurtainPreview({ fabric, publicMode = false }: CurtainPr
           <LiveChromaPreview model={fabric} />
         ) : installSrc ? (
           <div className="relative aspect-[3/4] sm:aspect-[4/5]">
-            <OptimizedImage src={installSrc} alt={fabric?.name || fabric?.code || "پرده"} fill className="object-contain" />
+            <OptimizedImage
+              src={installSrc}
+              alt={fabric?.name || fabric?.code || "پرده"}
+              fill
+              sizes="(max-width: 1024px) 100vw, 420px"
+              className="object-contain"
+            />
           </div>
         ) : (
           <div className="flex aspect-[4/3] items-center justify-center px-6 text-center">
@@ -46,7 +52,7 @@ export default function CurtainPreview({ fabric, publicMode = false }: CurtainPr
         )}
       </RoomShell>
       {!publicMode && (
-        <p className="mt-2 text-center text-[10px] leading-5 text-muted-foreground">
+        <p className="mt-2 text-center text-[11px] leading-5 text-muted-foreground">
           {hasFabric ? "پارچه‌ی ثبت‌شده‌ی مدل روی قالب سبز رندر می‌شود" : installSrc ? "نمای نصب ذخیره‌شده‌ی این مدل" : ""}
         </p>
       )}

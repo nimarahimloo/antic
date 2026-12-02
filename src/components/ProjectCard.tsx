@@ -24,6 +24,7 @@ export default function ProjectCard({ project, className = "" }: ProjectCardProp
             src={project.cover_image}
             alt={project.title}
             fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
             priority
           />

@@ -115,6 +115,7 @@ export default function ProjectsList({ categories = [] }: ProjectsListProps) {
                         src={c.image}
                         alt={c.name}
                         fill
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
                         className="h-full w-full transition-transform duration-700 group-hover:scale-105"
                       />
                     ) : (
@@ -134,7 +135,7 @@ export default function ProjectsList({ categories = [] }: ProjectsListProps) {
                   </div>
                   <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent opacity-90" />
                   <div className="relative mt-auto flex flex-1 flex-col justify-end p-6">
-                    <span className="mb-2 font-display text-[10px] tracking-[0.35em] text-primary/90">
+                    <span className="mb-2 font-display text-[11px] tracking-[0.35em] text-primary/90">
                       نمونه اجرا
                     </span>
                     <h3 className="font-display text-lg font-black text-foreground">{c.name}</h3>

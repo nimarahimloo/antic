@@ -173,7 +173,8 @@ export default function AdminPageHeroes({
                         <button
                           type="button"
                           onClick={() => setHeroPickerKey(d.key)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          aria-label={`انتخاب تصویر Hero صفحه ${d.label} از کتابخانه`}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploadingPage === d.key}
                         >
                           <LibImage className="h-3 w-3" />

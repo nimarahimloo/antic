@@ -382,6 +382,7 @@ export default function InteractiveCatalogClient({
                   src={selectedCategoryInfo.image}
                   alt={selectedCategoryInfo.name}
                   fill
+                  sizes="(max-width: 1024px) 100vw, 420px"
                   className="object-cover"
                 />
               </div>

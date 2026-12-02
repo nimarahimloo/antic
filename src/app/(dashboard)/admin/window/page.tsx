@@ -159,7 +159,7 @@ function ViewImagePanel({
             ) : (
               <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                 <ImageIcon className="h-6 w-6 mb-2 opacity-50" />
-                <span className="font-body text-[10px]">بدون تصویر</span>
+                <span className="font-body text-[11px]">بدون تصویر</span>
               </div>
             )}
           </div>
@@ -183,7 +183,8 @@ function ViewImagePanel({
               <button
                 type="button"
                 onClick={() => setPickerOpen(true)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2.5 font-body text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                aria-label="انتخاب تصویر از کتابخانه"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2.5 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                 disabled={isUploading}
               >
                 <LibImage className="h-3 w-3" />

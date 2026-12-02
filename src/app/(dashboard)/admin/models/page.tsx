@@ -28,7 +28,14 @@ export default function AdminModelsPage() {
       render: (_v: unknown, r: Record<string, unknown>) => (
         <div className="relative h-14 w-20 overflow-hidden rounded-lg border border-secondary/60">
           {r.install_image ? (
-            <OptimizedImage src={String(r.install_image)} alt="" fill className="h-full w-full object-cover" priority />
+            <OptimizedImage
+              src={String(r.install_image)}
+              alt=""
+              fill
+              sizes="80px"
+              className="h-full w-full object-cover"
+              priority
+            />
           ) : (
             <FabricSwatch fabric={r} />
           )}
@@ -46,14 +53,14 @@ export default function AdminModelsPage() {
       label: "نصب",
       render: (_v: unknown, r: Record<string, unknown>) => {
         if (r.install_pending === "rendering")
-          return <span className="text-[10px] text-primary">رندر…</span>;
+          return <span className="text-[11px] text-primary">رندر…</span>;
         if (r.install_image)
           return (
-            <span className="text-[10px] text-primary">
+            <span className="text-[11px] text-primary">
               آماده{r.install_score != null ? ` · ${r.install_score}` : ""}
             </span>
           );
-        return <span className="text-[10px] text-muted-foreground">—</span>;
+        return <span className="text-[11px] text-muted-foreground">—</span>;
       },
     },
   ];

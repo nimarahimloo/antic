@@ -30,7 +30,7 @@ interface InstallBadgeProps {
 export function InstallBadge({ visible }: InstallBadgeProps) {
   if (!visible) return null;
   return (
-    <span className="absolute bottom-1 left-1 rounded bg-background/85 px-1.5 py-0.5 font-body text-[8px] text-primary">
+    <span className="absolute bottom-1 left-1 rounded bg-background/85 px-1.5 py-0.5 font-body text-[11px] text-primary">
       نمونه نصب
     </span>
   );
@@ -51,7 +51,7 @@ export function ColorSwatch({ colorCode, fabric, color }: ColorSwatchProps) {
           style={{ backgroundColor: colorCode }}
         />
       )}
-      <span className="truncate font-body text-[9px] text-muted-foreground">
+      <span className="truncate font-body text-[11px] text-muted-foreground">
         {[fabric, color].filter(Boolean).join(" · ") || "—"}
       </span>
     </div>
@@ -81,6 +81,7 @@ export default function CatalogCard({ model, active, onClick }: CatalogCardProps
               src={thumb}
               alt={model.code}
               fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
               className="object-cover transition-transform duration-300 group-hover:scale-105"
               loading="lazy"
             />
@@ -101,7 +102,7 @@ export default function CatalogCard({ model, active, onClick }: CatalogCardProps
 
         <div className="flex flex-1 flex-col gap-0.5 p-2">
           <span className="font-display text-[11px] font-bold text-primary">{model.code}</span>
-          <span className="truncate font-body text-[10px] leading-tight text-foreground">{model.name}</span>
+          <span className="truncate font-body text-[11px] leading-tight text-foreground">{model.name}</span>
           <ColorSwatch colorCode={model.color_code} fabric={model.fabric} color={model.color} />
         </div>
       </article>

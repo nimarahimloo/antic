@@ -349,7 +349,7 @@ export default function FloatingBot({
           <span className="absolute inset-0 animate-ping rounded-full bg-current opacity-20" />
           <Sparkles className="relative h-6 w-6" />
           {unread > 0 && (
-            <span className="absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 font-display text-[10px] font-bold text-destructive-foreground">
+            <span className="absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-destructive px-1 font-display text-[11px] font-bold text-destructive-foreground">
               {unread > 9 ? "۹+" : unread}
             </span>
           )}
@@ -365,7 +365,7 @@ export default function FloatingBot({
             </div>
             <div className="min-w-0 flex-1 text-right">
               <p className="truncate font-display text-sm font-black text-foreground">{title}</p>
-              <p className={`truncate font-body text-[10px] ${sending ? "text-primary" : "text-emerald-600"}`}>
+              <p className={`truncate font-body text-[11px] ${sending ? "text-primary" : "text-emerald-600"}`}>
                 {statusLabel}
               </p>
             </div>
@@ -422,7 +422,7 @@ export default function FloatingBot({
           {showStarters && (
             <div className="flex shrink-0 flex-wrap justify-end gap-1.5 border-t border-secondary/40 bg-background/40 px-3 py-2">
               {starters.map((s) => (
-                <button key={s} type="button" disabled={sending} onClick={() => send(s)} className="rounded-full border border-secondary/70 bg-card px-2.5 py-1 font-body text-[10px] text-foreground transition hover:border-primary hover:text-primary active:scale-95 disabled:opacity-50">
+                <button key={s} type="button" disabled={sending} onClick={() => send(s)} className="rounded-full border border-secondary/70 bg-card px-2.5 py-1 font-body text-[11px] text-foreground transition hover:border-primary hover:text-primary active:scale-95 disabled:opacity-50">
                   {s}
                 </button>
               ))}

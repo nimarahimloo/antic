@@ -51,6 +51,7 @@ function ProjectCard({ project }: { project: Project }) {
               src={project.cover_image}
               alt={project.title}
               fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
               priority
             />
@@ -61,7 +62,7 @@ function ProjectCard({ project }: { project: Project }) {
         <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent opacity-90" />
         <div className="relative mt-auto flex flex-1 flex-col justify-end p-5">
-          <span className="mb-2 block font-display text-[10px] tracking-[0.35em] text-primary/90">
+          <span className="mb-2 block font-display text-[11px] tracking-[0.35em] text-primary/90">
             نمونه اجرا
           </span>
           <h3 className="font-display text-lg font-black text-foreground group-hover:text-primary transition-colors">
@@ -272,7 +273,13 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
           </div>
           {collection.coverImage ? (
             <div className="relative overflow-hidden rounded-2xl border border-secondary/60">
-              <OptimizedImage src={collection.coverImage} alt={collection.title} fill className="h-[300px] w-full object-cover lg:h-[400px]" />
+              <OptimizedImage
+                src={collection.coverImage}
+                alt={collection.title}
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="h-[300px] w-full object-cover lg:h-[400px]"
+              />
             </div>
           ) : null}
         </div>

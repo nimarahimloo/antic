@@ -145,7 +145,7 @@ export default function CategoryTreeSelector({
                 e.stopPropagation();
                 toggleExpand(node.slug);
               }}
-              className="flex h-6 w-6 items-center justify-center rounded text-[10px] text-muted-foreground hover:text-primary transition-colors"
+              className="flex h-6 w-6 items-center justify-center rounded text-[11px] text-muted-foreground hover:text-primary transition-colors"
               aria-label={isExpanded(node.slug) ? "بستن زیردسته‌ها" : "باز کردن زیردسته‌ها"}
             >
               {isExpanded(node.slug) ? (

@@ -49,6 +49,7 @@ export default function PremiumShowcase({
                     src={item.image}
                     alt={item.name}
                     fill
+                    sizes="(max-width: 768px) 100vw, 50vw"
                     className="object-cover transition-transform duration-1200 ease-out group-hover:scale-105 motion-reduce:transition-none"
                   />
                 ) : (
