@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Package, ShoppingBag, FileText, Settings, LogOut, ChevronRight, X, Sparkles, UploadCloud, Palette, FolderOpen, Image, Activity } from "lucide-react";
+import { LayoutDashboard, Package, ShoppingBag, FileText, Settings, LogOut, Menu, X, Sparkles, UploadCloud, Palette, FolderOpen, Image, Activity } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 import { LoginModal } from "@/components/LoginModal";
@@ -32,7 +32,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [, setRefreshKey] = useState(0);
+  const [refreshKey, setRefreshKey] = useState(0);
   const pathname = usePathname();
   const router = useRouter();
   const {
@@ -56,6 +56,10 @@ export default function AdminLayout({
       router.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
     }
   }, [authChecked, isLoadingAuth, isAdmin, showLoginModal, pathname, router]);
+
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [pathname]);
 
   if (!authChecked || isLoadingAuth) {
     return (
@@ -130,6 +134,8 @@ export default function AdminLayout({
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onClick={() => setSidebarOpen(false)}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm transition-colors",
                       active
@@ -168,7 +174,7 @@ export default function AdminLayout({
             aria-expanded={sidebarOpen}
             aria-controls="admin-sidebar"
           >
-            <ChevronRight className="h-5 w-5" />
+                <Menu className="h-5 w-5" />
           </button>
           <div className="flex-1" />
           <div className="flex items-center gap-4">
@@ -181,7 +187,7 @@ export default function AdminLayout({
           </div>
         </header>
 
-        <main className="p-4 lg:p-6">{children}</main>
+        <main key={refreshKey} className="p-4 lg:p-6">{children}</main>
       </div>
 
       {/* Login modal — shown when the admin token expires (401/403) */}

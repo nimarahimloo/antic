@@ -18,18 +18,21 @@ export default function AdminRequestsPage() {
   const [requests, setRequests] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const [error, setError] = useState("");
 
   // Confirmation dialogs
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
 
   const load = useCallback(() => {
     setLoading(true);
+    setError("");
     api.entities.ConsultationRequest
       .list("-created_date", 300)
       .then((data) => setRequests((data || []) as Record<string, unknown>[]))
       .catch((err) => {
         console.error("Failed to load requests:", err);
         setRequests([]);
+        setError(apiErrorMessage(err));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -89,9 +92,19 @@ export default function AdminRequestsPage() {
         </p>
       </div>
 
+      {error && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <p className="font-body text-xs text-destructive">{error}</p>
+          <button type="button" onClick={load} className="btn-ghost-gold px-3 py-1.5 text-xs">
+            تلاش دوباره
+          </button>
+        </div>
+      )}
+
       <div className="mb-5 flex flex-wrap gap-2">
         {chips.map((s) => (
           <button
+            type="button"
             key={s.value}
             onClick={() => setFilter(s.value)}
             className={`rounded-full border px-4 py-2 font-body text-xs transition-colors ${
@@ -165,6 +178,7 @@ export default function AdminRequestsPage() {
                     </td>
                     <td className="px-4 py-3 text-left">
                       <button
+                        type="button"
                         onClick={() => remove(r)}
                         aria-label="حذف"
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"

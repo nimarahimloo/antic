@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, Trash2, Image as ImageIcon, Upload, Search, Filter, Plus } from "lucide-react";
+import { Loader2, Trash2, Image as ImageIcon, Search, ChevronRight, ChevronLeft, Plus } from "lucide-react";
 import { api, type Media } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
 import { adminToast, adminToasts } from "@/lib/adminToast";
@@ -161,13 +161,6 @@ export default function AdminMediaLibraryPage() {
           >
             <Plus className="h-4 w-4" /> افزودن جدید
           </button>
-          <MediaPicker
-            open={pickerOpen}
-            onOpenChange={setPickerOpen}
-            mode="multi"
-            onSelect={handleSave}
-            title="انتخاب تصویر از کتابخانه"
-          />
         </div>
       </div>
 
@@ -224,24 +217,23 @@ export default function AdminMediaLibraryPage() {
         {!loading && items.length > 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2 p-2">
             {items.map((media) => (
-              <div
-                key={media.id}
-                className="relative rounded-xl border border-secondary/60 overflow-hidden group"
-              >
-                <OptimizedImage
-                  src={media.url}
-                  alt={media.originalName}
-                  fill
-                  className="object-cover aspect-[4/3]"
-                  sizes="160px"
-                />
-                <div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 backdrop-blur text-xs text-white">
-                  {media.width}×{media.height}
-                </div>
-                <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/70 to-transparent">
-                  <div className="flex items-center justify-between text-xs text-white">
-                    <div className="truncate">{media.originalName || media.filename}</div>
-                    <span>{Math.round((media.size || 0) / 1024)}KB</span>
+              <div key={media.id} className="overflow-hidden rounded-xl border border-secondary/60 bg-background/40 group">
+                <div className="relative aspect-[4/3] overflow-hidden">
+                  <OptimizedImage
+                    src={media.url}
+                    alt={media.originalName}
+                    fill
+                    className="object-cover"
+                    sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+                  />
+                  <div className="absolute top-2 right-2 flex h-5 items-center rounded bg-black/60 px-1.5 text-[10px] text-white backdrop-blur">
+                    {media.width}×{media.height}
+                  </div>
+                  <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-2">
+                    <div className="flex items-center justify-between gap-2 text-xs text-white">
+                      <div className="truncate">{media.originalName || media.filename}</div>
+                      <span className="shrink-0">{Math.round((media.size || 0) / 1024)}KB</span>
+                    </div>
                   </div>
                 </div>
                 <div className="p-3">
@@ -301,14 +293,14 @@ export default function AdminMediaLibraryPage() {
               disabled={offset === 0 || loading}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40"
             >
-              <Filter className="h-4 w-4" />
+              <ChevronRight className="h-4 w-4" />
             </button>
             <button
               onClick={() => setOffset((p) => p + PAGE_SIZE)}
               disabled={offset + items.length >= total || loading}
               className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40"
             >
-              <Upload className="h-4 w-4" />
+              <ChevronLeft className="h-4 w-4" />
             </button>
           </div>
         </div>

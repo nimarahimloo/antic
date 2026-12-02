@@ -108,9 +108,12 @@ function ViewImagePanel({
   uploading: boolean;
 }) {
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [localUploading, setLocalUploading] = useState(false);
+  const isUploading = uploading || localUploading;
 
   const handleUpload = async (file: File) => {
     if (!file) return;
+    setLocalUploading(true);
     try {
       const compressed = await compressImage(file);
       const media = await api.media.upload(compressed);
@@ -120,6 +123,8 @@ function ViewImagePanel({
     } catch (e) {
       const msg = apiErrorMessage(e);
       adminToast("error", "تصویر نمای", msg);
+    } finally {
+      setLocalUploading(false);
     }
   };
 
@@ -159,16 +164,16 @@ function ViewImagePanel({
             <div className="flex gap-1">
               <label
                 className={`inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-4 py-2.5 font-body text-xs font-bold text-primary hover:bg-primary/10 transition-colors ${
-                  uploading ? "disabled:opacity-50 disabled:cursor-not-allowed" : ""
+                  isUploading ? "opacity-50 cursor-not-allowed" : ""
                 }`}
               >
-                {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-                {uploading ? "آپلود…" : viewImage ? "تعویض تصویر" : "انتخاب تصویر"}
+                {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+                {isUploading ? "آپلود…" : viewImage ? "تعویض تصویر" : "انتخاب تصویر"}
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
                   className="hidden"
-                  disabled={uploading}
+                  disabled={isUploading}
                   onChange={onFileChange}
                 />
               </label>
@@ -176,7 +181,7 @@ function ViewImagePanel({
                 type="button"
                 onClick={() => setPickerOpen(true)}
                 className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2.5 font-body text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
-                disabled={uploading}
+                disabled={isUploading}
               >
                 <LibImage className="h-3 w-3" />
               </button>

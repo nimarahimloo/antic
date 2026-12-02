@@ -90,12 +90,14 @@ export default function AdminProductsPage() {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [hint, setHint] = useState("");
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
   const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
+    setLoadError("");
     Promise.all([
       fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/catalog/admin/products`, { headers: authHeaders() }).then((r) => {
         if (!r.ok) throw new Error("load");
@@ -122,6 +124,7 @@ export default function AdminProductsPage() {
       .catch((err) => {
         console.error("Failed to load products:", err);
         setRows([]);
+        setLoadError(apiErrorMessage(err));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -267,10 +270,14 @@ export default function AdminProductsPage() {
   async function remove(p: Product) {
     if (!window.confirm(`حذف «${String(p.name)}»؟`)) return;
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/catalog/admin/products/${p.id}`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/catalog/admin/products/${p.id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "حذف محصول ناموفق بود");
+      }
       load();
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -296,6 +303,14 @@ export default function AdminProductsPage() {
       </div>
 
       {error && !editing && <p className="mb-4 text-xs text-destructive">{error}</p>}
+      {loadError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <p className="text-xs text-destructive">{loadError}</p>
+          <button type="button" onClick={load} className="btn-ghost-gold px-3 py-1.5 text-xs">
+            تلاش دوباره
+          </button>
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-secondary/60 bg-card">
         <div className="overflow-x-auto">
@@ -402,7 +417,7 @@ export default function AdminProductsPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-secondary/60 bg-background">
                     {form.image ? (
-                      <OptimizedImage src={String(form.image)} alt="" fill className="h-full w-full object-cover" />
+                                <OptimizedImage src={String(form.image)} alt="" fill className="object-cover" sizes="80px" />
                     ) : (
                       <Upload className="h-5 w-5 text-muted-foreground" />
                     )}
@@ -460,7 +475,7 @@ export default function AdminProductsPage() {
                       key={`${url}-${idx}`}
                       className="relative h-20 w-20 overflow-hidden rounded-xl border border-secondary/60"
                     >
-                      <OptimizedImage src={String(url)} alt="" fill className="h-full w-full object-cover" />
+                      <OptimizedImage src={String(url)} alt="" fill className="object-cover" sizes="80px" />
                       <button
                         type="button"
                         onClick={() =>

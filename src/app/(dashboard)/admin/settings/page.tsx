@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Key, Globe, Sparkles, AlertCircle, Upload, Loader2, Plus, Trash2, Image as ImageIcon, Image as LibImage } from "lucide-react";
 import { api } from "@/api";
 import { compressImage } from "@/lib/compressImage";
@@ -62,7 +62,7 @@ function emptySlide() {
 }
 
 export default function AdminSettingsPage() {
-  const appUrl = useMemo(() => window.location.origin, []);
+  const [appUrl, setAppUrl] = useState("");
   const { initializeAuth } = useAuth();
   const [settingId, setSettingId] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState("");
@@ -99,6 +99,7 @@ export default function AdminSettingsPage() {
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
 
   useEffect(() => {
+    setAppUrl(window.location.origin);
     let cancelled = false;
     (async () => {
       setLoading(true);

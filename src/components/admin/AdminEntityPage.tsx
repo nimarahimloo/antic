@@ -105,6 +105,20 @@ export default function AdminEntityPage({
     })();
   }, [load]);
 
+  useEffect(() => {
+    if (editing === null) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !saving && !uploadingField) closeModal();
+    };
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [editing, saving, uploadingField]);
+
   function openNew() {
     const initial: Record<string, unknown> = {};
     fields.forEach((f) => {
@@ -646,7 +660,14 @@ export default function AdminEntityPage({
         </div>
       </div>
 
-      {tableError && <p className="mb-4 font-body text-xs text-destructive">{tableError}</p>}
+      {tableError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <p className="font-body text-xs text-destructive">{tableError}</p>
+          <button type="button" onClick={load} className="btn-ghost-gold px-3 py-1.5 text-xs">
+            تلاش دوباره
+          </button>
+        </div>
+      )}
 
       <div className="overflow-hidden rounded-2xl border border-secondary/60 bg-card">
         <div className="overflow-x-auto">
