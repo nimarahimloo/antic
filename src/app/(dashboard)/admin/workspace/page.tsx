@@ -431,6 +431,15 @@ export default function AIWorkspacePage() {
     }
     return null;
   }, [configuredProviders, selectedModelKey]);
+  const selectedModelDetails = selectedModel
+    ? {
+        provider: configuredProviders.find((provider) => provider.id === selectedModel.provider),
+        model: configuredProviders
+          .find((provider) => provider.id === selectedModel.provider)
+          ?.models.find((model) => model.id === selectedModel.model),
+      }
+    : null;
+  const isUnavailablePinnedModel = selectedModelKey !== "auto" && !selectedModel;
   const availableImageModels = useMemo(
     () => configuredProviders.flatMap((provider) =>
       provider.imageModels
@@ -447,6 +456,10 @@ export default function AIWorkspacePage() {
     availableImageModels.some((model) => selectedImageModel === model.provider + "::" + model.id)
       ? selectedImageModel
       : "auto";
+  const pinnedImageModel = availableImageModels.find(
+    (model) => selectedImageModel === model.provider + "::" + model.id,
+  );
+  const isUnavailablePinnedImageModel = selectedImageModel !== "auto" && effectiveSelectedImageModel === "auto";
 
   const isStreaming = status === "submitted" || status === "streaming";
 
@@ -878,6 +891,73 @@ export default function AIWorkspacePage() {
         </div>
       </header>
 
+      <section
+        dir="rtl"
+        aria-labelledby="ai-provider-status-title"
+        className="rounded-2xl border border-secondary/50 bg-card p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 id="ai-provider-status-title" className="font-display font-bold text-foreground">
+              وضعیت اتصال مدل‌ها
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              کلیدها فقط در backend می‌مانند. «آماده» به معنی فعال بودن route است، نه تضمین سهمیه یا رایگان‌بودن مصرف خارج از شرایط ثبت‌شده.
+            </p>
+          </div>
+          <span className="rounded-full border border-secondary/60 px-2.5 py-1 text-[11px] text-muted-foreground">
+            {configuredProviders.length.toLocaleString("fa-IR")} از {providers.length.toLocaleString("fa-IR")} آماده
+          </span>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+          {providers.map((provider) => (
+            <article key={provider.id} className="min-w-0 rounded-xl border border-secondary/50 bg-background/40 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{provider.label}</h3>
+                <span className="rounded-full border border-secondary/60 px-2 py-0.5 text-[10px] text-muted-foreground">
+                  {provider.kind === "gateway" ? "Gateway" : "Inference"}
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                    provider.configured
+                      ? "bg-emerald-500/10 text-emerald-700"
+                      : "bg-secondary/60 text-muted-foreground",
+                  )}
+                >
+                  {provider.configured ? "آماده" : "تنظیم نشده"}
+                </span>
+              </div>
+              <p className="mt-2 text-[11px] leading-5 text-muted-foreground">
+                {provider.configurationMessage}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {provider.models.map((model) => (
+                  <span
+                    key={model.id}
+                    className="rounded-md border border-secondary/50 bg-card px-2 py-1 text-[10px] text-foreground"
+                    title={model.id}
+                  >
+                    {model.label}
+                    {model.freeTier ? (
+                      <span className="mr-1 text-muted-foreground">
+                        · {model.freeTier === "zero-rated" ? "نرخ توکن صفر" : "سهمیهٔ محدود"}
+                      </span>
+                    ) : null}
+                  </span>
+                ))}
+              </div>
+              <details className="mt-3 border-t border-secondary/40 pt-2">
+                <summary className="cursor-pointer text-[11px] font-medium text-primary">
+                  جزئیات سهمیه و هزینه
+                </summary>
+                <p className="mt-2 text-[11px] leading-5 text-muted-foreground">{provider.pricingNote}</p>
+              </details>
+            </article>
+          ))}
+        </div>
+      </section>
+
       {workspaceError ? (
         <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -962,7 +1042,7 @@ export default function AIWorkspacePage() {
       </div>
 
       {activeTab === "chat" && (
-        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
+        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
           <aside className="order-2 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
             <div className="border-b border-secondary/50 p-4">
               <h2 className="font-display font-bold text-foreground">تاریخچهٔ گفتگوها</h2>
@@ -1018,7 +1098,7 @@ export default function AIWorkspacePage() {
                 <label className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="shrink-0 font-semibold">مدل گفتگو</span>
                   <select
-                    value={selectedModelKey}
+                    value={selectedModel ? selectedModelKey : "auto"}
                     onChange={(event) => setSelectedModelKey(event.target.value)}
                     disabled={isStreaming || !configuredProviders.length}
                     className="max-w-full rounded-lg border border-secondary bg-background px-3 py-2 text-xs text-foreground outline-none focus:border-primary"
@@ -1036,14 +1116,23 @@ export default function AIWorkspacePage() {
                     ))}
                   </select>
                 </label>
-                {selectedModel ? (
-                  <span className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
-                    انتخاب دستی · {selectedModel.provider}
-                  </span>
+                {selectedModel && selectedModelDetails?.provider && selectedModelDetails.model ? (
+                  <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
+                    <span className="block font-semibold">
+                      مدل ثابت · {selectedModelDetails.provider.label} · {selectedModelDetails.model.label}
+                    </span>
+                    <span className="mt-1 block text-[11px] text-muted-foreground">
+                      در حالت انتخاب دستی، این پیام به مدل دیگری منتقل نمی‌شود.
+                    </span>
+                  </div>
                 ) : (
                   <span className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700">
                     <CircleCheck className="h-3 w-3 fill-current" />
-                    <span>روتینگ خودکار با Failover</span>
+                    <span>
+                      {isUnavailablePinnedModel
+                        ? "مدل قبلی در دسترس نیست؛ اکنون Auto فعال است"
+                        : "Auto · جابه‌جایی فقط بین providerهای آماده و مدل‌های مجاز"}
+                    </span>
                   </span>
                 )}
               </div>
@@ -1173,278 +1262,13 @@ export default function AIWorkspacePage() {
             </form>
           </section>
 
-          <aside className="order-3 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
-            <div className="border-b border-secondary/50 p-4">
-              <div className="flex items-center gap-2">
-                <ImagePlus className="h-5 w-5 text-primary" />
-                <h2 className="font-display font-bold text-foreground">استودیوی تصویر</h2>
-              </div>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                FLUX.2 واقعی با حداکثر چهار تصویر مرجع خصوصی.
-              </p>
-            </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
-              <div>
-                <label htmlFor="image-prompt" className="mb-2 block text-xs font-semibold text-foreground">
-                  درخواست تصویر
-                </label>
-                <textarea
-                  id="image-prompt"
-                  value={imagePrompt}
-                  onChange={(event) => setImagePrompt(event.target.value)}
-                  rows={5}
-                  placeholder="مثلاً: پردهٔ شید مشکی مینیمال در پذیرایی روشن با نور عصر"
-                  className="w-full resize-none rounded-xl border border-secondary/60 bg-background px-3 py-2 text-sm leading-6 text-foreground outline-none focus:border-primary"
-                  style={{ direction: "rtl", textAlign: "right" }}
-                />
-              </div>
-
-              <div className="space-y-3">
-                <label className="block text-xs text-muted-foreground">
-                  مدل تصویر
-                  <select
-                    value={effectiveSelectedImageModel}
-                    onChange={(event) => setSelectedImageModel(event.target.value)}
-                    disabled={generatingImage}
-                    className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
-                    {availableImageModels.map((model) => (
-                      <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
-                        {model.provider} · {model.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block text-xs text-muted-foreground">
-                  اندازه
-                  <select
-                    value={`${imageWidth}x${imageHeight}`}
-                    onChange={(event) => {
-                      const [width, height] = event.target.value.split("x").map(Number);
-                      setImageWidth(width);
-                      setImageHeight(height);
-                    }}
-                    className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="512x512">۵۱۲ × ۵۱۲</option>
-                    <option value="768x768">۷۶۸ × ۷۶۸</option>
-                    <option value="1024x1024">۱۰۲۴ × ۱۰۲۴</option>
-                    <option value="1024x768">۱۰۲۴ × ۷۶۸</option>
-                    <option value="768x1024">۷۶۸ × ۱۰۲۴</option>
-                  </select>
-                </label>
-              </div>
-
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">تصاویر مرجع</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {imageReferences.length} از ۴
-                  </span>
-                </div>
-                <input
-                  ref={referenceInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  multiple
-                  className="hidden"
-                  onChange={(event) => {
-                    void uploadReferences(event.target.files);
-                    event.target.value = "";
-                  }}
-                />
-                <div className="grid grid-cols-4 gap-2">
-                  {imageReferences.map((file) => (
-                    <div key={file.id} className="group relative aspect-square overflow-hidden rounded-xl border border-secondary/60">
-                      <PrivateImage
-                        url={file.url}
-                        alt={file.name}
-                        className="h-full w-full"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setImageReferences((current) =>
-                            current.filter((reference) => reference.id !== file.id),
-                          )
-                        }
-                        className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"
-                        aria-label="حذف تصویر مرجع"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                  {imageReferences.length < 4 ? (
-                    <button
-                      type="button"
-                      onClick={() => referenceInputRef.current?.click()}
-                      className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-secondary/70 bg-background/40 text-muted-foreground transition hover:border-primary/60 hover:text-primary"
-                      aria-label="افزودن تصویر مرجع"
-                    >
-                      <ImagePlus className="h-5 w-5" />
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-
-              {imageError ? (
-                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">
-                  {imageError}
-                </div>
-              ) : null}
-
-              <Button
-                type="button"
-                className="w-full"
-                onClick={() => void generateImage()}
-                disabled={
-                  generatingImage ||
-                  !imagePrompt.trim() ||
-                  !availableImageModels.length
-                }
-              >
-                {generatingImage ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="h-4 w-4" />
-                )}
-                {generatingImage ? "در حال تولید..." : "تولید تصویر"}
-              </Button>
-
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">خروجی‌های اخیر</span>
-                  {imageOutputs.length ? (
-                    <span className="text-[11px] text-muted-foreground">
-                      {imageOutputs.length.toLocaleString("fa-IR")}
-                    </span>
-                  ) : null}
-                </div>
-                {imageOutputs.length ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {imageOutputs.map((file) => (
-                      <div
-                        key={file.id}
-                        className="group overflow-hidden rounded-xl border border-secondary/60 bg-background/40"
-                      >
-                        <PrivateImage
-                          url={file.url}
-                          alt={file.prompt || "تصویر تولیدشده"}
-                          className="aspect-square w-full"
-                        />
-                        <div className="flex items-center justify-between p-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setImageReferences((current) =>
-                                current.length < 4 ? [...current, file] : current,
-                              );
-                              setImagePrompt((current) =>
-                                current ||
-                                "این تصویر را به‌عنوان مرجع، با حفظ سبک و جزئیات، ویرایش کن.",
-                              );
-                            }}
-                            className="text-[11px] text-primary hover:underline"
-                          >
-                            استفاده به‌عنوان مرجع
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void downloadWorkspaceFile(file)}
-                            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                            aria-label="دریافت تصویر"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-secondary/60 p-5 text-center text-xs leading-6 text-muted-foreground">
-                    <Check className="mx-auto mb-2 h-5 w-5 text-emerald-500" />
-                    خروجی‌های خصوصی این گفتگو اینجا نگهداری می‌شوند.
-                  </div>
-                )}
-              </div>
-            </div>
-          </aside>
         </div>
       )}
 
       {activeTab === "images" && (
-        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
-          <aside className="order-2 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
-            <div className="border-b border-secondary/50 p-4">
-              <h2 className="font-display font-bold text-foreground">تاریخچهٔ گفتگوها</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                گفتگو و پیوست‌ها به‌صورت محلی و خصوصی نگهداری می‌شوند.
-              </p>
-            </div>
-            <div className="flex-1 space-y-1 overflow-y-auto p-2">
-              {conversations.length ? (
-                conversations.map((conversation) => (
-                  <div
-                    key={conversation.id}
-                    className={cn(
-                      "group flex items-center gap-1 rounded-xl border border-transparent transition-colors",
-                      conversation.id === conversationId
-                        ? "border-primary/20 bg-primary/10"
-                        : "hover:bg-secondary/40",
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => void openConversation(conversation.id)}
-                      className="min-w-0 flex-1 px-3 py-3 text-right"
-                    >
-                      <span className="block truncate text-sm font-semibold text-foreground">
-                        {conversation.title}
-                      </span>
-                      <span className="mt-1 block text-[11px] text-muted-foreground">
-                        {conversation.messageCount || 0} پیام · {formatTime(conversation.updatedAt)}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void removeConversation(conversation.id)}
-                      className="mr-1 rounded-lg p-2 text-muted-foreground opacity-100 transition hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
-                      aria-label={`حذف ${conversation.title}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <p className="p-4 text-center text-xs leading-6 text-muted-foreground">
-                  هنوز گفتگویی ندارید.
-                </p>
-              )}
-            </div>
-          </aside>
-
-          <section className="order-1 flex min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-2">
-            <div className="flex flex-col gap-3 border-b border-secondary/50 p-4 sm:flex-row sm:items-center">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-                <span className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700">
-                  <ImagePlus className="h-3.5 w-3.5" />
-                  <span>حالت استودیوی تصویر</span>
-                </span>
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto px-4 py-8 text-center">
-              <ImagePlus className="mx-auto h-16 w-16 text-muted-foreground/50" />
-              <h3 className="mt-4 font-display text-lg font-bold text-foreground">استودیوی تصویر</h3>
-              <p className="mt-2 text-sm leading-7 text-muted-foreground">
-                از تب «استودیوی تصویر» در نوار بالا برای تولید و ویرایش تصاویر با FLUX.2 استفاده کنید.
-              </p>
-            </div>
-          </section>
-
-          <aside className="order-3 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
+        <div className="w-full">
+          <section className="mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
             <div className="border-b border-secondary/50 p-4">
               <div className="flex items-center gap-2">
                 <ImagePlus className="h-5 w-5 text-primary" />
@@ -1455,137 +1279,148 @@ export default function AIWorkspacePage() {
               </p>
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
-              <div>
-                <label htmlFor="image-prompt" className="mb-2 block text-xs font-semibold text-foreground">
-                  درخواست تصویر
-                </label>
-                <textarea
-                  id="image-prompt"
-                  value={imagePrompt}
-                  onChange={(event) => setImagePrompt(event.target.value)}
-                  rows={5}
-                  placeholder="مثلاً: پردهٔ شید مشکی مینیمال در پذیرایی روشن با نور عصر"
-                  className="w-full resize-none rounded-xl border border-secondary/60 bg-background px-3 py-2 text-sm leading-6 text-foreground outline-none focus:border-primary"
-                  style={{ direction: "rtl", textAlign: "right" }}
-                />
-              </div>
-
-              <div className="space-y-3">
-                <label className="block text-xs text-muted-foreground">
-                  مدل تصویر
-                  <select
-                    value={effectiveSelectedImageModel}
-                    onChange={(event) => setSelectedImageModel(event.target.value)}
-                    disabled={generatingImage}
-                    className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
-                    {availableImageModels.map((model) => (
-                      <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
-                        {model.provider} · {model.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block text-xs text-muted-foreground">
-                  اندازه
-                  <select
-                    value={`${imageWidth}x${imageHeight}`}
-                    onChange={(event) => {
-                      const [width, height] = event.target.value.split("x").map(Number);
-                      setImageWidth(width);
-                      setImageHeight(height);
-                    }}
-                    className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="512x512">۵۱۲ × ۵۱۲</option>
-                    <option value="768x768">۷۶۸ × ۷۶۸</option>
-                    <option value="1024x1024">۱۰۲۴ × ۱۰۲۴</option>
-                    <option value="1024x768">۱۰۲۴ × ۷۶۸</option>
-                    <option value="768x1024">۷۶۸ × ۱۰۲۴</option>
-                  </select>
-                </label>
-              </div>
-
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">تصاویر مرجع</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {imageReferences.length} از ۴
-                  </span>
+            <div className="grid flex-1 gap-6 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+              <div className="space-y-4">
+                  <div>
+                    <label htmlFor="image-prompt" className="mb-2 block text-xs font-semibold text-foreground">
+                      درخواست تصویر
+                    </label>
+                  <textarea
+                    id="image-prompt"
+                    value={imagePrompt}
+                    onChange={(event) => setImagePrompt(event.target.value)}
+                    rows={5}
+                    placeholder="مثلاً: پردهٔ شید مشکی مینیمال در پذیرایی روشن با نور عصر"
+                    className="w-full resize-none rounded-xl border border-secondary/60 bg-background px-3 py-2 text-sm leading-6 text-foreground outline-none focus:border-primary"
+                    style={{ direction: "rtl", textAlign: "right" }}
+                  />
                 </div>
-                <input
-                  ref={referenceInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  multiple
-                  className="hidden"
-                  onChange={(event) => {
-                    void uploadReferences(event.target.files);
-                    event.target.value = "";
-                  }}
-                />
-                <div className="grid grid-cols-4 gap-2">
-                  {imageReferences.map((file) => (
-                    <div key={file.id} className="group relative aspect-square overflow-hidden rounded-xl border border-secondary/60">
-                      <PrivateImage
-                        url={file.url}
-                        alt={file.name}
-                        className="h-full w-full"
-                      />
+
+                <div className="space-y-3">
+                  <label className="block text-xs text-muted-foreground">
+                    مدل تصویر
+                    <select
+                      value={effectiveSelectedImageModel}
+                      onChange={(event) => setSelectedImageModel(event.target.value)}
+                      disabled={generatingImage}
+                      className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
+                    >
+                      <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
+                      {availableImageModels.map((model) => (
+                        <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
+                          {model.provider} · {model.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="-mt-2 text-[11px] leading-5 text-muted-foreground">
+                    {isUnavailablePinnedImageModel
+                      ? "مدل قبلی در دسترس نیست؛ اکنون Auto فعال است."
+                      : effectiveSelectedImageModel === "auto"
+                        ? imageReferences.length
+                          ? "Auto: جابه‌جایی بین مدل‌های آماده‌ای که از تصویر مرجع پشتیبانی می‌کنند."
+                          : "Auto: جابه‌جایی بین مدل‌های تصویر آماده در صورت خطای provider."
+                        : `مدل ثابت · ${pinnedImageModel?.label || "مدل انتخابی"}؛ در صورت خطا به مدل دیگری منتقل نمی‌شود.`}
+                  </p>
+                  <label className="block text-xs text-muted-foreground">
+                    اندازه
+                    <select
+                      value={`${imageWidth}x${imageHeight}`}
+                      onChange={(event) => {
+                        const [width, height] = event.target.value.split("x").map(Number);
+                        setImageWidth(width);
+                        setImageHeight(height);
+                      }}
+                      className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
+                    >
+                      <option value="512x512">۵۱۲ × ۵۱۲</option>
+                      <option value="768x768">۷۶۸ × ۷۶۸</option>
+                      <option value="1024x1024">۱۰۲۴ × ۱۰۲۴</option>
+                      <option value="1024x768">۱۰۲۴ × ۷۶۸</option>
+                      <option value="768x1024">۷۶۸ × ۱۰۲۴</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">تصاویر مرجع</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {imageReferences.length} از ۴
+                    </span>
+                  </div>
+                  <input
+                    ref={referenceInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    multiple
+                    className="hidden"
+                    onChange={(event) => {
+                      void uploadReferences(event.target.files);
+                      event.target.value = "";
+                    }}
+                  />
+                  <div className="grid grid-cols-4 gap-2">
+                    {imageReferences.map((file) => (
+                      <div key={file.id} className="group relative aspect-square overflow-hidden rounded-xl border border-secondary/60">
+                        <PrivateImage
+                          url={file.url}
+                          alt={file.name}
+                          className="h-full w-full"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setImageReferences((current) =>
+                              current.filter((reference) => reference.id !== file.id),
+                            )
+                          }
+                          className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"
+                          aria-label="حذف تصویر مرجع"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                    {imageReferences.length < 4 ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          setImageReferences((current) =>
-                            current.filter((reference) => reference.id !== file.id),
-                          )
-                        }
-                        className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"
-                        aria-label="حذف تصویر مرجع"
+                        onClick={() => referenceInputRef.current?.click()}
+                        className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-secondary/70 bg-background/40 text-muted-foreground transition hover:border-primary/60 hover:text-primary"
+                        aria-label="افزودن تصویر مرجع"
                       >
-                        <X className="h-3 w-3" />
+                        <ImagePlus className="h-5 w-5" />
                       </button>
-                    </div>
-                  ))}
-                  {imageReferences.length < 4 ? (
-                    <button
-                      type="button"
-                      onClick={() => referenceInputRef.current?.click()}
-                      className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-secondary/70 bg-background/40 text-muted-foreground transition hover:border-primary/60 hover:text-primary"
-                      aria-label="افزودن تصویر مرجع"
-                    >
-                      <ImagePlus className="h-5 w-5" />
-                    </button>
-                  ) : null}
+                    ) : null}
+                  </div>
                 </div>
+
+                {imageError ? (
+                  <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">
+                    {imageError}
+                  </div>
+                ) : null}
+
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={() => void generateImage()}
+                  disabled={
+                    generatingImage ||
+                    !imagePrompt.trim() ||
+                    !availableImageModels.length
+                  }
+                >
+                  {generatingImage ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" />
+                  )}
+                  {generatingImage ? "در حال تولید..." : "تولید تصویر"}
+                </Button>
+
               </div>
-
-              {imageError ? (
-                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">
-                  {imageError}
-                </div>
-              ) : null}
-
-              <Button
-                type="button"
-                className="w-full"
-                onClick={() => void generateImage()}
-                disabled={
-                  generatingImage ||
-                  !imagePrompt.trim() ||
-                  !availableImageModels.length
-                }
-              >
-                {generatingImage ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="h-4 w-4" />
-                )}
-                {generatingImage ? "در حال تولید..." : "تولید تصویر"}
-              </Button>
-
-              <div>
+              <div className="min-w-0">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground">خروجی‌های اخیر</span>
                   {imageOutputs.length ? (
@@ -1642,7 +1477,7 @@ export default function AIWorkspacePage() {
                 )}
               </div>
             </div>
-          </aside>
+          </section>
         </div>
       )}
 

@@ -1,184 +1,50 @@
 # AI Workspace Provider Setup Guide
 
-This document describes explicit, fail-closed setup for AI providers in the
-Pardeh Antic AI Workspace. Provider credentials and free-tier eligibility are
-account-specific and can change. No paid inference is authorized. All providers
-default to disabled and must be explicitly enabled only after current quotas
-and billing terms have been checked.
+This guide documents the server-side, opt-in chat routes in Antic. Provider credentials stay in `backend/.env` or a secret manager. Every provider starts disabled. The backend accepts only the static model allowlists in `backend/src/services/aiProviders.ts`; do not treat a model name, SDK, or free gateway as proof that inference is free.
 
-## Provider Priority Order
+## Routing and cost behavior
 
-The routing layer (`backend/src/services/aiRouting.ts`) currently selects
-configured providers in this code-defined order for automatic mode:
+Automatic mode tries configured routes in this order: Cloudflare Workers AI, NVIDIA NIM, Google Gemini, Groq, OpenRouter, and Vercel AI Gateway. It can fail over only to another configured provider/model in those allowlists. A manually pinned provider/model has no application-level failover. If no eligible route is available, the API returns an error instead of selecting an unlisted paid model.
 
-1. **Cloudflare Workers AI**
-2. **NVIDIA NIM**
-3. **Google Gemini** (explicit opt-in)
-4. **OpenRouter** (free-model allowlist, explicit opt-in)
+An inference provider runs the model and has its own quota and billing. A gateway routes or manages requests; its free features do not make every upstream model free. OpenRouter is limited here to `:free` variants. Vercel is limited to one model listed at a zero token price. Keep provider-side model fallbacks and paid model chains out of the Vercel team configuration. Do not add credentials or enable a provider until its current terms and account eligibility have been reviewed.
 
-The live Cloudflare Gateway `nvidia-m` has multiprovider enabled and its
-dedicated Secrets Store attached. Provider-key configurations are still empty. The live Gateway reports
-`workers_ai_billing_mode=postpaid`, which bills Workers AI directly to the
-Cloudflare account. Keep Cloudflare inference disabled unless the account's
-plan and spend exposure have been explicitly reviewed. BYOK-only does not
-change Workers AI billing. Until each adapter is migrated to Gateway transport
-and its BYOK key is configured, Google/NVIDIA/OpenRouter requests continue to
-use their existing direct backend adapters; do not describe those requests as
-Gateway-routed.
+## Current chat allowlists
 
-When the primary provider reaches quota, is unhealthy, or times out, the
-system automatically fails over to the next configured provider without
-user intervention. Circuit breakers trip after 3 consecutive failures and
-auto-recover after a 5-minute cooldown.
+The current static allowlist is intentionally small. Cloudflare Workers AI exposes GLM-4.7 Flash and GPT-OSS 20B/120B. Its Free allocation is 10,000 Neurons per day, but eligibility is model-specific; Workers Paid can charge above the allocation. The Cloudflare Gateway linked to this project reports `workers_ai_billing_mode=postpaid`. Keep Cloudflare inference disabled until the account plan and overage exposure have been reviewed. `AI_CLOUDFLARE_DAILY_QUOTA_UNITS=9000` is an approximate application guard, not a provider billing cap. See [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) and [model limits](https://developers.cloudflare.com/workers-ai/platform/limits/).
 
----
+Google Gemini exposes `gemini-4-hydrogen`, `gemini-3.8-flash`, `gemini-3.6-flash`, and `gemini-3.5-flash-lite`, which Google currently lists with free input/output token pricing. Free quotas vary by project and model, and Google does not publish a guaranteed universal quota for most models. Free-tier data may be used to improve Google products; do not send sensitive information. Check the active project limits and supported region in AI Studio before use. See [Gemini pricing](https://aistudio.google.com/docs/pricing), [rate limits](https://aistudio.google.com/docs/rate-limits.md), and [terms](https://aistudio.google.com/docs/terms).
 
-## 1. NVIDIA NIM (Priority #1)
+NVIDIA NIM is a direct inference provider. The model IDs in the registry were verified against its free endpoint catalogue on 2026-11-23. Availability, request limits, and free eligibility may change by account; check the [live NVIDIA model list](https://build.nvidia.com/models) and account dashboard before enabling it.
 
-**Dashboard:** https://build.nvidia.com/settings/api-keys
+Groq is a direct inference provider. Antic exposes only `openai/gpt-oss-120b`, whose model page documents tool use and whose Free Plan table lists 30 requests/minute, 1,000 requests/day, 8,000 tokens/minute, and 200,000 tokens/day at the organization level. The Free Plan returns HTTP 429 when a limit is exceeded. The model page also lists token prices for the Developer Plan; those rates must not be interpreted as Free Plan terms or as permission to upgrade. See [Groq model capabilities](https://console.groq.com/docs/model/openai/gpt-oss-120b) and [current rate limits](https://console.groq.com/docs/rate-limits).
 
-**Steps:**
-1. Sign in to the NVIDIA Developer Program (free, no credit card)
-2. Navigate to https://build.nvidia.com/settings/api-keys
-3. Click "Generate Key" to create a new API key (starts with `nvapi-`)
-4. Copy the key (shown only once)
+OpenRouter is a model gateway. The allowlist currently contains `google/gemma-4-26b-a4b-it:free`, `liquid/lfm-3-1.7b:free`, and `baidu/ernie-5.5-flash-preview:free`. The live model API reported zero input/output prices and tool support for these IDs on 2026-12-02. Free request limits depend on account history: the documented basic allowance is 50 free requests/day, and a higher allowance can depend on prior purchased credits. Do not buy credits to raise a quota for this application. OpenRouter's model catalogue and provider availability can change. See [free variants](https://openrouter.ai/docs/guides/routing/model-variants/free), [free router](https://openrouter.ai/docs/guides/routing/routers/free-router), and [rate limits](https://openrouter.ai/docs/api_reference/limits).
 
-**Environment variables** (`backend/.env`):
-```env
-NVIDIA_API_KEY=your-nvidia-api-key
-AI_ENABLE_NVIDIA=true
-```
+Vercel AI Gateway is a gateway, not a separate model-inference provider. Antic exposes only `nvidia/nemotron-3.5-lightning-free`, which the current Vercel catalogue lists as Free and with tool use. Gateway's Free tier has a limited model catalogue and lower per-model rate limits. Vercel documents $5/month in free AI Gateway credits and requires a valid payment method for free-credit access. Buying credits moves the team to the paid tier; BYOK, add-ons, fallback settings, or other model selections can create charges. The Antic allowlist does not add a paid model chain, but review the Vercel team billing and fallback settings before enabling this route. See [Vercel model catalogue](https://vercel.com/ai-gateway/models?freeTier=true), [pricing](https://vercel.com/docs/ai-gateway/pricing), and [getting started](https://vercel.com/docs/ai-gateway/getting-started).
 
-**Free tier and model availability:** quotas and available models can change
-by account and date. The Workspace exposes only the NVIDIA model IDs currently
-listed in `backend/src/services/aiProviders.ts`; verify the live NVIDIA
-dashboard and current quota before relying on a model or quota figure.
+These provider facts are time-sensitive and do not promise access from every account or region. Confirm current model pricing, account eligibility, quota, and upstream terms before production use.
 
-**Current API endpoint:** `https://integrate.api.nvidia.com/v1` (OpenAI-compatible).
-This is the existing direct adapter endpoint; migration to Cloudflare Gateway
-is a separate pending integration step.
+## Enable a provider
 
----
+Copy `backend/.env.example` to `backend/.env`. Add only the chosen server-side API key and set that provider's own `AI_ENABLE_*` flag to `true`. Keep all other providers disabled unless they are intentionally part of automatic failover.
 
-## 2. Cloudflare Workers AI
+For Cloudflare Workers AI, set `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, and `AI_ENABLE_CLOUDFLARE=true` only after reviewing the postpaid account configuration. Use a token with the minimum Workers AI permissions required by the [official REST API guide](https://developers.cloudflare.com/workers-ai/get-started/rest-api/).
 
-**Dashboard:** https://dash.cloudflare.com/ (Workers AI section)
+For NVIDIA NIM, set `NVIDIA_API_KEY` and `AI_ENABLE_NVIDIA=true`. For Gemini, set `GOOGLE_GENERATIVE_AI_API_KEY` and `AI_ENABLE_GOOGLE=true`. For OpenRouter, set `OPENROUTER_API_KEY` and `AI_ENABLE_OPENROUTER=true`.
 
-**Steps:**
-1. Log in to Cloudflare dashboard
-2. Navigate to Workers AI
-3. Create an API token with "Workers AI - Edit" and "Workers AI - Read" permissions
-4. Copy Account ID and API Token
+For Groq Free Plan, set `GROQ_API_KEY` and `AI_ENABLE_GROQ=true`. For Vercel AI Gateway, set `VERCEL_AI_GATEWAY_API_KEY` and `AI_ENABLE_VERCEL_AI_GATEWAY=true`. The Vercel key is team-scoped; the Gateway can be called from this backend without deploying Antic to Vercel. Keep the key private and do not enable paid model fallbacks or automatic credit top-up.
 
-**Environment variables** (`backend/.env`):
-```env
-CLOUDFLARE_ACCOUNT_ID=your-account-id
-CLOUDFLARE_API_TOKEN=your-api-token
-AI_ENABLE_CLOUDFLARE=true
-AI_CLOUDFLARE_DAILY_QUOTA_UNITS=10000
-```
+Restart the backend after changing environment variables. Check `GET /api/ai/providers` to confirm which routes are enabled and which models are available. The workspace's own request/token quotas are additional application guards; they do not replace the provider's quota or billing controls.
 
-**Billing safety:** the connected Gateway is configured as `postpaid`.
-Cloudflare documents 10,000 neurons/day in the Workers AI Free allocation;
-Workers Paid charges for usage above that allocation. Because the connected
-account's Workers plan and effective postpaid exposure have not been confirmed
-here, leave `AI_ENABLE_CLOUDFLARE=false` until reviewed. The local quota
-guard is approximate and is not a billing cap. See the
-[official pricing page](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+## Safety checks
 
-**API endpoint:** `https://api.cloudflare.com/client/v4/accounts/{accountId}/ai/v1`.
-
-The existing Gateway `nvidia-m` is configured with
-`multiprovider_enabled=true`, `byok_only=true`, and the dedicated
-Secrets Store `ai-gateway-provider-keys`. No provider keys are stored yet.
-The Gateway remains fail-closed for third-party requests without customer
-credentials.
-
----
-
-## 3. Google Gemini (Free Tier)
-
-**Dashboard:** https://aistudio.google.com/app/apikey
-
-**Steps:**
-1. Sign in to Google AI Studio
-2. Navigate to https://aistudio.google.com/app/apikey
-3. Click "Create API key"
-4. Copy the key
-
-**Environment variables** (`backend/.env`):
-```env
-GOOGLE_GENERATIVE_AI_API_KEY=your-api-key
-AI_ENABLE_GOOGLE=true
-```
-
-**Free tier:** Rate-limited free tier. No credit card required for
-free tier access. Only models explicitly listed in
-`backend/src/services/aiProviders.ts` (`GOOGLE_MODELS`) are allowed —
-no paid models can be selected.
-
----
-
-## 4. OpenRouter (Free Models Only)
-
-**Dashboard:** https://openrouter.ai/settings/keys
-
-**Steps:**
-1. Sign in to OpenRouter
-2. Navigate to https://openrouter.ai/settings/keys
-3. Click "Create Key"
-4. Copy the key
-
-**Environment variables** (`backend/.env`):
-```env
-OPENROUTER_API_KEY=your-api-key
-AI_ENABLE_OPENROUTER=true
-```
-
-**Free tier:** Rate-limited free tier. Only models explicitly listed in
-`backend/src/services/aiProviders.ts` (`OPENROUTER_MODELS`, all with
-`:free` suffix) are allowed — no paid models can be selected.
-
----
-
-## No Paid Fallback
-
-Cloudflare Workers AI is not treated as cost-free merely because it has a
-daily free allocation: the connected Gateway is set to `postpaid`. Keep it
-disabled until its billing mode and account plan are verified. NVIDIA, Gemini,
-and OpenRouter also remain disabled by default; an allowlisted model name does
-not guarantee that a particular account has free quota.
-
-The routing configuration (`CHAT_PROVIDER_PRIORITY` in
-`backend/src/services/aiRouting.ts`) explicitly lists only free-tier
-providers: `["nvidia", "cloudflare", "google", "openrouter"]`. No paid
-providers (Anthropic, Cohere, etc.) are registered. When no explicitly enabled and configured provider is available, the system
-returns HTTP 503 and fails safely —
-it never silently activates a paid service.
-
----
-
-## Verifying Actual Free-Tier Eligibility
-
-Before enabling a provider:
-1. Verify the provider's current quota, model availability, and billing terms.
-2. Keep its API key in the runtime secret manager, not in Git or a committed env file.
-3. For Cloudflare BYOK, store the key under the Gateway's Provider Keys using the
-   `default` alias; do not send provider authorization headers from the app.
-4. Complete the provider-specific Gateway transport and verify an actual request
-   before claiming that provider is Gateway-routed.
-5. Set `AI_ENABLE_<PROVIDER>=true` only after the runtime secret is present,
-   the current free quota is confirmed, and billing exposure is acceptable.
-6. Verify `/api/ai/providers` and run a real, low-risk smoke test.
-
----
+- All credentials and inference remain backend-only; never put API keys in a `NEXT_PUBLIC_*` variable.
+- Each `AI_ENABLE_*` flag defaults to `false`. Supplying a key alone does not enable a route.
+- Auto mode may switch between enabled allowlisted models. It never widens the allowlist. A pinned model stays on that model and does not use application-level failover.
+- Cloudflare's local Neuron guard is an estimate, not a contractual spending limit. The linked Gateway's postpaid status must be reviewed separately.
+- A gateway may add account-level credits, BYOK, provider fallback, storage, or optional-feature billing. Keep these settings off or verify their exact terms before use.
+- Do not add a model because its name contains `free`, `free-tier`, or `:free` without checking its current official model record and access terms.
 
 ## Troubleshooting
 
-| Symptom | Likely Cause | Fix |
-|---|---|---|
-| Provider shows "not configured" | Missing API key or `AI_ENABLE_*` not set | Add key and env flag to `backend/.env` |
-| HTTP 429 from provider | Daily quota exhausted | Wait for UTC day reset or use another provider |
-| HTTP 402 from provider | Credits exhausted (NVIDIA) | Request more credits via NVIDIA developer forum |
-| Circuit breaker open | 3 consecutive failures | Wait 5-minute cooldown for auto-recovery |
-| No providers available | All providers unconfigured or exhausted | Add at least one provider key |
+A provider marked “not configured” is missing its API key or explicit enable flag. An HTTP 429 usually indicates a provider quota or rate limit; wait for the provider's reset or use another explicitly enabled route. If all routes are disabled, unavailable, or exhausted, the workspace should fail closed rather than use an unlisted model. A pinned-model request will not fall back to another provider.
