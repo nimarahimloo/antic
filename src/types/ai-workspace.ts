@@ -2,12 +2,18 @@ export type AIProviderId =
   | "cloudflare"
   | "google"
   | "nvidia"
-  | "openrouter";
+  | "openrouter"
+  | "groq"
+  | "vercel";
+
+export type AIProviderKind = "inference" | "gateway";
+export type AIFreeTier = "quota-limited" | "zero-rated";
 
 export type AIWorkspaceModel = {
   id: string;
   label: string;
   supportsTools: boolean;
+  freeTier?: AIFreeTier;
 };
 
 export type AIWorkspaceImageModel = {
@@ -20,8 +26,10 @@ export type AIWorkspaceImageModel = {
 export type AIWorkspaceProvider = {
   id: AIProviderId;
   label: string;
+  kind: AIProviderKind;
   configured: boolean;
   configurationMessage: string;
+  pricingNote: string;
   models: AIWorkspaceModel[];
   imageModels: AIWorkspaceImageModel[];
 };

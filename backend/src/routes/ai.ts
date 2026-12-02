@@ -817,7 +817,7 @@ router.post("/chat", async (req: AuthedRequest, res) => {
         conversationId: z.string().trim().min(1),
         // Both fields must be supplied together and are checked against the
         // configured provider/model allowlist below.
-        provider: z.enum(["cloudflare", "google", "nvidia", "openrouter"]).optional(),
+        provider: z.enum(["cloudflare", "google", "nvidia", "openrouter", "groq", "vercel"]).optional(),
         model: z.string().trim().min(1).max(200).optional(),
         messages: z.array(z.unknown()).min(1),
         trigger: z.string().optional(),

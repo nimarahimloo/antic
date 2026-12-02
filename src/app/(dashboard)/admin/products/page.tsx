@@ -7,6 +7,8 @@ import { compressImage } from "@/lib/compressImage";
 import { apiErrorMessage } from "@/lib/apiError";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { OptimizedImage } from "@/components/ui/image";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildProductImagePrompt } from "@/lib/adminImagePrompts";
 
 const GALLERY_MAX = 20;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
@@ -460,6 +462,17 @@ export default function AdminProductsPage() {
                     >
                       <LibImage className="h-3.5 w-3.5" />
                     </button>
+                    <AdminAIImageAssistant
+                      contextKey="admin:product:cover"
+                      contextTitle="کاور محصول فروشگاه"
+                      defaultPrompt={buildProductImagePrompt({ name: form.name, description: form.description })}
+                      width={1024}
+                      height={1024}
+                      aspect="square"
+                      disabled={saving || uploadingCover || uploadingGallery}
+                      compact
+                      onUse={(media) => setForm((current) => ({ ...current, image: media.url }))}
+                    />
                     {form.image && (
                       <button
                         type="button"
@@ -534,6 +547,20 @@ export default function AdminProductsPage() {
                         <LibImage className="h-4 w-4" />
                         <span className="text-[9px] font-bold">کتابخانه</span>
                       </button>
+                      <AdminAIImageAssistant
+                        contextKey="admin:product:gallery"
+                        contextTitle="گالری محصول فروشگاه"
+                        defaultPrompt={buildProductImagePrompt({ name: form.name, description: form.description, gallery: true })}
+                        width={1024}
+                        height={1024}
+                        aspect="square"
+                        disabled={saving || uploadingCover || uploadingGallery || (form.gallery || []).length >= GALLERY_MAX}
+                        compact
+                        onUse={(media) => setForm((current) => ({
+                          ...current,
+                          gallery: [...(Array.isArray(current.gallery) ? current.gallery : []), media.url].slice(0, GALLERY_MAX),
+                        }))}
+                      />
                     </div>
                   )}
                 </div>
@@ -656,6 +683,7 @@ export default function AdminProductsPage() {
           if (media) setForm((f) => ({ ...f, image: media.url }));
         }}
         title="انتخاب تصویر کاور از کتابخانه"
+        aiContext={{ key: "admin:product:cover", title: "کاور محصول فروشگاه", defaultPrompt: buildProductImagePrompt({ name: form.name, description: form.description }), aspect: "square" }}
       />
 
       <MediaPicker
@@ -672,6 +700,7 @@ export default function AdminProductsPage() {
           });
         }}
         title="انتخاب تصاویر گالری از کتابخانه"
+        aiContext={{ key: "admin:product:gallery", title: "گالری محصول فروشگاه", defaultPrompt: buildProductImagePrompt({ name: form.name, description: form.description, gallery: true }), aspect: "square" }}
       />
     </div>
   );

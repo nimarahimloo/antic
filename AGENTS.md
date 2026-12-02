@@ -133,8 +133,10 @@ Playwright `webServer` backend+frontend start می‌کند (`reuseExistingServe
 
 ## AI Workspace
 
-- Provider priority (fail-over order): Cloudflare Workers AI → NVIDIA NIM → Google Gemini → OpenRouter (all free-tier only).
-- All providers disabled by default (`AI_ENABLE_*`). Enable only after verifying current quota/billing.
+- Chat priority (fail-over order): Cloudflare Workers AI → NVIDIA NIM → Google Gemini → Groq → OpenRouter → Vercel AI Gateway. Every route is opt-in and limited by the static free-model allowlists in `backend/src/services/aiProviders.ts`.
+- All providers/gateways disabled by default (`AI_ENABLE_*`). Verify current account-specific quota and billing before enabling. A free gateway does not make inference free: OpenRouter permits only `:free` variants; Vercel permits only its verified zero-priced allowlisted model, and free Gateway credits require a valid team payment method.
+- Cloudflare Workers AI has a limited daily Free allocation; the connected account's Gateway is postpaid. Keep it disabled until the Cloudflare plan and billing exposure are reviewed; a local quota guard is not a provider billing cap.
+- Groq Free Plan limits are model- and organization-specific. Vercel, Groq, and all provider credentials stay backend-only. No paid model or paid fallback may be silently activated.
 - Circuit breakers: trip after 3 failures, auto-recover after 5 min. Returns 503 if no provider available — never silent paid fallback.
 - `AI_PRIVATE_DIR` (`backend/data/ai`) for private AI files; never under `/uploads`.
 - See `AI_WORKSPACE_PROVIDER_SETUP.md` for setup steps and `backend/src/services/aiRouting.ts` for routing logic.

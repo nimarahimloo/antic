@@ -17,6 +17,8 @@ import { OptimizedImage } from "@/components/ui/image";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildLogoPrompt, buildPageHeroPrompt } from "@/lib/adminImagePrompts";
 
 const inputCls =
   "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
@@ -355,6 +357,20 @@ export default function AdminSettingsPage() {
                 >
                   <LibImage className="h-3.5 w-3.5" /> کتابخانه
                 </button>
+                <AdminAIImageAssistant
+                  contextKey="admin:settings:logo"
+                  contextTitle="لوگوی سایت آنتیک"
+                  defaultPrompt={buildLogoPrompt()}
+                  width={1024}
+                  height={1024}
+                  aspect="square"
+                  disabled={loading || saving || uploadingLogo}
+                  compact
+                  onUse={(media) => {
+                    setLogoUrl(media.url);
+                    setHint("لوگوی تولیدشده انتخاب شد؛ برای اعمال ذخیره کنید.");
+                  }}
+                />
                 {logoUrl && (
                   <button type="button" onClick={() => setLogoUrl("")} className="rounded-xl border border-secondary/70 px-3 py-2.5 text-xs text-muted-foreground hover:border-destructive hover:text-destructive">بازگشت به پیش‌فرض</button>
                 )}
@@ -421,6 +437,20 @@ export default function AdminSettingsPage() {
                         >
                           <LibImage className="h-3 w-3" />
                         </button>
+                        <AdminAIImageAssistant
+                          contextKey={`admin:settings:slide:${idx}`}
+                          contextTitle={`تصویر اسلاید ${idx + 1} · ${s.title || s.space || "صفحهٔ اصلی"}`}
+                          defaultPrompt={buildPageHeroPrompt({ page: "صفحهٔ اصلی", title: s.title || s.space, description: s.subtitle, kind: "home-slide" })}
+                          width={1024}
+                          height={768}
+                          aspect="landscape"
+                          disabled={loading || saving || uploadingSlide === idx}
+                          compact
+                          onUse={(media) => {
+                            updateSlide(idx, "image", media.url);
+                            setHint("تصویر اسلاید انتخاب شد؛ برای اعمال ذخیره کنید.");
+                          }}
+                        />
                         </div>
                       </div>
                     </div>
@@ -517,6 +547,7 @@ export default function AdminSettingsPage() {
         if (media) setLogoUrl(media.url);
       }}
       title="انتخاب لوگو از کتابخانه"
+      aiContext={{ key: "admin:settings:logo", title: "لوگوی سایت آنتیک", defaultPrompt: buildLogoPrompt(), aspect: "square" }}
     />
 
     {slidePickerOpen && (
@@ -534,6 +565,12 @@ export default function AdminSettingsPage() {
           setSlidePickerOpen(null);
         }}
         title="انتخاب تصویر اسلاید از کتابخانه"
+        aiContext={{
+          key: `admin:settings:slide:${slidePickerOpen.idx}`,
+          title: `تصویر اسلاید ${slidePickerOpen.idx + 1}`,
+          defaultPrompt: buildPageHeroPrompt({ page: "صفحهٔ اصلی", title: slides[slidePickerOpen.idx]?.title || slides[slidePickerOpen.idx]?.space || "صفحهٔ اصلی", description: slides[slidePickerOpen.idx]?.subtitle, kind: "home-slide" }),
+          aspect: "landscape",
+        }}
       />
     )}
   </div>

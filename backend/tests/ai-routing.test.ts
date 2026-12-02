@@ -65,11 +65,49 @@ async function main() {
   // 2. Cloudflare Workers AI is the primary chat provider
   check("Cloudflare is priority #1 in CHAT_PROVIDER_PRIORITY", () => {
     assert.strictEqual(CHAT_PROVIDER_PRIORITY[0], "cloudflare");
+    assert.deepStrictEqual(CHAT_PROVIDER_PRIORITY, [
+      "cloudflare",
+      "nvidia",
+      "google",
+      "groq",
+      "openrouter",
+      "vercel",
+    ]);
   });
 
   // 3. Cloudflare is in the priority list
   check("Cloudflare is in CHAT_PROVIDER_PRIORITY", () => {
     assert.ok(CHAT_PROVIDER_PRIORITY.includes("cloudflare"));
+  });
+
+  check("Groq and Vercel join auto-routing only when explicitly enabled", () => {
+    const names = [
+      "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN", "AI_ENABLE_CLOUDFLARE",
+      "NVIDIA_API_KEY", "AI_ENABLE_NVIDIA", "GOOGLE_GENERATIVE_AI_API_KEY", "AI_ENABLE_GOOGLE",
+      "OPENROUTER_API_KEY", "AI_ENABLE_OPENROUTER", "GROQ_API_KEY", "AI_ENABLE_GROQ",
+      "VERCEL_AI_GATEWAY_API_KEY", "AI_ENABLE_VERCEL_AI_GATEWAY",
+    ];
+    const previous = new Map(names.map((name) => [name, process.env[name]]));
+    try {
+      for (const name of names) delete process.env[name];
+      process.env.GROQ_API_KEY = "test-key";
+      process.env.AI_ENABLE_GROQ = "true";
+      process.env.VERCEL_AI_GATEWAY_API_KEY = "test-key";
+      process.env.AI_ENABLE_VERCEL_AI_GATEWAY = "true";
+      const route = selectChatRoute({ requireTools: true });
+      assert.deepStrictEqual(
+        route.candidates.map(({ providerId, modelId }) => [providerId, modelId]),
+        [
+          ["groq", "openai/gpt-oss-120b"],
+          ["vercel", "nvidia/nemotron-3.5-lightning-free"],
+        ],
+      );
+    } finally {
+      for (const [name, value] of previous) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
   });
 
   // 4. Image route returns candidates
@@ -287,8 +325,8 @@ async function main() {
   check("All priority providers are free-tier", () => {
     for (const p of CHAT_PROVIDER_PRIORITY) {
       assert.ok(
-        ["nvidia", "cloudflare", "google", "openrouter"].includes(p),
-        `${p} should be a known free provider`
+        ["nvidia", "cloudflare", "google", "groq", "openrouter", "vercel"].includes(p),
+        `${p} should be a known free-safe provider or gateway`
       );
     }
   });

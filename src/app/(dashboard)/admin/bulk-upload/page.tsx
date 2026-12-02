@@ -13,6 +13,8 @@ import { useCurtainCategories } from "@/hooks/useCurtainCategories";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildCurtainSwatchPrompt } from "@/lib/adminImagePrompts";
 
 interface BulkItem {
   id: string;
@@ -416,6 +418,33 @@ export default function AdminBulkUploadPage() {
               <LibImage className="h-4 w-4" /> انتخاب از کتابخانه رسانه
             </button>
           </div>
+          <div className="mt-4 flex justify-center">
+            <AdminAIImageAssistant
+              contextKey="admin:bulk-upload:fabric-swatch"
+              contextTitle={`نمونهٔ پارچه برای ${category?.name || "دستهٔ انتخاب‌شده"}`}
+              defaultPrompt={buildCurtainSwatchPrompt(category?.name || selectedCategory, subcategory || undefined)}
+              width={1024}
+              height={1024}
+              aspect="square"
+              disabled={uploading || creating || !selectedCategory}
+              onUse={(media) => {
+                setItems((previous) => [
+                  ...previous,
+                  {
+                    id: globalThis.crypto.randomUUID(),
+                    image: media.url,
+                    code: "",
+                    name: "",
+                    color: "",
+                    color_code: "",
+                    status: "pending",
+                    targetCategory: selectedCategory,
+                    targetSubcategory: subcategory,
+                  },
+                ]);
+              }}
+            />
+          </div>
         </Card>
 
         {/* فهرست پارچه‌های آماده ثبت */}
@@ -592,6 +621,12 @@ export default function AdminBulkUploadPage() {
           setItems((prev) => [...prev, ...newItems]);
         }}
         title="انتخاب تصاویر از کتابخانه برای بارگذاری گروهی"
+        aiContext={{
+          key: "admin:bulk-upload:fabric-swatch",
+          title: `نمونهٔ پارچه برای ${category?.name || "دستهٔ انتخاب‌شده"}`,
+          defaultPrompt: buildCurtainSwatchPrompt(category?.name || selectedCategory, subcategory || undefined),
+          aspect: "square",
+        }}
       />
     </div>
   );

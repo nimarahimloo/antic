@@ -1,9 +1,11 @@
 import { Router } from "express";
 import { z } from "zod";
-import { requireAdmin, type AuthedRequest } from "../middleware/auth.js";
+import { optionalAuth, requireAdmin, type AuthedRequest } from "../middleware/auth.js";
 import { HttpError, sendError } from "../lib/errors.js";
 import { getQueueState, renderOneModel, runBatch, listCategoryTemplateCoverage } from "../services/renderQueue.js";
 import { prisma } from "../lib/prisma.js";
+import { installImageForViewer } from "../lib/installAccess.js";
+import { routeParam } from "../lib/routeParams.js";
 import { ALL_STYLE_KEYS, STYLE_META, resolveStyle, guessMaterial, type CurtainStyleKey } from "../lib/curtainStyles.js";
 import { generateChromaTemplate } from "../services/templateGenerator.js";
 import { syncMediaUsage } from "../lib/mediaSync.js";
@@ -11,21 +13,22 @@ import path from "path";
 
 const router = Router();
 
-/** Public: cached only — no generation */
-router.get("/install/:modelId", async (req, res) => {
+/** Public approved renders; admins may also preview pending/rejected renders. */
+router.get("/install/:modelId", optionalAuth, async (req: AuthedRequest, res) => {
   try {
-    const model = await prisma.curtainModel.findUnique({ where: { id: req.params.modelId } });
+    const model = await prisma.curtainModel.findUnique({ where: { id: routeParam(req, "modelId") } });
     if (!model) throw new HttpError(404, "Model not found");
     const style = resolveStyle(model);
+    const installImage = installImageForViewer(model.installImage, model.installStatus, req.user?.role);
     res.json({
-      install_image: model.installImage || null,
-      status: model.installStatus || null,
+      install_image: installImage,
+      status: req.user?.role === "admin" ? model.installStatus || null : model.installStatus === "approved" ? "approved" : null,
       fabric_image: model.image || null,
       style,
       category_slug: model.categorySlug,
       style_label: STYLE_META[style]?.label,
       material: guessMaterial(model),
-      generated: Boolean(model.installImage),
+      generated: Boolean(installImage),
     });
   } catch (err) {
     sendError(res, err);

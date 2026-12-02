@@ -15,6 +15,8 @@ import { InstallReviewManager } from "@/components/admin/InstallReviewManager";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildWindowViewPrompt } from "@/lib/adminImagePrompts";
 
 interface VirtualWindowSetting {
   id: string;
@@ -187,6 +189,17 @@ function ViewImagePanel({
                 <LibImage className="h-3 w-3" />
               </button>
             </div>
+            <AdminAIImageAssistant
+              contextKey="admin:window:view-image"
+              contextTitle="تصویر نمای پنجره برای پیش‌نمایش پرده"
+              defaultPrompt={buildWindowViewPrompt()}
+              width={1024}
+              height={768}
+              aspect="landscape"
+              disabled={isUploading}
+              compact
+              onUse={(media) => onUpdate(media.url)}
+            />
             {viewImage && (
               <button
                 type="button"
@@ -209,6 +222,7 @@ function ViewImagePanel({
           if (media) onUpdate(media.url);
         }}
         title="انتخاب تصویر نمای از کتابخانه"
+        aiContext={{ key: "admin:window:view-image", title: "تصویر نمای پنجره برای پیش‌نمایش پرده", defaultPrompt: buildWindowViewPrompt(), aspect: "landscape" }}
       />
     </Card>
   );

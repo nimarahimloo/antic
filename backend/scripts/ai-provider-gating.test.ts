@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { listAIProviders } from "../src/services/aiProviders.ts";
+import { getAIModelInfo, listAIProviders } from "../src/services/aiProviders.ts";
 
 const names = [
   "CLOUDFLARE_ACCOUNT_ID",
@@ -12,6 +12,10 @@ const names = [
   "AI_ENABLE_GOOGLE",
   "OPENROUTER_API_KEY",
   "AI_ENABLE_OPENROUTER",
+  "GROQ_API_KEY",
+  "AI_ENABLE_GROQ",
+  "VERCEL_AI_GATEWAY_API_KEY",
+  "AI_ENABLE_VERCEL_AI_GATEWAY",
 ];
 
 function withEnvironment(values: Record<string, string>, callback: () => void) {
@@ -41,8 +45,34 @@ test("credentials do not activate providers without an explicit enable flag", ()
     },
     () => {
       const providers = listAIProviders();
-      assert.equal(providers.length, 4);
+      assert.equal(providers.length, 6);
       assert.ok(providers.every((provider) => provider.configured === false));
+    },
+  );
+});
+
+test("Groq and Vercel expose only the verified free chat model allowlists", () => {
+  withEnvironment(
+    {
+      GROQ_API_KEY: "set",
+      AI_ENABLE_GROQ: "true",
+      VERCEL_AI_GATEWAY_API_KEY: "set",
+      AI_ENABLE_VERCEL_AI_GATEWAY: "true",
+    },
+    () => {
+      const providers = listAIProviders();
+      const groq = providers.find((provider) => provider.id === "groq");
+      const vercel = providers.find((provider) => provider.id === "vercel");
+      assert.ok(groq?.configured);
+      assert.ok(vercel?.configured);
+      assert.equal(groq.kind, "inference");
+      assert.equal(vercel.kind, "gateway");
+      assert.deepEqual(groq.models.map((model) => model.id), ["openai/gpt-oss-120b"]);
+      assert.deepEqual(vercel.models.map((model) => model.id), ["nvidia/nemotron-3.5-lightning-free"]);
+      assert.equal(groq.models[0]?.freeTier, "quota-limited");
+      assert.equal(vercel.models[0]?.freeTier, "zero-rated");
+      assert.throws(() => getAIModelInfo("groq", "openai/gpt-oss-20b"));
+      assert.throws(() => getAIModelInfo("vercel", "openai/gpt-oss-120b"));
     },
   );
 });
@@ -59,6 +89,10 @@ test("a provider activates only when its own explicit enable flag is true", () =
       AI_ENABLE_GOOGLE: "true",
       OPENROUTER_API_KEY: "set",
       AI_ENABLE_OPENROUTER: "true",
+      GROQ_API_KEY: "set",
+      AI_ENABLE_GROQ: "true",
+      VERCEL_AI_GATEWAY_API_KEY: "set",
+      AI_ENABLE_VERCEL_AI_GATEWAY: "true",
     },
     () => {
       const providers = listAIProviders();

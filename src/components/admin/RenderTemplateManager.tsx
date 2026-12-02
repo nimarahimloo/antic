@@ -10,6 +10,8 @@ import { OptimizedImage } from "@/components/ui/image";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildRenderTemplatePrompt } from "@/lib/adminImagePrompts";
 
 interface CurtainCategoryItem {
   id?: string;
@@ -172,6 +174,9 @@ export function RenderTemplateManager() {
         <p className="mt-2 text-[11px] text-muted-foreground">
           پوشش: <strong>{covered}/{installCats.length}</strong> دسته دارای قالب سبز آپلودشده
         </p>
+        <p className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-2 text-[10px] leading-5 text-muted-foreground">
+          تصویر AI ممکن است سبز #00FF00 کاملاً تخت نسازد. پیش از استفاده، preview را از نظر ماسک سبز خالص، نبود سبزی روی قاب و لبه‌های تمیز بازبینی کنید؛ خروجی مدل جای اندازه‌گیری فیزیکی قالب را نمی‌گیرد.
+        </p>
       </div>
 
       {error && <p className="mb-3 text-xs text-destructive">{error}</p>}
@@ -250,6 +255,29 @@ export function RenderTemplateManager() {
                   >
                     <LibImage className="h-3 w-3" />
                   </button>
+                  <AdminAIImageAssistant
+                    contextKey={`admin:render-template:${cat.slug}`}
+                    contextTitle={`قالب سبز رندر · ${cat.name}`}
+                    defaultPrompt={buildRenderTemplatePrompt(cat.name, cat.slug)}
+                    width={1024}
+                    height={768}
+                    aspect="landscape"
+                    disabled={busy === cat.slug}
+                    compact
+                    onUse={async (media) => {
+                      setBusy(cat.slug);
+                      setError("");
+                      try {
+                        await saveFromLibrary(cat, media.url);
+                        await reload();
+                        setOkMsg("قالب تولیدشده ثبت شد؛ پیش از اتکا به رندر، خلوص ماسک chroma را دستی کنترل کنید.");
+                      } catch (e) {
+                        setError(apiErrorMessage(e));
+                      } finally {
+                        setBusy(null);
+                      }
+                    }}
+                  />
                   {hasImg && (
                     <button
                       type="button"
@@ -292,6 +320,15 @@ export function RenderTemplateManager() {
               .finally(() => setBusy(null));
           }}
           title="انتخاب قالب سبز از کتابخانه"
+          aiContext={{
+            key: `admin:render-template:${pickerSlug}`,
+            title: `قالب سبز رندر · ${categories.find((category) => category.slug === pickerSlug)?.name || pickerSlug}`,
+            defaultPrompt: buildRenderTemplatePrompt(
+              categories.find((category) => category.slug === pickerSlug)?.name || pickerSlug,
+              pickerSlug,
+            ),
+            aspect: "landscape",
+          }}
         />
       )}
 

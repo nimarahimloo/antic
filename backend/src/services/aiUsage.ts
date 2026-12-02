@@ -7,9 +7,9 @@ function envInt(name: string, fallback: number) {
 }
 
 /**
- * Daily limits for the AI Workspace. All limits are conservative local guards
- * so that no provider can ever generate unexpected charges. Every provider is
- * free-only; limits are enforced per-provider and globally.
+ * Daily application guards: request and token limits are per user. The
+ * Cloudflare unit reservation is an approximate workspace-level guard, not a
+ * provider billing cap. Other provider quotas and billing remain upstream.
  */
 export function getAILimits() {
   return {
@@ -20,9 +20,8 @@ export function getAILimits() {
     dailyRerankRequests: envInt("AI_DAILY_RERANK_REQUESTS", 20),
     dailyTranscriptionRequests: envInt("AI_DAILY_TRANSCRIPTION_REQUESTS", 5),
     dailyTotalTokens: envInt("AI_DAILY_TOTAL_TOKENS", 200_000),
-    /** Per-provider daily unit (neuron/credit) guards. */
+    /** Approximate Cloudflare Neuron guard; not an upstream billing limit. */
     dailyCloudflareQuotaUnits: envInt("AI_CLOUDFLARE_DAILY_QUOTA_UNITS", 9_000),
-    dailyNVIDIACredits: envInt("AI_NVIDIA_DAILY_CREDITS", 1_000),
   };
 }
 
@@ -94,7 +93,8 @@ export async function reserveAIUsage(input: ReserveAIUsageInput) {
       );
     }
 
-    // Per-provider daily unit guard (quota-aware: skip provider at its limit).
+    // Only Cloudflare has a locally estimated unit guard. It is not an
+    // upstream billing cap; other providers rely on their own quota controls.
     const providerAggregate = await tx.aIUsage.aggregate({
       where: {
         provider: input.provider,
@@ -103,23 +103,16 @@ export async function reserveAIUsage(input: ReserveAIUsageInput) {
       _sum: { units: true },
     });
     const usedUnits = providerAggregate._sum.units || 0;
-    const providerLimit =
-      input.provider === "cloudflare"
-        ? limits.dailyCloudflareQuotaUnits
-        : input.provider === "nvidia"
-          ? limits.dailyNVIDIACredits
-          : Infinity;
+    const providerLimit = input.provider === "cloudflare"
+      ? limits.dailyCloudflareQuotaUnits
+      : Infinity;
     if (
       providerLimit !== Infinity &&
       usedUnits + estimatedUnits > providerLimit
     ) {
       throw new HttpError(
         429,
-        input.provider === "cloudflare"
-          ? "بودجهٔ محافظه‌کارانهٔ روزانهٔ Cloudflare تکمیل شده است."
-          : input.provider === "nvidia"
-            ? "سقف اعتبار روزانهٔ NVIDIA NIM تکمیل شده است."
-            : "سقف اعتبار روزانهٔ ارائه‌دهنده تکمیل شده است.",
+        "بودجهٔ محافظه‌کارانهٔ روزانهٔ Cloudflare تکمیل شده است.",
         {
           provider: input.provider,
           limit: providerLimit,
@@ -211,7 +204,6 @@ export async function getAIUsageSummary(userId: string) {
       transcriptionRequests: limits.dailyTranscriptionRequests,
       totalTokens: limits.dailyTotalTokens,
       cloudflareQuotaUnits: limits.dailyCloudflareQuotaUnits,
-      nvidiaCredits: limits.dailyNVIDIACredits,
     },
     used: {
       chatRequests,
@@ -239,8 +231,8 @@ export async function getAIUsageSummary(userId: string) {
 }
 
 /**
- * Per-provider usage for the current UTC day — used by the routing layer to
- * skip providers that have exhausted their free-tier quota.
+ * Recorded per-provider usage for diagnostics. Only Cloudflare has a local
+ * estimated-unit threshold; this does not query upstream quotas or billing.
  */
 export async function getProviderUsageToday() {
   const start = utcDayStart();
@@ -252,18 +244,16 @@ export async function getProviderUsageToday() {
   });
   const limits = getAILimits();
   const providerLimit = (provider: string) =>
-    provider === "cloudflare"
-      ? limits.dailyCloudflareQuotaUnits
-      : provider === "nvidia"
-        ? limits.dailyNVIDIACredits
-        : Infinity;
-  return rows.map((row) => ({
-    provider: row.provider,
-    units: row._sum.units || 0,
-    requests: row._count._all,
-    limit: providerLimit(row.provider),
-    exceeded:
-      providerLimit(row.provider) !== Infinity &&
-      (row._sum.units || 0) >= providerLimit(row.provider),
-  }));
+    provider === "cloudflare" ? limits.dailyCloudflareQuotaUnits : null;
+  return rows.map((row) => {
+    const units = row._sum.units || 0;
+    const limit = providerLimit(row.provider);
+    return {
+      provider: row.provider,
+      units,
+      requests: row._count._all,
+      limit,
+      exceeded: limit !== null && units >= limit,
+    };
+  });
 }
