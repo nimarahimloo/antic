@@ -229,6 +229,9 @@ router.post("/admin/products", requireAdmin, async (req: AuthedRequest, res) => 
     if (!b.name) throw new HttpError(400, "name is required");
     const hasCollectionIds = "collectionIds" in b;
     const collectionIds = hasCollectionIds && Array.isArray(b.collectionIds) ? b.collectionIds : null;
+    if (!collectionIds || collectionIds.length === 0) {
+      throw new HttpError(400, "حداقل یک مجموعه برای هر محصول الزامی است");
+    }
 
     const row = await prisma.$transaction(async (tx) => {
       const created = await tx.product.create({
@@ -245,12 +248,8 @@ router.post("/admin/products", requireAdmin, async (req: AuthedRequest, res) => 
         },
       });
 
-      if (hasCollectionIds) {
-        if (collectionIds!.length > 0) {
-          await validateCollectionsExist(collectionIds!);
-        }
-        await writeProductCollectionRelations(created.id, collectionIds!);
-      }
+      await validateCollectionsExist(collectionIds);
+      await writeProductCollectionRelations(created.id, collectionIds);
 
       return created;
     });
@@ -279,6 +278,9 @@ router.put("/admin/products/:id", requireAdmin, async (req: AuthedRequest, res) 
     const b = req.body || {};
     const hasCollectionIds = "collectionIds" in b;
     const collectionIds = hasCollectionIds && Array.isArray(b.collectionIds) ? b.collectionIds : null;
+    if (hasCollectionIds && (!collectionIds || collectionIds.length === 0)) {
+      throw new HttpError(400, "حداقل یک مجموعه برای هر محصول الزامی است");
+    }
     const data: Prisma.ProductUncheckedUpdateInput = {};
     for (const k of ["name", "slug", "description", "image", "categoryId", "ribbon"] as const) {
       if (b[k] !== undefined) data[k] = b[k];

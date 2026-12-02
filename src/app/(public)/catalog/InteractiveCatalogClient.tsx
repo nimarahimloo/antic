@@ -350,12 +350,7 @@ export default function InteractiveCatalogClient({
             </button>
           </div>
           <CurtainPreview
-            fabric={{
-              install_image: selectedModel?.install_image as string | undefined,
-              image: selectedModel?.image as string | undefined,
-              name: selectedModel?.name as string | undefined,
-              code: selectedModel?.code as string | undefined,
-            }}
+            fabric={selectedModel as React.ComponentProps<typeof CurtainPreview>["fabric"]}
             publicMode
           />
         </motion.div>

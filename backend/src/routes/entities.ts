@@ -366,6 +366,10 @@ router.post("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
     const body = req.body || {};
     const collectionIds = Array.isArray(body.collectionIds) ? body.collectionIds : [];
 
+    if ((meta.name === "Project" || meta.name === "CurtainCategory") && collectionIds.length === 0) {
+      throw new HttpError(400, "حداقل یک مجموعه برای این مورد الزامی است");
+    }
+
     // parentSlug is a virtual field for CurtainCategory hierarchy — not a Prisma column.
     const parentSlug = typeof body.parentSlug === "string" ? body.parentSlug : null;
 
@@ -409,10 +413,8 @@ router.post("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
           }
         }
 
-        if (collectionIds.length > 0) {
-          await validateCollectionsExist(tx, collectionIds);
-          await writeCollectionRelations(tx, meta.name, created.id, collectionIds);
-        }
+        await validateCollectionsExist(tx, collectionIds);
+        await writeCollectionRelations(tx, meta.name, created.id, collectionIds);
 
         return created;
       });
@@ -485,6 +487,10 @@ router.put("/:Entity/:id", requireAdmin, async (req: AuthedRequest, res) => {
     const body = req.body || {};
     const hasCollectionIds = "collectionIds" in body;
     const collectionIds = hasCollectionIds && Array.isArray(body.collectionIds) ? body.collectionIds : null;
+
+    if ((meta.name === "Project" || meta.name === "CurtainCategory") && hasCollectionIds && collectionIds!.length === 0) {
+      throw new HttpError(400, "حداقل یک مجموعه برای این مورد الزامی است");
+    }
 
     // parentSlug is a virtual field for CurtainCategory hierarchy — not a Prisma column.
     // It is managed via the parent row's subcategories JSON.

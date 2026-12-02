@@ -114,7 +114,10 @@ export default function AdminProductsPage() {
           if (!r.ok) throw new Error("load collections");
           return r.json() as Promise<Collection[]>;
         })
-        .catch(() => []),
+        .catch((err) => {
+          setLoadError("بارگذاری مجموعه‌ها ناموفق بود؛ بدون مجموعه امکان ذخیره محصول وجود ندارد.");
+          throw err;
+        }),
     ])
       .then(([products, categories, collectionsData]) => {
         setRows(Array.isArray(products) ? products : []);
@@ -231,6 +234,10 @@ export default function AdminProductsPage() {
     e.preventDefault();
     if (!String(form.name).trim()) {
       setError("نام الزامی است");
+      return;
+    }
+    if (!Array.isArray(form.collectionIds) || form.collectionIds.length === 0) {
+      setError("انتخاب حداقل یک مجموعه برای هر محصول الزامی است.");
       return;
     }
     setSaving(true);

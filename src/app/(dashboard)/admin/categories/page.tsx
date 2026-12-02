@@ -138,6 +138,7 @@ export default function AdminCategoriesPage() {
       key: "collectionIds",
       label: "مجموعه‌ها",
       type: "multiselect",
+      required: true,
       placeholder: "مجموعه‌ها را انتخاب کنید",
       options: collectionOptions,
     },

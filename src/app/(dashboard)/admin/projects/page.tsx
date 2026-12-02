@@ -39,6 +39,7 @@ export default function AdminProjectsPage() {
       key: "collectionIds",
       label: "مجموعه‌ها",
       type: "multiselect",
+      required: true,
       placeholder: "مجموعه‌ها را انتخاب کنید",
       options: collectionOptions,
     },

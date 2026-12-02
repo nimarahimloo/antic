@@ -452,11 +452,13 @@ export default function AdminEntityPage({
     e.preventDefault();
     const missing = fields.filter((f) => {
       if (!f.required) return false;
+      if (f.type === "multiselect") return !(Array.isArray(form[f.key]) && (form[f.key] as unknown[]).some(Boolean));
       if (f.type === "gallery") return !(Array.isArray(form[f.key]) && (form[f.key] as unknown[]).length);
       return !String(form[f.key] ?? "").trim();
     });
     if (missing.length) {
-      setError("لطفاً فیلدهای الزامی را تکمیل کنید.");
+      const collectionRequired = missing.some((field) => field.key === "collectionIds");
+      setError(collectionRequired ? "انتخاب حداقل یک مجموعه برای این مورد الزامی است." : "لطفاً فیلدهای الزامی را تکمیل کنید.");
       return;
     }
     const payload: Record<string, unknown> = {};
