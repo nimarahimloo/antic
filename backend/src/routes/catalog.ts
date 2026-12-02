@@ -81,9 +81,9 @@ async function getProductCollectionIds(productId: string): Promise<string[]> {
   return rels.map((r) => r.collectionId);
 }
 
-async function validateCollectionsExist(collectionIds: string[]): Promise<void> {
+async function validateCollectionsExist(db: any, collectionIds: string[]): Promise<void> {
   if (!collectionIds.length) return;
-  const existing = await prisma.collection.findMany({
+  const existing = await db.collection.findMany({
     where: { id: { in: collectionIds } },
     select: { id: true },
   });
@@ -92,10 +92,14 @@ async function validateCollectionsExist(collectionIds: string[]): Promise<void> 
   }
 }
 
-async function writeProductCollectionRelations(productId: string, collectionIds: string[]): Promise<void> {
-  await prisma.collectionProduct.deleteMany({ where: { productId } });
+async function writeProductCollectionRelations(
+  db: any,
+  productId: string,
+  collectionIds: string[],
+): Promise<void> {
+  await db.collectionProduct.deleteMany({ where: { productId } });
   for (const collectionId of collectionIds) {
-    await prisma.collectionProduct.create({
+    await db.collectionProduct.create({
       data: { collectionId, productId },
     });
   }
@@ -248,8 +252,8 @@ router.post("/admin/products", requireAdmin, async (req: AuthedRequest, res) => 
         },
       });
 
-      await validateCollectionsExist(collectionIds);
-      await writeProductCollectionRelations(created.id, collectionIds);
+      await validateCollectionsExist(tx, collectionIds);
+      await writeProductCollectionRelations(tx, created.id, collectionIds);
 
       return created;
     });
@@ -297,9 +301,9 @@ router.put("/admin/products/:id", requireAdmin, async (req: AuthedRequest, res) 
       // Only touch collection relations when the caller explicitly sent collectionIds
       if (hasCollectionIds) {
         if (collectionIds!.length > 0) {
-          await validateCollectionsExist(collectionIds!);
+          await validateCollectionsExist(tx, collectionIds!);
         }
-        await writeProductCollectionRelations(updated.id, collectionIds!);
+        await writeProductCollectionRelations(tx, updated.id, collectionIds!);
       }
       // If collectionIds was not in the body, preserve existing assignments (no-op)
 
