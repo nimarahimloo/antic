@@ -13,7 +13,7 @@ interface ServerCatalogProps {
  */
 export default async function ServerCatalog({ initialCategory }: ServerCatalogProps) {
   const [categories, categoryCounts] = await Promise.all([
-    getCurtainCategories(true).catch(() => []),
+    getCurtainCategories(true).catch(() => undefined),
     getCategoryCounts().catch(() => ({})),
   ]);
 

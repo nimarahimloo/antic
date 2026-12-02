@@ -15,16 +15,41 @@ const STATUS: Record<string, string> = {
 export default function AccountRequestsPage() {
   const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  async function loadRequests() {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const data = await api.account.requests();
+      setRows(Array.isArray(data) ? data : []);
+    } catch (err) {
+      setRows([]);
+      setLoadError(apiErrorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
+    let active = true;
     api.account
       .requests()
-      .then((d) => setRows(Array.isArray(d) ? d : []))
-      .catch((err) => {
-        console.error("Failed to load requests:", apiErrorMessage(err));
-        setRows([]);
+      .then((data) => {
+        if (active) setRows(Array.isArray(data) ? data : []);
       })
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!active) return;
+        setRows([]);
+        setLoadError(apiErrorMessage(err));
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   return (
@@ -38,6 +63,13 @@ export default function AccountRequestsPage() {
         {loading ? (
           <div className="flex justify-center py-16">
             <Loader2 className="h-6 w-6 animate-spin text-primary" />
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="px-4 py-10 text-center">
+            <p className="text-sm text-destructive">بارگذاری درخواست‌های مشاوره ناموفق بود: {loadError}</p>
+            <button type="button" onClick={() => void loadRequests()} className="btn-ghost-gold mt-4">
+              تلاش دوباره
+            </button>
           </div>
         ) : rows.length === 0 ? (
           <p className="px-4 py-16 text-center text-sm text-muted-foreground">

@@ -8,6 +8,7 @@ import { apiErrorMessage } from "@/lib/apiError";
 
 export const SORTS = CATALOG_SORTS;
 const SYSTEM_CATEGORY_SLUG = "all-products";
+const INITIAL_PRODUCTS_CURSOR = "initial-server-products";
 
 interface Product {
   id: string;
@@ -65,7 +66,17 @@ export function useShop({
   const [sort, setSort] = useState("featured");
   const [filters, setFilters] = useState<Record<string, unknown>>({});
   const [attempt, setAttempt] = useState(0);
-  const [page, setPage] = useState<PageState>({ key: null, products: initialProducts || null, cursor: null, error: null, loadingMore: false });
+  // Empty arrays can be build/offline fallbacks; only hydrate a populated page.
+  const hydratedProducts = initialProducts?.length ? initialProducts : null;
+  const initialPageKey = JSON.stringify([pageSize, null, "featured", "", 0]);
+  const [page, setPage] = useState<PageState>({
+    key: hydratedProducts ? initialPageKey : null,
+    products: hydratedProducts,
+    cursor: hydratedProducts && hydratedProducts.length >= pageSize ? INITIAL_PRODUCTS_CURSOR : null,
+    error: null,
+    loadingMore: false,
+  });
+  const initialProductsKey = useRef(hydratedProducts ? initialPageKey : null);
   const generation = useRef(0);
   const pendingMore = useRef<{ generation: number; key: string } | null>(null);
   const key = JSON.stringify([
@@ -95,6 +106,11 @@ export function useShop({
   }, []);
 
   useEffect(() => {
+    if (initialProductsKey.current !== null) {
+      if (initialProductsKey.current === key) return;
+      initialProductsKey.current = null;
+    }
+
     const id = ++generation.current;
     const generationSnapshot = generation.current;
     let alive = true;
@@ -125,7 +141,28 @@ export function useShop({
     const isCurrent = () => generation.current === request.generation && currentKey.current === key;
     setPage((p) => ({ ...p, loadingMore: true, error: null }));
     try {
-      const res = await searchProducts({ limit: pageSize, cursor: page.cursor });
+      let res;
+      const [limit, categoryId, selectedSort, search] = JSON.parse(key);
+      if (page.cursor === INITIAL_PRODUCTS_CURSOR) {
+        const firstPage = await searchProducts({ limit, categoryId, sort: selectedSort, search });
+        res = firstPage.nextCursor
+          ? await searchProducts({
+              limit,
+              cursor: firstPage.nextCursor,
+              categoryId,
+              sort: selectedSort,
+              search,
+            })
+          : { products: [], nextCursor: null };
+      } else {
+        res = await searchProducts({
+          limit: pageSize,
+          cursor: page.cursor,
+          categoryId,
+          sort: selectedSort,
+          search,
+        });
+      }
       if (isCurrent())
         setPage((p) => {
           const seen = new Set((p.products || []).map((product) => product.id));

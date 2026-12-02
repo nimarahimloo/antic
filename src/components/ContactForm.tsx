@@ -26,7 +26,11 @@ export default function ContactForm({
 
   if (state?.ok) {
     return (
-      <div className="animate-fade-up rounded-2xl border border-primary/40 bg-card p-8 text-center">
+      <div
+        className="animate-fade-up rounded-2xl border border-primary/40 bg-card p-8 text-center"
+        role="status"
+        aria-live="polite"
+      >
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Check className="h-6 w-6" />
         </div>
@@ -46,7 +50,11 @@ export default function ContactForm({
       <h3 className="font-display text-lg font-bold text-foreground">فرم تماس</h3>
 
       {state?.error ? (
-        <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 font-body text-sm text-destructive">
+        <p
+          className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 font-body text-sm text-destructive"
+          role="alert"
+          aria-live="assertive"
+        >
           {state.error}
         </p>
       ) : null}

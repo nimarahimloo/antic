@@ -5,8 +5,7 @@ import { ArrowRight } from "lucide-react";
 import CategoryCoverCard from "@/components/CategoryCoverCard";
 import ProjectCard from "@/components/ProjectCard";
 import { mosaicGridClass, mosaicItemClass } from "@/lib/mosaicLayout";
-import { api } from "@/api";
-import { getCurtainCategory } from "@/lib/server-data";
+import { getCurtainCategory, getProjects } from "@/lib/server-data";
 
 export const revalidate = 3600;
 
@@ -33,10 +32,7 @@ async function getCategoryAndProjects({ params }: PortfolioCategoryPageProps) {
   let projects: ProjectItem[] = [];
 
   try {
-    const rows = await api.entities.Project.filter(
-      { category_slug: slug },
-      { sort: "-created_date", limit: 100 }
-    );
+    const rows = await getProjects({ category_slug: slug }, 100);
 
     projects = Array.isArray(rows) ? (rows as ProjectItem[]) : [];
   } catch (error) {

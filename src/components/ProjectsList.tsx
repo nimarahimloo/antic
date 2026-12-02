@@ -15,9 +15,10 @@ interface _ProjectCategory {
 
 interface ProjectsListProps {
   categories?: Array<{ id: string; name: string; slug: string; image: string | null; description: string }>;
+  categoriesError?: boolean;
 }
 
-export default function ProjectsList({ categories = [] }: ProjectsListProps) {
+export default function ProjectsList({ categories = [], categoriesError = false }: ProjectsListProps) {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const { replace } = useRouter();
@@ -45,6 +46,27 @@ export default function ProjectsList({ categories = [] }: ProjectsListProps) {
     return c.slug === activeCategory;
   });
 
+  if (categoriesError) {
+    return (
+      <div className="bg-background">
+        <section className="mx-auto max-w-7xl px-5 py-12 lg:px-10 lg:py-16">
+          <div className="py-12 text-center" role="alert">
+            <p className="font-body text-sm text-muted-foreground">
+              دریافت دسته‌بندی پروژه‌ها با خطا مواجه شد.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-3 font-body text-sm text-primary hover:underline"
+            >
+              تلاش دوباره
+            </button>
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   if (!categories.length) {
     return (
       <div className="bg-background">
@@ -64,6 +86,7 @@ export default function ProjectsList({ categories = [] }: ProjectsListProps) {
           <button
             type="button"
             onClick={() => handleCategoryChange("")}
+            aria-pressed={!activeCategory}
             className={`rounded-full border px-4 py-2 font-body text-sm transition-colors ${
               !activeCategory
                 ? "border-primary bg-primary/10 text-primary"
@@ -77,6 +100,7 @@ export default function ProjectsList({ categories = [] }: ProjectsListProps) {
               key={c.slug}
               type="button"
               onClick={() => handleCategoryChange(c.slug)}
+              aria-pressed={activeCategory === c.slug}
               className={`rounded-full border px-4 py-2 font-body text-sm transition-colors ${
                 activeCategory === c.slug
                   ? "border-primary bg-primary/10 text-primary"
@@ -93,6 +117,7 @@ export default function ProjectsList({ categories = [] }: ProjectsListProps) {
             <button
               type="button"
               onClick={() => handleSubcategoryChange("")}
+              aria-pressed={!activeSubcategory}
               className={`rounded-full border px-3 py-1.5 font-body text-xs transition-colors ${
                 !activeSubcategory
                   ? "border-primary bg-primary/10 text-primary"

@@ -8,8 +8,7 @@
 // /\evil.com parses same-origin but normalizes to a protocol-relative
 // //evil.com when assigned to location.href — an open redirect. So require the
 // resolved path to be exactly one leading slash (no "//" prefix, no backslash).
-export function safeReturnTo(): string {
-  const raw = new URLSearchParams(window.location.search).get("returnTo");
+export function canonicalizeReturnTo(raw: string | null | undefined): string {
   if (!raw) return "/";
   try {
     const url = new URL(raw, window.location.origin);
@@ -23,4 +22,9 @@ export function safeReturnTo(): string {
   } catch {
     return "/";
   }
+}
+
+export function safeReturnTo(): string {
+  const raw = new URLSearchParams(window.location.search).get("returnTo");
+  return canonicalizeReturnTo(raw);
 }

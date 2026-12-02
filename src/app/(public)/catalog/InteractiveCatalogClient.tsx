@@ -19,7 +19,7 @@ import { OptimizedImage } from "@/components/ui/image";
 
 interface InteractiveCatalogClientProps {
   /** Normalized categories from `@/lib/server-data` (RSC). */
-  initialCategories: CurtainCategory[];
+  initialCategories?: CurtainCategory[];
   initialCategory?: string;
   initialCategoryCounts: Record<string, number>;
 }
@@ -29,7 +29,12 @@ export default function InteractiveCatalogClient({
   initialCategory,
   initialCategoryCounts,
 }: InteractiveCatalogClientProps) {
-  const { categories: allCats, loading: catsLoading } = useCurtainCategories({
+  const {
+    categories: allCats,
+    loading: catsLoading,
+    error: categoriesError,
+    reload: reloadCategories,
+  } = useCurtainCategories({
     catalogOnly: true,
     initialData: initialCategories,
   });
@@ -37,10 +42,12 @@ export default function InteractiveCatalogClient({
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("");
   const [filterKey, setFilterKey] = useState(0);
+  const [modelFetchAttempt, setModelFetchAttempt] = useState(0);
   const [modelsResult, setModelsResult] = useState<{
     queryKey: string;
     items: Record<string, unknown>[];
     projectFallback: Record<string, unknown>[];
+    error: string | null;
   } | null>(null);
   const [selectedModel, setSelectedModel] = useState<Record<string, unknown> | null>(null);
   const [search, setSearch] = useState("");
@@ -56,7 +63,7 @@ export default function InteractiveCatalogClient({
     const cats: Category[] =
       allCats.length > 0
         ? allCats
-        : initialCategories.map((c) => ({
+        : (initialCategories ?? []).map((c) => ({
             id: c.id,
             name: c.name,
             slug: c.slug,
@@ -202,6 +209,7 @@ export default function InteractiveCatalogClient({
     selectedSubcategory,
     debouncedSearch,
     filterKey,
+    modelFetchAttempt,
   ]);
   const loading = Boolean(selectedCategory) && modelsResult?.queryKey !== modelQueryKey;
   const currentModelsResult = modelsResult?.queryKey === modelQueryKey ? modelsResult : null;
@@ -258,20 +266,26 @@ export default function InteractiveCatalogClient({
             queryKey: modelQueryKey,
             items: normalizedItems,
             projectFallback: fallback,
+            error: null,
           });
         }
       })
       .catch((err: Error) => {
         if (!cancelled) {
           console.error("Failed to fetch models:", err);
-          setModelsResult({ queryKey: modelQueryKey, items: [], projectFallback: [] });
+          setModelsResult({
+            queryKey: modelQueryKey,
+            items: [],
+            projectFallback: [],
+            error: "امکان بارگذاری مدل‌ها وجود ندارد. لطفاً دوباره تلاش کنید.",
+          });
         }
       });
 
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, filterKey, modelQueryKey, selectedCategory, selectedSubcategory]);
+  }, [debouncedSearch, filterKey, modelFetchAttempt, modelQueryKey, selectedCategory, selectedSubcategory]);
 
   // Fetch related projects when model selected
   const selectedModelId = selectedModel?.id ? String(selectedModel.id) : null;
@@ -300,21 +314,6 @@ export default function InteractiveCatalogClient({
       cancelled = true;
     };
   }, [selectedModelId]);
-
-  const handleCategoryClick = useCallback(
-    (cat: { slug: string; parentSlug?: string; isSub: boolean }) => {
-      if (cat.isSub) {
-        setSelectedSubcategory(cat.slug);
-        setSelectedCategory(cat.parentSlug || "");
-      } else {
-        setSelectedCategory(cat.slug);
-        setSelectedSubcategory("");
-      }
-      setFilterKey((k) => k + 1);
-      pauseAuto();
-    },
-    [pauseAuto],
-  );
 
   const handleModelClick = useCallback(
     (model: Record<string, unknown>) => {
@@ -413,6 +412,17 @@ export default function InteractiveCatalogClient({
               <CatalogCardSkeleton key={i} />
             ))}
           </div>
+        ) : currentModelsResult?.error ? (
+          <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
+            <p className="font-body text-sm text-destructive">{currentModelsResult.error}</p>
+            <button
+              type="button"
+              onClick={() => setModelFetchAttempt((attempt) => attempt + 1)}
+              className="mt-3 rounded-full border border-destructive px-4 py-2 text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
+            >
+              تلاش دوباره
+            </button>
+          </div>
         ) : gridItems.length === 0 ? (
           <div className="text-center py-12">
             <svg
@@ -477,7 +487,24 @@ export default function InteractiveCatalogClient({
           onPointerLeave={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          {categories.map((cat) => {
+          {categories.length === 0 ? (
+            categoriesError ? (
+              <div role="alert" className="flex min-w-full flex-col items-center gap-3 py-6 text-center">
+                <p className="font-body text-sm text-destructive">بارگذاری دسته‌بندی‌ها ناموفق بود.</p>
+                <button
+                  type="button"
+                  onClick={() => void reloadCategories(true)}
+                  className="rounded-full border border-destructive px-4 py-2 text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
+                >
+                  تلاش دوباره
+                </button>
+              </div>
+            ) : (
+              <p className="min-w-full py-6 text-center font-body text-sm text-muted-foreground">
+                دسته‌بندی‌ای برای نمایش وجود ندارد.
+              </p>
+            )
+          ) : categories.map((cat) => {
             const isActive =
               (cat.isSub && cat.slug === selectedSubcategory) ||
               (!cat.isSub && cat.slug === selectedCategory && !selectedSubcategory);
@@ -485,7 +512,17 @@ export default function InteractiveCatalogClient({
             return (
               <button
                 key={cat.slug}
-                onClick={() => handleCategoryClick(cat)}
+                onClick={() => {
+                  if (cat.isSub) {
+                    setSelectedSubcategory(cat.slug);
+                    setSelectedCategory(cat.parentSlug || "");
+                  } else {
+                    setSelectedCategory(cat.slug);
+                    setSelectedSubcategory("");
+                  }
+                  setFilterKey((key) => key + 1);
+                  pauseAuto();
+                }}
                 className={`flex-shrink-0 flex flex-col items-center gap-2 rounded-2xl transition-all duration-300 ${
                   isActive
                     ? "bg-primary/10 border-2 border-primary"

@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
-import { ArrowDown, ChevronRight, ChevronLeft } from "lucide-react";
+import { ArrowDown, ChevronRight, ChevronLeft, Pause, Play } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { HeroImage } from "@/components/ui/image";
 
@@ -56,7 +56,20 @@ export default function HeroSlider() {
   const [selection, setSelection] = useState({ slideCount: slides.length, index: 0 });
   const [direction, setDirection] = useState(1);
   const [animated, setAnimated] = useState(false);
+  const [isManuallyPaused, setIsManuallyPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocusWithin, setIsFocusWithin] = useState(false);
+  const [isCoarsePointer, setIsCoarsePointer] = useState(false);
   const index = selection.slideCount === slides.length ? selection.index : 0;
+  const autoplayPaused = Boolean(isManuallyPaused || isHovered || isFocusWithin || reduceMotion || isCoarsePointer);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia("(pointer: coarse)");
+    const updateCoarsePointer = () => setIsCoarsePointer(mediaQuery.matches);
+    updateCoarsePointer();
+    mediaQuery.addEventListener("change", updateCoarsePointer);
+    return () => mediaQuery.removeEventListener("change", updateCoarsePointer);
+  }, []);
 
   const paginate = useCallback(
     (dir: number) => {
@@ -71,7 +84,7 @@ export default function HeroSlider() {
   );
 
   useEffect(() => {
-    if (slides.length < 2 || reduceMotion || window.matchMedia("(pointer: coarse)").matches) return;
+    if (slides.length < 2 || autoplayPaused) return;
     const timer = setInterval(() => {
       setAnimated(true);
       setDirection(1);
@@ -84,12 +97,20 @@ export default function HeroSlider() {
       });
     }, 6000);
     return () => clearInterval(timer);
-  }, [reduceMotion, slides.length]);
+  }, [autoplayPaused, slides.length]);
 
   const slide = slides[index] || slides[0];
 
   return (
-    <section className="relative h-[clamp(31rem,78svh,48rem)] w-full overflow-hidden bg-background lg:h-[100svh]">
+    <section
+      className="relative h-[clamp(31rem,78svh,48rem)] w-full overflow-hidden bg-background lg:h-[100svh]"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocusCapture={() => setIsFocusWithin(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsFocusWithin(false);
+      }}
+    >
       <AnimatePresence mode="wait" custom={direction} initial={false}>
         <motion.div
           key={index}
@@ -138,6 +159,16 @@ export default function HeroSlider() {
 
       {slides.length > 1 && (
         <>
+          <button
+            type="button"
+            onClick={() => setIsManuallyPaused((paused) => !paused)}
+            disabled={Boolean(reduceMotion) || isCoarsePointer}
+            aria-label={reduceMotion ? "پخش خودکار به‌دلیل تنظیم کاهش حرکت غیرفعال است" : isCoarsePointer ? "پخش خودکار در دستگاه لمسی غیرفعال است" : isManuallyPaused ? "ادامه پخش خودکار اسلایدها" : "توقف پخش خودکار اسلایدها"}
+            aria-pressed={isManuallyPaused}
+            className="absolute bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-secondary/60 bg-background/70 text-foreground backdrop-blur disabled:cursor-not-allowed disabled:opacity-60 lg:bottom-8 lg:end-8"
+          >
+            {isManuallyPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+          </button>
           <button
             type="button"
             onClick={() => paginate(-1)}

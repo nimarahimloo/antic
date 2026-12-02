@@ -23,6 +23,14 @@ test.describe("User (authenticated)", () => {
     return body.token;
   }
 
+  async function getTestUserProfile(request: APIRequestContext, token: string) {
+    const response = await request.get("http://localhost:3001/api/auth/me", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(response.ok()).toBeTruthy();
+    return (await response.json()) as { full_name?: string | null };
+  }
+
   async function authenticatePage(page: Page, request: APIRequestContext) {
     const token = await loginAsTestUser(request);
     await page.context().addCookies([
@@ -59,19 +67,52 @@ test.describe("User (authenticated)", () => {
   });
 
   test("update user profile", async ({ page, request }) => {
-    await authenticatePage(page, request);
+    const token = await authenticatePage(page, request);
+    const profileBefore = await getTestUserProfile(request, token);
+    expect(profileBefore.full_name).toBeTruthy();
+    const canonicalFullName = TEST_USER.fullName;
+    const updatedFullName = "کاربر تست به‌روزرسانی شده";
 
-    await page.goto("http://localhost:3000/account/profile", {
-      waitUntil: "commit",
-      timeout: 60000,
-    });
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    await page.locator('input[required]').first().fill("کاربر تست به‌روزرسانی شده");
-    await page.getByRole("button", { name: /ذخیر|save/i }).click();
-    await page.getByRole("button", { name: "ذخیره", exact: true }).click();
-    await expect(page.getByText(/پروفایل با موفقیت به‌روزرسانی شد/i)).toBeVisible({
-      timeout: 10000,
-    });
+    try {
+      if (profileBefore.full_name !== canonicalFullName) {
+        const normalizeResponse = await request.patch("http://localhost:3001/api/account/profile", {
+          headers: { Authorization: `Bearer ${token}` },
+          data: { full_name: canonicalFullName },
+        });
+        expect(normalizeResponse.ok()).toBeTruthy();
+      }
+
+      await page.goto("http://localhost:3000/account/profile", {
+        waitUntil: "commit",
+        timeout: 60000,
+      });
+      await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
+      await page.getByLabel(/نام و نام خانوادگی/i).fill(updatedFullName);
+
+      const updateResponsePromise = page.waitForResponse(
+        (response) =>
+          response.url().includes("/api/account/profile") &&
+          response.request().method() === "PATCH",
+      );
+      await page.getByRole("button", { name: "ذخیره پروفایل", exact: true }).click();
+      await page.getByRole("button", { name: "ذخیره", exact: true }).click();
+      const updateResponse = await updateResponsePromise;
+      expect(updateResponse.ok()).toBeTruthy();
+
+      const persistedProfile = await getTestUserProfile(request, token);
+      expect(persistedProfile.full_name).toBe(updatedFullName);
+
+      await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
+      await expect(page.getByLabel(/نام و نام خانوادگی/i)).toHaveValue(updatedFullName);
+    } finally {
+      const restoreResponse = await request.patch("http://localhost:3001/api/account/profile", {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { full_name: canonicalFullName },
+      });
+      expect(restoreResponse.ok()).toBeTruthy();
+      const restoredProfile = await getTestUserProfile(request, token);
+      expect(restoredProfile.full_name).toBe(canonicalFullName);
+    }
   });
 
   test("submit consultation request as logged-in user", async ({ page, request }) => {

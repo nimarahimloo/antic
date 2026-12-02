@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { OptimizedImage } from "@/components/ui/image";
 import { useRouter } from "next/navigation";
 import { Search, X, Loader2, FolderKanban, Layers, ShoppingBag, FileText, Tag } from "lucide-react";
@@ -30,6 +30,7 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<SearchResult[]>([]);
   const [active, setActive] = useState(0);
+  const listboxId = useId();
   const wrapRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -122,6 +123,13 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
   };
 
   const showPanel = open && q.trim().length > 0;
+  const announcement = loading
+    ? "در حال جستجو…"
+    : q.trim().length === 0
+      ? ""
+      : results.length === 0
+        ? `نتیجه‌ای برای «${q.trim()}» پیدا نشد`
+        : `${results.length} نتیجه برای «${q.trim()}» پیدا شد`;
 
   return (
     <div ref={wrapRef} className={`relative ${className}`}>
@@ -147,6 +155,12 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
           }`}
           autoComplete="off"
           aria-label="جستجوی سراسری"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-haspopup="listbox"
+          aria-expanded={showPanel}
+          aria-controls={showPanel ? listboxId : undefined}
+          aria-activedescendant={showPanel && results.length > 0 ? `${listboxId}-option-${active}` : undefined}
         />
         {loading && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" />}
         {q && !loading && (
@@ -168,47 +182,56 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
       {showPanel && (
         <div className="absolute inset-x-0 top-[calc(100%+8px)] z-50 max-h-[70vh] overflow-y-auto rounded-2xl border border-secondary/60 bg-card shadow-xl md:end-auto md:start-0 md:w-[min(100vw_-_2rem,22rem)]">
           {!loading && results.length === 0 && (
-            <p className="px-4 py-6 text-center font-body text-xs text-muted-foreground">
+            <p aria-hidden="true" className="px-4 py-6 text-center font-body text-xs text-muted-foreground">
               نتیجه‌ای برای «{q.trim()}» پیدا نشد
             </p>
           )}
-          {results.map((item, idx) => {
-            const meta = TYPE_META[item.type as keyof typeof TYPE_META] || TYPE_META.page;
-            const Icon = meta.icon;
-            return (
-              <button
-                key={`${item.type}-${item.id}`}
-                type="button"
-                onClick={(e) => {
-                  e.preventDefault();
-                  go(item.href);
-                }}
-                className={`flex items-center gap-3 border-b border-secondary/40 px-3 py-2.5 last:border-0 transition-colors ${
-                  idx === active ? "bg-primary/10" : "hover:bg-background/80"
-                }`}
-                onMouseEnter={() => setActive(idx)}
-              >
-                <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-secondary/50 bg-background">
-                  {item.image ? (
-                    <OptimizedImage src={item.image} alt="" width={44} height={44} className="h-full w-full object-cover" />
-                  ) : (
-                    <Icon className="h-4 w-4 text-primary" />
-                  )}
-                </div>
-                <div className="min-w-0 flex-1 text-right">
-                  <p className="truncate font-display text-sm font-bold text-foreground">{item.title}</p>
-                  <p className="mt-0.5 truncate font-body text-[11px] text-muted-foreground">
-                    {item.subtitle || meta.label}
-                  </p>
-                </div>
-                <span className="shrink-0 rounded-full bg-secondary/50 px-2 py-0.5 font-body text-[11px] text-muted-foreground">
-                  {meta.label}
-                </span>
-              </button>
-            );
-          })}
+          <div id={listboxId} role="listbox" aria-label="نتایج جستجو">
+            {results.map((item, idx) => {
+              const meta = TYPE_META[item.type as keyof typeof TYPE_META] || TYPE_META.page;
+              const Icon = meta.icon;
+              return (
+                <button
+                  key={`${item.type}-${item.id}`}
+                  id={`${listboxId}-option-${idx}`}
+                  role="option"
+                  aria-selected={idx === active}
+                  tabIndex={-1}
+                  type="button"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    go(item.href);
+                  }}
+                  className={`flex items-center gap-3 border-b border-secondary/40 px-3 py-2.5 last:border-0 transition-colors ${
+                    idx === active ? "bg-primary/10" : "hover:bg-background/80"
+                  }`}
+                  onMouseEnter={() => setActive(idx)}
+                >
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-secondary/50 bg-background">
+                    {item.image ? (
+                      <OptimizedImage src={item.image} alt="" width={44} height={44} className="h-full w-full object-cover" />
+                    ) : (
+                      <Icon className="h-4 w-4 text-primary" />
+                    )}
+                  </div>
+                  <div className="min-w-0 flex-1 text-right">
+                    <p className="truncate font-display text-sm font-bold text-foreground">{item.title}</p>
+                    <p className="mt-0.5 truncate font-body text-[11px] text-muted-foreground">
+                      {item.subtitle || meta.label}
+                    </p>
+                  </div>
+                  <span className="shrink-0 rounded-full bg-secondary/50 px-2 py-0.5 font-body text-[11px] text-muted-foreground">
+                    {meta.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
+      <p className="sr-only" role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </p>
     </div>
   );
 }

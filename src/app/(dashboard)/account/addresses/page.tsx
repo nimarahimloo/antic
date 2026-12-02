@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 import { Loader2, Plus, Trash2, Star } from "lucide-react";
 import { api } from "@/api";
-import { adminToast, adminToasts } from "@/lib/adminToast";
+import { adminToasts } from "@/lib/adminToast";
+import { apiErrorMessage } from "@/lib/apiError";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 
@@ -40,6 +41,7 @@ export default function AccountAddressesPage() {
 
   const [rows, setRows] = useState<Address[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [form, setForm] = useState<typeof empty>(empty);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -50,11 +52,13 @@ export default function AccountAddressesPage() {
 
   async function load() {
     setLoading(true);
+    setLoadError(null);
     try {
       const d = await api.account.addresses();
       setRows(Array.isArray(d) ? d : []);
-    } catch {
+    } catch (err) {
       setRows([]);
+      setLoadError(apiErrorMessage(err));
     } finally {
       setLoading(false);
     }
@@ -101,7 +105,7 @@ export default function AccountAddressesPage() {
       setOpen(false);
       await load();
     } catch (err) {
-      adminToast("error", "آدرس", err instanceof Error ? err.message : "خطا");
+      adminToasts.error(apiErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -125,7 +129,7 @@ export default function AccountAddressesPage() {
       adminToasts.deleted("آدرس", label);
       await load();
     } catch (err) {
-      adminToast("error", "آدرس", err instanceof Error ? err.message : "خطا");
+      adminToasts.error(apiErrorMessage(err));
     }
   }
 
@@ -144,6 +148,13 @@ export default function AccountAddressesPage() {
       {loading ? (
         <div className="flex justify-center py-16">
           <Loader2 className="h-6 w-6 animate-spin text-primary" />
+        </div>
+      ) : loadError ? (
+        <div role="alert" className="rounded-2xl border border-destructive/30 bg-card px-4 py-10 text-center">
+          <p className="text-sm text-destructive">بارگذاری آدرس‌ها ناموفق بود: {loadError}</p>
+          <button type="button" onClick={() => void load()} className="btn-ghost-gold mt-4">
+            تلاش دوباره
+          </button>
         </div>
       ) : rows.length === 0 && !open ? (
         <p className="rounded-2xl border border-secondary/60 bg-card px-4 py-16 text-center text-sm text-muted-foreground">
@@ -199,32 +210,32 @@ export default function AccountAddressesPage() {
           <h2 className="font-display text-sm font-black">{editingId ? "ویرایش آدرس" : "آدرس جدید"}</h2>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <label className={labelCls}>عنوان</label>
-              <input className={inputCls} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="منزل / محل کار" />
+              <label htmlFor="address-title" className={labelCls}>عنوان</label>
+              <input id="address-title" className={inputCls} value={form.title} onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))} placeholder="منزل / محل کار" />
             </div>
             <div>
-              <label className={labelCls}>گیرنده</label>
-              <input className={inputCls} value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))} />
+              <label htmlFor="address-recipient" className={labelCls}>گیرنده</label>
+              <input id="address-recipient" className={inputCls} value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))} />
             </div>
             <div>
-              <label className={labelCls}>موبایل</label>
-              <input className={inputCls} dir="ltr" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
+              <label htmlFor="address-phone" className={labelCls}>موبایل</label>
+              <input id="address-phone" className={inputCls} dir="ltr" value={form.phone} onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))} />
             </div>
             <div>
-              <label className={labelCls}>کد پستی</label>
-              <input className={inputCls} dir="ltr" value={form.postal_code} onChange={(e) => setForm((f) => ({ ...f, postal_code: e.target.value }))} />
+              <label htmlFor="address-postal-code" className={labelCls}>کد پستی</label>
+              <input id="address-postal-code" className={inputCls} dir="ltr" value={form.postal_code} onChange={(e) => setForm((f) => ({ ...f, postal_code: e.target.value }))} />
             </div>
             <div>
-              <label className={labelCls}>استان</label>
-              <input className={inputCls} value={form.province} onChange={(e) => setForm((f) => ({ ...f, province: e.target.value }))} />
+              <label htmlFor="address-province" className={labelCls}>استان</label>
+              <input id="address-province" className={inputCls} value={form.province} onChange={(e) => setForm((f) => ({ ...f, province: e.target.value }))} />
             </div>
             <div>
-              <label className={labelCls}>شهر</label>
-              <input className={inputCls} value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
+              <label htmlFor="address-city" className={labelCls}>شهر</label>
+              <input id="address-city" className={inputCls} value={form.city} onChange={(e) => setForm((f) => ({ ...f, city: e.target.value }))} />
             </div>
             <div className="sm:col-span-2">
-              <label className={labelCls}>آدرس کامل</label>
-              <textarea className={`${inputCls} resize-none`} rows={3} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} required />
+              <label htmlFor="address-full" className={labelCls}>آدرس کامل</label>
+              <textarea id="address-full" className={`${inputCls} resize-none`} rows={3} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} required />
             </div>
           </div>
           <label className="flex items-center gap-2 text-xs">

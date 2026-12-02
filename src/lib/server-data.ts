@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { SITE_PHONE, SITE_PHONE_DISPLAY } from "@/lib/siteContact";
 
 /**
  * Canonical server-side data layer for the Next.js App Router.
@@ -430,15 +431,15 @@ export const getSiteContact = cache(async (): Promise<SiteContact> => {
       (settings as { public_settings?: { contact?: Record<string, unknown> } })?.public_settings
         ?.contact || {};
     return {
-      phone: String(contact.phone || "+98 21 1234 5678"),
-      phoneDisplay: String(contact.phone_display || "۰۲۱-۱۲۳۴۵۶۷۸"),
+      phone: String(contact.phone || SITE_PHONE),
+      phoneDisplay: String(contact.phone_display || SITE_PHONE_DISPLAY),
       email: String(contact.email || "info@antic-curtain.ir"),
       address: String(contact.address || "تهران، نمایشگاه دائمی پرده"),
     };
   } catch {
     return {
-      phone: "+98 21 1234 5678",
-      phoneDisplay: "۰۲۱-۱۲۳۴۵۶۷۸",
+      phone: SITE_PHONE,
+      phoneDisplay: SITE_PHONE_DISPLAY,
       email: "info@antic-curtain.ir",
       address: "تهران، نمایشگاه دائمی پرده",
     };

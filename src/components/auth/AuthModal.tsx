@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
+import { canonicalizeReturnTo } from "@/lib/authReturnTo";
 import {
   Dialog,
   DialogContent,
@@ -127,7 +128,7 @@ export function AuthModal({
 
   const afterAuth = (role?: string) => {
     onOpenChange(false);
-    const dest = role === "admin" ? "/admin" : returnTo || "/";
+    const dest = role === "admin" ? "/admin" : canonicalizeReturnTo(returnTo);
     window.location.assign(dest);
   };
 
@@ -169,15 +170,21 @@ export function AuthModal({
 
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault();
+    const email = identifier.trim();
+    if (!email || !firstFieldRef.current?.checkValidity()) {
+      setError("لطفاً آدرس ایمیل معتبری وارد کنید");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
-      await api.auth.requestPasswordReset(identifier.trim());
+      await api.auth.requestPasswordReset(email);
     } catch {
-      /* always show success to avoid enumeration */
+      // Keep success indistinguishable for existing and unknown email addresses.
+    } finally {
+      setLoading(false);
     }
     setForgotSent(true);
-    setLoading(false);
   };
 
   return (

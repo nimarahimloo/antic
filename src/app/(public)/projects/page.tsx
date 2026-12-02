@@ -16,16 +16,18 @@ export const metadata: Metadata = pageMetadata({
 
 export default async function ProjectsPage() {
   let categories: Array<{ id: string; name: string; slug: string; image: string | null; description: string }> = [];
+  let categoriesError = false;
 
   try {
     categories = await getCurtainCategories();
   } catch {
     categories = [];
+    categoriesError = true;
   }
 
   return (
     <Suspense fallback={<ProjectsPageSkeleton />}>
-      <ProjectsListClientWrapper categories={categories} />
+      <ProjectsListClientWrapper categories={categories} categoriesError={categoriesError} />
     </Suspense>
   );
 }

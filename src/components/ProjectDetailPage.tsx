@@ -19,6 +19,8 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
   const [error, setError] = useState<string | null>(null);
   const [relatedProjects, setRelatedProjects] = useState<RelatedProject[]>([]);
   const [relatedLoading, setRelatedLoading] = useState(false);
+  const [relatedError, setRelatedError] = useState<string | null>(null);
+  const [relatedRetryCount, setRelatedRetryCount] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -30,6 +32,9 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
         const data = await api.entities.Project.get(projectId);
         if (!cancelled) {
           if (data) {
+            setRelatedProjects([]);
+            setRelatedError(null);
+            setRelatedLoading(false);
             setProject(data as Record<string, unknown>);
           } else {
             setError("پروژه یافت نشد");
@@ -55,16 +60,18 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
   useEffect(() => {
     if (!project) return;
 
-    const categorySlug = (project.categorySlug as string) || "";
+    const categorySlug = String(project.category_slug ?? project.categorySlug ?? "");
     const subcategory = (project.subcategory as string) || undefined;
 
-    // Don't fetch related projects if categorySlug is empty
+    // Don't fetch related projects if categorySlug is empty.
     if (!categorySlug) return;
 
     let cancelled = false;
 
     async function fetchRelated() {
       setRelatedLoading(true);
+      setRelatedError(null);
+      setRelatedProjects([]);
       try {
         const projects = await getCategoryProjects(categorySlug, subcategory, 6);
         if (!cancelled) {
@@ -76,6 +83,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
         console.error("Failed to load related projects:", err);
         if (!cancelled) {
           setRelatedProjects([]);
+          setRelatedError(apiErrorMessage(err) || "بارگذاری پروژه‌های مشابه ناموفق بود.");
         }
       } finally {
         if (!cancelled) {
@@ -89,7 +97,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
     return () => {
       cancelled = true;
     };
-  }, [project, projectId]);
+  }, [project, projectId, relatedRetryCount]);
 
   if (loading) {
     return <ProjectsPageSkeleton />;
@@ -110,10 +118,10 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
   }
 
   const title = (project.title as string) || "پروژه";
-  const coverImage = (project.coverImage as string) || "";
+  const coverImage = String(project.cover_image ?? project.coverImage ?? "");
   const description = (project.description as string) || "";
   const subcategory = (project.subcategory as string) || "";
-  const categorySlug = (project.categorySlug as string) || "";
+  const categorySlug = String(project.category_slug ?? project.categorySlug ?? "");
   const images = (project.images as string[]) || [];
   const coverImageUrl = coverImage || images[0] || "";
 
@@ -133,7 +141,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
             <>
               <ArrowRight className="h-3 w-3" />
               <Link href={`/projects/category/${categorySlug}`} className="hover:text-primary transition-colors">
-                {(project.categorySlug ? "دسته " : "") + "پروژه‌ها"}
+                {(categorySlug ? "دسته " : "") + "پروژه‌ها"}
               </Link>
             </>
           )}
@@ -239,6 +247,17 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
                       <div className="h-4 w-1/2 rounded bg-secondary/30" />
                     </div>
                   ))}
+                </div>
+              ) : relatedError ? (
+                <div className="py-8 text-center">
+                  <p className="font-body text-sm text-muted-foreground">{relatedError}</p>
+                  <button
+                    type="button"
+                    onClick={() => setRelatedRetryCount((count) => count + 1)}
+                    className="mt-3 font-body text-sm text-primary hover:underline"
+                  >
+                    تلاش دوباره
+                  </button>
                 </div>
               ) : relatedProjects.length === 0 ? (
                 <p className="font-body text-sm text-muted-foreground text-center py-8">

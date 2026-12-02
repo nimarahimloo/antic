@@ -26,14 +26,23 @@ test.describe("Guest (unauthenticated)", () => {
     await expect(categoryLinks.first()).toBeVisible({ timeout: 10000 });
   });
 
-  test("view curtain product detail page", async ({ page }) => {
+  test("navigate to a curtain category and show its selected content", async ({ page }) => {
     await page.goto("http://localhost:3000/catalog", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await page.waitForTimeout(3000);
     const firstCategory = page.getByRole("link", { name: /شید|رومن|پلیسه|زبرا|رول/i }).first();
     await expect(firstCategory).toBeVisible({ timeout: 10000 });
+    const href = await firstCategory.getAttribute("href");
+    expect(href).toBeTruthy();
+    const expectedDestination = new URL(href!, page.url());
+    const expectedCategory = expectedDestination.searchParams.get("category");
+    expect(expectedDestination.pathname).toBe("/catalog");
+    expect(expectedCategory).toBeTruthy();
+
     await firstCategory.click();
-    await expect(page).toHaveURL(/\/curtain\/|\/catalog/);
+    await expect(page).toHaveURL(expectedDestination.toString());
+    await expect.poll(() => new URL(page.url()).searchParams.get("category")).toBe(expectedCategory);
+    await expect(page.getByText("انتخاب شده", { exact: true })).toBeVisible({ timeout: 10000 });
   });
 
   test("browse shop accessories categories", async ({ page }) => {

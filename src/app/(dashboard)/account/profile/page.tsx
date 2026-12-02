@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/api";
-import { adminToast, adminToasts } from "@/lib/adminToast";
+import { adminToasts } from "@/lib/adminToast";
+import { apiErrorMessage } from "@/lib/apiError";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 
@@ -47,7 +48,7 @@ export default function AccountProfilePage() {
       await initializeAuth();
       adminToasts.updated("پروفایل");
     } catch (err) {
-      adminToast("error", "پروفایل", err instanceof Error ? err.message : "خطا");
+      adminToasts.error(apiErrorMessage(err));
     } finally {
       setSaving(false);
     }
@@ -74,7 +75,7 @@ export default function AccountProfilePage() {
       setNewPassword("");
       adminToasts.updated("رمز عبور");
     } catch (err) {
-      adminToast("error", "رمز عبور", err instanceof Error ? err.message : "خطا");
+      adminToasts.error(apiErrorMessage(err));
     } finally {
       setPwdSaving(false);
     }
@@ -90,16 +91,16 @@ export default function AccountProfilePage() {
       <form onSubmit={saveProfile} className="rounded-2xl border border-secondary/60 bg-card p-5 space-y-4 max-w-lg">
         <h2 className="font-display text-sm font-black">اطلاعات شخصی</h2>
         <div>
-          <label className={labelCls}>نام و نام خانوادگی</label>
-          <input className={inputCls} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+          <label htmlFor="profile-full-name" className={labelCls}>نام و نام خانوادگی</label>
+          <input id="profile-full-name" className={inputCls} value={fullName} onChange={(e) => setFullName(e.target.value)} required />
         </div>
         <div>
-          <label className={labelCls}>موبایل</label>
-          <input className={inputCls} dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xxxxxxxxx" />
+          <label htmlFor="profile-phone" className={labelCls}>موبایل</label>
+          <input id="profile-phone" className={inputCls} dir="ltr" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="09xxxxxxxxx" />
         </div>
         <div>
-          <label className={labelCls}>ایمیل</label>
-          <input className={inputCls} dir="ltr" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+          <label htmlFor="profile-email" className={labelCls}>ایمیل</label>
+          <input id="profile-email" className={inputCls} dir="ltr" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         </div>
         <button type="submit" disabled={saving} className="btn-gold">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
@@ -110,12 +111,12 @@ export default function AccountProfilePage() {
       <form onSubmit={savePassword} className="rounded-2xl border border-secondary/60 bg-card p-5 space-y-4 max-w-lg">
         <h2 className="font-display text-sm font-black">تغییر رمز عبور</h2>
         <div>
-          <label className={labelCls}>رمز فعلی</label>
-          <input className={inputCls} type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+          <label htmlFor="profile-current-password" className={labelCls}>رمز فعلی</label>
+          <input id="profile-current-password" className={inputCls} type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
         </div>
         <div>
-          <label className={labelCls}>رمز جدید (حداقل ۶ کاراکتر)</label>
-          <input className={inputCls} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={6} required />
+          <label htmlFor="profile-new-password" className={labelCls}>رمز جدید (حداقل ۶ کاراکتر)</label>
+          <input id="profile-new-password" className={inputCls} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={6} required />
         </div>
         <button type="submit" disabled={pwdSaving} className="btn-gold">
           {pwdSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}

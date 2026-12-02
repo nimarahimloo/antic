@@ -9,10 +9,21 @@ import { ThumbnailImage } from "@/components/ui/image";
 
 const DEFAULT_LOGO = "/brand/mark.svg";
 
+function toTelHref(phone: string): string {
+  const digits = phone.replace(/[^\d+]/g, "");
+  return `tel:${digits}`;
+}
+
 export default function Footer() {
   const { categories } = useCurtainCategories({ catalogOnly: true });
   const topCats = (categories || []).slice(0, 6);
   const { appPublicSettings } = useAuth();
+  const contactSettings = appPublicSettings?.public_settings as
+    | { contact?: { phone?: unknown; phone_display?: unknown } }
+    | undefined;
+  const configuredPhone = String(contactSettings?.contact?.phone || "");
+  const phoneDisplay = String(contactSettings?.contact?.phone_display || SITE_PHONE_DISPLAY);
+  const phoneHref = configuredPhone ? toTelHref(configuredPhone) : SITE_PHONE_HREF;
   const logoSrc =
     appPublicSettings?.public_settings?.logo_url ||
     appPublicSettings?.public_settings?.logoUrl ||
@@ -78,7 +89,7 @@ export default function Footer() {
             <ul className="space-y-3 font-body text-sm text-muted-foreground">
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 text-primary" />
-                <a href={SITE_PHONE_HREF} className="hover:text-primary">{SITE_PHONE_DISPLAY}</a>
+                <a href={phoneHref} className="hover:text-primary">{phoneDisplay}</a>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-primary" />

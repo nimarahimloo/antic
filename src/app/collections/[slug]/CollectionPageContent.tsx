@@ -128,6 +128,7 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadedSlug, setLoadedSlug] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   // Load projects for the collection with optional category filter
   useEffect(() => {
@@ -157,7 +158,7 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
         if (alive) setLoadedSlug(slug);
       });
     return () => { alive = false };
-  }, [slug, activeCategory]);
+  }, [slug, activeCategory, retryCount]);
 
   const loadingProjects = loadedSlug !== slug;
 
@@ -248,7 +249,8 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
               type="button"
               onClick={() => {
                 setError(null);
-                window.dispatchEvent(new Event("collection-retry"));
+                setLoadedSlug(null);
+                setRetryCount((count) => count + 1);
               }}
               className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-destructive px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/20"
             >
@@ -272,7 +274,7 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
             ) : null}
           </div>
           {collection.coverImage ? (
-            <div className="relative overflow-hidden rounded-2xl border border-secondary/60">
+            <div className="relative h-[300px] overflow-hidden rounded-2xl border border-secondary/60 lg:h-[400px]">
               <OptimizedImage
                 src={collection.coverImage}
                 alt={collection.title}
