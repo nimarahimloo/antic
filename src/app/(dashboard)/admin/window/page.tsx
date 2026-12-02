@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Palette, Image as ImageIcon, Save, Upload, Loader2, Image as LibImage } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { api } from "@/api";
+import { request } from "@/api/core";
 import { compressImage } from "@/lib/compressImage";
 import { apiErrorMessage } from "@/lib/apiError";
 import { adminToast, adminToasts } from "@/lib/adminToast";
@@ -216,6 +217,8 @@ function ViewImagePanel({
 export default function AdminWindowPage() {
   const [setting, setSetting] = useState<VirtualWindowSetting>(emptySetting());
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploading, _setUploading] = useState(false);
   const [error, setError] = useState("");
@@ -228,17 +231,39 @@ export default function AdminWindowPage() {
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setLoadError("");
       setError("");
       try {
-        const rows = (await api.entities.VirtualWindowSetting.list("-created_date", 1)) as VirtualWindowSetting[];
+        // Read the raw response so malformed payloads cannot be normalized to []
+        // and accidentally authorize creating a new setting.
+        const params = new URLSearchParams({ sort_by: "-created_date", limit: "1" });
+        const response = await request<unknown>(`/entities/VirtualWindowSetting?${params}`);
+        const rows: VirtualWindowSetting[] | null = Array.isArray(response)
+          ? (response as VirtualWindowSetting[])
+          : response &&
+              typeof response === "object" &&
+              "items" in response &&
+              Array.isArray((response as { items: unknown[] }).items)
+            ? (response as { items: VirtualWindowSetting[] }).items
+            : null;
+        if (!rows) {
+          throw new Error("پاسخ فهرست تنظیمات پنجره معتبر نیست؛ امکان تشخیص رکورد موجود وجود ندارد.");
+        }
         if (cancelled) return;
         if (rows.length) {
+          if (typeof rows[0]?.id !== "string" || !rows[0].id.trim()) {
+            throw new Error("رکورد تنظیمات پنجره شناسهٔ معتبر ندارد؛ امکان ذخیرهٔ امن وجود ندارد.");
+          }
           setSetting(rows[0]);
         } else {
           setSetting(emptySetting());
         }
       } catch (err) {
-        if (!cancelled) setError(apiErrorMessage(err));
+        if (!cancelled) {
+          const message = apiErrorMessage(err);
+          setError(message);
+          setLoadError(message);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -246,7 +271,7 @@ export default function AdminWindowPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   const updateField = useCallback(
     (key: keyof VirtualWindowSetting, value: string) => {
@@ -321,7 +346,7 @@ export default function AdminWindowPage() {
           <button
             type="button"
             onClick={handleSave}
-            disabled={saving || loading}
+            disabled={saving || loading || Boolean(loadError)}
             className="inline-flex items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-4 py-2.5 font-body text-xs font-bold text-primary hover:bg-primary/10 transition-colors disabled:opacity-50"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
@@ -329,11 +354,22 @@ export default function AdminWindowPage() {
           </button>
         </div>
 
-        {(error || hint) && (
-          <p className={`mb-6 font-body text-xs ${error ? "text-destructive" : "text-primary"}`}>
-            {error || hint}
-          </p>
+        {(loadError || error) && (
+          <div className="mb-6 space-y-2" role="alert">
+            <p className="font-body text-xs text-destructive">{loadError || error}</p>
+            {loadError && (
+              <button
+                type="button"
+                onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+                disabled={loading}
+                className="rounded-lg border border-secondary/70 px-3 py-2 font-body text-xs text-foreground hover:border-primary/60 disabled:opacity-50"
+              >
+                تلاش دوباره برای بارگذاری
+              </button>
+            )}
+          </div>
         )}
+        {hint && <p className="mb-6 font-body text-xs text-primary">{hint}</p>}
 
         <WindowColorsPanel setting={setting} onUpdate={updateField} saving={saving} />
         <ViewImagePanel

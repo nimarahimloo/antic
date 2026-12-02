@@ -27,14 +27,14 @@ git pull origin main
 # ترمینال ۱ — بک‌اند
 cd backend
 cp .env.example .env
-bun install
+bun install --frozen-lockfile
 # PostgreSQL must be running; configure DATABASE_URL in backend/.env
 bun run db:setup   # prisma generate + migrate deploy + seed
 bun run dev        # http://localhost:3001
 
 # ترمینال ۲ — فرانت
 cd ..
-bun install
+bun install --frozen-lockfile
 bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
 ```
 
@@ -48,25 +48,25 @@ bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
 ```bash
 bun run lint        # ESLint (flat config)
 bun run typecheck   # tsc --noEmit
-cd backend && bun run test  # backend smoke + functional
-npx playwright test --workers=1 --project=chromium  # E2E tests
+bun run build       # production Next.js build
+bun test tests/functional
+cd backend && bun run typecheck && bun run build
+cd backend && bun run test  # backend unit/security/provider tests
+bunx playwright test --workers=1 --project=chromium  # E2E tests (seeded PostgreSQL required)
 ```
 
 ## تست
 
 ```bash
-# فرانت (Node test runner، بدون نیاز به سرور)
-node --test tests/functional/categoryTree.test.ts
-node --test tests/functional/installCategories.test.ts
-node --test tests/functional/curtainStyleResolve.test.ts
+# فرانت (بدون نیاز به سرور)
+bun test tests/functional
 
-# بک‌اند (نیازمند سرور در حال اجرا روی :3001)
-cd backend && bun run test        # smoke + functional
-cd backend && bun run smoke       # فقط smoke-test.ts
-cd backend && bun run test:functional  # فقط functional-test.ts
+# بک‌اند (برای unit/security/provider، Prisma Client باید generate شده باشد)
+cd backend && bunx prisma generate --schema=prisma/schema.prisma
+cd backend && bun run test
 
-# E2E (Playwright Chromium)
-npx playwright test --workers=1 --project=chromium
+# E2E (Playwright Chromium؛ PostgreSQL باید migrate و seed شده باشد)
+bunx playwright test --workers=1 --project=chromium
 ```
 
 ## اسکریپت به‌روزرسانی خودکار
@@ -87,4 +87,3 @@ bash scripts/auto-fix-and-update.sh
 ## مجوز
 
 مجازی — پروژه شخصی /_self-hosted_.
-

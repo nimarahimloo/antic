@@ -2,8 +2,8 @@
 export const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "/api";
 
 /**
- * httpOnly session cookie — single source of truth for server/middleware/backend.
- * Must match backend/src/lib/cookies.ts AUTH_COOKIE and middleware.ts.
+ * httpOnly session cookie — shared by Next.js Proxy and backend auth.
+ * Must match backend/src/lib/cookies.ts AUTH_COOKIE and proxy.ts.
  */
 export const AUTH_COOKIE = "antic_token";
 
