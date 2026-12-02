@@ -10,6 +10,8 @@ import { useCurtainCategories } from "@/hooks/useCurtainCategories";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildHarmonyBackgroundPrompt } from "@/lib/adminImagePrompts";
 
 const HARMONY_SLUGS = ["cotton", "silk", "sheer", "velvet"];
 
@@ -173,6 +175,20 @@ export default function AdminFabricLibraryPage() {
                         >
                           <LibImage className="h-3 w-3" />
                         </button>
+                        <AdminAIImageAssistant
+                          contextKey={`admin:fabric-library:${slug}`}
+                          contextTitle={`پس‌زمینهٔ کارت بافت ${FALLBACK_NAMES[slug]}`}
+                          defaultPrompt={buildHarmonyBackgroundPrompt(FALLBACK_NAMES[slug])}
+                          width={1024}
+                          height={768}
+                          aspect="landscape"
+                          disabled={uploading === slug || saving === slug}
+                          compact
+                          onUse={(media) => {
+                            updateField(slug, "backgroundImage", media.url);
+                            setHints((previous) => ({ ...previous, [slug]: "تصویر تولیدشده انتخاب شد. برای ذخیره دکمه ذخیره را بزنید." }));
+                          }}
+                        />
                       </div>
                       {hasImage && (
                         <button type="button" onClick={() => removeImage(slug)} className="rounded-xl border border-secondary/70 px-3 py-2 text-xs text-muted-foreground hover:border-destructive hover:text-destructive">حذف تصویر</button>
@@ -253,6 +269,12 @@ export default function AdminFabricLibraryPage() {
             setPickerSlug(null);
           }}
           title="انتخاب تصویر پس‌زمینه از کتابخانه"
+          aiContext={{
+            key: `admin:fabric-library:${pickerSlug}`,
+            title: `پس‌زمینهٔ کارت بافت ${FALLBACK_NAMES[pickerSlug]}`,
+            defaultPrompt: buildHarmonyBackgroundPrompt(FALLBACK_NAMES[pickerSlug]),
+            aspect: "landscape",
+          }}
         />
       )}
 

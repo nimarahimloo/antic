@@ -6,6 +6,8 @@ import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
 import { OptimizedImage } from "@/components/ui/image";
 import { MediaPicker } from "@/components/media/MediaPicker";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildPageHeroPrompt } from "@/lib/adminImagePrompts";
 
 const inputCls =
   "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
@@ -176,6 +178,17 @@ export default function AdminPageHeroes({
                         >
                           <LibImage className="h-3 w-3" />
                         </button>
+                        <AdminAIImageAssistant
+                          contextKey={`admin:page-hero:${d.key}`}
+                          contextTitle={`تصویر Hero صفحهٔ ${d.label}`}
+                          defaultPrompt={buildPageHeroPrompt({ page: d.label, title: h.title, description: h.description })}
+                          width={1024}
+                          height={768}
+                          aspect="landscape"
+                          disabled={loading || uploadingPage === d.key}
+                          compact
+                          onUse={(media) => update(d.key, "image", media.url)}
+                        />
                       </div>
                       {h.image ? (
                         <button type="button" onClick={() => update(d.key, "image", "")} className="text-xs text-muted-foreground hover:text-destructive">
@@ -206,6 +219,16 @@ export default function AdminPageHeroes({
             setHeroPickerKey(null);
           }}
           title="انتخاب تصویر هیرو از کتابخانه"
+          aiContext={{
+            key: `admin:page-hero:${heroPickerKey}`,
+            title: `تصویر Hero صفحهٔ ${PAGE_HERO_DEFS.find((def) => def.key === heroPickerKey)?.label || "سایت"}`,
+            defaultPrompt: buildPageHeroPrompt({
+              page: PAGE_HERO_DEFS.find((def) => def.key === heroPickerKey)?.label || "سایت",
+              title: value[heroPickerKey]?.title || "",
+              description: value[heroPickerKey]?.description,
+            }),
+            aspect: "landscape",
+          }}
         />
       )}
     </div>

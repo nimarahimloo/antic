@@ -20,6 +20,8 @@ import swaggerUi from "swagger-ui-express";
 import { swaggerSpec } from "./docs/swagger.js";
 import { HttpError, sendError } from "./lib/errors.js";
 import { prisma } from "./lib/prisma.js";
+import { optionalAuth, type AuthedRequest } from "./middleware/auth.js";
+import { canAccessInstallOutput } from "./lib/installAccess.js";
 import { buildSitemap } from "./lib/sitemap.js";
 import { wantsMarkdown, countTokens, pageMarkdown } from "./lib/markdown.js";
 import { isCloudflareConfigured } from "./services/aiProviders.js";
@@ -312,6 +314,23 @@ app.use("/uploads", (req, res, next) => {
     return res.sendStatus(404);
   }
   next();
+}, optionalAuth, async (req: AuthedRequest, res, next) => {
+  // Install renders are stored under the uploads directory, so guard direct
+  // image requests as well as the JSON render endpoint.
+  if (!/^\/install-[^/]+\.jpg$/i.test(req.path)) return next();
+  res.setHeader("Cache-Control", "private, no-store");
+  try {
+    const model = await prisma.curtainModel.findFirst({
+      where: { installImage: `/uploads${req.path}` },
+      select: { installStatus: true },
+    });
+    if (!model || !canAccessInstallOutput(model.installStatus, req.user?.role)) {
+      return res.sendStatus(404);
+    }
+    next();
+  } catch (err) {
+    next(err);
+  }
 }, express.static(path.resolve(uploadDir)));
 
 app.get("/api/health", (_req, res) => {

@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useId, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api";
 import { request } from "@/api/core";
-import { Plus, Pencil, Trash2, X, Loader2, Upload, Sparkles, Image } from "lucide-react";
+import { Plus, Pencil, Trash2, X, Loader2, Upload, Sparkles, Image as ImageIcon } from "lucide-react";
 import { compressImage } from "@/lib/compressImage";
 import { analyzeFabric } from "@/components/catalog/photo/fabricAnalyzer";
 import { adminToast } from "@/lib/adminToast";
@@ -14,6 +14,8 @@ import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import CategoryTreeSelector from "@/components/admin/CategoryTreeSelector";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildEntityImagePrompt } from "@/lib/adminImagePrompts";
 
 const inputCls =
   "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
@@ -350,9 +352,27 @@ export default function AdminEntityPage({
                 className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-4 py-2.5 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
                 disabled={uploadingField === f.key || analyzing}
               >
-                {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                <Image className="h-4 w-4" aria-hidden="true" /> کتابخانه
+                <ImageIcon className="h-4 w-4" aria-hidden="true" /> کتابخانه
               </button>
+              <AdminAIImageAssistant
+                contextKey={`entity:${entity}:${f.key}`}
+                contextTitle={`${title} · ${f.label}`}
+                defaultPrompt={buildEntityImagePrompt({ entity, title, fieldLabel: f.label, fieldKey: f.key, record: form })}
+                width={1024}
+                height={entity === "Project" || entity === "CurtainCategory" ? 768 : 1024}
+                aspect={entity === "Project" || entity === "CurtainCategory" ? "landscape" : "square"}
+                disabled={saving || Boolean(uploadingField) || analyzing}
+                compact
+                onUse={async (media) => {
+                  setForm((current) => ({ ...current, [f.key]: media.url }));
+                  setFieldErrors((current) => {
+                    const next = { ...current };
+                    delete next[f.key];
+                    return next;
+                  });
+                  if (f.key === "image" && autoAnalyzeFabric) await applyFabricAnalysis(media.url);
+                }}
+              />
               {form[f.key] != null && String(form[f.key]).trim() !== "" && (
                 <button
                   type="button"
@@ -403,16 +423,32 @@ export default function AdminEntityPage({
               type="button"
               onClick={() => {
                 setPickerFieldKey(f.key);
-                setPickerMode("multi");
-                setPickerOpen(true);
-              }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-4 py-2.5 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
-              disabled={uploadingField === f.key}
-            >
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <Image className="h-4 w-4" aria-hidden="true" /> کتابخانه
-            </button>
-          </div>
+                  setPickerMode("multi");
+                  setPickerOpen(true);
+                }}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-4 py-2.5 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
+                disabled={uploadingField === f.key}
+                >
+                <ImageIcon className="h-4 w-4" aria-hidden="true" /> کتابخانه
+              </button>
+              <AdminAIImageAssistant
+                contextKey={`entity:${entity}:${f.key}`}
+                contextTitle={`${title} · ${f.label}`}
+                defaultPrompt={buildEntityImagePrompt({ entity, title, fieldLabel: f.label, fieldKey: f.key, record: form })}
+                width={1024}
+                height={768}
+                aspect="landscape"
+                disabled={saving || Boolean(uploadingField) || analyzing || (Array.isArray(form[f.key]) && (form[f.key] as unknown[]).length >= GALLERY_MAX)}
+                compact
+                onUse={(media) => {
+                  setForm((current) => {
+                    const images = Array.isArray(current[f.key]) ? current[f.key] as unknown[] : [];
+                    if (images.length >= GALLERY_MAX) return current;
+                    return { ...current, [f.key]: [...images, media.url] };
+                  });
+                }}
+              />
+            </div>
           <div className="flex flex-wrap gap-2">
             {(Array.isArray(form[f.key]) ? (form[f.key] as unknown[]) : []).map((url, i) => (
               <div key={i} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-secondary/60">
@@ -962,6 +998,18 @@ export default function AdminEntityPage({
           setPickerOpen(false);
         }}
         title="انتخاب تصویر از کتابخانه"
+        aiContext={{
+          key: `entity:${entity}:${pickerFieldKey || "image"}`,
+          title: `${title} · ${fields.find((field) => field.key === pickerFieldKey)?.label || "تصویر"}`,
+          defaultPrompt: buildEntityImagePrompt({
+            entity,
+            title,
+            fieldLabel: fields.find((field) => field.key === pickerFieldKey)?.label || "تصویر",
+            fieldKey: pickerFieldKey || "image",
+            record: form,
+          }),
+          aspect: fields.find((field) => field.key === pickerFieldKey)?.type === "gallery" ? "landscape" : "square",
+        }}
       />
     </div>
     </Dialog.Root>

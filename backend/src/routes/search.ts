@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { prisma } from "../lib/prisma.js";
 import { sendError } from "../lib/errors.js";
+import { installImageForViewer } from "../lib/installAccess.js";
 
 const router = Router();
 
@@ -170,7 +171,7 @@ router.get("/", async (req, res) => {
         id: m.id,
         title: m.name || m.code,
         subtitle: [m.code, m.color, m.categorySlug].filter(Boolean).join(" · ") || "مدل کاتالوگ",
-        image: m.installImage || m.image,
+        image: installImageForViewer(m.installImage, m.installStatus) || m.image,
         href: `/curtain/${m.id}`,
         score,
       });

@@ -9,6 +9,8 @@ import { OptimizedImage } from "@/components/ui/image";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildGenericMediaPrompt } from "@/lib/adminImagePrompts";
 
 const PAGE_SIZE = 24;
 
@@ -154,6 +156,15 @@ export default function AdminMediaLibraryPage() {
           </p>
         </div>
         <div className="flex gap-2">
+          <AdminAIImageAssistant
+            contextKey="admin:media-library:generic"
+            contextTitle="تصویر عمومی کتابخانهٔ Media"
+            defaultPrompt={buildGenericMediaPrompt()}
+            onUse={() => {
+              if (offset === 0) return load();
+              setOffset(0);
+            }}
+          />
           <button
             type="button"
             onClick={() => setPickerOpen(true)}
@@ -325,7 +336,8 @@ export default function AdminMediaLibraryPage() {
         onOpenChange={setPickerOpen}
         mode="multi"
         onSelect={handleSave}
-        title="انتخاب تصویر از کتابخانه"
+        title="انتخاب تصویر از کتابخانه رسانه"
+        aiContext={{ key: "admin:media-library:generic", title: "تصویر عمومی کتابخانهٔ Media", defaultPrompt: buildGenericMediaPrompt() }}
       />
     </div>
   );

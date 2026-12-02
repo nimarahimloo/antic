@@ -16,17 +16,18 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  Image,
+  Image as ImageIcon,
   Upload,
   Search,
   CheckCircle2,
   Circle,
   Loader2,
-  Image as ImageIcon,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildGenericMediaPrompt } from "@/lib/adminImagePrompts";
 
 const PAGE_SIZE = 24;
 const MAX_FILE_SIZE = 12 * 1024 * 1024;
@@ -39,6 +40,14 @@ interface MediaPickerProps {
   onSelect: (media: Media | Media[]) => void;
   accept?: string;
   title?: string;
+  aiContext?: {
+    key: string;
+    title: string;
+    defaultPrompt: string;
+    width?: number;
+    height?: number;
+    aspect?: "square" | "landscape" | "portrait";
+  };
 }
 
 const ALLOWED_MIMES: string[] = [
@@ -86,6 +95,7 @@ export function MediaPicker({
   onSelect,
   accept,
   title = "انتخاب تصویر",
+  aiContext,
 }: MediaPickerProps) {
   const [tab, setTab] = useState<"library" | "upload">("library");
   const [items, setItems] = useState<Media[]>([]);
@@ -286,8 +296,7 @@ export function MediaPicker({
                 tab === "library" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-muted-foreground"
               }`}
             >
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <Image className="h-4 w-4" aria-hidden="true" /> کتابخانه رسانه
+              <ImageIcon className="h-4 w-4" aria-hidden="true" /> کتابخانه رسانه
             </button>
             <button
               type="button"
@@ -416,6 +425,34 @@ export function MediaPicker({
                     {error}
                   </div>
                 )}
+                <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-3">
+                  <p className="mb-2 text-[11px] font-semibold text-foreground">یا تصویر مناسب این بخش را بسازید</p>
+                  <AdminAIImageAssistant
+                    contextKey={aiContext?.key || `media-picker:${title}`}
+                    contextTitle={aiContext?.title || title}
+                    defaultPrompt={aiContext?.defaultPrompt || buildGenericMediaPrompt()}
+                    width={aiContext?.width || 1024}
+                    height={aiContext?.height || 1024}
+                    aspect={aiContext?.aspect || "square"}
+                    disabled={uploading || (mode === "multi" && selectedCount >= maxSelection)}
+                    onUse={(media) => {
+                      if (offset === 0 && !search.trim() && !mimeFilter) {
+                        setItems((previous) => [media, ...previous.filter((item) => item.id !== media.id)].slice(0, PAGE_SIZE));
+                        setTotal((previous) => previous + 1);
+                      } else {
+                        setOffset(0);
+                        setSearch("");
+                        setMimeFilter("");
+                      }
+                      if (mode === "single") {
+                        onSelect(media);
+                      } else {
+                        onSelect([...selectedMedia, media].slice(0, maxSelection));
+                      }
+                      onOpenChange(false);
+                    }}
+                  />
+                </div>
               </div>
             </div>
           )}

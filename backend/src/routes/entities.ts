@@ -12,7 +12,7 @@ import {
   parseSort,
   type EntityName,
 } from "../lib/entities.js";
-import { fromApi, toApi, toApiList } from "../lib/serialize.js";
+import { fromApi, toApi, toApiForViewer, toApiList } from "../lib/serialize.js";
 import { HttpError, sendError } from "../lib/errors.js";
 import { routeParam } from "../lib/routeParams.js";
 import { optionalAuth, requireAdmin, type AuthedRequest } from "../middleware/auth.js";
@@ -339,7 +339,7 @@ router.get("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
     const list = rows.map((row: any) => {
       const { collections: _cols, ...rest } = row;
       const collectionIds = _cols ? _cols.map((c: { collectionId: string }) => c.collectionId) : [];
-      return { ...toApi(rest), collectionIds };
+      return { ...toApiForViewer(rest, meta.name, req.user?.role), collectionIds };
     });
     res.json(list);
   } catch (err) {
@@ -361,7 +361,7 @@ router.get("/:Entity/:id", optionalAuth, async (req: AuthedRequest, res) => {
     if (!row) throw new HttpError(404, "Not found");
     const { collections: _cols, ...rest } = row as any;
     const collectionIds = _cols ? _cols.map((c: { collectionId: string }) => c.collectionId) : [];
-    res.json({ ...toApi(rest), collectionIds });
+    res.json({ ...toApiForViewer(rest, meta.name, req.user?.role), collectionIds });
   } catch (err) {
     sendError(res, err);
   }
