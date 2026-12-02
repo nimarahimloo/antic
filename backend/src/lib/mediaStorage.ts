@@ -13,9 +13,10 @@ export function ensureMediaDir(): string {
   return dir;
 }
 
-/** Build a storage path under uploads/media/YYYY/MM/<prefix>-<rand><ext>.
- *  Returns { storagePath (relative to upload dir), fullPath (absolute) }. */
-export function storagePathFor(sha256: string | undefined, ext: string): {
+/** Build a storage path under uploads/media/[private|public]/YYYY/MM/.
+ * Existing callers remain public for backward compatibility; new originals
+ * must explicitly request the private namespace. */
+export function storagePathFor(sha256: string | undefined, ext: string, visibility: "private" | "public" = "public"): {
   storagePath: string;
   fullPath: string;
   url: string;
@@ -26,7 +27,7 @@ export function storagePathFor(sha256: string | undefined, ext: string): {
   const prefix = sha256 ? sha256.slice(0, 12) : "media";
   const rand = Math.random().toString(36).slice(2, 10);
   const filename = `${prefix}-${rand}${ext.toLowerCase()}`;
-  const storagePath = `media/${yyyy}/${mm}/${filename}`;
+  const storagePath = `media/${visibility}/${yyyy}/${mm}/${filename}`;
   const fullPath = path.resolve(resolveUploadDir(), storagePath);
   const url = `/uploads/${storagePath}`;
   return { storagePath, fullPath, url };

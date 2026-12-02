@@ -305,7 +305,14 @@ app.use((req, _res, next) => {
 });
 
 const uploadDir = process.env.UPLOAD_DIR || "./uploads";
-app.use("/uploads", express.static(path.resolve(uploadDir)));
+app.use("/uploads", (req, res, next) => {
+  // Originals live in a separate namespace and must never be exposed by the
+  // public static file server, even when their URL is guessed.
+  if (req.path === "/media/private" || req.path.startsWith("/media/private/")) {
+    return res.sendStatus(404);
+  }
+  next();
+}, express.static(path.resolve(uploadDir)));
 
 app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "antic-backend" });

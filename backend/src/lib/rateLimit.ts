@@ -66,6 +66,22 @@ export const registerRateLimiter = createRateLimiter({
   code: "RATE_LIMIT_REGISTER",
 });
 
+/** Public consultation ingress must not become an unbounded spam endpoint. */
+export const publicConsultationRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: "تعداد درخواست‌های مشاوره بیش از حد مجاز است. لطفاً بعداً تلاش کنید.",
+  code: "RATE_LIMIT_CONSULTATION",
+});
+
+/** Public studio uploads consume memory and image-processing CPU. */
+export const publicUploadRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: "تعداد بارگذاری‌های عمومی بیش از حد مجاز است. لطفاً بعداً تلاش کنید.",
+  code: "RATE_LIMIT_PUBLIC_UPLOAD",
+});
+
 /**
  * Rate limiter for password reset requests (forgot-password).
  * - 3 requests per hour per IP

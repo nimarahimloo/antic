@@ -551,6 +551,8 @@ model Media {
   height      Int?
   /// Relative path under the upload dir, e.g. media/2026/11/abcd1234.jpg
   storagePath String
+  /// Relative path of the private original; nullable for legacy rows.
+  originalStoragePath String?
   /// Public URL served by /uploads static middleware, e.g. /uploads/media/.../abcd1234.jpg
   url         String
   /// Public URL of WebP derivative (for raster images) or WebP derivative of SVG

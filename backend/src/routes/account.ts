@@ -167,33 +167,40 @@ router.post("/addresses", async (req: AuthedRequest, res) => {
   try {
     const body = z
       .object({
-        title: z.string().optional(),
-        full_name: z.string().optional(),
-        phone: z.string().optional(),
-        province: z.string().optional(),
-        city: z.string().optional(),
-        address: z.string().min(5),
-        postal_code: z.string().optional(),
+        title: z.string().max(80).optional(),
+        full_name: z.string().max(120).optional(),
+        phone: z.string().max(30).optional(),
+        province: z.string().max(80).optional(),
+        city: z.string().max(80).optional(),
+        address: z.string().min(5).max(500),
+        postal_code: z.string().max(20).optional(),
         is_default: z.boolean().optional(),
       })
       .parse(req.body);
 
     const userId = req.user!.sub;
-    if (body.is_default) {
-      await prisma.address.updateMany({ where: { userId }, data: { isDefault: false } });
+    const phone = body.phone ? normPhone(body.phone) : null;
+    if (phone && !/^09\d{9}$/.test(phone)) {
+      throw new HttpError(400, "شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود");
     }
-    const row = await prisma.address.create({
-      data: {
-        userId,
-        title: body.title || null,
-        fullName: body.full_name || null,
-        phone: body.phone ? normPhone(body.phone) : null,
-        province: body.province || null,
-        city: body.city || null,
-        address: body.address.trim(),
-        postalCode: body.postal_code || null,
-        isDefault: Boolean(body.is_default),
-      },
+    const row = await prisma.$transaction(async (tx) => {
+      // Keep clearing old defaults and creating the new row in one transaction.
+      if (body.is_default) {
+        await tx.address.updateMany({ where: { userId }, data: { isDefault: false } });
+      }
+      return tx.address.create({
+        data: {
+          userId,
+          title: body.title || null,
+          fullName: body.full_name || null,
+          phone,
+          province: body.province || null,
+          city: body.city || null,
+          address: body.address.trim(),
+          postalCode: body.postal_code || null,
+          isDefault: Boolean(body.is_default),
+        },
+      });
     });
     res.status(201).json(toApi(row));
   } catch (err) {
@@ -210,36 +217,41 @@ router.put("/addresses/:id", async (req: AuthedRequest, res) => {
 
     const body = z
       .object({
-        title: z.string().optional(),
-        full_name: z.string().optional(),
-        phone: z.string().optional(),
-        province: z.string().optional(),
-        city: z.string().optional(),
-        address: z.string().min(5).optional(),
-        postal_code: z.string().optional(),
+        title: z.string().max(80).optional(),
+        full_name: z.string().max(120).optional(),
+        phone: z.string().max(30).optional(),
+        province: z.string().max(80).optional(),
+        city: z.string().max(80).optional(),
+        address: z.string().min(5).max(500).optional(),
+        postal_code: z.string().max(20).optional(),
         is_default: z.boolean().optional(),
       })
       .parse(req.body);
 
-    if (body.is_default) {
-      await prisma.address.updateMany({
-        where: { userId: req.user!.sub },
-        data: { isDefault: false },
-      });
+    const phone = body.phone !== undefined ? (body.phone ? normPhone(body.phone) : null) : existing.phone;
+    if (phone && !/^09\d{9}$/.test(phone)) {
+      throw new HttpError(400, "شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود");
     }
-
-    const row = await prisma.address.update({
-      where: { id: existing.id },
-      data: {
-        title: body.title !== undefined ? body.title : existing.title,
-        fullName: body.full_name !== undefined ? body.full_name : existing.fullName,
-        phone: body.phone !== undefined ? (body.phone ? normPhone(body.phone) : null) : existing.phone,
-        province: body.province !== undefined ? body.province : existing.province,
-        city: body.city !== undefined ? body.city : existing.city,
-        address: body.address !== undefined ? body.address.trim() : existing.address,
-        postalCode: body.postal_code !== undefined ? body.postal_code : existing.postalCode,
-        isDefault: body.is_default !== undefined ? body.is_default : existing.isDefault,
-      },
+    const row = await prisma.$transaction(async (tx) => {
+      if (body.is_default) {
+        await tx.address.updateMany({
+          where: { userId: req.user!.sub },
+          data: { isDefault: false },
+        });
+      }
+      return tx.address.update({
+        where: { id: existing.id },
+        data: {
+          title: body.title !== undefined ? body.title : existing.title,
+          fullName: body.full_name !== undefined ? body.full_name : existing.fullName,
+          phone,
+          province: body.province !== undefined ? body.province : existing.province,
+          city: body.city !== undefined ? body.city : existing.city,
+          address: body.address !== undefined ? body.address.trim() : existing.address,
+          postalCode: body.postal_code !== undefined ? body.postal_code : existing.postalCode,
+          isDefault: body.is_default !== undefined ? body.is_default : existing.isDefault,
+        },
+      });
     });
     res.json(toApi(row));
   } catch (err) {
