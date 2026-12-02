@@ -20,6 +20,24 @@ test.describe("Admin (authenticated)", () => {
     const body = await loginRes.json();
     return body.token;
   }
+  async function ensureTestCollection(request: APIRequestContext, token: string, slug: string) {
+    const listRes = await request.get("http://localhost:3001/api/entities/Collection?limit=1", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(listRes.ok()).toBeTruthy();
+    const collections = await listRes.json();
+    if (Array.isArray(collections) && collections[0]?.id) {
+      return { id: collections[0].id as string, created: false };
+    }
+    const createRes = await request.post("http://localhost:3001/api/entities/Collection", {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { title: "E2E Test Collection", slug, description: "Disposable collection for E2E tests", active: false },
+    });
+    expect(createRes.ok()).toBeTruthy();
+    const created = await createRes.json();
+    expect(created.id).toBeTruthy();
+    return { id: created.id as string, created: true };
+  }
 
   test("login as admin via UI", async ({ page }) => {
     await page.goto("http://localhost:3000/login", {
@@ -64,12 +82,14 @@ test.describe("Admin (authenticated)", () => {
     const categories = await listRes.json();
     expect(Array.isArray(categories)).toBeTruthy();
 
+    const collection = await ensureTestCollection(request, token, `e2e-test-collection-category-${ts}`);
     const createRes = await request.post("http://localhost:3001/api/entities/CurtainCategory", {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         name: "دسته تستی E2E",
         slug: slug,
         description: "برای تست خودکار",
+        collectionIds: [collection.id],
       },
     });
     expect(createRes.ok()).toBeTruthy();
@@ -81,6 +101,13 @@ test.describe("Admin (authenticated)", () => {
       { headers: { Authorization: `Bearer ${token}` } },
     );
     expect(deleteRes.ok()).toBeTruthy();
+    if (collection.created) {
+      const collectionDeleteRes = await request.delete(
+        `http://localhost:3001/api/entities/Collection/${collection.id}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      expect(collectionDeleteRes.ok()).toBeTruthy();
+    }
   });
 
   test("manage products via API", async ({ request }) => {
@@ -93,12 +120,14 @@ test.describe("Admin (authenticated)", () => {
     });
     expect(listRes.ok()).toBeTruthy();
 
+    const collection = await ensureTestCollection(request, token, `e2e-test-collection-product-${ts}`);
     const createRes = await request.post("http://localhost:3001/api/catalog/admin/products", {
       headers: { Authorization: `Bearer ${token}` },
       data: {
         name: "محصول تستی E2E",
         slug: slug,
         visible: true,
+        collectionIds: [collection.id],
       },
     });
     expect(createRes.ok()).toBeTruthy();
@@ -110,6 +139,13 @@ test.describe("Admin (authenticated)", () => {
       { headers: { Authorization: `Bearer ${token}` } },
     );
     expect(deleteRes.ok()).toBeTruthy();
+    if (collection.created) {
+      const collectionDeleteRes = await request.delete(
+        `http://localhost:3001/api/entities/Collection/${collection.id}`,
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      expect(collectionDeleteRes.ok()).toBeTruthy();
+    }
   });
 
   test("view consultation requests via API", async ({ request }) => {
