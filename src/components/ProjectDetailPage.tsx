@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, AlertCircle } from "lucide-react";
+import { ArrowLeft, AlertCircle } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -133,19 +133,19 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
           <Link href="/" className="hover:text-primary transition-colors">
             خانه
           </Link>
-          <ArrowRight className="h-3 w-3" />
+          <ArrowLeft className="h-3 w-3" />
           <Link href="/projects" className="hover:text-primary transition-colors">
             نمونه‌های اجرا
           </Link>
           {categorySlug && (
             <>
-              <ArrowRight className="h-3 w-3" />
+              <ArrowLeft className="h-3 w-3" />
               <Link href={`/projects/category/${categorySlug}`} className="hover:text-primary transition-colors">
                 {(categorySlug ? "دسته " : "") + "پروژه‌ها"}
               </Link>
             </>
           )}
-          <ArrowRight className="h-3 w-3" />
+          <ArrowLeft className="h-3 w-3" />
           <span className="text-foreground truncate max-w-[200px]">{title}</span>
         </nav>
 

@@ -483,7 +483,7 @@ export function MediaPicker({
 
         <DialogFooter className="shrink-0 gap-2 border-t border-secondary/60 bg-background px-0 py-3 sm:flex-row sm:items-center sm:justify-between">
           {tab === "library" && selectedCount > 0 && (
-            <div className="flex flex-wrap items-center gap-2 font-body text-xs text-primary sm:mr-auto">
+            <div className="flex flex-wrap items-center gap-2 font-body text-xs text-primary sm:ms-auto">
               <CheckCircle2 className="h-4 w-4" /> {selectedCount} تصویر انتخاب شده
             </div>
           )}

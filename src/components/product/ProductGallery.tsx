@@ -67,6 +67,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
   };
 
   return (
+    <Dialog open={lightbox} onOpenChange={setLightbox}>
     <>
       <div className="flex flex-col gap-3">
         <div className="relative w-full">
@@ -145,8 +146,8 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
         )}
       </div>
 
-      <Dialog open={lightbox} onOpenChange={setLightbox}>
         <DialogContent
+          aria-modal="true"
           aria-describedby={undefined}
           className="!fixed !inset-0 !left-0 !top-0 !flex !h-[100dvh] !max-h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !flex-col !items-center !justify-center !gap-0 !overflow-hidden !rounded-none !border-0 !bg-black/95 !p-4 sm:!rounded-none"
           onClick={() => setLightbox(false)}
@@ -220,7 +221,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
             ))}
           </div>
         </DialogContent>
-      </Dialog>
     </>
+    </Dialog>
   );
 }
