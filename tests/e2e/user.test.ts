@@ -1,4 +1,4 @@
-import { test, expect, type APIRequestContext } from "@playwright/test";
+import { test, expect, type APIRequestContext, type Page } from "@playwright/test";
 
 const TEST_USER = {
   email: "user@antic.local",
@@ -23,18 +23,30 @@ test.describe("User (authenticated)", () => {
     return body.token;
   }
 
+  async function authenticatePage(page: Page, request: APIRequestContext) {
+    const token = await loginAsTestUser(request);
+    await page.context().addCookies([
+      {
+        name: "antic_token",
+        value: token,
+        url: "http://localhost:3000",
+        httpOnly: true,
+        sameSite: "Lax",
+      },
+    ]);
+    await page.addInitScript((authToken) => {
+      window.localStorage.setItem("antic_access_token", authToken);
+    }, token);
+    return token;
+  }
+
   test("login with test user credentials via API", async ({ request }) => {
     const token = await loginAsTestUser(request);
     expect(token).toBeTruthy();
   });
 
   test("view user profile page after login", async ({ page, request }) => {
-    const token = await loginAsTestUser(request);
-
-    await page.goto("http://localhost:3000/", { waitUntil: "commit", timeout: 60000 });
-    await page.evaluate((t) => localStorage.setItem("antic_access_token", t), token);
-    await page.reload();
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
+    await authenticatePage(page, request);
 
     await page.goto("http://localhost:3000/account/profile", {
       waitUntil: "commit",
@@ -47,12 +59,7 @@ test.describe("User (authenticated)", () => {
   });
 
   test("update user profile", async ({ page, request }) => {
-    const token = await loginAsTestUser(request);
-
-    await page.goto("http://localhost:3000/", { waitUntil: "commit", timeout: 60000 });
-    await page.evaluate((t) => localStorage.setItem("antic_access_token", t), token);
-    await page.reload();
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
+    await authenticatePage(page, request);
 
     await page.goto("http://localhost:3000/account/profile", {
       waitUntil: "commit",
@@ -68,12 +75,7 @@ test.describe("User (authenticated)", () => {
   });
 
   test("submit consultation request as logged-in user", async ({ page, request }) => {
-    const token = await loginAsTestUser(request);
-
-    await page.goto("http://localhost:3000/", { waitUntil: "commit", timeout: 60000 });
-    await page.evaluate((t) => localStorage.setItem("antic_access_token", t), token);
-    await page.reload();
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
+    await authenticatePage(page, request);
 
     await page.goto("http://localhost:3000/contact", {
       waitUntil: "commit",
@@ -89,32 +91,17 @@ test.describe("User (authenticated)", () => {
     ).toBeVisible({ timeout: 10000 });
   });
 
-  test("user cannot access admin dashboard", async ({ page, request }) => {
+  test("regular user is denied admin API access", async ({ request }) => {
     const token = await loginAsTestUser(request);
-
-    await page.goto("http://localhost:3000/", { waitUntil: "commit", timeout: 60000 });
-    await page.evaluate((t) => localStorage.setItem("antic_access_token", t), token);
-    await page.reload();
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-
-    await page.goto("http://localhost:3000/admin", {
-      waitUntil: "commit",
-      timeout: 60000,
+    const response = await request.get("http://localhost:3001/api/render/stats", {
+      headers: { Authorization: `Bearer ${token}` },
     });
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    // Middleware requires cookie; localStorage-only session is treated as guest
-    await expect(page).toHaveURL(/\/login/i, { timeout: 10000 });
-    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
+    // Proxy only checks that a session exists; role authorization must be enforced by the API.
+    expect(response.status()).toBe(403);
   });
 
   test("logout clears session", async ({ page, request }) => {
-    const token = await loginAsTestUser(request);
-
-    await page.goto("http://localhost:3000/", { waitUntil: "commit", timeout: 60000 });
-    await page.evaluate((t) => localStorage.setItem("antic_access_token", t), token);
-    await page.reload();
-    await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    await page.waitForTimeout(2000);
+    await authenticatePage(page, request);
 
     await page.goto("http://localhost:3000/account/profile", {
       waitUntil: "commit",
@@ -127,5 +114,13 @@ test.describe("User (authenticated)", () => {
     await expect(page).toHaveURL(/\/(|login)/i, { timeout: 10000 });
     const tokenAfter = await page.evaluate(() => localStorage.getItem("antic_access_token"));
     expect(tokenAfter).toBeNull();
+    const sessionCookies = await page.context().cookies("http://localhost:3000");
+    expect(sessionCookies.some((cookie) => cookie.name === "antic_token")).toBe(false);
+
+    await page.goto("http://localhost:3000/account/profile", {
+      waitUntil: "commit",
+      timeout: 60000,
+    });
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/, { timeout: 10000 });
   });
 });

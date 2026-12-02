@@ -5,8 +5,8 @@
 ## استک و چیدمان
 
 - **Bun 1.4.5** (`packageManager`; Node ≥22). **دو پکیج جدا، نه workspace:** ریشه فرانت **Next.js 16 App Router + React 19** (`:3000`, `src/`, `@/*`→`src/*`); `backend/` **Express 4 + Prisma 6 + PostgreSQL** (`:3001`). `bun install` جدا در ریشه و `backend/`.
-- `bun.lock` / `backend/bun.lock` در `.gitignore`؛ commit نمی‌شوند.
-- `middleware.ts`: `/admin/*`,`/account/*` با cookie `antic_token` (legacy `antic_access_token`); enforcement ادمین سمت بک‌اند (`requireAdmin`).
+- `bun.lock` و `backend/bun.lock` باید commit شوند تا نصب مستقل فرانت و بک‌اند بازتولیدپذیر باشد.
+- `proxy.ts`: `/admin/*`,`/account/*` با cookie `antic_token` (legacy `antic_access_token`); enforcement ادمین سمت بک‌اند (`requireAdmin`).
 - `my-agent/` و `cloudflare/workers/` (`nvidia-mcp-server/`, `pardehantic-ai-workflows/`) پکیج‌های جدا؛ root lint `my-agent/` را ignore می‌کند.
 
 ### دو دامنه داده — هرگز مخلوط نکنید
@@ -47,7 +47,7 @@ bun install && bun run dev   # :3000
 
 - **PostgreSQL باید در حال اجرا باشد** + `DATABASE_URL`. `db:setup` قبل از تست؛ `db:migrate` قبل از `db:seed`.
 - `backend/.env` gitignored؛ `backend/.env.example`. ادمین seed: `admin@antic.local` / `admin123`. health `GET :3001/api/health`.
-- JWT: **httpOnly `antic_token`** (`backend/src/lib/cookies.ts`,`src/api/constants.ts`,`middleware.ts`, ۷روز) + localStorage `antic_access_token` (`TOKEN_KEY`,`src/api/token.ts`) Bearer.
+- JWT: **httpOnly `antic_token`** (`backend/src/lib/cookies.ts`,`src/api/constants.ts`,`proxy.ts`, ۷روز) + localStorage `antic_access_token` (`TOKEN_KEY`,`src/api/token.ts`) Bearer.
 
 ### پروکسی فرانت→بک‌اند (`next.config.mjs`)
 
@@ -146,7 +146,7 @@ Playwright `webServer` backend+frontend start می‌کند (`reuseExistingServe
 ## اینها را انجام ندهید
 
 - `CurtainCategory` با `ShopCategory` مخلوط نکن.
-- `.env`,`.env.*`,`backend/**/*.db*`,`backend/uploads/*`,`backend/data/ai/*`,`backend/keploy*`,`backend/FILE`,`dist/`,`.next`,`bun.lock`/`backend/bun.lock` commit نکن.
+- `.env`,`.env.*`,`backend/**/*.db*`,`backend/uploads/*`,`backend/data/ai/*`,`backend/keploy*`,`backend/FILE`,`dist/`,`.next` commit نکن؛ lockfileهای `bun.lock` و `backend/bun.lock` را نگه دار.
 - `@/api/client` ترجیح نه؛ `@/api`. `.js` هم‌نام `.ts` بساز نه.
 - پرداخت/سبد/checkout/مبلغ/فیلد مالی به محصول اضافه نکن. Base44 SDK/Wix REST بازنشانی نکن.
 - `BACKEND_INTERNAL_URL` بدون rebuild عوض نکن. راز در `NEXT_PUBLIC_*`/`.env.example` نگذار.

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Key, Globe, Sparkles, AlertCircle, Upload, Loader2, Plus, Trash2, Image as ImageIcon, Image as LibImage } from "lucide-react";
 import { api } from "@/api";
+import { request } from "@/api/core";
 import { compressImage } from "@/lib/compressImage";
 import { apiErrorMessage } from "@/lib/apiError";
 import { useAuth } from "@/lib/AuthContext";
@@ -20,6 +21,19 @@ import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 const inputCls =
   "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
+
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
+function getLocationOrigin() {
+  return window.location.origin;
+}
+
+function getServerLocationOrigin() {
+  return "";
+}
 
 interface SiteSetting {
   id: string;
@@ -62,13 +76,19 @@ function emptySlide() {
 }
 
 export default function AdminSettingsPage() {
-  const [appUrl, setAppUrl] = useState("");
+  const appUrl = useSyncExternalStore(
+    subscribeToLocation,
+    getLocationOrigin,
+    getServerLocationOrigin
+  );
   const { initializeAuth } = useAuth();
   const [settingId, setSettingId] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState("");
   const [slides, setSlides] = useState(DEFAULT_SLIDES);
   const [pageHeroes, setPageHeroes] = useState(buildDefaultPageHeroes);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingSlide, setUploadingSlide] = useState<number | null>(null);
@@ -99,19 +119,33 @@ export default function AdminSettingsPage() {
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
 
   useEffect(() => {
-    setAppUrl(window.location.origin);
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      setError("");
       try {
-        const rows = (await api.entities.SiteSetting.list("-updated_date", 10)) as SiteSetting[];
+        // Read the raw response: entities.list normalizes malformed payloads to [],
+        // which must not be mistaken for an explicit no-record result.
+        const params = new URLSearchParams({ sort_by: "-updated_date", limit: "10" });
+        const response = await request<unknown>(`/entities/SiteSetting?${params}`);
+        const rows: SiteSetting[] | null = Array.isArray(response)
+          ? (response as SiteSetting[])
+          : response &&
+              typeof response === "object" &&
+              "items" in response &&
+              Array.isArray((response as { items: unknown[] }).items)
+            ? (response as { items: SiteSetting[] }).items
+            : null;
+        if (!rows) {
+          throw new Error("پاسخ فهرست تنظیمات معتبر نیست؛ امکان تشخیص رکورد موجود وجود ندارد.");
+        }
         const main =
           rows.find((r) => r.key === "main" || !r.key) ||
           rows[0] ||
           null;
         if (cancelled) return;
         if (main) {
+          if (typeof main.id !== "string" || !main.id.trim()) {
+            throw new Error("رکورد تنظیمات شناسهٔ معتبر ندارد؛ امکان ذخیرهٔ امن وجود ندارد.");
+          }
           setSettingId(String(main.id));
           setLogoUrl(String(main.logo_url || main.logoUrl || ""));
           setSeoTitle(String(main.seoTitle || ""));
@@ -146,9 +180,15 @@ export default function AdminSettingsPage() {
           if (ph && typeof ph === "object") {
             setPageHeroes(normalizePageHeroes(ph));
           }
+        } else {
+          setSettingId(null);
         }
       } catch (err) {
-        if (!cancelled) setError(apiErrorMessage(err));
+        if (!cancelled) {
+          const message = apiErrorMessage(err);
+          setError(message);
+          setLoadError(message);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -156,7 +196,7 @@ export default function AdminSettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   async function uploadImage(file: File) {
     const compressed = await compressImage(file);
@@ -393,11 +433,29 @@ export default function AdminSettingsPage() {
 
         <AdminPageHeroes value={pageHeroes} onChange={setPageHeroes} loading={loading} />
 
-        {(error || hint) && (
-          <p className={`font-body text-xs ${error ? "text-destructive" : "text-primary"}`}>{error || hint}</p>
+        {(loadError || error) && (
+          <div className="space-y-2" role="alert">
+            <p className="font-body text-xs text-destructive">{loadError || error}</p>
+            {loadError && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  setLoadError("");
+                  setError("");
+                  setLoadAttempt((attempt) => attempt + 1);
+                }}
+                disabled={loading}
+                className="rounded-lg border border-secondary/70 px-3 py-2 font-body text-xs text-foreground hover:border-primary/60 disabled:opacity-50"
+              >
+                تلاش دوباره برای بارگذاری
+              </button>
+            )}
+          </div>
         )}
+        {hint && <p className="font-body text-xs text-primary">{hint}</p>}
 
-        <button type="button" onClick={save} disabled={saving || loading} className="btn-gold">
+        <button type="button" onClick={save} disabled={saving || loading || Boolean(loadError)} className="btn-gold">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {saving ? "در حال ذخیره…" : "ذخیره تنظیمات ظاهری"}
         </button>

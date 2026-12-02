@@ -50,8 +50,6 @@ export default function AdminDashboardClient({
   useEffect(() => {
     if (initialStats && reloadVersion === 0) return;
     let active = true;
-    setIsLoading(true);
-    setLoadError(null);
 
     request<DashboardStats>("/diagnostic/overview")
       .then((overview) => {
@@ -99,7 +97,11 @@ export default function AdminDashboardClient({
           <button
             type="button"
             className="font-bold underline"
-            onClick={() => setReloadVersion((v) => v + 1)}
+            onClick={() => {
+              setIsLoading(true);
+              setLoadError(null);
+              setReloadVersion((v) => v + 1);
+            }}
           >
             تلاش مجدد
           </button>

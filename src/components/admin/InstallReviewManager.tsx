@@ -57,7 +57,6 @@ export function InstallReviewManager() {
   } = useConfirmation();
 
   const reload = useCallback(() => {
-    setError("");
     api.entities.CurtainModel.list("-updated_date", 200)
       .then((all) =>
         setRows(
@@ -68,6 +67,11 @@ export function InstallReviewManager() {
       )
       .catch((err) => setError(apiErrorMessage(err)));
   }, []);
+
+  const handleReload = useCallback(() => {
+    setError("");
+    reload();
+  }, [reload]);
 
   useEffect(() => {
     reload();
@@ -151,7 +155,7 @@ export function InstallReviewManager() {
         {error ? (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-destructive">{error}</p>
-            <button type="button" onClick={reload} className="btn-ghost-gold px-3 py-1.5 text-xs">تلاش دوباره</button>
+            <button type="button" onClick={handleReload} className="btn-ghost-gold px-3 py-1.5 text-xs">تلاش دوباره</button>
           </div>
         ) : (
           <div className="flex justify-center py-5"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
