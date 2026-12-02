@@ -5,7 +5,7 @@
 backend/.env
 backend/.env.*
 !backend/.env.example
-
+my-agent/bun.lock
 # Dependencies
 node_modules/
 **/node_modules/
