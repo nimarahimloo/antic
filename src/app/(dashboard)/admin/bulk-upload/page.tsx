@@ -145,14 +145,14 @@ export default function AdminBulkUploadPage() {
 
   if (catsLoading) {
     return (
-      <div className="bg-background min-h-screen flex items-center justify-center">
+      <div className="bg-background min-h-dvh flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="bg-background min-h-screen">
+    <div className="bg-background min-h-dvh">
       <div className="mx-auto max-w-5xl px-5 py-8 lg:px-10 lg:py-12">
         <div className="mb-6">
           <h1 className="font-display text-xl font-black text-foreground">بارگذاری گروهی پارچه</h1>

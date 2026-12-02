@@ -21,7 +21,7 @@ export default function CatalogTeaser() {
               انتخاب آگاهانه، قدم اول یک اجرای تمیز است.
             </p>
             <div className="mt-2 flex flex-wrap gap-3">
-              <Link href="/catalog" className="btn-ghost-green inline-flex items-center gap-2">
+              <Link href="/catalog" className="btn-ghost-gold inline-flex items-center gap-2">
                 مشاهده کاتالوگ
                 <ArrowLeft className="h-4 w-4" aria-hidden />
               </Link>

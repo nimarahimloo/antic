@@ -54,6 +54,7 @@ export default function HeroSlider() {
 
   const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState(1);
+  const [animated, setAnimated] = useState(false);
 
   useEffect(() => {
     setIndex(0);
@@ -61,6 +62,7 @@ export default function HeroSlider() {
 
   const paginate = useCallback(
     (dir: number) => {
+      setAnimated(true);
       setDirection(dir);
       setIndex((prev) => (prev + dir + slides.length) % slides.length);
     },
@@ -70,6 +72,7 @@ export default function HeroSlider() {
   useEffect(() => {
     if (slides.length < 2) return;
     const timer = setInterval(() => {
+      setAnimated(true);
       setDirection(1);
       setIndex((prev) => (prev + 1) % slides.length);
     }, 6000);
@@ -80,7 +83,7 @@ export default function HeroSlider() {
 
   return (
     <section className="relative h-[100svh] min-h-[600px] w-full overflow-hidden bg-background">
-      <AnimatePresence mode="wait" custom={direction}>
+      <AnimatePresence mode="wait" custom={direction} initial={false}>
         <motion.div
           key={index}
           custom={direction}
@@ -99,7 +102,7 @@ export default function HeroSlider() {
       <div className="relative z-10 flex h-full flex-col items-center justify-center px-5 text-center">
         <motion.div
           key={`text-${index}`}
-          initial={{ opacity: 0, y: 24 }}
+          initial={animated ? { opacity: 0, y: 24 } : false}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.9, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
           className="max-w-2xl"
@@ -115,7 +118,7 @@ export default function HeroSlider() {
 
       <motion.div
         key={`cta-${index}`}
-        initial={{ opacity: 0, y: 16 }}
+        initial={animated ? { opacity: 0, y: 16 } : false}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.8, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
         className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 lg:bottom-28"
@@ -151,6 +154,7 @@ export default function HeroSlider() {
                 key={i}
                 type="button"
                 onClick={() => {
+                  setAnimated(true);
                   setDirection(i > index ? 1 : -1);
                   setIndex(i);
                 }}

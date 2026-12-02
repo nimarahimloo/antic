@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import Layout from "@/components/Layout";
 import HeroSlider from "@/components/sections/HeroSlider";
 import CategoryCarousel from "@/components/sections/CategoryCarousel";
 import PremiumShowcase from "@/components/sections/PremiumShowcase";
@@ -37,23 +36,21 @@ export default async function HomePage() {
     categories = [];
   }
   return (
-    <Layout>
-      <div className="bg-background" dir="rtl">
-        <Suspense fallback={<HeroSliderSkeleton />}><HeroSlider /></Suspense>
-        <Suspense fallback={<CategoryCarouselSkeleton />}>
-          <CategoryCarousel initialCategories={categories} />
-        </Suspense>
-        <Suspense fallback={<PremiumShowcaseSkeleton />}>
-          <PremiumShowcase initialCategories={categories} />
-        </Suspense>
-        <Suspense fallback={<FabricLibrarySkeleton />}>
-          <FabricLibrary initialCategories={categories} />
-        </Suspense>
-        <Suspense fallback={<ProductSliderSkeleton />}><ProductSlider /></Suspense>
-        <Suspense fallback={<CatalogTeaserSkeleton />}><CatalogTeaser /></Suspense>
-        <CollectionsSection collections={collections} />
-        <Suspense fallback={<ContactCTASkeleton />}><ContactCTA /></Suspense>
-      </div>
-    </Layout>
+    <div className="bg-background" dir="rtl">
+      <Suspense fallback={<HeroSliderSkeleton />}><HeroSlider /></Suspense>
+      <Suspense fallback={<CategoryCarouselSkeleton />}>
+        <CategoryCarousel initialCategories={categories} />
+      </Suspense>
+      <Suspense fallback={<PremiumShowcaseSkeleton />}>
+        <PremiumShowcase initialCategories={categories} />
+      </Suspense>
+      <Suspense fallback={<FabricLibrarySkeleton />}>
+        <FabricLibrary initialCategories={categories} />
+      </Suspense>
+      <Suspense fallback={<ProductSliderSkeleton />}><ProductSlider /></Suspense>
+      <Suspense fallback={<CatalogTeaserSkeleton />}><CatalogTeaser /></Suspense>
+      <CollectionsSection collections={collections} />
+      <Suspense fallback={<ContactCTASkeleton />}><ContactCTA /></Suspense>
+    </div>
   );
 }

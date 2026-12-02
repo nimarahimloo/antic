@@ -296,14 +296,14 @@ export default function AdminWindowPage() {
 
   if (loading) {
     return (
-      <div className="bg-background min-h-screen flex items-center justify-center">
+      <div className="bg-background min-h-dvh flex items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
       </div>
     );
   }
 
   return (
-    <div className="bg-background min-h-screen">
+    <div className="bg-background min-h-dvh">
       <div className="mx-auto max-w-6xl px-5 py-8 lg:px-10 lg:py-12">
         <div className="flex items-center justify-between mb-8">
           <div>

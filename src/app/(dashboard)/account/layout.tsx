@@ -55,7 +55,7 @@ export default function AccountLayout({
   };
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div className="flex min-h-dvh bg-background">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div

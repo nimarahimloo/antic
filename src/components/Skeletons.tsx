@@ -826,7 +826,7 @@ export function AuthPageSkeleton({ title = "ورود" }: { title?: string }) {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="min-h-screen flex items-center justify-center bg-background px-4"
+      className="min-h-dvh flex items-center justify-center bg-background px-4"
     >
       <div className="w-full max-w-md">
         <motion.div

@@ -56,6 +56,7 @@ export const viewport: Viewport = {
   themeColor: "#0B0B0B",
   width: "device-width",
   initialScale: 1,
+  viewportFit: "cover",
   maximumScale: 5,
 };
 
@@ -67,10 +68,9 @@ export default function RootLayout({
   return (
     <html lang="fa" dir="rtl" className={`${vazirmatn.variable} scroll-smooth`} data-scroll-behavior="smooth">
       <head>
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link rel="manifest" href="/manifest.json" />
       </head>
-      <body className="bg-background text-foreground font-body antialiased min-h-screen">
+      <body className="bg-background text-foreground font-body antialiased min-h-dvh">
         <Providers>{children}</Providers>
       </body>
     </html>

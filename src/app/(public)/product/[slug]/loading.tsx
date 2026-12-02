@@ -1,7 +1,7 @@
 /** Segment loading for /product/[slug]. */
 export default function ProductDetailLoading() {
   return (
-    <div className="min-h-screen bg-background px-5 py-10 lg:px-10" aria-busy="true">
+    <div className="min-h-dvh bg-background px-5 py-10 lg:px-10" aria-busy="true">
       <div className="mx-auto grid max-w-7xl gap-10 lg:grid-cols-2">
         <div className="aspect-square animate-pulse rounded-3xl bg-secondary/30" />
         <div className="space-y-4 animate-pulse">

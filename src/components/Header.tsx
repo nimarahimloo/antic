@@ -171,7 +171,7 @@ export default function Header() {
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetContent
           id="mobile-nav-drawer"
-          className="fixed right-0 top-0 z-50 flex h-full w-[min(100vw-3rem,22rem)] flex-col gap-0 border-l border-secondary/50 bg-background p-0 sm:max-w-md"
+          className="fixed right-0 top-0 z-50 flex h-full w-[min(100vw_-_3rem,22rem)] flex-col gap-0 border-l border-secondary/50 bg-background p-0 sm:max-w-md"
         >
           <SheetHeader className="space-y-0 border-b border-secondary/50 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-right">
             <div className="flex items-center justify-between gap-3">

@@ -63,6 +63,7 @@
 
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
   }
 
   body {
@@ -278,19 +279,6 @@
     border-color: #e8c547;
   }
   .btn-ghost-gold:focus-visible {
-    outline: 2px solid #f8f5f0;
-    outline-offset: 2px;
-  }
-
-  .btn-ghost-green {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-primary/60 px-7 py-3 font-display text-sm font-bold text-primary transition-all duration-300;
-    background: transparent;
-  }
-  .btn-ghost-green:hover {
-    background: rgba(201, 162, 39, 0.12);
-    border-color: #e8c547;
-  }
-  .btn-ghost-green:focus-visible {
     outline: 2px solid #f8f5f0;
     outline-offset: 2px;
   }
