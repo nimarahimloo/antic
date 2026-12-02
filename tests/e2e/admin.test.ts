@@ -377,10 +377,15 @@ test("admin forms and request details fit narrow mobile and tablet viewports", a
     await route.fulfill({ json: { public_settings: {} } });
   });
   await page.route("**/api/entities/CurtainCategory**", async (route) => {
-    await route.fulfill({ json: [] });
+    await route.fulfill({
+      json: [{ id: "responsive-category", name: "دسته آزمایشی", slug: "responsive-category", subcategories: [] }],
+    });
   });
   await page.route("**/api/entities/Collection**", async (route) => {
     await route.fulfill({ json: [] });
+  });
+  await page.route("**/api/media**", async (route) => {
+    await route.fulfill({ json: { items: [], total: 0 } });
   });
   await page.route("**/api/entities/ConsultationRequest**", async (route) => {
     await route.fulfill({
@@ -404,6 +409,10 @@ test("admin forms and request details fit narrow mobile and tablet viewports", a
       timeout: 60000,
     });
     await expect(page.getByRole("heading", { name: "دسته‌بندی" })).toBeVisible();
+    const listEntry = viewport.width < 768
+      ? page.locator("article").filter({ hasText: "دسته آزمایشی" }).first()
+      : page.locator("table tr").filter({ hasText: "دسته آزمایشی" }).first();
+    await expect(listEntry).toBeVisible();
     await page.getByRole("button", { name: "افزودن", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "افزودن دسته‌بندی" });
     await expect(dialog).toBeVisible();
