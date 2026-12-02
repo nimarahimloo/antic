@@ -76,12 +76,6 @@ for required_command in bun pm2 pg_dump pg_isready curl git node df awk find; do
   command -v "$required_command" >/dev/null || fail "$required_command is required."
 done
 
-# Fail early when the host cannot safely build or the database is unavailable.
-AVAILABLE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
-MIN_FREE_KB="${ANTIC_MIN_FREE_KB:-2097152}"
-[[ "$AVAILABLE_KB" =~ ^[0-9]+$ ]] || fail "Could not determine free disk space."
-(( AVAILABLE_KB >= MIN_FREE_KB )) ||
-  fail "Only $((AVAILABLE_KB / 1024)) MiB free; at least $((MIN_FREE_KB / 1024)) MiB is required."
 
 pg_isready --dbname="$DATABASE_URL" --quiet ||
   fail "PostgreSQL is not accepting connections; no deployment changes were made."
@@ -159,10 +153,26 @@ for index in "${!PRE_PULL_BACKUP_DELETIONS[@]}"; do
     fail "The set of locally absent backup artifacts changed during pull."
 done
 
-# Remove abandoned artifacts only after the Git worktree has been validated and updated.
-find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
-  \( -name '.next-staging-*' -o -name '.next-failed-*' \) \
-  -exec rm -rf -- {} +
+# Clean old build artifacts only when the currently served build is demonstrably healthy.
+# This preserves the last known-good rollback build if the running frontend is already broken.
+if [[ -s "$ROOT/.next/BUILD_ID" && -d "$ROOT/.next/server" ]] &&
+   curl -fsS --max-time 8 http://127.0.0.1:3000/ >/dev/null; then
+  find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
+    \( -name '.next-staging-*' -o -name '.next-previous-*' -o -name '.next-failed-*' \) \
+    -exec rm -rf -- {} +
+else
+  find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
+    \( -name '.next-staging-*' -o -name '.next-failed-*' \) \
+    -exec rm -rf -- {} +
+  echo "WARNING: Current frontend is not healthy; preserving .next-previous-* rollback directories." >&2
+fi
+
+# Check disk space after safe cleanup so stale build artifacts cannot block recovery.
+AVAILABLE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
+MIN_FREE_KB="${ANTIC_MIN_FREE_KB:-2097152}"
+[[ "$AVAILABLE_KB" =~ ^[0-9]+$ ]] || fail "Could not determine free disk space."
+(( AVAILABLE_KB >= MIN_FREE_KB )) ||
+  fail "Only $((AVAILABLE_KB / 1024)) MiB free; at least $((MIN_FREE_KB / 1024)) MiB is required."
 
 mkdir -p "$BACKUP_DIR"
 
