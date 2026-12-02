@@ -89,12 +89,12 @@ function PortfolioCategoryPageContent({
           </div>
 
           {category.image ? (
-            <div className="overflow-hidden rounded-3xl border border-secondary/60">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-3xl border border-secondary/60">
               <OptimizedImage
                 src={category.image}
                 alt={category.name}
                 fill
-                className="aspect-[16/10] w-full object-cover"
+                className="h-full w-full object-cover"
                 priority
               />
             </div>

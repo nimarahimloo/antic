@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import Link from "next/link";
 import { Bot, Check, Copy, ExternalLink, User } from "lucide-react";
 import { Message } from "@/components/agent/FloatingBot";
+import { OptimizedImage } from "@/components/ui/image";
 
 function InternalLink({ href, children, onNavigate }: { href: string | undefined; children: React.ReactNode; onNavigate?: () => void }) {
   if (!href) return <span>{children}</span>;
@@ -40,9 +40,9 @@ function ModelCards({ items, onNavigate }: { items: Array<{ id: string; href?: s
           onClick={() => onNavigate?.()}
           className="group overflow-hidden rounded-xl border border-secondary/60 bg-background/80 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
         >
-          <div className="aspect-[4/3] overflow-hidden bg-secondary/30">
+          <div className="relative aspect-[4/3] overflow-hidden bg-secondary/30">
             {it.image ? (
-              <Image
+              <OptimizedImage
                 src={it.image}
                 alt=""
                 fill
@@ -206,7 +206,7 @@ export default function MessageBubble({ message, onQuickReply, mode = "customer"
             <div className="flex flex-wrap justify-end gap-1.5">
               {(message.attachments ?? []).map((a, i) =>
                 a.type === "image" ? (
-                  <Image
+                  <OptimizedImage
                     key={i}
                     src={a.url}
                     alt=""

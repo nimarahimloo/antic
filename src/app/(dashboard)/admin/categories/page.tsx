@@ -148,7 +148,11 @@ export default function AdminCategoriesPage() {
       key: "image",
       label: "کاور",
       render: (v: unknown) =>
-        v ? <OptimizedImage src={String(v)} alt="" fill className="h-10 w-10 rounded-lg object-cover" priority /> : "—",
+        v ? (
+          <div className="relative h-10 w-10 overflow-hidden rounded-lg">
+            <OptimizedImage src={String(v)} alt="" fill className="object-cover" priority sizes="40px" />
+          </div>
+        ) : "—",
     },
     {
       key: "name",

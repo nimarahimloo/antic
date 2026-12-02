@@ -40,6 +40,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { OptimizedImage } from "@/components/ui/image";
 import type {
   AIWorkspaceConversation,
   AIWorkspaceFile,
@@ -145,12 +146,13 @@ function PrivateImage({
     );
   }
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
+    <OptimizedImage
       src={src}
       alt={alt}
+      width={800}
+      height={450}
+      sizes="(max-width: 640px) 100vw, 32rem"
       className={cn("object-cover", className)}
-      loading="lazy"
     />
   );
 }

@@ -25,6 +25,7 @@ interface ImageProps {
   loading?: "lazy" | "eager";
   objectFit?: "cover" | "contain" | "fill" | "none" | "scale-down";
   objectPosition?: string;
+  unoptimized?: boolean;
 }
 
 /**
@@ -54,12 +55,14 @@ export function OptimizedImage({
   loading,
   objectFit = "cover",
   objectPosition = "center",
+  unoptimized = false,
   ...props
 }: ImageProps) {
   // When priority is true, loading must be "eager" (not "lazy")
   const effectiveLoading = priority ? "eager" : (loading ?? "lazy");
   const [hasError, setHasError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const useUnoptimized = unoptimized || src?.startsWith("blob:") || src?.startsWith("data:");
 
   // Generate blur data URL if not provided
   const blurUrl = blurDataURL || `data:image/svg+xml;base64,${btoa(`
@@ -92,7 +95,7 @@ export function OptimizedImage({
         quality={quality}
         placeholder={placeholder}
         blurDataURL={blurUrl}
-        unoptimized={false}
+        unoptimized={useUnoptimized}
         className={cn("object-cover", className)}
         style={style}
         loading={effectiveLoading}
@@ -115,7 +118,7 @@ export function OptimizedImage({
       quality={quality}
       placeholder={placeholder}
       blurDataURL={blurUrl}
-      unoptimized={false}
+      unoptimized={useUnoptimized}
       className={cn(
         "transition-opacity duration-300",
         isLoading && "opacity-0",

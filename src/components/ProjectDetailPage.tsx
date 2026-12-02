@@ -142,13 +142,13 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
         </nav>
 
         {/* Hero Image */}
-        <div className="mb-12 overflow-hidden rounded-3xl border border-secondary/60">
+        <div className="relative mb-12 aspect-[16/9] overflow-hidden rounded-3xl border border-secondary/60">
           {coverImageUrl ? (
             <OptimizedImage
               src={coverImageUrl}
               alt={title}
               fill
-              className="aspect-[16/9] w-full object-cover"
+              className="h-full w-full object-cover"
               priority
             />
           ) : (

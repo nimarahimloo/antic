@@ -111,7 +111,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
         </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <figure className="rounded-xl border border-primary/40 bg-background p-2">
+          <figure className="relative aspect-[4/3] overflow-hidden rounded-xl border border-primary/40 bg-background p-2">
             <figcaption className="mb-1.5 text-[11px] font-bold text-primary">
               نمای تولیدشده (رندر هوشمند)
             </figcaption>
@@ -128,7 +128,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
             )}
           </figure>
           {model.image && (
-            <figure className="rounded-xl border border-secondary/60 bg-background p-2">
+            <figure className="relative aspect-[4/3] overflow-hidden rounded-xl border border-secondary/60 bg-background p-2">
               <figcaption className="mb-1.5 text-[11px] font-bold text-foreground">
                 نمونهٔ اصلی پارچه
               </figcaption>
@@ -151,7 +151,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
         ) : refs.length ? (
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {refs.map((r) => (
-              <div key={r.id} className="relative">
+              <div key={r.id} className="relative aspect-[4/3] overflow-hidden rounded-lg">
                 <OptimizedImage
                   src={r.image}
                   alt={r.note || style}
@@ -159,7 +159,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
                   className="object-cover"
                   sizes="200px"
                 />
-                <span className="mt-1 block font-mono text-[9px] text-muted-foreground" dir="ltr">
+                <span className="absolute inset-x-1 bottom-1 block truncate rounded bg-background/80 px-1 font-mono text-[9px] text-muted-foreground" dir="ltr">
                   style={r.style}
                 </span>
               </div>

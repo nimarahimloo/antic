@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { OptimizedImage } from "@/components/ui/image";
 
 /**
  * Server Component — teaser toward the full catalog.
@@ -33,7 +33,7 @@ export default function CatalogTeaser() {
           <div className="relative">
             <div className="ds-card relative aspect-[4/3] overflow-hidden border-primary/15">
               <div className="absolute inset-3 overflow-hidden rounded-[calc(var(--radius)+0.25rem)] border border-primary/20">
-                <Image
+                <OptimizedImage
                   src="/images/migrated/4c8e23e61_generated_image.png"
                   alt="نمونه پرده لوکس در فضای داخلی"
                   fill
