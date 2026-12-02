@@ -166,6 +166,8 @@ export default function AdminFabricLibraryPage() {
                         <button
                           type="button"
                           onClick={() => setPickerSlug(slug)}
+                          aria-label="انتخاب تصویر پس‌زمینه از کتابخانه رسانه"
+                          title="انتخاب از کتابخانه رسانه"
                           className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploading === slug}
                         >

@@ -29,6 +29,7 @@ import {
 import { OptimizedImage } from "@/components/ui/image";
 
 const PAGE_SIZE = 24;
+const MAX_FILE_SIZE = 12 * 1024 * 1024;
 
 interface MediaPickerProps {
   open: boolean;
@@ -179,6 +180,10 @@ export function MediaPicker({
       adminToast("error", "نوع فایل نامعتبر", "فقط فایل تصویری مجاز است.");
       return;
     }
+    if (file.size > MAX_FILE_SIZE) {
+      adminToast("error", "حجم فایل زیاد است", "حداکثر حجم تصویر ۱۲ مگابایت است.");
+      return;
+    }
     setUploading(true);
     setError("");
     try {
@@ -214,7 +219,7 @@ export function MediaPicker({
     return (
       <div
         key={media.id}
-        className="relative group rounded-xl border border-secondary/60 overflow-hidden cursor-pointer hover:border-primary transition-colors"
+        className="group relative aspect-[4/3] min-h-0 cursor-pointer overflow-hidden rounded-xl border border-secondary/60 transition-colors hover:border-primary"
         onClick={() => toggleSelect(media)}
       >
         <OptimizedImage
@@ -275,6 +280,7 @@ export function MediaPicker({
           {/* Tabs */}
           <div className="flex border-b border-secondary/60">
             <button
+              type="button"
               onClick={() => setTab("library")}
               className={`flex items-center gap-2 px-4 py-3 text-xs font-medium transition-colors border-b-2 ${
                 tab === "library" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-muted-foreground"
@@ -284,6 +290,7 @@ export function MediaPicker({
               <Image className="h-4 w-4" aria-hidden="true" /> کتابخانه رسانه
             </button>
             <button
+              type="button"
               onClick={() => setTab("upload")}
               className={`flex items-center gap-2 px-4 py-3 text-xs font-medium transition-colors border-b-2 ${
                 tab === "upload" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-muted-foreground"

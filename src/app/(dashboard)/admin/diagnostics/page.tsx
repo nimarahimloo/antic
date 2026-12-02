@@ -94,12 +94,14 @@ const CATEGORY_LABELS: Record<ProblemCategory, string> = {
 };
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "/api";
+const ALL_FILTER_VALUE = "__all__";
 
 export default function DiagnosticsPage() {
   const [problems, setProblems] = useState<Problem[]>([]);
   const [health, setHealth] = useState<HealthCheck | null>(null);
   const [stats, setStats] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [saving, setSaving] = useState(false);
   const [filterStatus, setFilterStatus] = useState<string | null>(null);
   const [filterSeverity, setFilterSeverity] = useState<string | null>(null);
@@ -127,12 +129,17 @@ export default function DiagnosticsPage() {
 
   const fetchData = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     try {
       const [problemsRes, healthRes, statsRes] = await Promise.all([
         fetch(`${API}/problems?limit=100`),
         fetch(`${API}/health`),
         fetch(`${API}/stats`),
       ]);
+
+      if (!problemsRes.ok || !healthRes.ok || !statsRes.ok) {
+        throw new Error("دریافت اطلاعات تشخیصی ناموفق بود");
+      }
 
       if (problemsRes.ok) {
         const data = await problemsRes.json();
@@ -149,7 +156,8 @@ export default function DiagnosticsPage() {
         setStats(data);
       }
     } catch (err) {
-      console.error("Failed to fetch diagnostic data:", err);
+      const message = err instanceof Error ? err.message : "دریافت اطلاعات تشخیصی ناموفق بود";
+      setLoadError(message);
     } finally {
       setLoading(false);
     }
@@ -182,10 +190,10 @@ export default function DiagnosticsPage() {
 
       const result = await res.json();
       if (editingId) {
-        setProblems(problems.map((p) => (p.id === editingId ? result : p)));
+        setProblems((current) => current.map((p) => (p.id === editingId ? result : p)));
         adminToasts.updated("مشکل", result.title);
       } else {
-        setProblems([result, ...problems]);
+        setProblems((current) => [result, ...current]);
         adminToasts.created("مشکل", result.title);
       }
       setForm({
@@ -215,7 +223,7 @@ export default function DiagnosticsPage() {
     try {
       const res = await fetch(`${API}/problems/${id}`, { method: "DELETE" });
       if (!res.ok) throw new Error("حذف ناموفق بود");
-      setProblems(problems.filter((p) => p.id !== id));
+      setProblems((current) => current.filter((p) => p.id !== id));
       adminToasts.deleted("مشکل");
     } catch (err) {
       adminToasts.error(err instanceof Error ? err.message : "خطای نامشخص");
@@ -320,6 +328,15 @@ export default function DiagnosticsPage() {
         </div>
       </div>
 
+      {loadError && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <p className="text-xs text-destructive">{loadError}</p>
+          <Button type="button" variant="outline" onClick={() => void fetchData()} disabled={loading}>
+            تلاش دوباره
+          </Button>
+        </div>
+      )}
+
       {/* Health Status Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card>
@@ -413,12 +430,12 @@ export default function DiagnosticsPage() {
       <div className="flex flex-wrap gap-2 items-end">
         <div className="flex items-center gap-2">
           <Label className="text-xs">وضعیت:</Label>
-          <Select value={filterStatus ?? ""} onValueChange={(v) => setFilterStatus(v || null)}>
+          <Select value={filterStatus ?? ALL_FILTER_VALUE} onValueChange={(v) => setFilterStatus(v === ALL_FILTER_VALUE ? null : v)}>
             <SelectTrigger className="w-32">
               <SelectValue placeholder="همه" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">همه</SelectItem>
+              <SelectItem value={ALL_FILTER_VALUE}>همه</SelectItem>
               <SelectItem value="open">باز</SelectItem>
               <SelectItem value="worked">کار کرد</SelectItem>
               <SelectItem value="didnt-work">نکرده</SelectItem>
@@ -429,12 +446,12 @@ export default function DiagnosticsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Label className="text-xs">شدت:</Label>
-          <Select value={filterSeverity ?? ""} onValueChange={(v) => setFilterSeverity(v || null)}>
+          <Select value={filterSeverity ?? ALL_FILTER_VALUE} onValueChange={(v) => setFilterSeverity(v === ALL_FILTER_VALUE ? null : v)}>
             <SelectTrigger className="w-24">
               <SelectValue placeholder="همه" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">همه</SelectItem>
+              <SelectItem value={ALL_FILTER_VALUE}>همه</SelectItem>
               <SelectItem value="low">کم</SelectItem>
               <SelectItem value="medium">متوسط</SelectItem>
               <SelectItem value="high">بسیار</SelectItem>
@@ -444,12 +461,12 @@ export default function DiagnosticsPage() {
         </div>
         <div className="flex items-center gap-2">
           <Label className="text-xs">دسته:</Label>
-          <Select value={filterCategory ?? ""} onValueChange={(v) => setFilterCategory(v || null)}>
+          <Select value={filterCategory ?? ALL_FILTER_VALUE} onValueChange={(v) => setFilterCategory(v === ALL_FILTER_VALUE ? null : v)}>
             <SelectTrigger className="w-32">
               <SelectValue placeholder="همه" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="">همه</SelectItem>
+              <SelectItem value={ALL_FILTER_VALUE}>همه</SelectItem>
               <SelectItem value="general">عمومی</SelectItem>
               <SelectItem value="frontend">فرانت‌اند</SelectItem>
               <SelectItem value="backend">بک‌اند</SelectItem>
@@ -682,7 +699,7 @@ export default function DiagnosticsPage() {
                   لغو
                 </Button>
                 <Button type="submit" disabled={saving}>
-                  {saving ? "در حال ذخیره..." : editingId ? "به‌روزرسانی" : "ذاشت"}
+                  {saving ? "در حال ذخیره..." : editingId ? "به‌روزرسانی" : "ثبت"}
                 </Button>
               </div>
             </form>

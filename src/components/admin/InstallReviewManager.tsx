@@ -35,6 +35,7 @@ export function InstallReviewManager() {
   const [rows, setRows] = useState<CurtainModelRow[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [compare, setCompare] = useState<CurtainModelRow | null>(null);
+  const [error, setError] = useState("");
 
   // Confirmation dialogs for approve/reject/regenerate
   const {
@@ -57,6 +58,7 @@ export function InstallReviewManager() {
   } = useConfirmation();
 
   const reload = useCallback(() => {
+    setError("");
     api.entities.CurtainModel.list("-updated_date", 200)
       .then((all) =>
         setRows(
@@ -65,7 +67,7 @@ export function InstallReviewManager() {
             .filter((m: CurtainModelRow) => Boolean(m.install_image))
         )
       )
-      .catch((err) => console.error("Failed to load models:", apiErrorMessage(err)));
+      .catch((err) => setError(apiErrorMessage(err)));
   }, []);
 
   useEffect(() => {
@@ -74,11 +76,14 @@ export function InstallReviewManager() {
 
   const act = useCallback(async (id: string, task: () => Promise<void>) => {
     setBusy(id);
+    setError("");
     try {
       await task();
       await reload();
     } catch (err) {
-      console.error("Action failed:", apiErrorMessage(err));
+      const message = apiErrorMessage(err);
+      setError(message);
+      throw err;
     } finally {
       setBusy(null);
     }
@@ -99,8 +104,12 @@ export function InstallReviewManager() {
       variant: "primary",
     });
     if (!confirmed) return;
-    setStatus(m, "approved");
-    adminToasts.approved("نمای نصب", m.code);
+    try {
+      await setStatus(m, "approved");
+      adminToasts.approved("نمای نصب", m.code);
+    } catch {
+      // act already exposes the actionable error in the panel.
+    }
   };
 
   const handleReject = async (m: CurtainModelRow) => {
@@ -112,8 +121,12 @@ export function InstallReviewManager() {
       variant: "destructive",
     });
     if (!confirmed) return;
-    setStatus(m, "rejected");
-    adminToasts.rejected("نمای نصب", m.code);
+    try {
+      await setStatus(m, "rejected");
+      adminToasts.rejected("نمای نصب", m.code);
+    } catch {
+      // act already exposes the actionable error in the panel.
+    }
   };
 
   const handleRegenerate = async (m: CurtainModelRow) => {
@@ -125,14 +138,25 @@ export function InstallReviewManager() {
       variant: "warning",
     });
     if (!confirmed) return;
-    regenerate(m);
-    adminToasts.regenerated("نمای نصب", m.code);
+    try {
+      await regenerate(m);
+      adminToasts.regenerated("نمای نصب", m.code);
+    } catch {
+      // act already exposes the actionable error in the panel.
+    }
   };
 
   if (!rows) {
     return (
-      <div className="mt-6 flex justify-center py-10">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
+        {error ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-destructive">{error}</p>
+            <button type="button" onClick={reload} className="btn-ghost-gold px-3 py-1.5 text-xs">تلاش دوباره</button>
+          </div>
+        ) : (
+          <div className="flex justify-center py-5"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+        )}
       </div>
     );
   }
@@ -157,6 +181,7 @@ export function InstallReviewManager() {
         هر نما قبل از نمایش با پارچهٔ اصلی و نمونه‌های اجراشدهٔ شما مقایسه می‌شود (سازوکار، یراق‌آلات، تطابق پارچه، هم‌راستایی طرح، واقع‌گرایی).
         فقط نماهای تأییدشده به مشتری نشان داده می‌شوند؛ تصمیم نهایی با شماست.
       </p>
+      {error && <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">{error}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((m) => {
           const [label, cls] = BADGE[m.install_status as keyof typeof BADGE] || [

@@ -354,11 +354,12 @@ export default function AdminEntityPage({
           </div>
           <div className="flex flex-wrap gap-2">
             {(Array.isArray(form[f.key]) ? (form[f.key] as unknown[]) : []).map((url, i) => (
-              <div key={i} className="relative h-16 w-16 overflow-hidden rounded-lg border border-secondary/60">
+              <div key={i} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-secondary/60">
                 <ThumbnailImage src={String(url)} alt="" size={64} className="object-cover" />
                 <button
                   type="button"
-                  className="absolute inset-0 bg-black/50 text-[10px] text-white opacity-0 hover:opacity-100"
+                  aria-label="حذف تصویر"
+                  className="absolute inset-0 bg-black/50 text-[10px] text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                   onClick={() =>
                     setForm((s) => ({
                       ...s,

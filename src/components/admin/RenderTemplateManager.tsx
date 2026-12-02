@@ -112,6 +112,24 @@ export function RenderTemplateManager() {
     }
   };
 
+  const saveFromLibrary = async (cat: CurtainCategoryItem, url: string) => {
+    const existing = rowOf(cat.slug);
+    if (existing) {
+      await api.entities.RenderTemplate.update(existing.id, { style: cat.slug, image: url });
+    } else {
+      await api.entities.RenderTemplate.create({ style: cat.slug, image: url });
+    }
+
+    const mechanism = cat.mechanism || resolveStyle({ category_slug: cat.slug });
+    if (mechanism && mechanism !== cat.slug) {
+      const mechRow = templates.find(
+        (r) => String(r.style || "").toLowerCase() === String(mechanism).toLowerCase()
+      );
+      if (mechRow) await api.entities.RenderTemplate.update(mechRow.id, { image: url });
+      else await api.entities.RenderTemplate.create({ style: mechanism, image: url });
+    }
+  };
+
   const handleMultiUpload = async (cat: CurtainCategoryItem, files: File[]) => {
     if (!files.length) return;
     setBusy(cat.slug);
@@ -252,7 +270,9 @@ export function RenderTemplateManager() {
                   <button
                     type="button"
                     onClick={() => setPickerSlug(cat.slug)}
-                    className="cursor-pointer items-center justify-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                    aria-label="انتخاب قالب سبز از کتابخانه رسانه"
+                    title="انتخاب از کتابخانه رسانه"
+                    className="flex cursor-pointer items-center justify-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                     disabled={busy === cat.slug}
                   >
                     <LibImage className="h-3 w-3" />
@@ -284,36 +304,19 @@ export function RenderTemplateManager() {
           mode="single"
           onSelect={(selected) => {
             const media = Array.isArray(selected) ? selected[0] : selected;
-            if (media && pickerSlug) {
-              const cat = categories.find((c) => c.slug === pickerSlug);
-              if (cat) {
-                const url = media.url;
-                const existing = rowOf(cat.slug);
-                if (existing) {
-                  void api.entities.RenderTemplate.update(existing.id, {
-                    style: cat.slug,
-                    image: url,
-                  });
-                } else {
-                  void api.entities.RenderTemplate.create({ style: cat.slug, image: url });
-                }
-                // Mirror on mechanism
-                const mechanism = cat.mechanism || resolveStyle({ category_slug: cat.slug });
-                if (mechanism && mechanism !== cat.slug) {
-                  const mechRow = templates.find(
-                    (r) => String(r.style || "").toLowerCase() === String(mechanism).toLowerCase()
-                  );
-                  if (mechRow) {
-                    void api.entities.RenderTemplate.update(mechRow.id, { image: url });
-                  } else {
-                    void api.entities.RenderTemplate.create({ style: mechanism, image: url });
-                  }
-                }
-                void reload();
-                setOkMsg("ذخیره شد.");
-              }
-            }
+            const selectedSlug = pickerSlug;
             setPickerSlug(null);
+            if (!media || !selectedSlug) return;
+            const cat = categories.find((c) => c.slug === selectedSlug);
+            if (!cat) return;
+
+            setBusy(selectedSlug);
+            setError("");
+            void saveFromLibrary(cat, media.url)
+              .then(() => reload())
+              .then(() => setOkMsg("ذخیره شد."))
+              .catch((e) => setError(apiErrorMessage(e)))
+              .finally(() => setBusy(null));
           }}
           title="انتخاب قالب سبز از کتابخانه"
         />

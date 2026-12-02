@@ -189,7 +189,9 @@ export function InstallReferenceManager() {
                     <button
                       type="button"
                       onClick={() => setPickerSlug(slug)}
-                      className="cursor-pointer items-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                      aria-label="انتخاب عکس نصب از کتابخانه رسانه"
+                      title="انتخاب از کتابخانه رسانه"
+                      className="flex cursor-pointer items-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                       disabled={busy === slug}
                     >
                       <LibImage className="h-3 w-3" />
