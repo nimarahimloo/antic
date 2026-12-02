@@ -19,9 +19,9 @@ export default function Footer() {
     DEFAULT_LOGO;
 
   return (
-    <footer className="border-t border-secondary/60 bg-background">
-      <div className="mx-auto max-w-7xl px-5 py-16 lg:px-10 lg:py-24">
-        <div className="grid gap-12 md:grid-cols-4">
+    <footer className="border-t border-secondary/60 bg-background pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="mx-auto max-w-7xl px-5 py-10 lg:px-10 lg:py-24">
+        <div className="grid gap-8 md:gap-12 md:grid-cols-4">
           <div className="md:col-span-1">
             <div className="flex items-center gap-3">
               <ThumbnailImage src={logoSrc} alt="Antic Curtain" size={44} className="object-contain" />
@@ -103,7 +103,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="gold-rule my-12" />
+        <div className="gold-rule my-8 md:my-12" />
 
         <div className="flex flex-col items-center gap-4 md:flex-row md:justify-between text-center md:text-right">
           <p className="font-body text-xs text-muted-foreground">© ۱۴۰۵ پرده آنتیک — تمامی حقوق محفوظ است.</p>

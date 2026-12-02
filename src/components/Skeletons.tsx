@@ -36,7 +36,7 @@ export function HeroSliderSkeleton() {
     <motion.section
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="relative h-[100svh] min-h-[600px] w-full overflow-hidden bg-background"
+      className="relative h-[clamp(31rem,78svh,48rem)] w-full overflow-hidden bg-background lg:h-[100svh]"
     >
       <div className="absolute inset-0 animate-shimmer bg-secondary/30" style={{ backgroundSize: "200% 100%" }} />
       <div className="relative z-10 flex h-full flex-col items-center justify-center px-5 text-center">

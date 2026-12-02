@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { User, MapPin, Settings, LogOut, ChevronLeft, FileText } from "lucide-react";
+import { User, MapPin, Settings, LogOut, ChevronRight, X, FileText } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 const ACCOUNT_NAV = [
@@ -67,9 +67,10 @@ export default function AccountLayout({
 
       {/* Sidebar */}
       <aside
+        id="account-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-64 flex flex-col border-r border-secondary/60 bg-background transition-transform duration-300 lg:relative lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          "fixed inset-y-0 right-0 z-50 w-64 flex flex-col border-l border-secondary/60 bg-background transition-transform duration-300 lg:relative lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0"
         )}
         aria-label="منوی حساب کاربری"
       >
@@ -83,7 +84,7 @@ export default function AccountLayout({
             className="lg:hidden p-2 rounded-lg text-muted-foreground hover:bg-secondary/50"
             aria-label="بستن منو"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -140,9 +141,11 @@ export default function AccountLayout({
             type="button"
             onClick={() => setSidebarOpen(true)}
             className="lg:hidden p-2 rounded-lg text-muted-foreground hover:bg-secondary/50"
-            aria-label="باز کردن منو"
+            aria-label="باز کردن منوی حساب کاربری"
+            aria-expanded={sidebarOpen}
+            aria-controls="account-sidebar"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <ChevronRight className="h-5 w-5" />
           </button>
           <div className="flex-1" />
           <div className="flex items-center gap-4">

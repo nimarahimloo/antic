@@ -22,7 +22,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         پرش به محتوا
       </a>
       <Header />
-      <main id="main-content" className="flex-1 pb-20 md:pb-0 outline-none" tabIndex={-1}>
+      <main id="main-content" className="flex-1 pb-20 outline-none md:pb-0" tabIndex={-1}>
         {children}
       </main>
       <Footer />

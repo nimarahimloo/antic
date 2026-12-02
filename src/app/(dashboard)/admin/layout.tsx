@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Package, ShoppingBag, FileText, Settings, LogOut, ChevronLeft, ChevronRight, Sparkles, UploadCloud, Palette, FolderOpen, Image, Activity } from "lucide-react";
+import { LayoutDashboard, Package, ShoppingBag, FileText, Settings, LogOut, ChevronRight, X, Sparkles, UploadCloud, Palette, FolderOpen, Image, Activity } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 import { LoginModal } from "@/components/LoginModal";
@@ -100,9 +100,10 @@ export default function AdminLayout({
 
       {/* Sidebar */}
       <aside
+        id="admin-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-72 flex flex-col border-r border-secondary/60 bg-background transition-transform duration-300 lg:relative lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          "fixed inset-y-0 right-0 z-50 w-72 flex flex-col border-l border-secondary/60 bg-background transition-transform duration-300 lg:relative lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0"
         )}
         aria-label="منوی مدیریت"
       >
@@ -116,7 +117,7 @@ export default function AdminLayout({
             className="lg:hidden p-2.5 rounded-xl text-muted-foreground hover:bg-secondary/50"
             aria-label="بستن منو"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -163,7 +164,9 @@ export default function AdminLayout({
             type="button"
             onClick={() => setSidebarOpen(true)}
             className="lg:hidden p-2.5 rounded-lg text-muted-foreground hover:bg-secondary/50"
-            aria-label="باز کردن منو"
+            aria-label="باز کردن منوی مدیریت"
+            aria-expanded={sidebarOpen}
+            aria-controls="admin-sidebar"
           >
             <ChevronRight className="h-5 w-5" />
           </button>

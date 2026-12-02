@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { ArrowDown, ChevronRight, ChevronLeft } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { HeroImage } from "@/components/ui/image";
@@ -36,6 +36,7 @@ const FALLBACK_SLIDES = [
 
 export default function HeroSlider() {
   const { appPublicSettings } = useAuth();
+  const reduceMotion = useReducedMotion();
   const slides = useMemo(() => {
     const raw = appPublicSettings?.public_settings?.hero_slides || appPublicSettings?.public_settings?.heroSlides;
     if (Array.isArray(raw) && raw.length) {
@@ -70,27 +71,27 @@ export default function HeroSlider() {
   );
 
   useEffect(() => {
-    if (slides.length < 2) return;
+    if (slides.length < 2 || reduceMotion || window.matchMedia("(pointer: coarse)").matches) return;
     const timer = setInterval(() => {
       setAnimated(true);
       setDirection(1);
       setIndex((prev) => (prev + 1) % slides.length);
     }, 6000);
     return () => clearInterval(timer);
-  }, [slides.length]);
+  }, [reduceMotion, slides.length]);
 
   const slide = slides[index] || slides[0];
 
   return (
-    <section className="relative h-[100svh] min-h-[600px] w-full overflow-hidden bg-background">
+    <section className="relative h-[clamp(31rem,78svh,48rem)] w-full overflow-hidden bg-background lg:h-[100svh]">
       <AnimatePresence mode="wait" custom={direction} initial={false}>
         <motion.div
           key={index}
           custom={direction}
-          initial={{ opacity: 0, scale: 1.05 }}
+          initial={reduceMotion ? false : { opacity: 0, scale: 1.05 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 1 }}
-          transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: reduceMotion ? 0 : 1.2, ease: [0.16, 1, 0.3, 1] }}
           className="absolute inset-0"
         >
           <HeroImage src={slide.image} alt={`پرده برای ${slide.title}`} priority />
@@ -104,7 +105,7 @@ export default function HeroSlider() {
           key={`text-${index}`}
           initial={animated ? { opacity: 0, y: 24 } : false}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: reduceMotion ? 0 : 0.9, delay: reduceMotion ? 0 : 0.25, ease: [0.16, 1, 0.3, 1] }}
           className="max-w-2xl"
         >
           <h1 className="font-display text-5xl font-black leading-[1.05] text-foreground lg:text-7xl">
@@ -120,8 +121,8 @@ export default function HeroSlider() {
         key={`cta-${index}`}
         initial={animated ? { opacity: 0, y: 16 } : false}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 lg:bottom-28"
+        transition={{ duration: reduceMotion ? 0 : 0.8, delay: reduceMotion ? 0 : 0.6, ease: [0.16, 1, 0.3, 1] }}
+        className="absolute bottom-[calc(8rem+env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2 lg:bottom-28"
       >
         <Link href="/projects" className="btn-gold">
           نمونه‌های اجرا شده
@@ -148,7 +149,7 @@ export default function HeroSlider() {
             <ChevronLeft className="h-5 w-5" />
           </button>
 
-          <div className="absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 gap-2">
+          <div className="absolute bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 gap-2 lg:bottom-8">
             {slides.map((_, i) => (
               <button
                 key={i}

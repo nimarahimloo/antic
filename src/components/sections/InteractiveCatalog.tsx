@@ -82,6 +82,11 @@ export default function InteractiveCatalog({ initialCategory }: { initialCategor
 
   useEffect(() => {
     if (!categories.length || paused) return;
+    if (
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      window.matchMedia("(pointer: coarse)").matches ||
+      document.visibilityState !== "visible"
+    ) return;
     const id = setInterval(() => {
       const el = scrollerRef.current;
       if (!el || dragRef.current.active) return;
@@ -92,7 +97,7 @@ export default function InteractiveCatalog({ initialCategory }: { initialCategor
       } else {
         el.scrollLeft += 1.2;
       }
-    }, 18);
+    }, 50);
     return () => clearInterval(id);
   }, [categories.length, paused]);
 
@@ -169,12 +174,6 @@ export default function InteractiveCatalog({ initialCategory }: { initialCategor
   }, [allCats, initialCategory]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const category = allCats.find((c) => c.slug === selectedCategory);
-
-  useEffect(() => {
-    (async () => {
-      setSelectedSubcategory("");
-    })();
-  }, [selectedCategory]);
 
   // Debounce search so the API isn't hammered on every keystroke
   useEffect(() => {
@@ -374,7 +373,9 @@ export default function InteractiveCatalog({ initialCategory }: { initialCategor
                 />
               ))
             : categories.map((cat) => {
-                const active = selectedCategory === cat.slug && !search.trim();
+                const active = !search.trim() && (cat.isSub
+                  ? selectedSubcategory === cat.slug
+                  : selectedCategory === cat.slug && !selectedSubcategory);
                 return (
                   <button
                     type="button"
@@ -385,7 +386,7 @@ export default function InteractiveCatalog({ initialCategory }: { initialCategor
                       setSearch("");
                       // Batch state updates to prevent duplicate fetches
                       const newCategory = cat.parentSlug || cat.slug;
-                      setSelectedSubcategory(cat.isSub ? "" : "");
+                      setSelectedSubcategory(cat.isSub ? cat.slug : "");
                       setSelectedCategory(newCategory);
                       setFilterKey((k) => k + 1);
                     }}

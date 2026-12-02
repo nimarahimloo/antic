@@ -66,7 +66,7 @@ export default function Header() {
           : "bg-transparent border-b border-transparent",
       )}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:h-20 sm:px-5 lg:px-10">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1 px-2.5 min-[360px]:gap-2 min-[360px]:px-4 sm:h-20 sm:px-5 lg:px-10">
         <Link href="/" className="group flex shrink-0 items-center gap-2.5 sm:gap-3">
           <OptimizedImage
             src={logoSrc}
@@ -134,7 +134,7 @@ export default function Header() {
 
           <Link
             href="/contact"
-            className="flex h-10 items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-primary transition-colors hover:bg-primary hover:text-primary-foreground lg:px-5"
+            className="flex h-10 items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-2.5 text-primary transition-colors hover:bg-primary hover:text-primary-foreground min-[360px]:px-4 lg:px-5"
             aria-label="تماس با ما"
           >
             <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">

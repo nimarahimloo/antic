@@ -16,7 +16,7 @@ export default function BottomTabBar() {
 
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-50 flex md:hidden border-t border-border bg-background/95 backdrop-blur-lg"
+      className="fixed inset-x-0 bottom-0 z-50 flex min-h-14 md:hidden border-t border-border bg-background/95 backdrop-blur-lg"
       dir="rtl"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       aria-label="ناوبری پایین"
@@ -25,15 +25,15 @@ export default function BottomTabBar() {
         const isActive =
           tab.to === "/"
             ? pathname === "/"
-            : pathname.startsWith(tab.to);
+            : pathname === tab.to || pathname.startsWith(`${tab.to}/`);
         const Icon = tab.icon;
 
         return (
           <Link
             key={tab.to}
             href={tab.to}
-            className="relative flex flex-1 flex-col items-center justify-center gap-1 py-2.5"
-            style={{ minHeight: 44 }}
+            className="relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 py-2.5 focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+            aria-current={isActive ? "page" : undefined}
           >
             <span
               className={`absolute inset-x-2 top-0 h-0.5 origin-center rounded-full bg-primary transition-transform duration-300 ${
