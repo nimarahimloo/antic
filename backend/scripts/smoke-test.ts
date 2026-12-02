@@ -172,10 +172,47 @@ async function main() {
   // 10. Admin product create
   if (token) {
     const slug = "smoke-test-product";
+    const collectionSlug = `smoke-test-collection-${Date.now()}`;
+    let smokeCollectionId: string | null = null;
+    let createdSmokeCollection = false;
+
+    // Product creation requires at least one Collection. Reuse an existing
+    // collection when available; otherwise create a disposable test fixture.
+    const collections = await req("/api/entities/Collection?limit=1", { token });
+    const existingCollection = Array.isArray(collections.data)
+      ? collections.data[0] as { id?: string } | undefined
+      : undefined;
+    if (existingCollection?.id) {
+      smokeCollectionId = existingCollection.id;
+    } else {
+      const created = await req("/api/entities/Collection", {
+        method: "POST",
+        token,
+        body: {
+          title: "Smoke Test Collection",
+          slug: collectionSlug,
+          description: "Disposable collection for smoke tests",
+          active: false,
+        },
+      });
+      smokeCollectionId = (created.data as { id?: string })?.id || null;
+      createdSmokeCollection = Boolean(smokeCollectionId);
+    }
+
+    if (!smokeCollectionId) {
+      fail("prepare product collection", `${collections.status} ${JSON.stringify(collections.data)}`);
+    }
+
     const r = await req("/api/catalog/admin/products", {
       method: "POST",
       token,
-      body: { name: "Smoke Product", slug, description: "Catalogue smoke test", visible: true },
+      body: {
+        name: "Smoke Product",
+        slug,
+        description: "Catalogue smoke test",
+        visible: true,
+        collectionIds: smokeCollectionId ? [smokeCollectionId] : [],
+      },
     });
     if (r.status === 201 && (r.data as { id?: string })?.id) {
       ok("admin create product", (r.data as { slug?: string }).slug ?? slug);
@@ -186,6 +223,15 @@ async function main() {
       ok("admin delete product");
     } else {
       fail("admin create product", `${r.status} ${JSON.stringify(r.data)}`);
+    }
+    if (createdSmokeCollection && smokeCollectionId) {
+      const removed = await req(`/api/entities/Collection/${smokeCollectionId}`, {
+        method: "DELETE",
+        token,
+      });
+      removed.status === 204 || removed.status === 200
+        ? ok("cleanup smoke collection")
+        : fail("cleanup smoke collection", `${removed.status}`);
     }
   }
 
