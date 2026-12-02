@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback, useSyncExternalStore } from "react";
 import {
   MessageCircle,
   X,
@@ -33,6 +33,29 @@ export interface Message {
   pending?: boolean;
   _localId?: string;
   id?: string;
+}
+
+const MUTE_CHANGE_EVENT = "antic-bot-mute-change";
+
+function getMutedSnapshot() {
+  try {
+    return localStorage.getItem("antic_bot_muted") === "1";
+  } catch {
+    return false;
+  }
+}
+
+function subscribeToMutedChanges(onChange: () => void) {
+  window.addEventListener("storage", onChange);
+  window.addEventListener(MUTE_CHANGE_EVENT, onChange);
+  return () => {
+    window.removeEventListener("storage", onChange);
+    window.removeEventListener(MUTE_CHANGE_EVENT, onChange);
+  };
+}
+
+function getServerMutedSnapshot() {
+  return false;
 }
 
 interface FloatingBotProps {
@@ -69,16 +92,11 @@ export default function FloatingBot({
   const [uploading, setUploading] = useState(false);
   const [errorBanner, setErrorBanner] = useState("");
   const [unread, setUnread] = useState(0);
-  // Always start false so SSR HTML matches the first client paint (React #418).
-  const [muted, setMuted] = useState(false);
-
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("antic_bot_muted") === "1") setMuted(true);
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  const muted = useSyncExternalStore(
+    subscribeToMutedChanges,
+    getMutedSnapshot,
+    getServerMutedSnapshot
+  );
 
   const endRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
@@ -167,17 +185,6 @@ export default function FloatingBot({
       /* ignore */
     }
   }, [muted]);
-
-  useEffect(() => {
-    if (open) {
-      setUnread(0);
-      unlockChatSounds();
-      ensureConversation().then(() => {
-        setTimeout(() => inputRef.current?.focus(), 200);
-        scrollToEnd(false);
-      });
-    }
-  }, [open, ensureConversation, scrollToEnd]);
 
   useEffect(() => {
     if (open) scrollToEnd(true);
@@ -329,7 +336,12 @@ export default function FloatingBot({
           type="button"
           onClick={() => {
             unlockChatSounds();
+            setUnread(0);
             setOpen(true);
+            ensureConversation().then(() => {
+              setTimeout(() => inputRef.current?.focus(), 200);
+              scrollToEnd(false);
+            });
           }}
           className={fabClass}
           aria-label={title}
@@ -357,7 +369,14 @@ export default function FloatingBot({
                 {statusLabel}
               </p>
             </div>
-            <button type="button" title={muted ? "فعال‌سازی صدا" : "قطع صدا"} onClick={() => setMuted((v) => !v)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary/50 hover:text-foreground">
+            <button type="button" title={muted ? "فعال‌سازی صدا" : "قطع صدا"} onClick={() => {
+              try {
+                localStorage.setItem("antic_bot_muted", muted ? "0" : "1");
+              } catch {
+                /* ignore */
+              }
+              window.dispatchEvent(new Event(MUTE_CHANGE_EVENT));
+            }} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary/50 hover:text-foreground">
               {muted || isChatSoundsMuted() ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
             </button>
             <button type="button" title="گفتگوی جدید" onClick={() => ensureConversation(true)} className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary/50 hover:text-foreground">

@@ -37,16 +37,19 @@ export default function InteractiveCatalogClient({
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>("");
   const [filterKey, setFilterKey] = useState(0);
-  const [gridItems, setGridItems] = useState<Record<string, unknown>[]>([]);
-  const [projectFallback, setProjectFallback] = useState<Record<string, unknown>[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [modelsResult, setModelsResult] = useState<{
+    queryKey: string;
+    items: Record<string, unknown>[];
+    projectFallback: Record<string, unknown>[];
+  } | null>(null);
   const [selectedModel, setSelectedModel] = useState<Record<string, unknown> | null>(null);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [categoryCounts] = useState<Record<string, number>>(initialCategoryCounts);
-  const countsLoaded = useRef(false);
-  const [relatedProjects, setRelatedProjects] = useState<RelatedProject[]>([]);
-  const [relatedProjectsLoading, setRelatedProjectsLoading] = useState(false);
+  const categoryCounts = initialCategoryCounts;
+  const [relatedProjectsResult, setRelatedProjectsResult] = useState<{
+    modelId: string;
+    projects: RelatedProject[];
+  } | null>(null);
 
   // دسته‌های مادر + زیردسته‌ها به صورت لیست شسته (flat) تا هر دو در UI نمایش داده شوند
   const categories = useMemo(() => {
@@ -130,6 +133,7 @@ export default function InteractiveCatalogClient({
     pointerId: null as number | null,
   });
   const resumeTimer = useRef<NodeJS.Timeout | null>(null);
+  const searchDebounceTimer = useRef<NodeJS.Timeout | null>(null);
   const [paused, setPaused] = useState(false);
   const [_isDragging, _setIsDragging] = useState(false);
 
@@ -142,6 +146,7 @@ export default function InteractiveCatalogClient({
   useEffect(() => {
     return () => {
       if (resumeTimer.current) clearTimeout(resumeTimer.current);
+      if (searchDebounceTimer.current) clearTimeout(searchDebounceTimer.current);
     };
   }, []);
 
@@ -192,22 +197,31 @@ export default function InteractiveCatalogClient({
     _setIsDragging(false);
   };
 
-  // Counts already provided by the server
-  useEffect(() => {
-    if (countsLoaded.current || catsLoading) return;
-    countsLoaded.current = true;
-  }, [catsLoading]);
+  const modelQueryKey = JSON.stringify([
+    selectedCategory,
+    selectedSubcategory,
+    debouncedSearch,
+    filterKey,
+  ]);
+  const loading = Boolean(selectedCategory) && modelsResult?.queryKey !== modelQueryKey;
+  const currentModelsResult = modelsResult?.queryKey === modelQueryKey ? modelsResult : null;
+  const gridItems = currentModelsResult?.items ?? [];
+  const projectFallback = currentModelsResult?.projectFallback ?? [];
+
+  const handleSearchChange = (value: string) => {
+    setSearch(value);
+    if (searchDebounceTimer.current) clearTimeout(searchDebounceTimer.current);
+    searchDebounceTimer.current = setTimeout(() => {
+      searchDebounceTimer.current = null;
+      setDebouncedSearch(value);
+    }, 300);
+  };
 
   // Fetch models when category/subcategory/search changes
   useEffect(() => {
-    if (!selectedCategory) {
-      setGridItems([]);
-      setLoading(false);
-      return;
-    }
+    if (!selectedCategory) return;
 
     let cancelled = false;
-    setLoading(true);
 
     const params: Record<string, string> = {
       category_slug: selectedCategory,
@@ -220,7 +234,7 @@ export default function InteractiveCatalogClient({
       .then((items: unknown[]) => {
         if (!cancelled) {
           const typedItems = items as Record<string, unknown>[];
-          setGridItems(typedItems.map((item) => ({
+          const normalizedItems = typedItems.map((item) => ({
             ...item,
             image: item.image ?? null,
             install_image: item.install_image ?? null,
@@ -232,67 +246,60 @@ export default function InteractiveCatalogClient({
             description: item.description ?? null,
             category_slug: item.category_slug ?? null,
             subcategory: item.subcategory ?? null,
-          })));
-          if (!selectedSubcategory && typedItems.length > 0) {
-            setProjectFallback(typedItems.slice(0, 6).map((item) => ({
+          }));
+          const fallback = !selectedSubcategory && typedItems.length > 0
+            ? typedItems.slice(0, 6).map((item) => ({
               ...item,
               image: item.image ?? null,
               install_image: item.install_image ?? null,
-            })));
-          } else {
-            setProjectFallback([]);
-          }
+            }))
+            : [];
+          setModelsResult({
+            queryKey: modelQueryKey,
+            items: normalizedItems,
+            projectFallback: fallback,
+          });
         }
       })
       .catch((err: Error) => {
         if (!cancelled) {
           console.error("Failed to fetch models:", err);
-          setGridItems([]);
+          setModelsResult({ queryKey: modelQueryKey, items: [], projectFallback: [] });
         }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [filterKey, debouncedSearch, selectedCategory, selectedSubcategory]);
+  }, [debouncedSearch, filterKey, modelQueryKey, selectedCategory, selectedSubcategory]);
 
   // Fetch related projects when model selected
+  const selectedModelId = selectedModel?.id ? String(selectedModel.id) : null;
+  const relatedProjects = relatedProjectsResult?.modelId === selectedModelId
+    ? relatedProjectsResult.projects
+    : [];
+  const relatedProjectsLoading = Boolean(selectedModelId) && relatedProjectsResult?.modelId !== selectedModelId;
+
   useEffect(() => {
-    if (!selectedModel?.id) {
-      setRelatedProjects([]);
-      return;
-    }
+    if (!selectedModelId) return;
 
     let cancelled = false;
-    setRelatedProjectsLoading(true);
 
-    getCurtainModelRelatedProjects(selectedModel.id as string)
+    getCurtainModelRelatedProjects(selectedModelId)
       .then((projects: RelatedProject[]) => {
-        if (!cancelled) setRelatedProjects(projects);
+        if (!cancelled) setRelatedProjectsResult({ modelId: selectedModelId, projects });
       })
       .catch((err: Error) => {
         if (!cancelled) {
           console.error("Failed to fetch related projects:", err);
-          setRelatedProjects([]);
+          setRelatedProjectsResult({ modelId: selectedModelId, projects: [] });
         }
-      })
-      .finally(() => {
-        if (!cancelled) setRelatedProjectsLoading(false);
       });
 
     return () => {
       cancelled = true;
     };
-  }, [selectedModel?.id]);
-
-  // Debounce search
-  useEffect(() => {
-    const id = setTimeout(() => setDebouncedSearch(search), 300);
-    return () => clearTimeout(id);
-  }, [search]);
+  }, [selectedModelId]);
 
   const handleCategoryClick = useCallback(
     (cat: { slug: string; parentSlug?: string; isSub: boolean }) => {
@@ -319,7 +326,6 @@ export default function InteractiveCatalogClient({
 
   const clearSelection = useCallback(() => {
     setSelectedModel(null);
-    setRelatedProjects([]);
   }, []);
 
   if (catsLoading && !categories.length) {
@@ -535,7 +541,7 @@ export default function InteractiveCatalogClient({
           type="search"
           placeholder="جستجو در مدل‌ها..."
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => handleSearchChange(e.target.value)}
           className="w-full pl-12 pr-4 py-3 rounded-xl border border-secondary/40 bg-background focus:border-primary focus:ring-2 focus:ring-primary/20 font-body text-sm"
           aria-label="جستجوی مدل‌ها"
         />

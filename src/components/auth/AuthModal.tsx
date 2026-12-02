@@ -80,7 +80,11 @@ export function AuthModal({
 }: AuthModalProps) {
   const formId = useId();
   const { login, register } = useAuth();
-  const [mode, setMode] = useState<AuthModalMode>(initialMode);
+  const [modeSelection, setModeSelection] = useState<{
+    initialMode: AuthModalMode;
+    mode: AuthModalMode;
+  } | null>(null);
+  const mode = modeSelection?.initialMode === initialMode ? modeSelection.mode : initialMode;
   const [identifier, setIdentifier] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -93,13 +97,7 @@ export function AuthModal({
   const errorId = `${formId}-error`;
 
   useEffect(() => {
-    if (open) setMode(initialMode);
-  }, [open, initialMode]);
-
-  useEffect(() => {
     if (!open) return;
-    setError("");
-    setForgotSent(false);
     const t = setTimeout(() => firstFieldRef.current?.focus(), 50);
     return () => clearTimeout(t);
   }, [open, mode]);
@@ -108,9 +106,16 @@ export function AuthModal({
   const passwordsMatch = passwordConfirm.length === 0 || password === passwordConfirm;
 
   const switchMode = (next: AuthModalMode) => {
-    setMode(next);
+    setModeSelection({ initialMode, mode: next });
     setError("");
     setForgotSent(false);
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setModeSelection(null);
+    setError("");
+    setForgotSent(false);
+    onOpenChange(nextOpen);
   };
 
   const title =
@@ -176,7 +181,7 @@ export function AuthModal({
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md gap-0 overflow-hidden p-0 sm:rounded-2xl" dir="rtl">
         <DialogHeader className="border-b border-border px-6 py-5 text-right">
           <DialogTitle id={`${formId}-title`} className="font-display text-xl font-bold">

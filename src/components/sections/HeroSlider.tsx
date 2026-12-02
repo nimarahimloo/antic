@@ -53,21 +53,21 @@ export default function HeroSlider() {
     return FALLBACK_SLIDES;
   }, [appPublicSettings]);
 
-  const [index, setIndex] = useState(0);
+  const [selection, setSelection] = useState({ slideCount: slides.length, index: 0 });
   const [direction, setDirection] = useState(1);
   const [animated, setAnimated] = useState(false);
-
-  useEffect(() => {
-    setIndex(0);
-  }, [slides.length]);
+  const index = selection.slideCount === slides.length ? selection.index : 0;
 
   const paginate = useCallback(
     (dir: number) => {
       setAnimated(true);
       setDirection(dir);
-      setIndex((prev) => (prev + dir + slides.length) % slides.length);
+      setSelection({
+        slideCount: slides.length,
+        index: (index + dir + slides.length) % slides.length,
+      });
     },
-    [slides.length]
+    [index, slides.length]
   );
 
   useEffect(() => {
@@ -75,7 +75,13 @@ export default function HeroSlider() {
     const timer = setInterval(() => {
       setAnimated(true);
       setDirection(1);
-      setIndex((prev) => (prev + 1) % slides.length);
+      setSelection((prev) => {
+        const currentIndex = prev.slideCount === slides.length ? prev.index : 0;
+        return {
+          slideCount: slides.length,
+          index: (currentIndex + 1) % slides.length,
+        };
+      });
     }, 6000);
     return () => clearInterval(timer);
   }, [reduceMotion, slides.length]);
@@ -157,7 +163,7 @@ export default function HeroSlider() {
                 onClick={() => {
                   setAnimated(true);
                   setDirection(i > index ? 1 : -1);
-                  setIndex(i);
+                  setSelection({ slideCount: slides.length, index: i });
                 }}
                 className={`h-1.5 rounded-full transition-all ${
                   i === index ? "w-8 bg-primary" : "w-2 bg-secondary"

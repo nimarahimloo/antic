@@ -31,9 +31,10 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [refreshKey, setRefreshKey] = useState(0);
   const pathname = usePathname();
+  const [sidebarState, setSidebarState] = useState(() => ({ pathname, open: false }));
+  const sidebarOpen = sidebarState.pathname === pathname && sidebarState.open;
+  const [refreshKey, setRefreshKey] = useState(0);
   const router = useRouter();
   const {
     user,
@@ -56,10 +57,6 @@ export default function AdminLayout({
       router.replace(`/login?returnTo=${encodeURIComponent(returnTo)}`);
     }
   }, [authChecked, isLoadingAuth, isAdmin, showLoginModal, pathname, router]);
-
-  useEffect(() => {
-    setSidebarOpen(false);
-  }, [pathname]);
 
   if (!authChecked || isLoadingAuth) {
     return (
@@ -97,7 +94,7 @@ export default function AdminLayout({
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/60 lg:hidden backdrop-blur-sm"
-          onClick={() => setSidebarOpen(false)}
+          onClick={() => setSidebarState({ pathname, open: false })}
           aria-hidden="true"
         />
       )}
@@ -117,7 +114,7 @@ export default function AdminLayout({
           </Link>
           <button
             type="button"
-            onClick={() => setSidebarOpen(false)}
+            onClick={() => setSidebarState({ pathname, open: false })}
             className="lg:hidden p-2.5 rounded-xl text-muted-foreground hover:bg-secondary/50"
             aria-label="بستن منو"
           >
@@ -134,7 +131,7 @@ export default function AdminLayout({
                 <li key={item.href}>
                   <Link
                     href={item.href}
-                    onClick={() => setSidebarOpen(false)}
+                    onClick={() => setSidebarState({ pathname, open: false })}
                     aria-current={active ? "page" : undefined}
                     className={cn(
                       "flex items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm transition-colors",
@@ -168,7 +165,7 @@ export default function AdminLayout({
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-secondary/60 bg-background/90 backdrop-blur-md px-4 lg:px-6">
           <button
             type="button"
-            onClick={() => setSidebarOpen(true)}
+            onClick={() => setSidebarState({ pathname, open: true })}
             className="lg:hidden p-2.5 rounded-lg text-muted-foreground hover:bg-secondary/50"
             aria-label="باز کردن منوی مدیریت"
             aria-expanded={sidebarOpen}

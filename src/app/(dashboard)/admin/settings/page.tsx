@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Key, Globe, Sparkles, AlertCircle, Upload, Loader2, Plus, Trash2, Image as ImageIcon, Image as LibImage } from "lucide-react";
 import { api } from "@/api";
 import { request } from "@/api/core";
@@ -21,6 +21,19 @@ import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 const inputCls =
   "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
+
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
+function getLocationOrigin() {
+  return window.location.origin;
+}
+
+function getServerLocationOrigin() {
+  return "";
+}
 
 interface SiteSetting {
   id: string;
@@ -63,7 +76,11 @@ function emptySlide() {
 }
 
 export default function AdminSettingsPage() {
-  const [appUrl, setAppUrl] = useState("");
+  const appUrl = useSyncExternalStore(
+    subscribeToLocation,
+    getLocationOrigin,
+    getServerLocationOrigin
+  );
   const { initializeAuth } = useAuth();
   const [settingId, setSettingId] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState("");
@@ -102,12 +119,8 @@ export default function AdminSettingsPage() {
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
 
   useEffect(() => {
-    setAppUrl(window.location.origin);
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      setLoadError("");
-      setError("");
       try {
         // Read the raw response: entities.list normalizes malformed payloads to [],
         // which must not be mistaken for an explicit no-record result.
@@ -426,7 +439,12 @@ export default function AdminSettingsPage() {
             {loadError && (
               <button
                 type="button"
-                onClick={() => setLoadAttempt((attempt) => attempt + 1)}
+                onClick={() => {
+                  setLoading(true);
+                  setLoadError("");
+                  setError("");
+                  setLoadAttempt((attempt) => attempt + 1);
+                }}
                 disabled={loading}
                 className="rounded-lg border border-secondary/70 px-3 py-2 font-body text-xs text-foreground hover:border-primary/60 disabled:opacity-50"
               >
