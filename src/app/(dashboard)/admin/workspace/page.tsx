@@ -51,6 +51,8 @@ import type {
 } from "@/types/ai-workspace";
 
 const ACCEPTED_FILE_TYPES = "image/jpeg,image/png,image/webp,image/gif,text/plain,text/markdown,text/csv,application/pdf,application/json";
+const ACCEPTED_FILE_MIME_TYPES = new Set(ACCEPTED_FILE_TYPES.split(","));
+const MAX_WORKSPACE_FILE_SIZE = 12 * 1024 * 1024;
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "خطای پیش‌بینی‌نشده رخ داد.";
@@ -381,6 +383,7 @@ export default function AIWorkspacePage() {
   const [imageReferences, setImageReferences] = useState<AIWorkspaceFile[]>([]);
   const [imageOutputs, setImageOutputs] = useState<AIWorkspaceFile[]>([]);
   const [generatingImage, setGeneratingImage] = useState(false);
+  const [uploadingReferences, setUploadingReferences] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioTranscript, setAudioTranscript] = useState("");
@@ -398,7 +401,7 @@ export default function AIWorkspacePage() {
   const [memoryTotal, setMemoryTotal] = useState(0);
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [memoryError, setMemoryError] = useState<string | null>(null);
-  const [memoryPage, setMemoryPage] = useState(0);
+  const memoryOffsetRef = useRef(0);
   const [memorySearch, setMemorySearch] = useState("");
   const [memoryFilterType, setMemoryFilterType] = useState<string>("");
   const [memoryFilterCategory, setMemoryFilterCategory] = useState<string>("");
@@ -466,13 +469,14 @@ export default function AIWorkspacePage() {
   const loadMemories = useCallback(async (append = false) => {
     setMemoryLoading(true);
     setMemoryError(null);
+    const offset = append ? memoryOffsetRef.current : 0;
     try {
       const result = await api.ai.memories({
         type: memoryFilterType || undefined,
         category: memoryFilterCategory || undefined,
         search: memorySearch || undefined,
         limit: 20,
-        offset: append ? memoryPage * 20 : 0,
+        offset,
       });
       if (append) {
         setMemories((current) => [...current, ...result.memories]);
@@ -480,6 +484,7 @@ export default function AIWorkspacePage() {
         setMemories(result.memories);
       }
       setMemoryTotal(result.total);
+      memoryOffsetRef.current = offset + result.memories.length;
     } catch (err) {
       setMemoryError(errorMessage(err));
     } finally {
@@ -489,7 +494,6 @@ export default function AIWorkspacePage() {
     memoryFilterType,
     memoryFilterCategory,
     memorySearch,
-    memoryPage,
     setMemoryLoading,
     setMemoryError,
     setMemories,
@@ -507,7 +511,6 @@ export default function AIWorkspacePage() {
       });
       setShowMemoryForm(false);
       setMemoryFormData({ type: "preference", category: "", content: "", confidence: 0.8, importance: 3 });
-      setMemoryPage(0);
       await loadMemories(false);
     } catch (err) {
       setMemoryFormError(errorMessage(err));
@@ -599,15 +602,15 @@ export default function AIWorkspacePage() {
   useEffect(() => {
     (async () => {
       if (activeTab === "memory") {
-        setMemoryPage(0);
-        loadMemories();
+      memoryOffsetRef.current = 0;
+      loadMemories();
       }
     })();
   }, [activeTab, memoryFilterType, memoryFilterCategory, memorySearch, loadMemories]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+    messagesEndRef.current?.scrollIntoView({ behavior: isStreaming ? "auto" : "smooth", block: "end" });
+  }, [messages, isStreaming]);
 
   async function ensureConversation() {
     if (conversationId) return conversationId;
@@ -624,8 +627,12 @@ export default function AIWorkspacePage() {
     try {
       const result = await api.ai.conversation(id);
       setConversationId(result.conversation.id);
-      setSelectedModelKey("auto");
       setMessages(result.messages as UIMessage[]);
+      setImageReferences(
+        result.files
+          .filter((file) => file.kind === "input" && file.mimeType.startsWith("image/"))
+          .slice(0, 4),
+      );
       await refreshImages(result.conversation.id);
     } catch (err) {
       setWorkspaceError(errorMessage(err));
@@ -653,8 +660,15 @@ export default function AIWorkspacePage() {
 
   function addAttachments(files: FileList | null) {
     if (!files) return;
-    const next = [...files]
-      .filter((file) => file.size <= 12 * 1024 * 1024)
+    const candidates = [...files];
+    const rejected = candidates.filter(
+      (file) => file.size > MAX_WORKSPACE_FILE_SIZE || !ACCEPTED_FILE_MIME_TYPES.has(file.type),
+    );
+    if (rejected.length) {
+      setWorkspaceError(`حداکثر حجم هر فایل ۱۲ مگابایت است و فقط فایل‌های تصویری، متنی، CSV، JSON و PDF پذیرفته می‌شوند.`);
+    }
+    const next = candidates
+      .filter((file) => file.size <= MAX_WORKSPACE_FILE_SIZE && ACCEPTED_FILE_MIME_TYPES.has(file.type))
       .slice(0, Math.max(0, 4 - attachments.length));
     setAttachments((current) => [
       ...current,
@@ -736,7 +750,9 @@ export default function AIWorkspacePage() {
   async function uploadReferences(files: FileList | null) {
     const selectedFiles = files ? [...files] : [];
     if (!selectedFiles.length) return;
+    if (uploadingReferences) return;
     setImageError(null);
+    setUploadingReferences(true);
     try {
       const id = await ensureConversation();
       const available = Math.max(0, 4 - imageReferences.length);
@@ -751,6 +767,8 @@ export default function AIWorkspacePage() {
       setImageReferences((current) => [...current, ...uploaded]);
     } catch (err) {
       setImageError(errorMessage(err));
+    } finally {
+      setUploadingReferences(false);
     }
   }
 
@@ -843,6 +861,7 @@ export default function AIWorkspacePage() {
           ) : null}
           <Button
             type="button"
+            disabled={isStreaming || sendingFiles}
             onClick={() => {
               setConversationId(null);
               setSelectedModelKey("auto");
@@ -943,7 +962,7 @@ export default function AIWorkspacePage() {
       </div>
 
       {activeTab === "chat" && (
-        <div className="grid min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
+        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
           <aside className="order-2 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
             <div className="border-b border-secondary/50 p-4">
               <h2 className="font-display font-bold text-foreground">تاریخچهٔ گفتگوها</h2>
@@ -978,7 +997,7 @@ export default function AIWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void removeConversation(conversation.id)}
-                      className="mr-1 rounded-lg p-2 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
+                      className="mr-1 rounded-lg p-2 text-muted-foreground opacity-100 transition hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
                       aria-label={`حذف ${conversation.title}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -993,7 +1012,7 @@ export default function AIWorkspacePage() {
             </div>
           </aside>
 
-          <section className="order-1 flex min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-2">
+          <section className="order-1 flex min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-2">
             <div className="flex flex-col gap-3 border-b border-secondary/50 p-4 sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                 <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -1251,7 +1270,7 @@ export default function AIWorkspacePage() {
                             current.filter((reference) => reference.id !== file.id),
                           )
                         }
-                        className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-0 transition group-hover:opacity-100"
+                        className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"
                         aria-label="حذف تصویر مرجع"
                       >
                         <X className="h-3 w-3" />
@@ -1357,7 +1376,7 @@ export default function AIWorkspacePage() {
       )}
 
       {activeTab === "images" && (
-        <div className="grid min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
+        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
           <aside className="order-2 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
             <div className="border-b border-secondary/50 p-4">
               <h2 className="font-display font-bold text-foreground">تاریخچهٔ گفتگوها</h2>
@@ -1392,7 +1411,7 @@ export default function AIWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void removeConversation(conversation.id)}
-                      className="mr-1 rounded-lg p-2 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
+                      className="mr-1 rounded-lg p-2 text-muted-foreground opacity-100 transition hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
                       aria-label={`حذف ${conversation.title}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -1407,7 +1426,7 @@ export default function AIWorkspacePage() {
             </div>
           </aside>
 
-          <section className="order-1 flex min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-2">
+          <section className="order-1 flex min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-2">
             <div className="flex flex-col gap-3 border-b border-secondary/50 p-4 sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                 <span className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700">
@@ -1522,7 +1541,7 @@ export default function AIWorkspacePage() {
                             current.filter((reference) => reference.id !== file.id),
                           )
                         }
-                        className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-0 transition group-hover:opacity-100"
+                        className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"
                         aria-label="حذف تصویر مرجع"
                       >
                         <X className="h-3 w-3" />
@@ -1655,7 +1674,7 @@ export default function AIWorkspacePage() {
               accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/webm,audio/ogg,audio/mp4,audio/m4a,audio/x-m4a,audio/flac,audio/aac"
               onChange={(event) => {
                 const file = event.target.files?.[0] || null;
-                setAudioError(null);
+                setAudioError(file && file.size > MAX_WORKSPACE_FILE_SIZE ? "حجم فایل صوتی نباید بیشتر از ۱۲ مگابایت باشد." : null);
                 setAudioTranscript("");
                 setAudioDuration(null);
                 setAudioFile(file);
@@ -1718,7 +1737,7 @@ export default function AIWorkspacePage() {
       )}
 
       {activeTab === "memory" && (
-        <div className="grid min-h-[720px] gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
             <div className="border-b border-secondary/50 p-4">
               <div className="flex items-center gap-2">
@@ -1738,19 +1757,21 @@ export default function AIWorkspacePage() {
                   value={memorySearch}
                   onChange={(e) => {
                     setMemorySearch(e.target.value);
-                    setMemoryPage(0);
                   }}
                   placeholder="جستجو در خاطرات..."
                   className="w-full pl-10 pr-3 py-2 rounded-xl border border-secondary/60 bg-background text-sm text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
                 />
               </div>
               <div className="flex gap-2">
-                <Select value={memoryFilterType} onValueChange={setMemoryFilterType}>
+                <Select
+                  value={memoryFilterType || "__all_types__"}
+                  onValueChange={(value) => setMemoryFilterType(value === "__all_types__" ? "" : value)}
+                >
                   <SelectTrigger className="flex-1">
                     <SelectValue placeholder="نوع خاطره" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">همه انواع</SelectItem>
+                    <SelectItem value="__all_types__">همه انواع</SelectItem>
                     {memoryTypes.map((type) => (
                       <SelectItem key={type.value} value={type.value}>
                         {type.label}
@@ -1758,12 +1779,15 @@ export default function AIWorkspacePage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Select value={memoryFilterCategory} onValueChange={setMemoryFilterCategory}>
+                <Select
+                  value={memoryFilterCategory || "__all_categories__"}
+                  onValueChange={(value) => setMemoryFilterCategory(value === "__all_categories__" ? "" : value)}
+                >
                   <SelectTrigger className="flex-1">
                     <SelectValue placeholder="دسته‌بندی" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">همه دسته‌ها</SelectItem>
+                    <SelectItem value="__all_categories__">همه دسته‌ها</SelectItem>
                     <SelectItem value="curtain_catalog">کاتالوگ پرده</SelectItem>
                     <SelectItem value="shop_accessories">فروشگاه اکسسوری</SelectItem>
                     <SelectItem value="projects">پروژه‌ها</SelectItem>
@@ -1805,12 +1829,15 @@ export default function AIWorkspacePage() {
                   </label>
                   <label className="block text-xs text-muted-foreground">
                     دسته‌بندی
-                    <Select value={memoryFormData.category} onValueChange={(v) => setMemoryFormData((prev) => ({ ...prev, category: v }))}>
+                    <Select
+                      value={memoryFormData.category || "__none__"}
+                      onValueChange={(value) => setMemoryFormData((prev) => ({ ...prev, category: value === "__none__" ? "" : value }))}
+                    >
                       <SelectTrigger className="mt-1 h-9 w-full">
                         <SelectValue placeholder="انتخابی (اختیاری)" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">بدون دسته‌بندی</SelectItem>
+                        <SelectItem value="__none__">بدون دسته‌بندی</SelectItem>
                         <SelectItem value="curtain_catalog">کاتالوگ پرده</SelectItem>
                         <SelectItem value="shop_accessories">فروشگاه اکسسوری</SelectItem>
                         <SelectItem value="projects">پروژه‌ها</SelectItem>
@@ -1902,7 +1929,7 @@ export default function AIWorkspacePage() {
             </div>
           </aside>
 
-          <section className="flex min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
+          <section className="flex min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
             <div className="border-b border-secondary/50 p-4">
               <h2 className="font-display font-bold text-foreground">لیست خاطرات</h2>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -1976,7 +2003,7 @@ export default function AIWorkspacePage() {
                               )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                          <div className="flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
                             <button
                               type="button"
                               onClick={() => startEditMemory(memory)}
