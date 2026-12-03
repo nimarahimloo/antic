@@ -61,7 +61,8 @@ export function OptimizedImage({
   // When priority is true, loading must be "eager" (not "lazy")
   const effectiveLoading = priority ? "eager" : (loading ?? "lazy");
   const [hasError, setHasError] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
+  // Priority images must remain visible even if client hydration or onLoad fails.
+  const [isLoading, setIsLoading] = useState(!priority);
   const useUnoptimized = unoptimized || src?.startsWith("blob:") || src?.startsWith("data:");
 
   // Generate blur data URL if not provided
