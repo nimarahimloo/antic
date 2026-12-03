@@ -43,6 +43,9 @@ test.describe("User (authenticated)", () => {
       },
     ]);
     await page.addInitScript((authToken) => {
+      const seededKey = "__antic_e2e_auth_seeded";
+      if (window.sessionStorage.getItem(seededKey)) return;
+      window.sessionStorage.setItem(seededKey, "true");
       window.localStorage.setItem("antic_access_token", authToken);
     }, token);
     return token;
@@ -152,7 +155,7 @@ test.describe("User (authenticated)", () => {
     await expect(page.getByRole("heading", { name: /پروفایل|profile/i })).toBeVisible();
 
     await page.getByRole("button", { name: /خروج|logout/i }).click();
-    await expect(page).toHaveURL(/\/(|login)/i, { timeout: 10000 });
+    await expect(page).toHaveURL("http://localhost:3000/", { timeout: 10000 });
     const tokenAfter = await page.evaluate(() => localStorage.getItem("antic_access_token"));
     expect(tokenAfter).toBeNull();
     const sessionCookies = await page.context().cookies("http://localhost:3000");

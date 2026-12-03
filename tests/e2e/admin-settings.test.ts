@@ -18,28 +18,40 @@ async function loginAsAdmin(page: Page) {
   return token;
 }
 
+type RetryResponse = "malformed" | "missing-id" | "empty";
+
 async function mockFailedMalformedThenEmptyList(page: Page, entityName: string) {
   let listCalls = 0;
+  let completedListCalls = 0;
+  let inFlightListCalls = 0;
   let createCalls = 0;
+  const queuedResponses: RetryResponse[] = [];
 
   await page.route(`**/api/entities/${entityName}**`, async (route) => {
     const method = route.request().method();
     if (method === "GET") {
       listCalls += 1;
-      if (listCalls === 1) {
-        await route.fulfill({
-          status: 503,
-          contentType: "application/json",
-          body: JSON.stringify({ error: "temporary failure" }),
-        });
-      } else if (listCalls === 2) {
-        // A successful but malformed body is not an explicit no-record result.
-        await route.fulfill({ status: 200, json: { items: "not-a-list" } });
-      } else if (listCalls === 3) {
-        // A row without an ID is also not proof that no record exists.
-        await route.fulfill({ status: 200, json: [{}] });
-      } else {
-        await route.fulfill({ status: 200, json: [] });
+      inFlightListCalls += 1;
+      const retryResponse = queuedResponses.shift();
+      try {
+        if (!retryResponse) {
+          await route.fulfill({
+            status: 503,
+            contentType: "application/json",
+            body: JSON.stringify({ error: "temporary failure" }),
+          });
+        } else if (retryResponse === "malformed") {
+          // A successful but malformed body is not an explicit no-record result.
+          await route.fulfill({ status: 200, json: { items: "not-a-list" } });
+        } else if (retryResponse === "missing-id") {
+          // A row without an ID is also not proof that no record exists.
+          await route.fulfill({ status: 200, json: [{}] });
+        } else {
+          await route.fulfill({ status: 200, json: [] });
+        }
+      } finally {
+        inFlightListCalls -= 1;
+        completedListCalls += 1;
       }
       return;
     }
@@ -54,9 +66,35 @@ async function mockFailedMalformedThenEmptyList(page: Page, entityName: string) 
   });
 
   return {
+    entityName,
     listCalls: () => listCalls,
+    completedListCalls: () => completedListCalls,
+    inFlightListCalls: () => inFlightListCalls,
     createCalls: () => createCalls,
+    queueRetryResponse: (response: RetryResponse) => {
+      queuedResponses.push(response);
+    },
   };
+}
+
+async function retryWithResponse(
+  page: Page,
+  retry: ReturnType<Page["getByRole"]>,
+  mock: Awaited<ReturnType<typeof mockFailedMalformedThenEmptyList>>,
+  response: RetryResponse,
+) {
+  const callsBeforeRetry = mock.listCalls();
+  const completedBeforeRetry = mock.completedListCalls();
+  const responsePromise = page.waitForResponse(
+    (candidate) =>
+      candidate.url().includes(`/api/entities/${mock.entityName}`) &&
+      candidate.request().method() === "GET",
+  );
+  mock.queueRetryResponse(response);
+  await retry.click();
+  expect((await responsePromise).ok()).toBeTruthy();
+  await expect.poll(mock.listCalls).toBeGreaterThan(callsBeforeRetry);
+  await expect.poll(mock.completedListCalls).toBeGreaterThan(completedBeforeRetry);
 }
 
 test.describe("Admin settings initial-load recovery", () => {
@@ -73,21 +111,19 @@ test.describe("Admin settings initial-load recovery", () => {
     await expect(retry).toBeVisible();
     await expect(save).toBeDisabled();
     expect(mock.createCalls()).toBe(0);
+    await expect.poll(mock.inFlightListCalls).toBe(0);
 
-    await retry.click();
-    await expect.poll(mock.listCalls).toBe(2);
+    await retryWithResponse(page, retry, mock, "malformed");
     await expect(retry).toBeVisible();
     await expect(save).toBeDisabled();
     expect(mock.createCalls()).toBe(0);
 
-    await retry.click();
-    await expect.poll(mock.listCalls).toBe(3);
+    await retryWithResponse(page, retry, mock, "missing-id");
     await expect(retry).toBeVisible();
     await expect(save).toBeDisabled();
     expect(mock.createCalls()).toBe(0);
 
-    await retry.click();
-    await expect.poll(mock.listCalls).toBe(4);
+    await retryWithResponse(page, retry, mock, "empty");
     await expect(retry).toBeHidden();
     await expect(save).toBeEnabled();
 
@@ -107,21 +143,19 @@ test.describe("Admin settings initial-load recovery", () => {
     await expect(retry).toBeVisible();
     await expect(save).toBeDisabled();
     expect(mock.createCalls()).toBe(0);
+    await expect.poll(mock.inFlightListCalls).toBe(0);
 
-    await retry.click();
-    await expect.poll(mock.listCalls).toBe(2);
+    await retryWithResponse(page, retry, mock, "malformed");
     await expect(retry).toBeVisible();
     await expect(save).toBeDisabled();
     expect(mock.createCalls()).toBe(0);
 
-    await retry.click();
-    await expect.poll(mock.listCalls).toBe(3);
+    await retryWithResponse(page, retry, mock, "missing-id");
     await expect(retry).toBeVisible();
     await expect(save).toBeDisabled();
     expect(mock.createCalls()).toBe(0);
 
-    await retry.click();
-    await expect.poll(mock.listCalls).toBe(4);
+    await retryWithResponse(page, retry, mock, "empty");
     await expect(retry).toBeHidden();
     await expect(save).toBeEnabled();
 

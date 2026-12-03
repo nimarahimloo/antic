@@ -46,6 +46,7 @@ export default function InteractiveCatalogClient({
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>(initialSubcategory || "");
   const [modelFetchAttempt, setModelFetchAttempt] = useState(0);
+
   const [modelsResult, setModelsResult] = useState<{
     queryKey: string;
     items: Record<string, unknown>[];
@@ -65,6 +66,12 @@ export default function InteractiveCatalogClient({
     error: string | null;
   } | null>(null);
   const [categoryProjectsAttempt, setCategoryProjectsAttempt] = useState(0);
+
+  useEffect(() => {
+    setSelectedCategory(initialCategory || "");
+    setSelectedSubcategory(initialSubcategory || "");
+    setSelectedModel(null);
+  }, [initialCategory, initialSubcategory]);
 
   // دسته‌های مادر + زیردسته‌ها به صورت لیست شسته (flat) تا هر دو در UI نمایش داده شوند
   const categories = useMemo(() => {

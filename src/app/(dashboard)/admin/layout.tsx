@@ -84,8 +84,7 @@ export default function AdminLayout({
   }
 
   const handleLogout = () => {
-    logout(true);
-    router.push("/");
+    void logout(true);
   };
 
   return (

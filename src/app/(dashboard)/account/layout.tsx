@@ -59,8 +59,7 @@ export default function AccountLayout({
 
   const handleLogout = () => {
     setSidebarOpen(false);
-    logout(true);
-    router.push("/");
+    void logout(true);
   };
 
   const sidebarContents = (isMobile: boolean) => (

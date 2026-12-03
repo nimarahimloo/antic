@@ -48,7 +48,7 @@ test.describe("Admin (authenticated)", () => {
     await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
     await page.getByLabel(/ایمیل/i).fill(ADMIN.email);
     await page.getByRole("textbox", { name: /^رمز عبور$/ }).fill(ADMIN.password);
-    await page.getByRole("button", { name: /^ورود$/i }).click();
+    await page.locator("form").getByRole("button", { name: "ورود", exact: true }).click();
 
     // Cookie + hard navigation should land on admin
     await expect(page).toHaveURL(/\/admin/i, { timeout: 15000 });
@@ -271,7 +271,7 @@ test.describe("Admin (authenticated)", () => {
     await expect(page.getByRole("heading", { name: /داشبورد|dashboard|مدیریت/i })).toBeVisible();
 
     await page.getByRole("button", { name: /خروج|logout/i }).click();
-    await expect(page).toHaveURL(/\/(|login)/i, { timeout: 10000 });
+    await expect(page).toHaveURL("http://localhost:3000/", { timeout: 10000 });
     const tokenAfter = await page.evaluate(() => localStorage.getItem("antic_access_token"));
     expect(tokenAfter).toBeNull();
   });
@@ -300,7 +300,7 @@ test("bulk upload keeps per-item results and retries only unresolved items", asy
   });
   await page.route("**/api/media", async (route) => {
     uploadCount += 1;
-    await route.fulfill({ json: { media: { url: `https://images.example/bulk-${uploadCount}.jpg` } } });
+    await route.fulfill({ json: { media: { url: "/images/placeholder.svg" } } });
   });
   await page.route("**/api/entities/CurtainModel**", async (route) => {
     const request = route.request();
@@ -342,7 +342,7 @@ test("bulk upload keeps per-item results and retries only unresolved items", asy
     { name: "third.jpg", mimeType: "image/jpeg", buffer: Buffer.from("third image") },
     { name: "fourth.jpg", mimeType: "image/jpeg", buffer: Buffer.from("fourth image") },
   ]);
-  const codes = page.getByPlaceholder("کد");
+  const codes = page.locator('input[placeholder="کد"]:visible');
   await expect(codes).toHaveCount(4);
   await codes.nth(0).fill("CODE-A");
   await codes.nth(1).fill("CODE-B");
@@ -351,7 +351,7 @@ test("bulk upload keeps per-item results and retries only unresolved items", asy
 
   await page.getByRole("button", { name: /ثبت گروهی 4 پارچه/ }).click();
   const confirmDialog = page.getByRole("alertdialog");
-  await expect(confirmDialog).toHaveAccessibleName("ثبت گروهی مدل‌های پرده");
+  await expect(confirmDialog).toHaveAccessibleName("ثبت گروهی پارچه‌های کاتالوگ");
   await expect(confirmDialog).toHaveAccessibleDescription(/آیا مطمئن هستید/);
   await confirmDialog.getByRole("button", { name: "ثبت گروهی" }).click();
   await expect(page.getByText("موفق: ثبت شد یا رکورد یکسان از قبل موجود بود.")).toHaveCount(2);
@@ -366,6 +366,7 @@ test("bulk upload keeps per-item results and retries only unresolved items", asy
   expect(createAttempts["CODE-C"]).toBe(1);
   expect(createAttempts["CODE-D"] || 0).toBe(0);
   expect(storedModels).toHaveLength(3);
+  expect(uploadCount).toBe(4);
 });
 
 test("admin forms and request details fit narrow mobile and tablet viewports", async ({ page }) => {

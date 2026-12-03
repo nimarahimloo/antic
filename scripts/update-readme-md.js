@@ -74,7 +74,7 @@ lines.push("```bash");
 lines.push("bun run lint        # ESLint (flat config)");
 lines.push("bun run typecheck   # tsc --noEmit");
 lines.push("cd backend && bun run test  # backend smoke + functional");
-lines.push("npx playwright test --workers=1 --project=chromium  # E2E tests");
+lines.push("bunx playwright test --workers=1 --project=chromium  # E2E tests");
 lines.push("```");
 lines.push("");
 lines.push("## تست");
@@ -91,7 +91,7 @@ lines.push("cd backend && bun run smoke       # فقط smoke-test.ts");
 lines.push("cd backend && bun run test:functional  # فقط functional-test.ts");
 lines.push("");
 lines.push("# E2E (Playwright Chromium)");
-lines.push("npx playwright test --workers=1 --project=chromium");
+lines.push("bunx playwright test --workers=1 --project=chromium");
 lines.push("```");
 lines.push("");
 lines.push("## اسکریپت به‌روزرسانی خودکار");
@@ -112,7 +112,6 @@ lines.push("");
 lines.push("## مجوز");
 lines.push("");
 lines.push("مجازی — پروژه شخصی /_self-hosted_.");
-lines.push("");
 
 const content = lines.join("\n") + "\n";
 

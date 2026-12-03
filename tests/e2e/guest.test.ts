@@ -67,7 +67,7 @@ test.describe("Guest (unauthenticated)", () => {
     await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
     await expect(page.getByLabel(/ایمیل/i)).toBeVisible();
     await expect(page.getByRole("textbox", { name: /^رمز عبور$/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /^ورود$/i })).toBeVisible();
+    await expect(page.locator("form").getByRole("button", { name: "ورود", exact: true })).toBeVisible();
   });
 
   test("register page is accessible", async ({ page }) => {
@@ -79,7 +79,7 @@ test.describe("Guest (unauthenticated)", () => {
     await expect(page.getByLabel(/نام و نام خانوادگی|full name/i)).toBeVisible();
     await expect(page.getByLabel(/ایمیل/i)).toBeVisible();
     await expect(page.getByRole("textbox", { name: /^رمز عبور$/ })).toBeVisible();
-    await expect(page.getByRole("button", { name: /ایجاد حساب|ثبت.?نام/i })).toBeVisible();
+    await expect(page.locator("form").getByRole("button", { name: "ایجاد حساب", exact: true })).toBeVisible();
   });
 
   test("guest cannot access admin dashboard", async ({ page }) => {
