@@ -1,5 +1,6 @@
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import crypto from "crypto";
+import { recordDiagnosticEvent, scrubDiagnosticText } from "../services/diagnosticEvents.js";
 
 export class HttpError extends Error {
   status: number;
@@ -106,17 +107,44 @@ function safeLogDetails(err: unknown): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   if (typeof e.name === "string") out.name = e.name;
   if (typeof e.code === "string") out.code = e.code;
-  if (typeof e.message === "string") out.message = e.message;
+  if (typeof e.message === "string") out.message = scrubDiagnosticText(e.message, 2_000) || "[empty error message]";
   if (typeof e.status === "number") out.status = e.status;
   return out;
 }
 
+function captureRuntimeError(
+  err: unknown,
+  requestId: string,
+  statusCode: number,
+  kind = "http_error",
+  request?: Request,
+) {
+  const error = err instanceof Error ? err : new Error(String(err));
+  void recordDiagnosticEvent({
+    source: "backend",
+    kind,
+    errorType: error.name,
+    message: error.message,
+    stack: error.stack,
+    route: request?.originalUrl || request?.path || null,
+    method: request?.method || null,
+    statusCode,
+    requestId,
+    userAgent: request?.get("user-agent") || null,
+  }).catch((diagnosticError) => {
+    const message = diagnosticError instanceof Error ? diagnosticError.message : "unknown error";
+    console.error("Failed to persist diagnostic event", scrubDiagnosticText(message, 1_000) || "unknown error");
+  });
+}
+
 export function sendError(res: Response, err: unknown) {
   const requestId = generateRequestId();
+  const request = (res as Response & { req?: Request }).req;
   res.set("X-Request-Id", requestId);
 
   // ---- HttpError (explicit application errors) ----
   if (err instanceof HttpError) {
+    if (err.status >= 500) captureRuntimeError(err, requestId, err.status, "http_error", request);
     if (err.status === 401) {
       res.set(
         "WWW-Authenticate",
@@ -164,6 +192,7 @@ export function sendError(res: Response, err: unknown) {
         requestId,
         ...safeLogDetails(err),
       });
+      captureRuntimeError(err, requestId, 400, "prisma_validation", request);
       return res.status(400).json({
         error: persianMessage(ErrorCode.VALIDATION, "دادهٔ ارسالی با مدل دیتابیس سازگار نیست."),
         code: ErrorCode.VALIDATION,
@@ -177,6 +206,7 @@ export function sendError(res: Response, err: unknown) {
     requestId,
     ...safeLogDetails(err),
   });
+  captureRuntimeError(err, requestId, 500, "http_error", request);
   return res.status(500).json({
     error: persianMessage(ErrorCode.INTERNAL, "Internal server error"),
     code: ErrorCode.INTERNAL,

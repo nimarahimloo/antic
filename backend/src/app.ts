@@ -294,6 +294,7 @@ app.use(
     credentials: true,
   })
 );
+app.use("/api/diagnostic/events/ingest", express.json({ limit: "32kb" }));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ extended: true }));
 

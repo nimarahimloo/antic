@@ -1,13 +1,21 @@
-import { Router } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import { prisma } from "../lib/prisma.js";
 import { requireAdmin, type AuthedRequest } from "../middleware/auth.js";
 import { HttpError } from "../lib/errors.js";
+import { diagnosticIngestGlobalRateLimiter, diagnosticIngestRateLimiter } from "../lib/rateLimit.js";
+import { recordDiagnosticEvent } from "../services/diagnosticEvents.js";
 
 const router = Router();
 
 const MAX_LIMIT = 500;
 const DEFAULT_LIMIT = 100;
+
+function asyncRoute(handler: (req: Request, res: Response, next: NextFunction) => Promise<unknown>) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    void handler(req, res, next).catch(next);
+  };
+}
 
 type ProblemInput = Record<string, unknown>;
 type ProblemData = { title?: string; description?: string | null; status?: string; severity?: string; category?: string; frontendUrl?: string | null; backendUrl?: string | null; errorMessage?: string | null; stepsToReproduce?: string | null; fixNotes?: string | null; testedBy?: string | null; testedAt?: string | null; };
@@ -128,6 +136,94 @@ router.get("/overview", requireAdmin, async (_req, res) => {
     totalRequests,
   });
 });
+
+/** POST /api/diagnostic/events/ingest — bounded, redacted browser telemetry. */
+router.post("/events/ingest", diagnosticIngestGlobalRateLimiter, diagnosticIngestRateLimiter, asyncRoute(async (req, res) => {
+  if (!isRecord(req.body)) throw new HttpError(400, "VALIDATION_ERROR", "Request body must be an object");
+  const allowed = new Set(["kind", "errorType", "message", "stack", "route", "method", "statusCode", "requestId"]);
+  for (const key of Object.keys(req.body)) {
+    if (!allowed.has(key)) throw new HttpError(400, "VALIDATION_ERROR", `Unknown field: ${key}`);
+  }
+  const stringField = (key: string, maxLength: number, required = false): string | null => {
+    const value = req.body[key];
+    if (value === undefined || value === null || value === "") {
+      if (required) throw new HttpError(400, "VALIDATION_ERROR", `${key} is required`);
+      return null;
+    }
+    if (typeof value !== "string" || value.length > maxLength) {
+      throw new HttpError(400, "VALIDATION_ERROR", `${key} must be a string shorter than ${maxLength} characters`);
+    }
+    return value;
+  };
+
+  const statusValue = req.body.statusCode;
+  if (statusValue !== undefined && statusValue !== null &&
+      (typeof statusValue !== "number" || !Number.isInteger(statusValue) || statusValue < 0 || statusValue > 599)) {
+    throw new HttpError(400, "VALIDATION_ERROR", "statusCode is invalid");
+  }
+
+  const event = await recordDiagnosticEvent({
+    source: "frontend",
+    kind: stringField("kind", 64) || "runtime_error",
+    errorType: stringField("errorType", 160),
+    message: stringField("message", 2_000, true)!,
+    stack: stringField("stack", 12_000),
+    route: stringField("route", 2_048),
+    method: stringField("method", 10),
+    statusCode: statusValue as number | null | undefined,
+    requestId: stringField("requestId", 128),
+    userAgent: req.get("user-agent") || null,
+  });
+  if (!event) throw new HttpError(400, "VALIDATION_ERROR", "A diagnostic message is required");
+  res.set("Cache-Control", "no-store");
+  res.status(202).json({ ok: true });
+}));
+
+/** GET /api/diagnostic/events — detailed runtime telemetry (admin only). */
+router.get("/events", requireAdmin, asyncRoute(async (req: AuthedRequest, res) => {
+  const query = req.query as Record<string, unknown>;
+  const limit = parsePagination(query.limit, 100, 100);
+  const offset = parsePagination(query.offset, 0, 1_000_000);
+  const where: { source?: string } = {};
+  if (typeof query.source === "string" && query.source.trim()) {
+    if (!["frontend", "backend", "process"].includes(query.source)) {
+      throw new HttpError(400, "VALIDATION_ERROR", "Invalid diagnostic source");
+    }
+    where.source = query.source;
+  }
+
+  const [events, total] = await Promise.all([
+    prisma.diagnosticEvent.findMany({
+      where,
+      orderBy: { lastSeenAt: "desc" },
+      take: limit,
+      skip: offset,
+    }),
+    prisma.diagnosticEvent.count({ where }),
+  ]);
+  res.set("Cache-Control", "private, no-store");
+  res.json({
+    events: events.map((event) => ({
+      id: event.id,
+      source: event.source,
+      kind: event.kind,
+      errorType: event.errorType,
+      message: event.message,
+      stack: event.stack,
+      route: event.route,
+      method: event.method,
+      statusCode: event.statusCode,
+      requestId: event.requestId,
+      userAgent: event.userAgent,
+      occurrences: event.occurrences,
+      firstSeenAt: event.firstSeenAt.toISOString(),
+      lastSeenAt: event.lastSeenAt.toISOString(),
+    })),
+    total,
+    limit,
+    offset,
+  });
+}));
 
 /** GET /api/diagnostic/problems — list problems (admin only). */
 router.get("/problems", requireAdmin, async (req: AuthedRequest, res) => {

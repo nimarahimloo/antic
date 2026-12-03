@@ -125,3 +125,20 @@ export const resetPasswordRateLimiter = createRateLimiter({
   message: "تعداد تلاش‌های تغییر رمز عبور بیش از حد مجاز است. لطفاً ۱۵ دقیقه صبر کنید.",
   code: "RATE_LIMIT_RESET_PASSWORD",
 });
+
+/** Public browser telemetry is bounded to prevent abuse and storage exhaustion. */
+export const diagnosticIngestRateLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 30,
+  message: "تعداد گزارش‌های خطا بیش از حد مجاز است. لطفاً بعداً تلاش کنید.",
+  code: "RATE_LIMIT_DIAGNOSTIC_INGEST",
+});
+
+/** Global backstop for distributed abuse of the unauthenticated telemetry endpoint. */
+export const diagnosticIngestGlobalRateLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 1_000,
+  message: "حجم گزارش‌های خطا موقتاً بیش از حد مجاز است.",
+  code: "RATE_LIMIT_DIAGNOSTIC_INGEST_GLOBAL",
+  customKeyGenerator: () => "diagnostic-ingest-global",
+});

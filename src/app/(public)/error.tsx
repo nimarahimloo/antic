@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ds";
+import { reportDiagnosticError } from "@/lib/diagnosticReporter";
 
 export default function PublicError({
   error,
@@ -14,6 +15,7 @@ export default function PublicError({
 }) {
   useEffect(() => {
     console.error("[public-route]", error);
+    reportDiagnosticError(error, "next_route_error");
   }, [error]);
 
   return (
