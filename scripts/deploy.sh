@@ -253,14 +253,14 @@ NEW_BUILD_INSTALLED=1
 DEPLOY_FAILURE=""
 echo "==> Restart services"
 if pm2 describe antic-api >/dev/null 2>&1; then
-  pm2 restart antic-api --update-env || DEPLOY_FAILURE="Could not restart antic-api."
+  pm2 restart "$ROOT/backend/ecosystem.config.cjs" --only antic-api --update-env || DEPLOY_FAILURE="Could not restart antic-api from its ecosystem config."
 else
   pm2 start "$ROOT/backend/ecosystem.config.cjs" || DEPLOY_FAILURE="Could not start antic-api."
 fi
 
 if [[ -z "$DEPLOY_FAILURE" ]]; then
   if pm2 describe antic-web >/dev/null 2>&1; then
-    pm2 restart antic-web --update-env || DEPLOY_FAILURE="Could not restart antic-web."
+    pm2 restart "$ROOT/ecosystem.config.cjs" --only antic-web --update-env || DEPLOY_FAILURE="Could not restart antic-web from its ecosystem config."
   else
     pm2 start "$ROOT/ecosystem.config.cjs" || DEPLOY_FAILURE="Could not start antic-web."
   fi

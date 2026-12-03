@@ -3,9 +3,11 @@ import app from "./app.js";
 import { recordDiagnosticEvent, scrubDiagnosticText } from "./services/diagnosticEvents.js";
 
 const port = Number(process.env.PORT) || 3001;
+// PM2 production config binds to loopback; container deployments can set HOST=0.0.0.0.
+const host = process.env.HOST || "0.0.0.0";
 
-const server = app.listen(port, () => {
-  console.log(`antic-backend listening on http://localhost:${port}`);
+const server = app.listen(port, host, () => {
+  console.log(`antic-backend listening on http://${host}:${port}`);
 });
 
 function persistProcessError(error: unknown, kind: "unhandled_rejection" | "uncaught_exception") {

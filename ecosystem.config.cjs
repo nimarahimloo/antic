@@ -4,7 +4,7 @@ module.exports = {
       name: "antic-web",
       cwd: "/var/www/antic",
       script: "node_modules/next/dist/bin/next",
-      args: "start",
+      args: "start --hostname 127.0.0.1",
       interpreter: "/root/.nvm/versions/node/v22.23.4/bin/node",
       instances: 1,
       exec_mode: "fork",
