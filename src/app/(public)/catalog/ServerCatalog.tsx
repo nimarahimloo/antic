@@ -5,13 +5,14 @@ import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCat
 
 interface ServerCatalogProps {
   initialCategory?: string;
+  initialSubcategory?: string;
 }
 
 /**
  * Server entry for /catalog — loads normalized categories once,
  * then hands a client island for interactive filtering.
  */
-export default async function ServerCatalog({ initialCategory }: ServerCatalogProps) {
+export default async function ServerCatalog({ initialCategory, initialSubcategory }: ServerCatalogProps) {
   const [categories, categoryCounts] = await Promise.all([
     getCurtainCategories(true).catch(() => undefined),
     getCategoryCounts().catch(() => ({})),
@@ -22,6 +23,7 @@ export default async function ServerCatalog({ initialCategory }: ServerCatalogPr
       <InteractiveCatalogClient
         initialCategories={categories}
         initialCategory={initialCategory}
+        initialSubcategory={initialSubcategory}
         initialCategoryCounts={categoryCounts}
       />
     </Suspense>

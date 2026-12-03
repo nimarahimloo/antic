@@ -52,6 +52,7 @@ interface SearchProductsOptions {
   limit?: number;
   cursor?: string;
   categoryId?: string;
+  curtainCategorySlug?: string;
   sort?: string;
   search?: string;
 }
@@ -69,6 +70,7 @@ export async function searchProducts({
   limit = 24,
   cursor,
   categoryId,
+  curtainCategorySlug,
   sort = "featured",
   search = "",
 }: SearchProductsOptions = {}): Promise<ProductsResponse> {
@@ -76,6 +78,7 @@ export async function searchProducts({
   q.set("limit", String(limit));
   if (cursor) q.set("cursor", String(cursor));
   if (categoryId) q.set("categoryId", categoryId);
+  if (curtainCategorySlug) q.set("curtainCategorySlug", curtainCategorySlug);
   if (sort) q.set("sort", sort);
   if (search) q.set("search", search);
   return get(`/catalog/products?${q}`);

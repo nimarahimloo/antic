@@ -14,7 +14,7 @@ const ADMIN_NAV = [
   { label: "فضای کاری هوش مصنوعی", href: "/admin/workspace", icon: Sparkles },
   { label: "درخواست‌ها", href: "/admin/requests", icon: FileText },
   { label: "مجموعه‌ها", href: "/admin/collections", icon: FolderOpen },
-  { label: "مدل‌ها", href: "/admin/models", icon: Package },
+  { label: "پارچه‌های کاتالوگ", href: "/admin/models", icon: Package },
   { label: "پروژه‌ها", href: "/admin/projects", icon: FileText },
   { label: "دسته‌بندی‌ها", href: "/admin/categories", icon: Package },
   { label: "هارمونی بافت و رنگ", href: "/admin/fabric-library", icon: Palette },

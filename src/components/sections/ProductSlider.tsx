@@ -9,9 +9,21 @@ import { productImage } from "@/lib/storeImage";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
 import { autoplayRailStep, scrollRailBy } from "@/lib/rtl-scroll";
 
-export default function ProductSlider() {
-  const [products, setProducts] = useState<Record<string, unknown>[]>([]);
-  const [loading, setLoading] = useState(true);
+interface ProductSliderProps {
+  /** Filters products explicitly assigned to a curtain catalog category. */
+  curtainCategorySlug?: string;
+  categoryName?: string;
+}
+
+export default function ProductSlider({ curtainCategorySlug, categoryName }: ProductSliderProps) {
+  const [productsResult, setProductsResult] = useState<{
+    queryKey: string;
+    products: Record<string, unknown>[];
+  } | null>(null);
+  const queryKey = curtainCategorySlug || "__featured__";
+  const currentProductsResult = productsResult?.queryKey === queryKey ? productsResult : null;
+  const products = currentProductsResult?.products ?? [];
+  const loading = !currentProductsResult;
   const scrollerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({ active: false, startX: 0, scrollLeft: 0, pointerId: null as number | null });
   const [paused, setPaused] = useState(false);
@@ -19,20 +31,22 @@ export default function ProductSlider() {
 
   useEffect(() => {
     let alive = true;
-    searchProducts({ limit: 16 })
+    searchProducts({ limit: 16, curtainCategorySlug })
       .then((res) => {
-        if (alive) setProducts(Array.isArray(res?.products) ? res.products : []);
+        if (alive) {
+          setProductsResult({
+            queryKey,
+            products: Array.isArray(res?.products) ? res.products : [],
+          });
+        }
       })
       .catch(() => {
-        if (alive) setProducts([]);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
+        if (alive) setProductsResult({ queryKey, products: [] });
       });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [curtainCategorySlug, queryKey]);
 
   const pauseAuto = useCallback(() => {
     setPaused(true);
@@ -98,7 +112,9 @@ export default function ProductSlider() {
 
   const onPointerDown = (e: React.PointerEvent) => {
     const el = scrollerRef.current;
-    if (!el) return;
+    // Preserve native horizontal touch scrolling and let product links receive
+    // their clicks; mouse-drag remains available from the rail gap.
+    if (!el || e.pointerType === "touch" || (e.target instanceof Element && e.target.closest("a, button"))) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     dragRef.current = { active: true, startX: e.clientX, scrollLeft: el.scrollLeft, pointerId: e.pointerId };
     el.setPointerCapture?.(e.pointerId);
@@ -130,7 +146,9 @@ export default function ProductSlider() {
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 text-start">
             <p className="ds-eyebrow">فروشگاه</p>
-            <h2 id="product-rail-heading" className="ds-title mt-1">محصولات منتخب</h2>
+            <h2 id="product-rail-heading" className="ds-title mt-1">
+              {categoryName ? `محصولات مرتبط با ${categoryName}` : "محصولات منتخب"}
+            </h2>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => scrollByDir(-1)} aria-label="قبلی" className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/40 bg-card text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
@@ -157,43 +175,42 @@ export default function ProductSlider() {
           onPointerCancel={endDrag}
           onMouseEnter={pauseAuto}
         >
-          {loading &&
-            [1, 2, 3, 4].map((i) => (
-              <div key={i} className="h-72 w-56 shrink-0 animate-pulse rounded-2xl bg-secondary/30 sm:w-64" />
-            ))}
-          {!loading &&
-            products.map((p) => {
-              const img = productImage(p);
-              return (
-                <article key={(p as { id: string }).id} className="group flex w-56 shrink-0 flex-col overflow-hidden rounded-2xl border border-secondary/60 bg-card sm:w-64">
-                  <Link href={`/product/${(p as { slug: string }).slug}`} className="relative aspect-[4/5] overflow-hidden bg-secondary/20">
-                    {img ? (
-                      <OptimizedImage
-                        src={img}
-                        alt={(p as { name: string }).name}
-                        fill
-                        sizes="(max-width: 640px) 224px, 256px"
-                        className="object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center font-body text-xs text-muted-foreground">بدون تصویر</div>
-                    )}
+          {loading && [1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-72 w-56 shrink-0 animate-pulse rounded-2xl bg-secondary/30 sm:w-64" />
+          ))}
+          {!loading && products.map((p) => {
+            const product = p as { id: string; slug: string; name: string };
+            const img = productImage(p);
+            return (
+              <article key={product.id} className="group flex w-56 shrink-0 flex-col overflow-hidden rounded-2xl border border-secondary/60 bg-card sm:w-64">
+                <Link href={`/product/${product.slug}`} className="relative aspect-[4/5] overflow-hidden bg-secondary/20">
+                  {img ? (
+                    <OptimizedImage
+                      src={img}
+                      alt={product.name}
+                      fill
+                      sizes="(max-width: 640px) 224px, 256px"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  ) : (
+                    <div className="flex h-full items-center justify-center font-body text-xs text-muted-foreground">بدون تصویر</div>
+                  )}
+                </Link>
+                <div className="flex flex-1 flex-col p-4 text-start">
+                  <Link href={`/product/${product.slug}`}>
+                    <h3 className="line-clamp-2 font-display text-sm font-bold leading-6 text-foreground">{product.name}</h3>
                   </Link>
-                  <div className="flex flex-1 flex-col p-4 text-start">
-                    <Link href={`/product/${(p as { slug: string }).slug}`}>
-                      <h3 className="line-clamp-2 font-display text-sm font-bold leading-6 text-foreground">{(p as { name: string }).name}</h3>
-                    </Link>
-                    <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                      <span className="font-body text-xs text-muted-foreground">ثبت سفارش تلفنی</span>
-                      <a href={SITE_PHONE_HREF} className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1.5 font-display text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
-                        <Phone className="h-3.5 w-3.5" aria-hidden />
-                        ثبت سفارش
-                      </a>
-                    </div>
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+                    <span className="font-body text-xs text-muted-foreground">ثبت سفارش تلفنی</span>
+                    <a href={SITE_PHONE_HREF} className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1.5 font-display text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
+                      <Phone className="h-3.5 w-3.5" aria-hidden />
+                      ثبت سفارش
+                    </a>
                   </div>
-                </article>
-              );
-            })}
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

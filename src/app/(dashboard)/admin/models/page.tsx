@@ -10,7 +10,7 @@ export default function AdminModelsPage() {
 
   const fields = [
     { key: "image", label: "عکس پارچه", type: "image", required: true },
-    { key: "code", label: "کد محصول", required: true, placeholder: "ZB-001" },
+    { key: "code", label: "کد پارچه", required: true, placeholder: "ZB-001" },
     { key: "name", label: "نام (اختیاری)", placeholder: "خالی = همان کد" },
     {
       key: "category_slug",
@@ -67,7 +67,7 @@ export default function AdminModelsPage() {
 
   return (
     <AdminEntityPage
-      title="مدل‌های پرده"
+      title="پارچه‌های کاتالوگ"
       entity="CurtainModel"
       fields={fields}
       columns={columns}

@@ -174,8 +174,8 @@ export default function AdminBulkUploadPage() {
     }
 
     const confirmed = await confirm({
-      title: "ثبت گروهی مدل‌های پرده",
-      description: `آیا مطمئن هستید که می‌خواهید ${valid.length} مدل پرده را ثبت کنید؟ موارد موفق قبلی دوباره ارسال نمی‌شوند و فقط موارد باقی‌مانده بررسی خواهند شد.`,
+      title: "ثبت گروهی پارچه‌های کاتالوگ",
+      description: `آیا مطمئن هستید که می‌خواهید ${valid.length} پارچه را ثبت کنید؟ موارد موفق قبلی دوباره ارسال نمی‌شوند و فقط موارد باقی‌مانده بررسی خواهند شد.`,
       confirmLabel: "ثبت گروهی",
       cancelLabel: "انصراف",
       variant: "primary",
@@ -306,7 +306,7 @@ export default function AdminBulkUploadPage() {
       }
 
       if (successfulThisRun > 0) {
-        adminToasts.created("مدل پرده", `${successfulThisRun} مورد ثبت یا تأیید شد`);
+        adminToasts.created("پارچهٔ کاتالوگ", `${successfulThisRun} مورد ثبت یا تأیید شد`);
       }
     } finally {
       creatingRef.current = false;

@@ -2,18 +2,23 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, AlertCircle } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { ArrowLeft, AlertCircle, MessageCircle } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
 import { getCategoryProjects, RelatedProject } from "@/rest/store-catalog";
 import { ProjectsPageSkeleton } from "@/components/Skeletons";
+import ProductSlider from "@/components/sections/ProductSlider";
 
 interface ProjectDetailProps {
   projectId: string;
 }
 
 export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
+  const searchParams = useSearchParams();
+  const catalogCategorySlug = searchParams.get("catalogCategory") || undefined;
+  const catalogSubcategory = searchParams.get("catalogSubcategory") || undefined;
   const [project, setProject] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -122,6 +127,18 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
   const description = (project.description as string) || "";
   const subcategory = (project.subcategory as string) || "";
   const categorySlug = String(project.category_slug ?? project.categorySlug ?? "");
+  const returnCategorySlug = catalogCategorySlug || categorySlug;
+  const returnSubcategory = catalogSubcategory ?? subcategory;
+  const catalogParams = new URLSearchParams();
+  if (returnCategorySlug) catalogParams.set("category", returnCategorySlug);
+  if (returnSubcategory) catalogParams.set("subcategory", returnSubcategory);
+  const catalogHref = `/catalog${catalogParams.size ? `?${catalogParams.toString()}` : ""}`;
+  const projectDetailHref = (id: string) => {
+    if (!catalogCategorySlug) return `/projects/${encodeURIComponent(id)}`;
+    const query = new URLSearchParams({ catalogCategory: catalogCategorySlug });
+    if (catalogSubcategory) query.set("catalogSubcategory", catalogSubcategory);
+    return `/projects/${encodeURIComponent(id)}?${query.toString()}`;
+  };
   const images = (project.images as string[]) || [];
   const coverImageUrl = coverImage || images[0] || "";
 
@@ -268,7 +285,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
                   {relatedProjects.map((rp) => (
                     <Link
                       key={rp.id}
-                      href={`/projects/${rp.id}`}
+                      href={projectDetailHref(rp.id)}
                       className="group block"
                     >
                       <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-secondary/50 bg-card shadow-[0_8px_40px_-20px_rgba(0,0,0,0.35)] transition-all duration-500 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_20px_50px_-24px_rgba(201,162,39,0.35)]">
@@ -336,9 +353,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
                   onClick={() => window.location.href = "https://wa.me/989123456789"}
                   className="btn-gold w-full justify-center"
                 >
-                  <svg className="h-4 w-4" fill="currentColor" viewBox="0 0 24 24">
-                    <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.15-.187.05-.372-.025-.521-.075-.148-.683-1.611-.916-2.207-.242-.605-.433-.977-.542-1.13-.14-.198-.282-.346-.447-.521-.173-.187-.447-.578.074-.816.372-.187.635-.335.987-.522 1.292-.337.297-.558.413-.817.6-.273.198-.471.297-.67.297-.199 0-.413-.099-.615-.247-.788-.6-1.76-2.167-2.027-2.57-.16-.247-.386-.446-.62-.714-.24-.274-.48-.6-.62-.767-.14-.173-.312-.336-.5-.55-.19-.2-.395-.42-.61-.654-.215-.245-.47-.537-.747-.885-.286-.346-.584-.737-.885-1.152-.298-.413-.64-.876-.995-1.367-.37-.508-.778-1.07-1.195-1.666-.42-.586-.872-1.2-1.342-1.849-.47-.646-1.02-1.36-1.523-1.733-.524-.394-1.113-.807-1.69-1.07-.576-.26-1.21-.52-1.787-.845-.59-.335-1.18-.74-1.815-1.22-.63-.48-1.32-1.04-2.01-1.63-.705-.59-1.47-1.23-2.185-1.92-.73-.7-1.54-1.5-2.37-2.38-.83-.88-1.82-1.84-2.84-3.03-.32-.37-.64-.74-.97-1.13-.33-.39-.67-.8-.99-1.18-.33-.39-.67-.8-.99-1.18-.33-.39-.67-.8-.99-1.18-.33-.39-.67-.8-.99-1.18-.33-.39-.67-.8-.99-1.18" />
-                  </svg>
+                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
                   <span className="me-2">مشاوره در واتس‌اپ</span>
                 </button>
                 <a
@@ -355,6 +370,19 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
           </div>
         </div>
       </div>
+
+      <div className="mx-auto mt-8 flex w-full max-w-4xl flex-col items-start gap-4 px-5 sm:flex-row sm:items-center sm:justify-between lg:px-10">
+        <div>
+          <h2 className="font-display text-lg font-bold text-foreground">پارچهٔ همین دسته را انتخاب کنید</h2>
+          <p className="mt-1 font-body text-sm text-muted-foreground">برای دیدن پارچه‌ها و رندر پرده، به کاتالوگ برگردید.</p>
+        </div>
+        <Link href={catalogHref} className="btn-gold w-full justify-center sm:w-auto">
+          مشاهده کاتالوگ
+        </Link>
+      </div>
+      {returnCategorySlug && (
+        <ProductSlider curtainCategorySlug={returnCategorySlug} categoryName={returnCategorySlug} />
+      )}
     </div>
   );
 }

@@ -68,7 +68,7 @@ export function CurtainPreviewSkeleton() {
           transition={{ delay: 0.4 }}
           className="btn-ghost-gold flex-1 justify-center text-xs animate-pulse"
         >
-          <div className="h-5 w-full animate-pulse rounded bg-secondary/40" />
+          <span className="block h-5 w-full animate-pulse rounded bg-secondary/40" />
         </motion.button>
         <motion.a
           initial={{ opacity: 0, y: 4 }}
@@ -120,7 +120,7 @@ export function SubcategoryFilterSkeleton() {
           transition={{ delay: 0.05 * i }}
           className="shrink-0 rounded-full border border-secondary/60 px-3 py-1.5 animate-pulse bg-secondary/20"
         >
-          <div className="h-3 w-12 animate-pulse rounded bg-secondary/40" />
+          <span className="block h-3 w-12 animate-pulse rounded bg-secondary/40" />
         </motion.button>
       ))}
     </motion.div>
@@ -147,17 +147,17 @@ export function InteractiveCatalogSkeleton() {
           className="mb-12 flex flex-col gap-4 md:flex-row md:items-end md:justify-between"
         >
           <div>
-            <motion.span className="eyebrow mb-3 block animate-pulse">
+            <motion.div className="eyebrow mb-3 block animate-pulse">
               <div className="h-4 w-24 animate-pulse rounded bg-secondary/40" />
-            </motion.span>
+            </motion.div>
             <motion.h2 className="animate-pulse font-display text-3xl font-bold leading-tight lg:text-4xl">
-              <div className="h-10 w-48 animate-pulse rounded bg-secondary/40" />
+              <span className="block h-10 w-48 animate-pulse rounded bg-secondary/40" />
             </motion.h2>
           </div>
-          <motion.p className="animate-pulse max-w-md font-body text-sm leading-7">
+          <motion.div className="animate-pulse max-w-md space-y-1 font-body text-sm leading-7">
             <div className="h-5 w-full animate-pulse rounded bg-secondary/30" />
             <div className="h-5 w-3/4 animate-pulse rounded bg-secondary/30" />
-          </motion.p>
+          </motion.div>
         </motion.div>
 
         {/* Category Scroller */}
@@ -197,11 +197,11 @@ export function InteractiveCatalogSkeleton() {
               className="mb-3 flex items-center justify-between"
             >
               <motion.h2 className="animate-pulse font-display text-sm font-bold">
-                <div className="h-5 w-24 animate-pulse rounded bg-secondary/40" />
+                <span className="block h-5 w-24 animate-pulse rounded bg-secondary/40" />
               </motion.h2>
-              <motion.span className="animate-pulse font-body text-[11px]">
+              <motion.div className="animate-pulse font-body text-[11px]">
                 <div className="h-4 w-20 animate-pulse rounded bg-secondary/30" />
-              </motion.span>
+              </motion.div>
             </motion.div>
 
             <motion.div

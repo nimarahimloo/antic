@@ -25,6 +25,7 @@ type CatalogProductRow = {
   image: string | null;
   gallery: string | null;
   categoryId: string | null;
+  curtainCategoryId: string | null;
   visible: boolean;
   ribbon: string | null;
   sortOrder: number;
@@ -53,6 +54,7 @@ function toStoreProduct(row: CatalogProductRow) {
     productType: "PHYSICAL",
     mainCategoryId: row.categoryId || undefined,
     categoryId: row.categoryId || undefined,
+    curtainCategoryId: row.curtainCategoryId || undefined,
     collectionIds: row.collectionIds || [],
     media: {
       main: row.image
@@ -130,11 +132,15 @@ router.get("/products", async (req, res) => {
     const limit = Math.min(Number(req.query.limit) || 24, 100);
     const skip = Number(req.query.cursor) || 0;
     const categoryId = req.query.categoryId as string | undefined;
+    const curtainCategorySlug = req.query.curtainCategorySlug as string | undefined;
     const search = (req.query.search as string) || "";
     const sort = (req.query.sort as string) || "featured";
 
     const where: Prisma.ProductWhereInput = { visible: true };
     if (categoryId) where.categoryId = categoryId;
+    if (curtainCategorySlug) {
+      where.curtainCategory = { is: { slug: curtainCategorySlug } };
+    }
     if (search.trim()) {
       where.OR = [
         { name: { contains: search.trim() } },
@@ -246,6 +252,7 @@ router.post("/admin/products", requireAdmin, async (req: AuthedRequest, res) => 
           image: b.image || null,
           gallery: b.gallery ? JSON.stringify(b.gallery) : null,
           categoryId: b.categoryId || null,
+          curtainCategoryId: b.curtainCategoryId || null,
           visible: b.visible !== false,
           ribbon: b.ribbon || null,
           sortOrder: Number(b.sortOrder) || 0,
@@ -286,7 +293,7 @@ router.put("/admin/products/:id", requireAdmin, async (req: AuthedRequest, res) 
       throw new HttpError(400, "حداقل یک مجموعه برای هر محصول الزامی است");
     }
     const data: Prisma.ProductUncheckedUpdateInput = {};
-    for (const k of ["name", "slug", "description", "image", "categoryId", "ribbon"] as const) {
+    for (const k of ["name", "slug", "description", "image", "categoryId", "curtainCategoryId", "ribbon"] as const) {
       if (b[k] !== undefined) data[k] = b[k];
     }
     if (b.visible !== undefined) data.visible = !!b.visible;

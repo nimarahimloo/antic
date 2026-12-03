@@ -5,28 +5,31 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Search, Phone, X } from "lucide-react";
 import CurtainPreview from "@/components/catalog/CurtainPreview";
-import ProjectCard from "@/components/ProjectCard";
 import { useCurtainCategories, Category, parseSubs } from "@/hooks/useCurtainCategories";
 import type { CurtainCategory } from "@/lib/server-data";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
 import { getRootCategories } from "@/lib/categoryTree";
-import { getCurtainModelRelatedProjects, RelatedProject } from "@/rest/store-catalog";
+import { getCategoryProjects, getCurtainModelRelatedProjects, RelatedProject } from "@/rest/store-catalog";
 import { api } from "@/api";
 import { CatalogCardSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 import { ModelGrid } from "./ModelGrid";
 import { OptimizedImage } from "@/components/ui/image";
+import CategoryProjectsSlider from "@/components/sections/CategoryProjectsSlider";
+import ProductSlider from "@/components/sections/ProductSlider";
 
 interface InteractiveCatalogClientProps {
   /** Normalized categories from `@/lib/server-data` (RSC). */
   initialCategories?: CurtainCategory[];
   initialCategory?: string;
+  initialSubcategory?: string;
   initialCategoryCounts: Record<string, number>;
 }
 
 export default function InteractiveCatalogClient({
   initialCategories,
   initialCategory,
+  initialSubcategory,
   initialCategoryCounts,
 }: InteractiveCatalogClientProps) {
   const {
@@ -40,13 +43,12 @@ export default function InteractiveCatalogClient({
   });
 
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "");
-  const [selectedSubcategory, setSelectedSubcategory] = useState<string>("");
+  const [selectedSubcategory, setSelectedSubcategory] = useState<string>(initialSubcategory || "");
   const [filterKey, setFilterKey] = useState(0);
   const [modelFetchAttempt, setModelFetchAttempt] = useState(0);
   const [modelsResult, setModelsResult] = useState<{
     queryKey: string;
     items: Record<string, unknown>[];
-    projectFallback: Record<string, unknown>[];
     error: string | null;
   } | null>(null);
   const [selectedModel, setSelectedModel] = useState<Record<string, unknown> | null>(null);
@@ -57,6 +59,12 @@ export default function InteractiveCatalogClient({
     modelId: string;
     projects: RelatedProject[];
   } | null>(null);
+  const [categoryProjectsResult, setCategoryProjectsResult] = useState<{
+    queryKey: string;
+    projects: RelatedProject[];
+    error: string | null;
+  } | null>(null);
+  const [categoryProjectsAttempt, setCategoryProjectsAttempt] = useState(0);
 
   // دسته‌های مادر + زیردسته‌ها به صورت لیست شسته (flat) تا هر دو در UI نمایش داده شوند
   const categories = useMemo(() => {
@@ -175,7 +183,10 @@ export default function InteractiveCatalogClient({
 
   const onPointerDown = (e: React.PointerEvent) => {
     const el = scrollerRef.current;
-    if (!el) return;
+    // Touch scrolling is handled natively by the horizontal overflow container.
+    // Capturing a pointer from a category button retargets pointerup and can
+    // suppress the button's click on mobile browsers.
+    if (!el || e.pointerType === "touch" || (e.target instanceof Element && e.target.closest("button"))) return;
     dragRef.current = {
       active: true,
       startX: e.clientX,
@@ -214,7 +225,13 @@ export default function InteractiveCatalogClient({
   const loading = Boolean(selectedCategory) && modelsResult?.queryKey !== modelQueryKey;
   const currentModelsResult = modelsResult?.queryKey === modelQueryKey ? modelsResult : null;
   const gridItems = currentModelsResult?.items ?? [];
-  const projectFallback = currentModelsResult?.projectFallback ?? [];
+  const categoryProjectsQueryKey = JSON.stringify([selectedCategory, selectedSubcategory, categoryProjectsAttempt]);
+  const currentCategoryProjectsResult = categoryProjectsResult?.queryKey === categoryProjectsQueryKey
+    ? categoryProjectsResult
+    : null;
+  const categoryProjects = currentCategoryProjectsResult?.projects ?? [];
+  const categoryProjectsLoading = Boolean(selectedCategory) && !currentCategoryProjectsResult;
+  const categoryProjectsError = currentCategoryProjectsResult?.error ?? null;
 
   const handleSearchChange = (value: string) => {
     setSearch(value);
@@ -225,7 +242,7 @@ export default function InteractiveCatalogClient({
     }, 300);
   };
 
-  // Fetch models when category/subcategory/search changes
+  // Fetch fabrics when category/subcategory/search changes
   useEffect(() => {
     if (!selectedCategory) return;
 
@@ -255,17 +272,9 @@ export default function InteractiveCatalogClient({
             category_slug: item.category_slug ?? null,
             subcategory: item.subcategory ?? null,
           }));
-          const fallback = !selectedSubcategory && typedItems.length > 0
-            ? typedItems.slice(0, 6).map((item) => ({
-              ...item,
-              image: item.image ?? null,
-              install_image: item.install_image ?? null,
-            }))
-            : [];
           setModelsResult({
             queryKey: modelQueryKey,
             items: normalizedItems,
-            projectFallback: fallback,
             error: null,
           });
         }
@@ -276,8 +285,7 @@ export default function InteractiveCatalogClient({
           setModelsResult({
             queryKey: modelQueryKey,
             items: [],
-            projectFallback: [],
-            error: "امکان بارگذاری مدل‌ها وجود ندارد. لطفاً دوباره تلاش کنید.",
+            error: "امکان بارگذاری پارچه‌ها وجود ندارد. لطفاً دوباره تلاش کنید.",
           });
         }
       });
@@ -286,6 +294,33 @@ export default function InteractiveCatalogClient({
       cancelled = true;
     };
   }, [debouncedSearch, filterKey, modelFetchAttempt, modelQueryKey, selectedCategory, selectedSubcategory]);
+
+  // Fetch completed projects for the selected curtain category, independently
+  // from the currently selected fabric.
+  useEffect(() => {
+    if (!selectedCategory) return;
+
+    let cancelled = false;
+    getCategoryProjects(selectedCategory, selectedSubcategory || undefined, 20)
+      .then((projects) => {
+        if (!cancelled) {
+          setCategoryProjectsResult({ queryKey: categoryProjectsQueryKey, projects, error: null });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCategoryProjectsResult({
+            queryKey: categoryProjectsQueryKey,
+            projects: [],
+            error: "بارگذاری پروژه‌های اجراشده ناموفق بود.",
+          });
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCategory, selectedSubcategory, categoryProjectsAttempt, categoryProjectsQueryKey]);
 
   // Fetch related projects when model selected
   const selectedModelId = selectedModel?.id ? String(selectedModel.id) : null;
@@ -342,7 +377,7 @@ export default function InteractiveCatalogClient({
         >
           <div className="flex items-center justify-between">
             <h2 className="font-display text-xl font-bold">
-              مدل «{String(selectedModel?.name) || String(selectedModel?.code)}»
+              پارچهٔ «{String(selectedModel?.name) || String(selectedModel?.code)}»
             </h2>
             <button
               onClick={clearSelection}
@@ -367,7 +402,7 @@ export default function InteractiveCatalogClient({
           <div className="mb-6">
             <h2 className="font-display text-2xl font-bold mb-2">
               {selectedCategoryInfo.name}
-              {selectedCategoryInfo.isSub && " (فرزند دسته)"}
+              {selectedCategoryInfo.isSub && " (زیردسته)"}
             </h2>
             {selectedCategoryInfo.description && (
               <p className="font-body text-sm text-muted-foreground mb-3">
@@ -392,7 +427,7 @@ export default function InteractiveCatalogClient({
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-display text-xl font-bold">
             {selectedCategoryInfo
-              ? `مدل‌های ${selectedCategoryInfo.name}`
+              ? `پارچه‌های ${selectedCategoryInfo.name}`
               : "دسته‌ای انتخاب نشده"}
           </h2>
           {selectedCategory && (
@@ -440,8 +475,8 @@ export default function InteractiveCatalogClient({
             </svg>
             <p className="mt-4 font-body text-muted-foreground">
               {debouncedSearch
-                ? `هیچ مدلی برای «${debouncedSearch}» یافت نشد`
-                : "برای مشاهده مدل‌ها، یک دسته را انتخاب کنید"}
+                ? `هیچ پارچه‌ای برای «${debouncedSearch}» یافت نشد`
+                : "برای مشاهده پارچه‌ها، یک دسته را انتخاب کنید"}
             </p>
           </div>
         ) : (
@@ -452,23 +487,6 @@ export default function InteractiveCatalogClient({
               handleModelClick={handleModelClick}
             />
 
-            {!selectedModel && projectFallback.length > 0 && (
-              <div className="mt-8">
-                <h3 className="font-display text-lg font-bold mb-4">پروژه‌های پیشنهادی</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {projectFallback.slice(0, 6).map((product) => (
-                    <ProjectCard
-                      key={product.id as string}
-                      project={{
-                        id: product.id as string,
-                        title: product.name as string,
-                        cover_image: product.image as string | undefined,
-                      }}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
           </React.Fragment>
         )}
       </>
@@ -520,6 +538,7 @@ export default function InteractiveCatalogClient({
                     setSelectedCategory(cat.slug);
                     setSelectedSubcategory("");
                   }
+                  setSelectedModel(null);
                   setFilterKey((key) => key + 1);
                   pauseAuto();
                 }}
@@ -562,7 +581,7 @@ export default function InteractiveCatalogClient({
                 </span>
                 {count > 0 && (
                   <span className="font-body text-xs text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
-                    {count} مدل
+                    {count} پارچه
                   </span>
                 )}
               </button>
@@ -577,18 +596,18 @@ export default function InteractiveCatalogClient({
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground h-5 w-5" />
         <input
           type="search"
-          placeholder="جستجو در مدل‌ها..."
+          placeholder="جستجو در پارچه‌ها..."
           value={search}
           onChange={(e) => handleSearchChange(e.target.value)}
           className="w-full pl-12 pr-4 py-3 rounded-xl border border-secondary/40 bg-background focus:border-primary focus:ring-2 focus:ring-primary/20 font-body text-sm"
-          aria-label="جستجوی مدل‌ها"
+          aria-label="جستجوی پارچه‌ها"
         />
       </div>
 
-      <div className="grid lg:grid-cols-[1fr_380px] gap-6">
+      <div className={selectedModel ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]" : "grid gap-6"}>
         <div className="min-w-0">{renderModelsGrid()}</div>
 
-        <aside className="lg:sticky lg:top-24 space-y-4">
+        {selectedModel && <aside className="lg:sticky lg:top-24 space-y-4">
           {selectedModel && (
             <motion.div
               initial={{ opacity: 0, x: 40 }}
@@ -609,7 +628,7 @@ export default function InteractiveCatalogClient({
                   {relatedProjects.map((project) => (
                     <Link
                       key={project.id}
-                      href={`/projects/${project.id}`}
+                      href={`/projects/${encodeURIComponent(project.id)}?catalogCategory=${encodeURIComponent(selectedCategory)}${selectedSubcategory ? `&catalogSubcategory=${encodeURIComponent(selectedSubcategory)}` : ""}`}
                       className="flex gap-3 p-3 rounded-xl hover:bg-secondary/30 transition-colors"
                     >
                       <div className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-secondary/30">
@@ -644,8 +663,24 @@ export default function InteractiveCatalogClient({
               )}
             </motion.div>
           )}
-        </aside>
+        </aside>}
       </div>
+      {selectedCategory && (
+        <>
+          <CategoryProjectsSlider
+            projects={categoryProjects}
+            categorySlug={selectedCategory}
+            subcategory={selectedSubcategory || undefined}
+            loading={categoryProjectsLoading}
+            error={categoryProjectsError}
+            onRetry={() => setCategoryProjectsAttempt((attempt) => attempt + 1)}
+          />
+          <ProductSlider
+            curtainCategorySlug={selectedCategory}
+            categoryName={selectedCategoryInfo?.name}
+          />
+        </>
+      )}
     </div>
   );
 }

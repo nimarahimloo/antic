@@ -20,6 +20,7 @@ type ProductMediaItem =
 interface Product {
   id: string;
   name: string;
+  curtainCategoryId?: string | null;
   plainDescription?: string;
   visible?: boolean;
   mainCategoryId?: string | null;
@@ -32,6 +33,7 @@ interface Product {
 interface Category {
   id: string;
   name: string;
+  slug?: string;
 }
 
 interface Collection {
@@ -77,6 +79,7 @@ const empty = {
   image: "",
   gallery: [] as string[],
   categoryId: "",
+  curtainCategoryId: "",
   collectionIds: [] as string[],
   visible: true,
 };
@@ -84,6 +87,7 @@ const empty = {
 export default function AdminProductsPage() {
   const [rows, setRows] = useState<Product[]>([]);
   const [cats, setCats] = useState<Category[]>([]);
+  const [curtainCats, setCurtainCats] = useState<Category[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -120,11 +124,19 @@ export default function AdminProductsPage() {
           setLoadError("بارگذاری مجموعه‌ها ناموفق بود؛ بدون مجموعه امکان ذخیره محصول وجود ندارد.");
           throw err;
         }),
+      fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/entities/CurtainCategory?sort_by=order&limit=500`, { headers: authHeaders() })
+        .then((r) => {
+          if (!r.ok) throw new Error("load curtain categories");
+          return r.json() as Promise<Category[] | { items?: Category[] }>;
+        })
+        .then((data) => Array.isArray(data) ? data : data?.items ?? [])
+        .catch(() => [] as Category[]),
     ])
-      .then(([products, categories, collectionsData]) => {
+      .then(([products, categories, collectionsData, curtainCategories]) => {
         setRows(Array.isArray(products) ? products : []);
         setCats(Array.isArray(categories) ? categories : []);
         setCollections(Array.isArray(collectionsData) ? collectionsData : []);
+        setCurtainCats(Array.isArray(curtainCategories) ? curtainCategories : []);
       })
       .catch((err) => {
         console.error("Failed to load products:", err);
@@ -155,6 +167,7 @@ export default function AdminProductsPage() {
       image: p.media?.main?.image?.url || "",
       gallery: extractGallery(p),
       categoryId: p.mainCategoryId || "",
+      curtainCategoryId: p.curtainCategoryId || "",
       visible: p.visible !== false,
       collectionIds: [],
     });
@@ -250,6 +263,7 @@ export default function AdminProductsPage() {
       image: form.image || null,
       gallery: Array.isArray(form.gallery) ? form.gallery.filter(Boolean).slice(0, GALLERY_MAX) : [],
       categoryId: form.categoryId || null,
+      curtainCategoryId: form.curtainCategoryId || null,
       visible: form.visible,
       collectionIds: Array.isArray(form.collectionIds) ? form.collectionIds : [],
     };
@@ -676,6 +690,29 @@ export default function AdminProductsPage() {
                     </option>
                   ))}
                 </select>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  این دسته برای فروشگاه است و از دستهٔ کاتالوگ پرده جدا نگه داشته می‌شود.
+                </p>
+              </div>
+              <div>
+                <label className="mb-1.5 block font-body text-xs text-muted-foreground">
+                  نمایش در کاتالوگ پرده (اختیاری)
+                </label>
+                <select
+                  className={inputCls}
+                  value={String(form.curtainCategoryId)}
+                  onChange={(e) => setForm((f) => ({ ...f, curtainCategoryId: e.target.value }))}
+                >
+                  <option value="">بدون ارتباط با دستهٔ پرده</option>
+                  {curtainCats.map((category) => (
+                    <option key={String(category.id)} value={String(category.id)}>
+                      {String(category.name)}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  با انتخاب دسته، محصول در اسلایدر همان صفحهٔ کاتالوگ و نمونه‌های اجراشده نمایش داده می‌شود.
+                </p>
               </div>
               <div>
                 <label className="mb-1.5 block font-body text-xs text-muted-foreground">
