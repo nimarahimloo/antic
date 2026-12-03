@@ -1,8 +1,40 @@
 import "dotenv/config";
 import app from "./app.js";
+import { recordDiagnosticEvent, scrubDiagnosticText } from "./services/diagnosticEvents.js";
 
 const port = Number(process.env.PORT) || 3001;
 
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`antic-backend listening on http://localhost:${port}`);
+});
+
+function persistProcessError(error: unknown, kind: "unhandled_rejection" | "uncaught_exception") {
+  const normalized = error instanceof Error ? error : new Error(String(error));
+  console.error(kind, scrubDiagnosticText(normalized.message, 2_000) || "[empty error message]");
+  return recordDiagnosticEvent({
+    source: "process",
+    kind,
+    errorType: normalized.name,
+    message: normalized.message,
+    stack: normalized.stack,
+  }).catch((diagnosticError) => {
+    const message = diagnosticError instanceof Error ? diagnosticError.message : "unknown error";
+    console.error("Failed to persist process diagnostic event", scrubDiagnosticText(message, 1_000) || "unknown error");
+  });
+}
+
+process.on("unhandledRejection", (reason) => {
+  void persistProcessError(reason, "unhandled_rejection");
+});
+
+let shuttingDownAfterUncaughtException = false;
+process.on("uncaughtException", (error) => {
+  if (shuttingDownAfterUncaughtException) return;
+  shuttingDownAfterUncaughtException = true;
+  const timeout = new Promise<void>((resolve) => setTimeout(resolve, 1_500));
+  void Promise.race([persistProcessError(error, "uncaught_exception"), timeout]).finally(() => {
+    server.close();
+    process.exitCode = 1;
+    setTimeout(() => process.exit(1), 250).unref();
+  });
 });

@@ -627,3 +627,26 @@ model DiagnosticProblem {
   @@index([createdAt])
   @@map("diagnostic_problems")
 }
+
+/// Automatically captured frontend, backend, and process-level runtime errors.
+model DiagnosticEvent {
+  id             String   @id @default(cuid())
+  fingerprint    String   @unique
+  source         String
+  kind           String
+  errorType      String?  @map("error_type")
+  message        String   @db.Text
+  stack          String?  @db.Text
+  route          String?
+  method         String?
+  statusCode     Int?     @map("status_code")
+  requestId      String?  @map("request_id")
+  userAgent      String?  @map("user_agent")
+  occurrences    Int      @default(1)
+  firstSeenAt    DateTime @default(now()) @map("first_seen_at")
+  lastSeenAt     DateTime @default(now()) @map("last_seen_at")
+
+  @@index([lastSeenAt])
+  @@index([source, lastSeenAt])
+  @@map("diagnostic_events")
+}

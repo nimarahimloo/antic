@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
+import { reportDiagnosticError } from "@/lib/diagnosticReporter";
 
 export default function ContactError({
   error,
@@ -12,6 +13,7 @@ export default function ContactError({
 }) {
   useEffect(() => {
     console.error("[contact-error]", error);
+    reportDiagnosticError(error, "next_route_error");
   }, [error]);
 
   return (
