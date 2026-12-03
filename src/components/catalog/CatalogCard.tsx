@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { Check } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
 import { mediaUrl } from "@/lib/mediaUrl";
@@ -63,13 +62,14 @@ export default function CatalogCard({ model, active, onClick }: CatalogCardProps
   const hasInstallImage = Boolean(model.install_image);
 
   return (
-    <Link href={`/curtain/${model.id}`} className="block">
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className="block w-full text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+      title={`${model.code} — ${model.name}`}
+    >
       <article
-        onClick={(e) => {
-          e.preventDefault();
-          onClick();
-        }}
-        title={`${model.code} — ${model.name}`}
         className={cn(
           "group relative flex flex-col overflow-hidden rounded-xl border text-right transition-all duration-300",
           active ? "border-primary ring-2 ring-primary/40" : "border-secondary/60 hover:border-primary/60"
@@ -106,6 +106,6 @@ export default function CatalogCard({ model, active, onClick }: CatalogCardProps
           <ColorSwatch colorCode={model.color_code} fabric={model.fabric} color={model.color} />
         </div>
       </article>
-    </Link>
+    </button>
   );
 }

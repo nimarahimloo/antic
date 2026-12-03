@@ -35,6 +35,7 @@ export default function ShopPage({
             <button
               type="button"
               onClick={() => s.setActiveCategory(null)}
+              aria-pressed={!s.activeCategory}
               className={`flex h-20 w-20 shrink-0 flex-col items-center justify-center rounded-2xl border text-center transition-colors ${
                 !s.activeCategory
                   ? "border-primary bg-primary/10 text-primary"
@@ -51,6 +52,7 @@ export default function ShopPage({
                   type="button"
                   key={c.id}
                   onClick={() => s.setActiveCategory(c)}
+                  aria-pressed={active}
                   className={`relative h-20 w-20 shrink-0 overflow-hidden rounded-2xl border transition-all ${
                     active
                       ? "border-primary ring-2 ring-primary/30"
@@ -76,7 +78,7 @@ export default function ShopPage({
       </section>
 
       <section className="mx-auto max-w-7xl px-5 py-12 lg:px-10 lg:py-16">
-        {s.error ? (
+        {s.error && !s.products?.length ? (
           <div className="rounded-2xl border border-destructive/40 bg-card p-10 text-center">
             <p className="font-body text-sm text-muted-foreground">{s.error}</p>
             <button type="button" onClick={s.retry} className="btn-ghost-gold mt-5">
@@ -84,13 +86,28 @@ export default function ShopPage({
             </button>
           </div>
         ) : (
-          <ProductGrid
-            products={s.products ?? []}
-            loading={s.loading}
-            emptyMessage={s.error ? "" : "در حال حاضر محصولی برای نمایش نیست."}
-            onLoadMore={s.hasMore ? s.loadMore : undefined}
-            loadingMore={s.loadingMore}
-          />
+          <>
+            {s.error && (
+              <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4" role="alert">
+                <p className="font-body text-sm text-destructive">{s.error}</p>
+                <button
+                  type="button"
+                  onClick={() => void s.loadMore()}
+                  disabled={!s.hasMore || s.loadingMore}
+                  className="min-h-10 rounded-full border border-destructive/40 px-4 py-2 font-body text-sm font-bold text-destructive transition-colors hover:bg-destructive/10 disabled:opacity-50"
+                >
+                  تلاش دوباره
+                </button>
+              </div>
+            )}
+            <ProductGrid
+              products={s.products ?? []}
+              loading={s.loading}
+              emptyMessage="در حال حاضر محصولی برای نمایش نیست."
+              onLoadMore={s.hasMore ? s.loadMore : undefined}
+              loadingMore={s.loadingMore}
+            />
+          </>
         )}
       </section>
     </div>

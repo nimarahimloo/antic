@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { Search, Phone, X } from "lucide-react";
 import CurtainPreview from "@/components/catalog/CurtainPreview";
+import { preloadCurtainRenderTemplates } from "@/components/catalog/LiveChromaPreview";
 import { useCurtainCategories, Category, parseSubs } from "@/hooks/useCurtainCategories";
 import type { CurtainCategory } from "@/lib/server-data";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
@@ -44,7 +45,6 @@ export default function InteractiveCatalogClient({
 
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>(initialSubcategory || "");
-  const [filterKey, setFilterKey] = useState(0);
   const [modelFetchAttempt, setModelFetchAttempt] = useState(0);
   const [modelsResult, setModelsResult] = useState<{
     queryKey: string;
@@ -152,6 +152,10 @@ export default function InteractiveCatalogClient({
   const [paused, setPaused] = useState(false);
   const [_isDragging, _setIsDragging] = useState(false);
 
+  useEffect(() => {
+    if (selectedCategory) preloadCurtainRenderTemplates();
+  }, [selectedCategory]);
+
   const pauseAuto = useCallback(() => {
     setPaused(true);
     if (resumeTimer.current) clearTimeout(resumeTimer.current);
@@ -219,10 +223,10 @@ export default function InteractiveCatalogClient({
     selectedCategory,
     selectedSubcategory,
     debouncedSearch,
-    filterKey,
     modelFetchAttempt,
   ]);
   const loading = Boolean(selectedCategory) && modelsResult?.queryKey !== modelQueryKey;
+  const searchDebouncing = search !== debouncedSearch;
   const currentModelsResult = modelsResult?.queryKey === modelQueryKey ? modelsResult : null;
   const gridItems = currentModelsResult?.items ?? [];
   const categoryProjectsQueryKey = JSON.stringify([selectedCategory, selectedSubcategory, categoryProjectsAttempt]);
@@ -293,7 +297,7 @@ export default function InteractiveCatalogClient({
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, filterKey, modelFetchAttempt, modelQueryKey, selectedCategory, selectedSubcategory]);
+  }, [debouncedSearch, modelFetchAttempt, modelQueryKey, selectedCategory, selectedSubcategory]);
 
   // Fetch completed projects for the selected curtain category, independently
   // from the currently selected fabric.
@@ -530,6 +534,8 @@ export default function InteractiveCatalogClient({
             return (
               <button
                 key={cat.slug}
+                type="button"
+                aria-pressed={isActive}
                 onClick={() => {
                   if (cat.isSub) {
                     setSelectedSubcategory(cat.slug);
@@ -539,7 +545,6 @@ export default function InteractiveCatalogClient({
                     setSelectedSubcategory("");
                   }
                   setSelectedModel(null);
-                  setFilterKey((key) => key + 1);
                   pauseAuto();
                 }}
                 className={`flex-shrink-0 flex flex-col items-center gap-2 rounded-2xl transition-all duration-300 ${
@@ -602,6 +607,12 @@ export default function InteractiveCatalogClient({
           className="w-full pl-12 pr-4 py-3 rounded-xl border border-secondary/40 bg-background focus:border-primary focus:ring-2 focus:ring-primary/20 font-body text-sm"
           aria-label="جستجوی پارچه‌ها"
         />
+        {searchDebouncing && (
+          <span className="mt-2 inline-flex items-center gap-1.5 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
+            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden="true" />
+            در حال جستجو…
+          </span>
+        )}
       </div>
 
       <div className={selectedModel ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]" : "grid gap-6"}>

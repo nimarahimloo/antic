@@ -115,10 +115,11 @@ function PortfolioCategoryPageContent({
           <div className={mosaicGridClass}>
             {rootProjects.map((project, index) => (
               <ProjectCard
-                key={project.id}
-                project={project}
-                className={mosaicItemClass(index)}
-              />
+                  key={project.id}
+                  project={project}
+                  className={mosaicItemClass(index)}
+                  priority={index === 0}
+                />
             ))}
           </div>
         </div>

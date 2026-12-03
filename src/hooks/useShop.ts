@@ -124,7 +124,6 @@ export function useShop({
     const generationSnapshot = generation.current;
     let alive = true;
     pendingMore.current = null;
-    setPage({ key, products: null, cursor: null, error: null, loadingMore: false });
     const [limit, categoryId, selectedSort, search] = JSON.parse(key);
     searchProducts({ limit, categoryId, sort: selectedSort, search })
       .then((res) => {
@@ -134,7 +133,13 @@ export function useShop({
       })
       .catch((e) => {
         if (alive && generation.current === id && currentKey.current === key) {
-          setPage({ key, products: [], cursor: null, error: apiErrorMessage(e) || "Couldn't load products.", loadingMore: false });
+          setPage((previous) => ({
+            key,
+            products: previous.products ?? [],
+            cursor: null,
+            error: apiErrorMessage(e) || "Couldn't load products.",
+            loadingMore: false,
+          }));
         }
       });
     return () => {
@@ -206,7 +211,7 @@ export function useShop({
     setSort,
     filters,
     setFilters,
-    products: current ? page.products : null,
+    products: page.products,
     loading: !current || page.products === null,
     error: current ? page.error : null,
     retry,

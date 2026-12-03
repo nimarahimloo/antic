@@ -21,6 +21,25 @@ type ModelLike = {
 
 type Template = { style?: unknown; image?: unknown };
 
+let renderTemplatesRequest: Promise<Template[]> | null = null;
+const imageRequests = new Map<string, Promise<HTMLImageElement>>();
+
+function getRenderTemplates() {
+  if (!renderTemplatesRequest) {
+    renderTemplatesRequest = api.entities.RenderTemplate.list("-updated_date", 200)
+      .then((rows) => Array.isArray(rows) ? rows as Template[] : [])
+      .catch((error) => {
+        renderTemplatesRequest = null;
+        throw error;
+      });
+  }
+  return renderTemplatesRequest;
+}
+
+export function preloadCurtainRenderTemplates() {
+  void getRenderTemplates().catch(() => undefined);
+}
+
 function text(value: unknown) {
   return typeof value === "string" ? value.trim() : "";
 }
@@ -41,7 +60,9 @@ function findTemplate(templates: Template[], model: ModelLike) {
 }
 
 function loadImage(src: string): Promise<HTMLImageElement> {
-  return new Promise((resolve, reject) => {
+  const cached = imageRequests.get(src);
+  if (cached) return cached;
+  const request = new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.crossOrigin = "anonymous";
     image.decoding = "async";
@@ -49,6 +70,13 @@ function loadImage(src: string): Promise<HTMLImageElement> {
     image.onerror = () => reject(new Error("بارگذاری تصویر رندر ناموفق بود"));
     image.src = src;
   });
+  imageRequests.set(src, request);
+  request.catch(() => imageRequests.delete(src));
+  if (imageRequests.size > 8) {
+    const oldestKey = imageRequests.keys().next().value;
+    if (oldestKey) imageRequests.delete(oldestKey);
+  }
+  return request;
 }
 
 export default function LiveChromaPreview({ model }: { model: ModelLike }) {
@@ -70,15 +98,17 @@ export default function LiveChromaPreview({ model }: { model: ModelLike }) {
     const current = ++revision.current;
     setState("loading");
     setMessage("");
+    const fabricRequest = loadImage(fabricSrc);
+    void fabricRequest.catch(() => undefined);
 
     (async () => {
       try {
-        const templates = (await api.entities.RenderTemplate.list("-updated_date", 200)) as Template[];
-        const template = findTemplate(Array.isArray(templates) ? templates : [], model);
+        const templates = await getRenderTemplates();
+        const template = findTemplate(templates, model);
         const templateSrc = template?.image ? mediaUrl(text(template.image)) : "";
         if (!templateSrc) throw new Error("قالب سبز مناسب این مدل پیدا نشد.");
 
-        const [photo, fabric] = await Promise.all([loadImage(templateSrc), loadImage(fabricSrc)]);
+        const [photo, fabric] = await Promise.all([loadImage(templateSrc), fabricRequest]);
         if (current !== revision.current) return;
         const info = analyzeTemplate(photo);
         if (info.coverage < 0.03) throw new Error("قالب سبز ناحیه‌ی پرده‌ی قابل تشخیص ندارد.");

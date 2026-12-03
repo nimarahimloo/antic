@@ -19,50 +19,49 @@ export default function ProductDetailPage({ product }: { product: Record<string,
   );
 
   // Similar products: same category, excluding current, published only
-  const [similarProducts, setSimilarProducts] = useState<Array<{ id: string; slug: string; name: string; image?: string }>>([]);
-  const [similarLoading, setSimilarLoading] = useState(false);
-  const [similarError, setSimilarError] = useState<string | null>(null);
+  const [similarResult, setSimilarResult] = useState<{
+    key: string;
+    products: Array<{ id: string; slug: string; name: string; image?: string }>;
+    error: string | null;
+  } | null>(null);
+  const [similarRetryCount, setSimilarRetryCount] = useState(0);
+  const similarCategoryId = d.product?.categoryId ?? "";
+  const similarProductId = d.product?.id ?? "";
+  const similarKey = JSON.stringify([similarCategoryId, similarProductId, similarRetryCount]);
+  const currentSimilarResult = similarResult?.key === similarKey ? similarResult : null;
+  const similarProducts = currentSimilarResult?.products ?? [];
+  const similarError = currentSimilarResult?.error ?? null;
+  const similarLoading = Boolean(d.product?.categoryId) && !currentSimilarResult;
 
   useEffect(() => {
-    if (!d.product?.categoryId) {
-      (async () => {
-        setSimilarProducts([]);
-      })();
+    if (!similarCategoryId) {
       return;
     }
     let cancelled = false;
-    (async () => {
-      setSimilarLoading(true);
-      setSimilarError(null);
-    })();
 
     searchProducts({
-      categoryId: d.product.categoryId,
+      categoryId: similarCategoryId,
       limit: 6,
     })
       .then((res) => {
         if (cancelled) return;
         const products = (res?.products || [])
-          .filter((p) => p.id !== d.product!.id && p.visible !== false)
+          .filter((p) => p.id !== similarProductId && p.visible !== false)
           .map((p) => ({
             id: p.id,
             slug: p.slug,
             name: p.name,
             image: (p as { media?: { main?: { image?: { url: string } } } }).media?.main?.image?.url || p.image,
           }));
-        setSimilarProducts(products);
+        setSimilarResult({ key: similarKey, products, error: null });
       })
       .catch((err) => {
         if (cancelled) return;
-        setSimilarError(err.message || "خطا در بارگذاری محصولات مشابه");
-      })
-      .finally(() => {
-        if (cancelled) return;
-        setSimilarLoading(false);
+        setSimilarResult({ key: similarKey, products: [], error: err.message || "خطا در بارگذاری محصولات مشابه" });
       });
 
     return () => { cancelled = true; };
-  }, [d.product]);
+  }, [similarCategoryId, similarProductId, similarKey]);
 
   const images = useMemo(
     () =>
@@ -224,31 +223,16 @@ export default function ProductDetailPage({ product }: { product: Record<string,
               ))}
             </div>
           ) : similarError ? (
-            <p className="font-body text-sm text-destructive text-center py-8">
-              {similarError}
+            <div className="py-8 text-center" role="alert">
+              <p className="font-body text-sm text-destructive">{similarError}</p>
               <button
-                onClick={() => {
-                  setSimilarError(null);
-                  setSimilarLoading(true);
-                  searchProducts({ categoryId: d.product?.categoryId || "", limit: 6 })
-                    .then((res) => {
-                      const products = (res?.products || [])
-                        .filter((p) => p.id !== d.product!.id && p.visible !== false)
-                        .map((p) => ({
-                          id: p.id,
-                          slug: p.slug,
-                          name: p.name,
-                          image: (p as { media?: { main?: { image?: { url: string } } } }).media?.main?.image?.url || p.image,
-                        }));
-                      setSimilarProducts(products);
-                    })
-                    .finally(() => setSimilarLoading(false));
-                }}
-                className="mt-2 text-xs text-primary underline hover:text-primary"
+                type="button"
+                onClick={() => setSimilarRetryCount((count) => count + 1)}
+                className="mt-3 min-h-10 rounded-full border border-destructive/40 px-4 py-2 text-sm font-bold text-destructive underline-offset-4 hover:underline"
               >
                 تلاش دوباره
               </button>
-            </p>
+            </div>
           ) : similarProducts.length === 0 ? (
             <p className="font-body text-sm text-muted-foreground text-center py-8">
               محصول مشابهی در این دسته ثبت نشده است.

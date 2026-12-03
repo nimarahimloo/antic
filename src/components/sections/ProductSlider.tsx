@@ -19,11 +19,14 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
   const [productsResult, setProductsResult] = useState<{
     queryKey: string;
     products: Record<string, unknown>[];
+    error: string | null;
   } | null>(null);
-  const queryKey = curtainCategorySlug || "__featured__";
+  const [retryCount, setRetryCount] = useState(0);
+  const queryKey = JSON.stringify([curtainCategorySlug || "__featured__", retryCount]);
   const currentProductsResult = productsResult?.queryKey === queryKey ? productsResult : null;
   const products = currentProductsResult?.products ?? [];
   const loading = !currentProductsResult;
+  const error = currentProductsResult?.error ?? null;
   const scrollerRef = useRef<HTMLDivElement>(null);
   const dragRef = useRef({ active: false, startX: 0, scrollLeft: 0, pointerId: null as number | null });
   const [paused, setPaused] = useState(false);
@@ -37,11 +40,12 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
           setProductsResult({
             queryKey,
             products: Array.isArray(res?.products) ? res.products : [],
+            error: null,
           });
         }
       })
       .catch(() => {
-        if (alive) setProductsResult({ queryKey, products: [] });
+        if (alive) setProductsResult({ queryKey, products: [], error: "بارگذاری محصولات مرتبط ناموفق بود." });
       });
     return () => {
       alive = false;
@@ -138,7 +142,7 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
     }
   };
 
-  if (!loading && !products.length) return null;
+  if (!loading && !products.length && !error) return null;
 
   return (
     <section className="ds-section relative" aria-labelledby="product-rail-heading">
@@ -175,10 +179,28 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
           onPointerCancel={endDrag}
           onMouseEnter={pauseAuto}
         >
-          {loading && [1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-72 w-56 shrink-0 animate-pulse rounded-2xl bg-secondary/30 sm:w-64" />
+          {error && (
+            <div className="flex min-h-24 min-w-full flex-col items-center justify-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-center" role="alert">
+              <p className="font-body text-sm text-destructive">{error}</p>
+              <button
+                type="button"
+                onClick={() => setRetryCount((attempt) => attempt + 1)}
+                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-destructive/40 px-4 py-2 font-body text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
+              >
+                تلاش دوباره
+              </button>
+            </div>
+          )}
+          {!error && loading && [1, 2, 3, 4].map((i) => (
+            <div key={i} className="w-56 shrink-0 overflow-hidden rounded-2xl border border-secondary/50 bg-card sm:w-64" aria-hidden="true">
+              <div className="aspect-[4/5] animate-pulse bg-secondary/30" />
+              <div className="space-y-3 p-4">
+                <div className="h-4 w-4/5 animate-pulse rounded bg-secondary/30" />
+                <div className="h-3 w-2/3 animate-pulse rounded bg-secondary/20" />
+              </div>
+            </div>
           ))}
-          {!loading && products.map((p) => {
+          {!error && !loading && products.map((p) => {
             const product = p as { id: string; slug: string; name: string };
             const img = productImage(p);
             return (

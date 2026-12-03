@@ -13,6 +13,7 @@ interface CategoryCoverCardProps {
   href: string;
   className?: string;
   aspect?: string;
+  priority?: boolean;
 }
 
 export default function CategoryCoverCard({
@@ -22,6 +23,7 @@ export default function CategoryCoverCard({
   href,
   className = "",
   aspect = "aspect-[4/3]",
+  priority = false,
 }: CategoryCoverCardProps) {
   return (
     <Link
@@ -35,7 +37,7 @@ export default function CategoryCoverCard({
           fill
           sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
           className="absolute inset-0 object-cover transition-transform duration-700 group-hover:scale-105"
-          priority
+          priority={priority}
         />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center bg-secondary/40">

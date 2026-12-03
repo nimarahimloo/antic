@@ -79,6 +79,7 @@ export default async function ProjectSubcategoryPage({
                   key={project.id}
                   project={project}
                   className={mosaicItemClass(index)}
+                  priority={index === 0}
                 />
               ))}
             </div>

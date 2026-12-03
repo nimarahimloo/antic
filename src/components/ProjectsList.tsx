@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useTransition } from "react";
+import { LoaderCircle } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
-import { mosaicGridClass, mosaicItemClass } from "@/lib/mosaicLayout";
 
 interface _ProjectCategory {
   id: string;
@@ -22,29 +23,20 @@ export default function ProjectsList({ categories = [], categoriesError = false 
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const { replace } = useRouter();
+  const [isPending, startTransition] = useTransition();
 
   const activeCategory = searchParams.get("category") || undefined;
-  const activeSubcategory = searchParams.get("subcategory") || undefined;
 
   const handleCategoryChange = (slug: string) => {
     const params = new URLSearchParams(searchParams);
     if (slug) params.set("category", slug);
     else params.delete("category");
     params.delete("subcategory");
-    replace(`${pathname}?${params.toString()}`);
+    const query = params.toString();
+    startTransition(() => replace(query ? `${pathname}?${query}` : pathname));
   };
 
-  const handleSubcategoryChange = (slug: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (slug) params.set("subcategory", slug);
-    else params.delete("subcategory");
-    replace(`${pathname}?${params.toString()}`);
-  };
-
-  const filteredCategories = categories.filter((c) => {
-    if (!activeCategory) return true;
-    return c.slug === activeCategory;
-  });
+  const filteredCategories = categories.filter((category) => !activeCategory || category.slug === activeCategory);
 
   if (categoriesError) {
     return (
@@ -71,7 +63,7 @@ export default function ProjectsList({ categories = [], categoriesError = false 
     return (
       <div className="bg-background">
         <section className="mx-auto max-w-7xl px-5 py-12 lg:px-10 lg:py-16">
-          <p className="font-body text-sm text-muted-foreground text-center py-12">
+          <p className="py-12 text-center font-body text-sm text-muted-foreground">
             به‌زودی نمونه‌های جدید در این بخش قرار می‌گیرد.
           </p>
         </section>
@@ -81,13 +73,13 @@ export default function ProjectsList({ categories = [], categoriesError = false 
 
   return (
     <div className="bg-background">
-      <section className="mx-auto max-w-7xl px-5 py-12 lg:px-10 lg:py-16">
-        <div className="mb-8 flex flex-wrap gap-2">
+      <section className="mx-auto max-w-7xl px-5 py-10 sm:py-12 lg:px-10 lg:py-16">
+        <div className="mb-6 flex flex-wrap gap-2" aria-busy={isPending}>
           <button
             type="button"
             onClick={() => handleCategoryChange("")}
             aria-pressed={!activeCategory}
-            className={`rounded-full border px-4 py-2 font-body text-sm transition-colors ${
+            className={`min-h-10 rounded-full border px-4 py-2 font-body text-sm transition-colors ${
               !activeCategory
                 ? "border-primary bg-primary/10 text-primary"
                 : "border-secondary/70 text-muted-foreground hover:border-primary/50"
@@ -95,89 +87,74 @@ export default function ProjectsList({ categories = [], categoriesError = false 
           >
             همه
           </button>
-          {categories.map((c) => (
+          {categories.map((category) => (
             <button
-              key={c.slug}
+              key={category.slug}
               type="button"
-              onClick={() => handleCategoryChange(c.slug)}
-              aria-pressed={activeCategory === c.slug}
-              className={`rounded-full border px-4 py-2 font-body text-sm transition-colors ${
-                activeCategory === c.slug
+              onClick={() => handleCategoryChange(category.slug)}
+              aria-pressed={activeCategory === category.slug}
+              className={`min-h-10 rounded-full border px-4 py-2 font-body text-sm transition-colors ${
+                activeCategory === category.slug
                   ? "border-primary bg-primary/10 text-primary"
                   : "border-secondary/70 text-muted-foreground hover:border-primary/50"
               }`}
             >
-              {c.name}
+              {category.name}
             </button>
           ))}
+          {isPending && (
+            <span className="inline-flex min-h-10 items-center gap-2 px-2 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
+              <LoaderCircle className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+              در حال به‌روزرسانی دسته‌ها…
+            </span>
+          )}
         </div>
 
-        {activeCategory && (
-          <div className="mb-8 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => handleSubcategoryChange("")}
-              aria-pressed={!activeSubcategory}
-              className={`rounded-full border px-3 py-1.5 font-body text-xs transition-colors ${
-                !activeSubcategory
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-secondary/70 text-muted-foreground hover:border-primary/50"
-              }`}
-            >
-              همه
-            </button>
-          </div>
-        )}
-
-        <div className={mosaicGridClass}>
-          {filteredCategories.map((c, i) => (
-            <div key={c.slug} className={`min-h-0 ${mosaicItemClass(i)}`}>
-              <Link href={`/projects/category/${c.slug}`} className="block h-full">
-                <div className="relative h-full w-full overflow-hidden rounded-3xl border border-secondary/50 bg-card shadow-[0_8px_40px_-20px_rgba(0,0,0,0.35)] transition-all duration-500 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_20px_50px_-24px_rgba(201,162,39,0.35)]">
-                  <div className="absolute inset-0">
-                    {c.image ? (
-                      <OptimizedImage
-                        src={c.image}
-                        alt={c.name}
-                        fill
-                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        className="h-full w-full transition-transform duration-700 group-hover:scale-105"
-                      />
-                    ) : (
-                      <div
-                        className={`h-full w-full bg-gradient-to-br ${
-                          c.slug === "velvet"
-                            ? "from-[#4a4035] via-[#2f2922] to-[#1a1612]"
-                            : c.slug === "sheer"
-                              ? "from-[#f5f2eb] via-[#e8e2d6] to-[#d4cdc0]"
-                              : c.slug === "silk"
-                                ? "from-[#e6d9bf] via-[#c9b48a] to-[#a89068]"
-                                : "from-[#d9cfc0] via-[#b5a48c] to-[#8f7d64]"
-                        }`}
-                      />
-                    )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
-                  </div>
-                  <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent opacity-90" />
-                  <div className="relative mt-auto flex flex-1 flex-col justify-end p-6">
-                    <span className="mb-2 font-display text-[11px] tracking-[0.35em] text-primary/90">
-                      نمونه اجرا
-                    </span>
-                    <h3 className="font-display text-lg font-black text-foreground">{c.name}</h3>
-                    {c.description && (
-                      <p className="mt-1 font-body text-sm text-muted-foreground line-clamp-2">
-                        {c.description}
-                      </p>
-                    )}
-                  </div>
+        {filteredCategories.length ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3 lg:gap-6" aria-busy={isPending}>
+            {filteredCategories.map((category, index) => (
+              <Link
+                key={category.slug}
+                href={`/projects/category/${encodeURIComponent(category.slug)}`}
+                className="group relative block aspect-[4/3] min-h-[220px] overflow-hidden rounded-2xl border border-secondary/50 bg-card shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:min-h-0"
+              >
+                {category.image ? (
+                  <OptimizedImage
+                    src={category.image}
+                    alt={category.name}
+                    fill
+                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    priority={index === 0}
+                  />
+                ) : (
+                  <div className="absolute inset-0 bg-gradient-to-br from-secondary/70 via-secondary/30 to-card" />
+                )}
+                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
+                <div className="absolute inset-x-0 bottom-0 p-5 text-start sm:p-6">
+                  <span className="mb-2 block font-display text-xs font-semibold text-white/75">
+                    نمونه‌های اجراشده
+                  </span>
+                  <h3 className="font-display text-xl font-bold text-white sm:text-2xl">
+                    {category.name}
+                  </h3>
+                  {category.description && (
+                    <p className="mt-2 line-clamp-2 font-body text-sm leading-6 text-white/85">
+                      {category.description}
+                    </p>
+                  )}
                 </div>
               </Link>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        ) : (
+          <p className="py-12 text-center font-body text-sm text-muted-foreground" role="status">
+            برای این دسته هنوز نمونه‌ای ثبت نشده است.
+          </p>
+        )}
 
-        <div className="mt-12 text-center">
-          <Link href="/catalog" className="font-body text-sm text-primary hover:underline">
+        <div className="mt-10 text-center sm:mt-12">
+          <Link href="/catalog" className="inline-flex min-h-10 items-center font-body text-sm text-primary hover:underline">
             مشاهده کاتالوگ مدل‌ها
           </Link>
         </div>

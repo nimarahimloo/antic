@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
 import type { RelatedProject } from "@/rest/store-catalog";
+import { scrollRailBy } from "@/lib/rtl-scroll";
 
 interface CategoryProjectsSliderProps {
   projects: RelatedProject[];
@@ -28,7 +29,8 @@ export default function CategoryProjectsSlider({
   if (!loading && projects.length === 0 && !error) return null;
 
   const scroll = (direction: -1 | 1) => {
-    railRef.current?.scrollBy({ left: direction * Math.min(360, railRef.current.clientWidth * 0.8), behavior: "smooth" });
+    const rail = railRef.current;
+    if (rail) scrollRailBy(rail, direction, Math.min(360, rail.clientWidth * 0.8), true);
   };
 
   return (
@@ -59,7 +61,7 @@ export default function CategoryProjectsSlider({
         </div>
       ) : <div ref={railRef} dir="rtl" className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 no-scrollbar" role="region" aria-label="پروژه‌های اجراشدهٔ دسته">
         {loading
-          ? [0, 1, 2].map((item) => <div key={item} className="h-64 w-64 shrink-0 animate-pulse snap-start rounded-2xl bg-secondary/30 sm:w-72" />)
+          ? [0, 1, 2].map((item) => <div key={item} className="aspect-[4/3] w-64 shrink-0 animate-pulse snap-start rounded-2xl border border-secondary/60 bg-secondary/30 sm:w-72" aria-hidden="true" />)
           : projects.map((project) => (
               <Link
                 key={project.id}
