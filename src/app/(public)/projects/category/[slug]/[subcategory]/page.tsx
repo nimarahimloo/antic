@@ -7,14 +7,6 @@ import { getCurtainCategory, getProjects } from "@/lib/server-data";
 
 export const revalidate = 3600;
 
-interface ProjectItem {
-  id: string;
-  title: string;
-  cover_image?: string;
-  subcategory?: string;
-  [key: string]: unknown;
-}
-
 function normalizeSubcategory(value: unknown): string {
   return String(value ?? "")
     .trim()
@@ -39,27 +31,21 @@ export default async function ProjectSubcategoryPage({
     notFound();
   }
 
-  let projects: ProjectItem[] = [];
-  try {
-    const rows = await getProjects({ category_slug: slug }, 100);
-    const targetValues = new Set([
-      normalizeSubcategory(subcategory.slug),
-      normalizeSubcategory(subcategory.name),
-    ]);
-    const projectRows = Array.isArray(rows) ? rows as Record<string, unknown>[] : [];
-    projects = projectRows
-      .filter((row) => targetValues.has(normalizeSubcategory(row.subcategory)))
-      .map((row) => ({
-        id: String(row.id),
-        title: String(row.title ?? "پروژه"),
-        cover_image: String(row.cover_image ?? row.coverImage ?? "") || undefined,
-        subcategory: typeof row.subcategory === "string" ? row.subcategory : undefined,
-      }))
-      .filter((project) => project.id);
-  } catch (error) {
-    // Keep the route available if the projects endpoint is temporarily unavailable.
-    console.error("[projects/category/subcategory] Failed to load projects", error);
-  }
+  const rows = await getProjects({ category_slug: slug }, 100);
+  const targetValues = new Set([
+    normalizeSubcategory(subcategory.slug),
+    normalizeSubcategory(subcategory.name),
+  ]);
+  const projectRows = Array.isArray(rows) ? rows as Record<string, unknown>[] : [];
+  const projects = projectRows
+    .filter((row) => targetValues.has(normalizeSubcategory(row.subcategory)))
+    .map((row) => ({
+      id: String(row.id),
+      title: String(row.title ?? "پروژه"),
+      cover_image: String(row.cover_image ?? row.coverImage ?? "") || undefined,
+      subcategory: typeof row.subcategory === "string" ? row.subcategory : undefined,
+    }))
+    .filter((project) => project.id);
 
   return (
     <div className="bg-background pb-20">

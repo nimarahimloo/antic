@@ -7,10 +7,10 @@ import { Container } from "@/components/ds";
 
 export default function PublicError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error("[public-route]", error);
@@ -27,7 +27,7 @@ export default function PublicError({
               بارگذاری این صفحه کامل نشد. می‌توانید دوباره تلاش کنید یا به صفحه اصلی برگردید.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <Button type="button" onClick={reset}>
+              <Button type="button" onClick={retry}>
                 تلاش مجدد
               </Button>
               <Button asChild variant="outline">

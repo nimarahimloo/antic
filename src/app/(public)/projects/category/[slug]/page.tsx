@@ -29,16 +29,8 @@ async function getCategoryAndProjects({ params }: PortfolioCategoryPageProps) {
     return null;
   }
 
-  let projects: ProjectItem[] = [];
-
-  try {
-    const rows = await getProjects({ category_slug: slug }, 100);
-
-    projects = Array.isArray(rows) ? (rows as ProjectItem[]) : [];
-  } catch (error) {
-    // Keep the category page available if the projects endpoint is temporarily unavailable.
-    console.error("[projects/category] Failed to load projects", error);
-  }
+  const rows = await getProjects({ category_slug: slug }, 100);
+  const projects = Array.isArray(rows) ? (rows as ProjectItem[]) : [];
 
   return { category, projects };
 }
