@@ -306,6 +306,14 @@ fi
 
 
 if [[ "$HEALTH_OK" -eq 1 ]]; then
+  echo "==> Verify Next.js assets referenced by live pages"
+  if ! node "$ROOT/scripts/check-next-static-assets.mjs" http://127.0.0.1:3000 / /login; then
+    HEALTH_OK=0
+    DEPLOY_FAILURE="A live page references a missing or unreadable Next.js static asset."
+  fi
+fi
+
+if [[ "$HEALTH_OK" -eq 1 ]]; then
   pm2 save || echo "WARNING: PM2 process list could not be saved." >&2
 
   # Healthy release: discard every rollback/staging artifact. .next is canonical.

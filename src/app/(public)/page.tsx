@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { connection } from "next/server";
 import HeroSlider from "@/components/sections/HeroSlider";
 import CategoryCarousel from "@/components/sections/CategoryCarousel";
 import PremiumShowcase from "@/components/sections/PremiumShowcase";
@@ -18,10 +19,11 @@ import {
 } from "@/components/Skeletons";
 import { getCollections, getCurtainCategories } from "@/lib/server-data";
 
-/** ISR: public home is cacheable; data layer uses next.revalidate + tags. */
-export const revalidate = 3600;
-
 export default async function HomePage() {
+  // Keep HTML out of ISR/CDN caches so it cannot reference chunks from an older build.
+  // The data helpers retain their own explicit next.revalidate cache policies.
+  await connection();
+
   let collections: Awaited<ReturnType<typeof getCollections>> = [];
   let categories: Awaited<ReturnType<typeof getCurtainCategories>> = [];
   try {
