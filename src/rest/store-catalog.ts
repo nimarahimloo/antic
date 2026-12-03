@@ -124,6 +124,20 @@ export interface RelatedProjectsResponse {
   projects: RelatedProject[];
 }
 
+interface CategoryProjectApiRow extends RelatedProject {
+  coverImage?: string;
+  categorySlug?: string;
+}
+
+function normalizeCategoryProject(project: CategoryProjectApiRow): RelatedProject {
+  const { coverImage, categorySlug, ...canonical } = project;
+  return {
+    ...canonical,
+    cover_image: project.cover_image ?? coverImage,
+    category_slug: project.category_slug ?? categorySlug,
+  };
+}
+
 export async function getRelatedProjects(productId: string, limit = 6): Promise<RelatedProject[]> {
   const res = await get<RelatedProjectsResponse>(`/catalog/products/${encodeURIComponent(productId)}/related-projects?limit=${limit}`);
   return res?.projects ?? [];
@@ -199,6 +213,6 @@ export async function getCategoryProjects(categorySlug: string, subcategory?: st
   const q = new URLSearchParams();
   q.set("limit", String(limit));
   if (subcategory) q.set("subcategory", subcategory);
-  const res = await get<RelatedProjectsResponse>(`/entities/CurtainCategory/${encodeURIComponent(categorySlug)}/projects?${q}`);
-  return res?.projects ?? [];
+  const res = await get<{ projects?: CategoryProjectApiRow[] }>(`/entities/CurtainCategory/${encodeURIComponent(categorySlug)}/projects?${q}`);
+  return (res?.projects ?? []).map(normalizeCategoryProject);
 }
