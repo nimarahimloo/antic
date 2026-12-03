@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { pageMetadata } from "@/lib/seo";
 import ShopPageComponent from "@/components/ShopPage";
 import { ShopPageSkeleton } from "@/components/Skeletons";
-import { getShopCategories, getShopProducts } from "@/lib/server-data";
+import { getShopCategories, getShopProductsPage } from "@/lib/server-data";
 
 /** ISR after deploy; build-time prerender must not depend on a live backend. */
 export const revalidate = 3600;
@@ -50,15 +50,17 @@ function isNextProductionBuild(): boolean {
 
 export default async function ShopPageWrapper() {
   let categories: ShopCategory[] = [];
-  let products: ShopProduct[] = [];
+  let products: ShopProduct[] | undefined;
+  let nextCursor: string | null | undefined;
 
   if (!isNextProductionBuild()) {
     const [cats, prods] = await Promise.all([
       getShopCategories().catch(() => [] as ShopCategory[]),
-      getShopProducts({ limit: "24", visible: "true" }).catch(() => [] as ShopProduct[]),
+      getShopProductsPage({ limit: "24", visible: "true" }).catch(() => undefined),
     ]);
     categories = cats as ShopCategory[];
-    products = prods as ShopProduct[];
+    products = prods?.products as ShopProduct[] | undefined;
+    nextCursor = prods?.nextCursor;
   }
 
   return (
@@ -66,6 +68,7 @@ export default async function ShopPageWrapper() {
       <ShopPageComponent
         initialCategories={categories}
         initialProducts={products}
+        initialNextCursor={nextCursor}
       />
     </Suspense>
   );

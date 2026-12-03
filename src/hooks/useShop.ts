@@ -54,29 +54,38 @@ interface UseShopOptions {
   pageSize?: number;
   initialCategories?: Category[];
   initialProducts?: Product[];
+  initialNextCursor?: string | null;
 }
 
 export function useShop({
   pageSize = 24,
   initialCategories,
   initialProducts,
+  initialNextCursor,
 }: UseShopOptions = {}): UseShopReturn {
   const [categories, setCategories] = useState<Category[]>(initialCategories || []);
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
   const [sort, setSort] = useState("featured");
   const [filters, setFilters] = useState<Record<string, unknown>>({});
   const [attempt, setAttempt] = useState(0);
-  // Empty arrays can be build/offline fallbacks; only hydrate a populated page.
-  const hydratedProducts = initialProducts?.length ? initialProducts : null;
+  // Undefined means no server page was available; an empty array is a valid empty page.
+  const hydratedProducts = initialProducts === undefined ? null : initialProducts;
   const initialPageKey = JSON.stringify([pageSize, null, "featured", "", 0]);
   const [page, setPage] = useState<PageState>({
     key: hydratedProducts ? initialPageKey : null,
     products: hydratedProducts,
-    cursor: hydratedProducts && hydratedProducts.length >= pageSize ? INITIAL_PRODUCTS_CURSOR : null,
+    cursor:
+      hydratedProducts !== null
+        ? initialNextCursor !== undefined
+          ? initialNextCursor
+          : hydratedProducts.length >= pageSize
+            ? INITIAL_PRODUCTS_CURSOR
+            : null
+        : null,
     error: null,
     loadingMore: false,
   });
-  const initialProductsKey = useRef(hydratedProducts ? initialPageKey : null);
+  const initialProductsKey = useRef(hydratedProducts !== null ? initialPageKey : null);
   const generation = useRef(0);
   const pendingMore = useRef<{ generation: number; key: string } | null>(null);
   const key = JSON.stringify([

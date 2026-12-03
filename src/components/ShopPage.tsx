@@ -10,13 +10,15 @@ import { ThumbnailImage } from "@/components/ui/image";
 interface ShopPageProps {
   initialCategories?: Array<{ id: string; name: string; slug: string; image: string | null; description?: string; visible?: boolean; order?: number }>;
   initialProducts?: Array<{ id: string; slug: string; name: string; description?: string; plainDescription?: string; image?: string; images?: string[]; categoryId?: string; visible?: boolean; ribbon?: string; sortOrder?: number; createdAt?: string; updatedAt?: string }>;
+  initialNextCursor?: string | null;
 }
 
 export default function ShopPage({
   initialCategories,
   initialProducts,
+  initialNextCursor,
 }: ShopPageProps = {}) {
-  const s = useShop({ pageSize: 24, initialCategories, initialProducts });
+  const s = useShop({ pageSize: 24, initialCategories, initialProducts, initialNextCursor });
 
   return (
     <div className="bg-background">

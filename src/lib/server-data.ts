@@ -333,17 +333,21 @@ export const getShopCategories = cache(async () => {
   return data?.categories ?? [];
 });
 
-export const getShopProducts = cache(async (filters: Record<string, unknown> = {}) => {
+export const getShopProductsPage = cache(async (filters: Record<string, unknown> = {}) => {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined && value !== null) params.set(key, String(value));
   }
-  const data = await fetchJson<{ products?: Record<string, unknown>[] }>(
+  const data = await fetchJson<{ products?: Record<string, unknown>[]; nextCursor?: string | null }>(
     `/api/catalog/products?${params}`,
     ["catalog-products"],
     1800,
   );
-  return data?.products ?? [];
+  return { products: data?.products ?? [], nextCursor: data?.nextCursor };
+});
+
+export const getShopProducts = cache(async (filters: Record<string, unknown> = {}) => {
+  return (await getShopProductsPage(filters)).products;
 });
 
 export const getShopProduct = cache(async (slug: string) => {
