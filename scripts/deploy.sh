@@ -315,6 +315,26 @@ if [[ "$HEALTH_OK" -eq 1 ]]; then
 fi
 
 if [[ "$HEALTH_OK" -eq 1 ]]; then
+  # Purge the edge + origin caches after a release so replaced assets and
+  # pages are served fresh instead of lingering for the whole cache TTL.
+  echo "==> Purge caches"
+  if [[ -d /var/cache/nginx ]]; then
+    find /var/cache/nginx -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+  fi
+  if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+    zone_name="$(printf '%s' "${NEXT_PUBLIC_SITE_URL:-https://pardehantic.ir}" | sed -E 's#^https?://##; s#[:/].*$##')"
+    zone_id="$(curl -fsS --max-time 20 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=$zone_name" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const d=JSON.parse(s);process.stdout.write((d.result&&d.result[0]&&d.result[0].id)||"")}catch{process.stdout.write("")}})' 2>/dev/null || true)"
+    if [[ -n "$zone_id" ]]; then
+      if curl -fsS --max-time 30 -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data "{"files":["https://$zone_name/*"]}" "https://api.cloudflare.com/client/v4/zones/$zone_id/purge_cache" >/dev/null; then
+        echo "Cloudflare edge cache purged for $zone_name"
+      else
+        echo "WARNING: Cloudflare cache purge failed; continuing." >&2
+      fi
+    else
+      echo "WARNING: Could not resolve the Cloudflare zone id; skipping the edge purge." >&2
+    fi
+  fi
+
   pm2 save || echo "WARNING: PM2 process list could not be saved." >&2
 
   # Healthy release: discard every rollback/staging artifact. .next is canonical.
