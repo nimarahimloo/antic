@@ -52,7 +52,7 @@ async function fetchWithTimeout(
  * Wraps any promise with a hard timeout. Use at the page/component level as a
  * backstop so a hanging data fetch never blocks SSR beyond `timeoutMs`.
  */
-async function withTimeout<T>(
+export async function withTimeout<T>(
   promise: Promise<T>,
   { timeoutMs = SERVER_DATA_FETCH_TIMEOUT_MS }: { timeoutMs?: number } = {},
 ): Promise<T> {
