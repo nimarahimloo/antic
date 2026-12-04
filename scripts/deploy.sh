@@ -269,8 +269,9 @@ fi
 # Validate Nginx before reloading it; a failed test must fail the deployment.
 if [[ -z "$DEPLOY_FAILURE" ]] && command -v nginx >/dev/null && [[ -f "$ROOT/deploy/nginx/antic.conf" ]]; then
   echo "==> Nginx validation and reload"
-  if ! install -m 0644 "$ROOT/deploy/nginx/antic.conf" /etc/nginx/sites-available/antic ||
-     ! ln -sfn /etc/nginx/sites-available/antic /etc/nginx/sites-enabled/antic ||
+  if ! install -m 0644 "$ROOT/deploy/nginx/antic.conf" /etc/nginx/sites-available/pardehantic ||
+     ! rm -f /etc/nginx/sites-enabled/antic /etc/nginx/sites-available/antic ||
+     ! ln -sfn /etc/nginx/sites-available/pardehantic /etc/nginx/sites-enabled/pardehantic ||
      ! nginx -t ||
      ! systemctl reload nginx; then
     DEPLOY_FAILURE="Nginx validation or reload failed."
