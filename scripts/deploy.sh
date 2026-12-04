@@ -325,10 +325,16 @@ if [[ "$HEALTH_OK" -eq 1 ]]; then
     zone_name="$(printf '%s' "${NEXT_PUBLIC_SITE_URL:-https://pardehantic.ir}" | sed -E 's#^https?://##; s#[:/].*$##')"
     zone_id="$(curl -fsS --max-time 20 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=$zone_name" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const d=JSON.parse(s);process.stdout.write((d.result&&d.result[0]&&d.result[0].id)||"")}catch{process.stdout.write("")}})' 2>/dev/null || true)"
     if [[ -n "$zone_id" ]]; then
-      if curl -fsS --max-time 30 -X POST -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data "{"files":["https://$zone_name/*"]}" "https://api.cloudflare.com/client/v4/zones/$zone_id/purge_cache" >/dev/null; then
+      purge_payload="$(printf '{"files":["https://%s/*"]}' "$zone_name")"
+      purge_response="$(curl -sS --max-time 30 -X POST \
+        -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+        -H 'Content-Type: application/json' \
+        --data "$purge_payload" \
+        "https://api.cloudflare.com/client/v4/zones/$zone_id/purge_cache" 2>&1 || true)"
+      if printf '%s' "$purge_response" | grep -q '"success":true'; then
         echo "Cloudflare edge cache purged for $zone_name"
       else
-        echo "WARNING: Cloudflare cache purge failed; continuing." >&2
+        echo "WARNING: Cloudflare cache purge failed: $purge_response" >&2
       fi
     else
       echo "WARNING: Could not resolve the Cloudflare zone id; skipping the edge purge." >&2
