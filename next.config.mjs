@@ -37,6 +37,7 @@ const imageRemotePatterns = [
 ];
 
 const nextConfig = {
+  trailingSlash: true,
   reactStrictMode: true,
   poweredByHeader: false,
   distDir: buildDistDir,
