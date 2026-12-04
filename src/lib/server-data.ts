@@ -25,6 +25,30 @@ function resolveBackendUrl(): string {
 const BACKEND_URL = resolveBackendUrl();
 
 // ---------------------------------------------------------------------------
+// Timeout-guarded fetch
+// ---------------------------------------------------------------------------
+// Server-side data fetches must never block SSR indefinitely. If the backend
+// (:3001) or database is slow/unreachable, the fetch aborts and callers degrade
+// gracefully instead of streaming a partial page shell until the client times out.
+const SERVER_DATA_FETCH_TIMEOUT_MS = Number(
+  process.env.SERVER_DATA_FETCH_TIMEOUT_MS || '8000',
+);
+
+async function fetchWithTimeout(
+  url: string | URL,
+  init: RequestInit = {},
+  { timeoutMs = SERVER_DATA_FETCH_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Shared types (single source of truth for RSC + client islands)
 // ---------------------------------------------------------------------------
 
@@ -76,7 +100,7 @@ async function fetchEntities(
 ): Promise<unknown[]> {
   const url = `${BACKEND_URL}/api/entities/${entity}?${params}`;
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       next: { revalidate, tags },
       headers: { "Content-Type": "application/json" },
     });
@@ -104,7 +128,7 @@ async function fetchEntity(
 ): Promise<Record<string, unknown> | null> {
   const url = `${BACKEND_URL}/api/entities/${entity}/${encodeURIComponent(id)}`;
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       next: {
         revalidate,
         tags: tags ?? [`entity:${entity}`, `entity:${entity}:${id}`],
@@ -128,7 +152,7 @@ async function fetchJson<T>(
   revalidate = 3600,
 ): Promise<T> {
   const url = path.startsWith("http") ? path : `${BACKEND_URL}${path.startsWith("/") ? path : `/${path}`}`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     next: { revalidate, tags },
     headers: { "Content-Type": "application/json" },
   });
