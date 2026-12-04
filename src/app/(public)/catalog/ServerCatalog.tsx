@@ -4,6 +4,7 @@ import InteractiveCatalogClient from "./InteractiveCatalogClient";
 import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 
 interface ServerCatalogProps {
+  initialSubcategory?: string;
   initialCategory?: string;
   initialSubcategory?: string;
 }
