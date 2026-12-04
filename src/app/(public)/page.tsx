@@ -17,7 +17,7 @@ import {
   CatalogTeaserSkeleton,
   ContactCTASkeleton,
 } from "@/components/Skeletons";
-import { getCollections, getCurtainCategories } from "@/lib/server-data";
+import { getCollections, getCurtainCategories, withTimeout } from "@/lib/server-data";
 
 export default async function HomePage() {
   // Keep HTML out of ISR/CDN caches so it cannot reference chunks from an older build.
@@ -27,10 +27,9 @@ export default async function HomePage() {
   let collections: Awaited<ReturnType<typeof getCollections>> = [];
   let categories: Awaited<ReturnType<typeof getCurtainCategories>> = [];
   try {
-    const [cols, cats] = await Promise.all([
-      getCollections(true),
-      getCurtainCategories(true),
-    ]);
+    const [cols, cats] = await withTimeout(
+      Promise.all([getCollections(true), getCurtainCategories(true)]),
+    );
     collections = cols;
     categories = cats;
   } catch {

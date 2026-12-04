@@ -31,7 +31,7 @@ const BACKEND_URL = resolveBackendUrl();
 // (:3001) or database is slow/unreachable, the fetch aborts and callers degrade
 // gracefully instead of streaming a partial page shell until the client times out.
 const SERVER_DATA_FETCH_TIMEOUT_MS = Number(
-  process.env.SERVER_DATA_FETCH_TIMEOUT_MS || '8000',
+  process.env.SERVER_DATA_FETCH_TIMEOUT_MS || '5000',
 );
 
 async function fetchWithTimeout(
@@ -46,6 +46,23 @@ async function fetchWithTimeout(
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/**
+ * Wraps any promise with a hard timeout. Use at the page/component level as a
+ * backstop so a hanging data fetch never blocks SSR beyond `timeoutMs`.
+ */
+async function withTimeout<T>(
+  promise: Promise<T>,
+  { timeoutMs = SERVER_DATA_FETCH_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<T> {
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(
+      () => reject(new Error(`server-data timeout after ${timeoutMs}ms`)),
+      timeoutMs,
+    ),
+  );
+  return Promise.race([promise, timeout]);
 }
 
 // ---------------------------------------------------------------------------
