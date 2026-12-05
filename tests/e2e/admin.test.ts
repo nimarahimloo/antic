@@ -367,10 +367,10 @@ test("bulk upload keeps per-item results and retries only unresolved items", asy
 });
 
 test("admin forms and request details fit narrow mobile and tablet viewports", async ({ page }) => {
-  await page.route("**/api/auth/me", async (route) => {
+  await page.route("**/api/auth/me**", async (route) => {
     await route.fulfill({ json: { id: "responsive-admin", fullName: "Admin Test", role: "admin" } });
   });
-  await page.route("**/api/app/public-settings", async (route) => {
+  await page.route("**/api/app/public-settings**", async (route) => {
     await route.fulfill({ json: { public_settings: {} } });
   });
   await page.route("**/api/entities/CurtainCategory**", async (route) => {
