@@ -43,7 +43,7 @@ async function issueAuth(
   // Next.js-native session: httpOnly cookie so Middleware can guard routes
   // without relying on client React state / localStorage races.
   if (res) setAuthCookie(res, token);
-  return { user: toApi(user) };
+  return { user: toApi(user), token };
 }
 
 /** Registration rate limiter — applied before the handler */

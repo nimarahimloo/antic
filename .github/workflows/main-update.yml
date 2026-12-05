@@ -39,6 +39,7 @@ jobs:
       ADMIN_PASSWORD: admin123
       TEST_USER_EMAIL: user@antic.local
       TEST_USER_PASSWORD: user123
+      SEED_TEST_USER: "true"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - name: Checkout repository
