@@ -59,7 +59,7 @@ test.describe("User (authenticated)", () => {
   test("view user profile page after login", async ({ page, request }) => {
     await authenticatePage(page, request);
 
-    await page.goto("http://localhost:3000/account/profile", {
+    await page.goto("http://localhost:3000/account/profile/", {
       waitUntil: "commit",
       timeout: 60000,
     });
@@ -85,7 +85,7 @@ test.describe("User (authenticated)", () => {
         expect(normalizeResponse.ok()).toBeTruthy();
       }
 
-      await page.goto("http://localhost:3000/account/profile", {
+      await page.goto("http://localhost:3000/account/profile/", {
         waitUntil: "commit",
         timeout: 60000,
       });
@@ -121,7 +121,7 @@ test.describe("User (authenticated)", () => {
   test("submit consultation request as logged-in user", async ({ page, request }) => {
     await authenticatePage(page, request);
 
-    await page.goto("http://localhost:3000/contact", {
+    await page.goto("http://localhost:3000/contact/", {
       waitUntil: "commit",
       timeout: 60000,
     });
@@ -147,7 +147,7 @@ test.describe("User (authenticated)", () => {
   test("logout clears session", async ({ page, request }) => {
     await authenticatePage(page, request);
 
-    await page.goto("http://localhost:3000/account/profile", {
+    await page.goto("http://localhost:3000/account/profile/", {
       waitUntil: "commit",
       timeout: 60000,
     });
@@ -161,10 +161,10 @@ test.describe("User (authenticated)", () => {
     const sessionCookies = await page.context().cookies("http://localhost:3000");
     expect(sessionCookies.some((cookie) => cookie.name === "antic_token")).toBe(false);
 
-    await page.goto("http://localhost:3000/account/profile", {
+    await page.goto("http://localhost:3000/account/profile/", {
       waitUntil: "commit",
       timeout: 60000,
     });
-    await expect(page).toHaveURL(/\/login(?:\?.*)?$/, { timeout: 10000 });
+    await expect(page).toHaveURL(/\/login\/?(?:\?.*)?$/, { timeout: 10000 });
   });
 });

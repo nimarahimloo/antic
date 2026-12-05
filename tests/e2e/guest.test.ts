@@ -17,7 +17,7 @@ test.describe("Guest (unauthenticated)", () => {
   });
 
   test("browse curtain catalog categories", async ({ page }) => {
-    await page.goto("http://localhost:3000/catalog", { waitUntil: "commit", timeout: 60000 });
+    await page.goto("http://localhost:3000/catalog/", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await page.waitForTimeout(3000);
     const categoryLinks = page.getByRole("link", {
@@ -27,7 +27,7 @@ test.describe("Guest (unauthenticated)", () => {
   });
 
   test("navigate to a curtain category and show its selected content", async ({ page }) => {
-    await page.goto("http://localhost:3000/catalog", { waitUntil: "commit", timeout: 60000 });
+    await page.goto("http://localhost:3000/catalog/", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await page.waitForTimeout(3000);
     const firstCategory = page.getByRole("link", { name: /شید|رومن|پلیسه|زبرا|رول/i }).first();
@@ -36,7 +36,7 @@ test.describe("Guest (unauthenticated)", () => {
     expect(href).toBeTruthy();
     const expectedDestination = new URL(href!, page.url());
     const expectedCategory = expectedDestination.searchParams.get("category");
-    expect(expectedDestination.pathname).toBe("/catalog");
+    expect(expectedDestination.pathname).toBe("/catalog/");
     expect(expectedCategory).toBeTruthy();
 
     await firstCategory.click();
@@ -62,7 +62,7 @@ test.describe("Guest (unauthenticated)", () => {
   });
 
   test("login page is accessible", async ({ page }) => {
-    await page.goto("http://localhost:3000/login", { waitUntil: "commit", timeout: 60000 });
+    await page.goto("http://localhost:3000/login/", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
     await expect(page.getByLabel(/ایمیل/i)).toBeVisible();
@@ -71,7 +71,7 @@ test.describe("Guest (unauthenticated)", () => {
   });
 
   test("register page is accessible", async ({ page }) => {
-    await page.goto("http://localhost:3000/register", { waitUntil: "commit", timeout: 60000 });
+    await page.goto("http://localhost:3000/register/", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await expect(page.getByRole("heading", { name: /ایجاد حساب کاربری/i })).toBeVisible({
       timeout: 10000,
@@ -83,14 +83,14 @@ test.describe("Guest (unauthenticated)", () => {
   });
 
   test("guest cannot access admin dashboard", async ({ page }) => {
-    await page.goto("http://localhost:3000/admin", { waitUntil: "commit", timeout: 60000 });
+    await page.goto("http://localhost:3000/admin/", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await expect(page).toHaveURL(new RegExp("/login", "i"), { timeout: 10000 });
     await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
   });
 
   test("guest cannot access account pages", async ({ page }) => {
-    await page.goto("http://localhost:3000/account/profile", {
+    await page.goto("http://localhost:3000/account/profile/", {
       waitUntil: "commit",
       timeout: 60000,
     });
