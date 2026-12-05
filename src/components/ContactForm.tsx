@@ -29,9 +29,9 @@ export default function ContactForm({
   // Render Turnstile widget
   useEffect(() => {
     if (TURNSTILE_SITE_KEY && typeof window !== "undefined") {
-      // @ts-ignore - turnstile is loaded from Cloudflare script
+      // @ts-expect-error - turnstile loaded from Cloudflare script
       if (window.turnstile) {
-        // @ts-ignore
+        // @ts-expect-error - turnstile global
         window.turnstile.render("#cf-turnstile", {
           sitekey: TURNSTILE_SITE_KEY,
           theme: "light",
@@ -43,9 +43,9 @@ export default function ContactForm({
         script.async = true;
         script.defer = true;
         script.onload = () => {
-          // @ts-ignore
+          // @ts-expect-error - turnstile loaded
           if (window.turnstile) {
-            // @ts-ignore
+            // @ts-expect-error - turnstile global
             window.turnstile.render("#cf-turnstile", {
               sitekey: TURNSTILE_SITE_KEY,
               theme: "light",

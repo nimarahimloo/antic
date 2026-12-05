@@ -18,9 +18,8 @@ import { ModelGrid } from "./ModelGrid";
 import { OptimizedImage } from "@/components/ui/image";
 import CategoryProjectsSlider from "@/components/sections/CategoryProjectsSlider";
 import ProductSlider from "@/components/sections/ProductSlider";
-
 interface InteractiveCatalogClientProps {
-  initialSubcategory?: string;
+
   /** Normalized categories from `@/lib/server-data` (RSC). */
   initialCategories?: CurtainCategory[];
   initialCategory?: string;
@@ -29,7 +28,6 @@ interface InteractiveCatalogClientProps {
 
 export default function InteractiveCatalogClient({
   initialCategories,
-  initialSubcategory,
   initialCategory,
   initialCategoryCounts,
 }: InteractiveCatalogClientProps) {
@@ -68,7 +66,7 @@ export default function InteractiveCatalogClient({
   const [categoryProjectsAttempt, setCategoryProjectsAttempt] = useState(0);
 
   useEffect(() => {
-    setSelectedCategory(initialCategory || "");
+    setSelectedCategory(initialCategory || ""); // eslint-disable-line react-hooks/set-state-in-effect
     setSelectedSubcategory(initialSubcategory || "");
     setSelectedModel(null);
   }, [initialCategory, initialSubcategory]);
