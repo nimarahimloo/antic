@@ -24,11 +24,13 @@ interface InteractiveCatalogClientProps {
   initialCategories?: CurtainCategory[];
   initialCategory?: string;
   initialCategoryCounts: Record<string, number>;
+  initialSubcategory?: string;
 }
 
 export default function InteractiveCatalogClient({
   initialCategories,
   initialCategory,
+  initialSubcategory,
   initialCategoryCounts,
 }: InteractiveCatalogClientProps) {
   const {
