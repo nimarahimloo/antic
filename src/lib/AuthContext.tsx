@@ -120,8 +120,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setAuthError(null);
 
     try {
+      // These requests are independent. Start them together so public pages do
+      // not wait for the settings response before probing the current session.
+      const settingsRequest = api.app.getPublicSettings();
+      const authRequest = api.auth.me();
+
       try {
-        const settings = await api.app.getPublicSettings();
+        const settings = await settingsRequest;
         setAppPublicSettings(normalizePublicSettings(settings));
       } catch {
         setAppPublicSettings({
@@ -133,7 +138,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // Probe /auth/me with credentials:include so httpOnly cookie sessions work.
       // api.auth.me uses suppressAuthEvent — guest 401 must not redirect public pages.
       try {
-        const currentUser = await api.auth.me();
+        const currentUser = await authRequest;
         const nextUser = normalizeUser(currentUser);
         if (nextUser) {
           setUser(nextUser);
