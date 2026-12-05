@@ -28,8 +28,9 @@ test.describe("User (authenticated)", () => {
     const response = await request.get("http://localhost:3001/api/auth/me", {
       headers: { Authorization: `Bearer ${token}` },
     });
-    expect(response.ok()).toBeTruthy();
-    return (await response.json()) as { full_name?: string | null };
+    const body = await response.text();
+    expect(response.ok(), `GET /auth/me failed with ${response.status()}: ${body}`).toBeTruthy();
+    return JSON.parse(body) as { full_name?: string | null };
   }
 
   async function authenticatePage(page: Page, request: APIRequestContext) {
@@ -95,7 +96,10 @@ test.describe("User (authenticated)", () => {
       await page.getByRole("button", { name: "ذخیره پروفایل", exact: true }).click();
       await page.getByRole("button", { name: "ذخیره", exact: true }).click();
       const updateResponse = await updateResponsePromise;
-      expect(updateResponse.ok()).toBeTruthy();
+      expect(
+        updateResponse.ok(),
+        `PATCH /account/profile failed with ${updateResponse.status()}: ${await updateResponse.text()}`,
+      ).toBeTruthy();
 
       const persistedProfile = await getTestUserProfile(request, token);
       expect(persistedProfile.full_name).toBe(updatedFullName);
@@ -107,7 +111,10 @@ test.describe("User (authenticated)", () => {
         headers: { Authorization: `Bearer ${token}` },
         data: { full_name: canonicalFullName },
       });
-      expect(restoreResponse.ok()).toBeTruthy();
+      expect(
+        restoreResponse.ok(),
+        `Cleanup PATCH /account/profile failed with ${restoreResponse.status()}: ${await restoreResponse.text()}`,
+      ).toBeTruthy();
       const restoredProfile = await getTestUserProfile(request, token);
       expect(restoredProfile.full_name).toBe(canonicalFullName);
     }
