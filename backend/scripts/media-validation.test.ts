@@ -4,7 +4,11 @@
  */
 import assert from "node:assert/strict";
 import sharp from "sharp";
-import { validateMediaFile, sanitizeSvg, computeSha256 } from "../src/services/mediaValidation.ts";
+import {
+  validateMediaFile,
+  sanitizeSvg,
+  computeSha256,
+} from "../src/services/mediaValidation.ts";
 
 let passed = 0;
 let failed = 0;
@@ -23,7 +27,12 @@ async function test(name: string, fn: () => Promise<void> | void) {
 // Generate valid minimal images using sharp
 async function genImage(format: string) {
   const img = sharp({
-    create: { width: 10, height: 10, channels: 3, background: { r: 255, g: 0, b: 0 } },
+    create: {
+      width: 10,
+      height: 10,
+      channels: 3,
+      background: { r: 255, g: 0, b: 0 },
+    },
   });
   return await img.toFormat(format as sharp.FormatEnum).toBuffer();
 }
@@ -73,7 +82,9 @@ async function main() {
       assert(info.height > 0);
     }),
     test("detects SVG by magic bytes", async () => {
-      const buf = Buffer.from('<?xml version="1.0"?><svg width="100" height="100"><rect width="50" height="50" fill="red"/></svg>');
+      const buf = Buffer.from(
+        '<?xml version="1.0"?><svg width="100" height="100"><rect width="50" height="50" fill="red"/></svg>',
+      );
       const info = (await validateMediaFile(buf)) as MediaInfo;
       assert.strictEqual(info.mimeType, "image/svg+xml");
       assert.strictEqual(info.isSvg, true);
@@ -95,35 +106,45 @@ async function main() {
     }),
     test("enforces max size", async () => {
       const buf = Buffer.alloc(13 * 1024 * 1024);
-      buf[0] = 0xff; buf[1] = 0xd8; buf[2] = 0xff;
+      buf[0] = 0xff;
+      buf[1] = 0xd8;
+      buf[2] = 0xff;
       await assert.rejects(
         () => validateMediaFile(buf, { maxBytes: 12 * 1024 * 1024 }),
         /مگابایت/,
       );
     }),
-    test("sanitizes SVG script tags", () => {
-      const dirty = '<svg><script>alert("xss")</script><rect width="10" height="10"/></svg>';
-      const clean = sanitizeSvg(dirty);
+    test("sanitizes SVG script tags", async () => {
+      const dirty =
+        '<svg><script>alert("xss")</script><rect width="10" height="10"/></svg>';
+      const clean = await sanitizeSvg(dirty);
       assert.ok(!clean.includes("<script>"));
       assert.ok(clean.includes("<rect"));
     }),
-    test("sanitizes SVG event handlers", () => {
-      const dirty = '<svg onload="alert(1)"><rect width="10" height="10"/></svg>';
-      const clean = sanitizeSvg(dirty);
+    test("sanitizes SVG event handlers", async () => {
+      const dirty =
+        '<svg onload="alert(1)"><rect width="10" height="10"/></svg>';
+      const clean = await sanitizeSvg(dirty);
       assert.ok(!clean.includes("onload"));
     }),
-    test("sanitizes SVG javascript: href", () => {
-      const dirty = '<svg><a href="javascript:alert(1)"><rect width="10" height="10"/></a></svg>';
-      const clean = sanitizeSvg(dirty);
+    test("sanitizes SVG javascript: href", async () => {
+      const dirty =
+        '<svg><a href="javascript:alert(1)"><rect width="10" height="10"/></a></svg>';
+      const clean = await sanitizeSvg(dirty);
       assert.ok(!clean.includes("javascript:"));
     }),
-    test("rejects SVG with only dangerous content", () => {
+    test("rejects SVG with only dangerous content", async () => {
       const dirty = '<svg><script>alert("xss")</script></svg>';
-      assert.throws(() => sanitizeSvg(dirty), /svg-empty/);
+      await assert.rejects(() => sanitizeSvg(dirty), /svg-empty/);
     }),
     test("rejects empty SVG (no renderable content)", async () => {
-      const buf = Buffer.from('<?xml version="1.0"?><svg width="100" height="100"></svg>');
-      await assert.rejects(() => validateMediaFile(buf), /svg-empty-after-sanitization/);
+      const buf = Buffer.from(
+        '<?xml version="1.0"?><svg width="100" height="100"></svg>',
+      );
+      await assert.rejects(
+        () => validateMediaFile(buf),
+        /svg-empty-after-sanitization/,
+      );
     }),
     test("computes stable SHA256", () => {
       const a = computeSha256(Buffer.from("hello"));

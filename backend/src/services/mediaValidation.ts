@@ -1,10 +1,5 @@
 import crypto from "crypto";
 import sharp from "sharp";
-import { JSDOM } from "jsdom";
-import DOMPurify from "dompurify";
-
-const dompurify = DOMPurify(new JSDOM("").window);
-
 /** Allowed image MIME types (content-verified, not client-provided). */
 export const ALLOWED_MIME_TYPES = [
   "image/jpeg",
@@ -37,7 +32,7 @@ export interface MediaInfo {
   safeSvg?: string; // sanitized SVG content when isSvg is true
   /// WebP derivative
   webpBuffer?: Buffer; // WebP-encoded buffer (raster or SVG→WebP)
-  webpSize?: number;   // WebP file size in bytes
+  webpSize?: number; // WebP file size in bytes
   /// Original (pre-conversion) metadata
   originalSize: number; // original file size in bytes
   originalMimeType?: AllowedMimeType; // original MIME type before conversion
@@ -47,7 +42,11 @@ export interface MediaInfo {
  *  [mimeType, offset, bytes] where bytes must match at `offset` in the file. */
 const MAGIC_BYTES: Array<[AllowedMimeType, number, Buffer]> = [
   ["image/jpeg", 0, Buffer.from([0xff, 0xd8, 0xff])],
-  ["image/png", 0, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
+  [
+    "image/png",
+    0,
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+  ],
   ["image/gif", 0, Buffer.from([0x47, 0x49, 0x46, 0x38])], // GIF87a / GIF89a
   ["image/webp", 0, Buffer.from([0x52, 0x49, 0x46, 0x46])], // starts with "RIFF", WEBP at offset 8
   ["image/svg+xml", 0, Buffer.from([0x3c, 0x3f, 0x78, 0x6d, 0x6c])], // "<?xml" or "<svg"
@@ -64,9 +63,18 @@ const WEBP_SIGNATURE = Buffer.from([0x57, 0x45, 0x42, 0x50]); // "WEBP"
 const WEBP_RIFF_OFFSET = 8;
 
 /** SVG root element signatures (after optional XML declaration). */
-const SVG_ROOT_PATTERNS = [Buffer.from("<svg"), Buffer.from("<svg "), Buffer.from("<SVG"), Buffer.from("<SVG ")];
+const SVG_ROOT_PATTERNS = [
+  Buffer.from("<svg"),
+  Buffer.from("<svg "),
+  Buffer.from("<SVG"),
+  Buffer.from("<SVG "),
+];
 
-function bytesStartWith(buffer: Buffer, offset: number, bytes: Buffer): boolean {
+function bytesStartWith(
+  buffer: Buffer,
+  offset: number,
+  bytes: Buffer,
+): boolean {
   if (offset + bytes.length > buffer.length) return false;
   for (let i = 0; i < bytes.length; i++) {
     if (buffer[offset + i] !== bytes[i]) return false;
@@ -91,7 +99,9 @@ export function detectMimeBySignature(buffer: Buffer): AllowedMimeType | null {
     }
     if (mime === "image/svg+xml") {
       // "<svg" may follow an XML declaration; scan the first 64 bytes for <svg case-insensitively
-      const head = buffer.subarray(0, Math.min(buffer.length, 64)).toString("latin1");
+      const head = buffer
+        .subarray(0, Math.min(buffer.length, 64))
+        .toString("latin1");
       if (/^<\?xml[\s\S]*?<svg/i.test(head) || /^<svg/i.test(head)) {
         return "image/svg+xml";
       }
@@ -116,15 +126,24 @@ export function detectMimeBySignature(buffer: Buffer): AllowedMimeType | null {
 
 function extFromMime(mime: AllowedMimeType): string {
   switch (mime) {
-    case "image/jpeg": return ".jpg";
-    case "image/png": return ".png";
-    case "image/webp": return ".webp";
-    case "image/gif": return ".gif";
-    case "image/svg+xml": return ".svg";
-    case "image/bmp": return ".bmp";
-    case "image/tiff": return ".tif";
-    case "image/vnd.microsoft.icon": return ".ico";
-    case "image/avif": return ".avif";
+    case "image/jpeg":
+      return ".jpg";
+    case "image/png":
+      return ".png";
+    case "image/webp":
+      return ".webp";
+    case "image/gif":
+      return ".gif";
+    case "image/svg+xml":
+      return ".svg";
+    case "image/bmp":
+      return ".bmp";
+    case "image/tiff":
+      return ".tif";
+    case "image/vnd.microsoft.icon":
+      return ".ico";
+    case "image/avif":
+      return ".avif";
   }
 }
 
@@ -132,7 +151,9 @@ function extFromMime(mime: AllowedMimeType): string {
 async function toWebp(buffer: Buffer, mime: AllowedMimeType): Promise<Buffer> {
   // Animated GIFs: keep animation, convert to WebP (lossless)
   if (mime === "image/gif") {
-    return await sharp(buffer, { animated: true }).webp({ lossless: true }).toBuffer();
+    return await sharp(buffer, { animated: true })
+      .webp({ lossless: true })
+      .toBuffer();
   }
   // SVG: rasterize to WebP at a reasonable default size
   if (mime === "image/svg+xml") {
@@ -204,7 +225,7 @@ const ALLOWED_ATTR = [
  * Sanitize SVG content using DOMPurify with a conservative allowlist.
  * Never serves an uploaded SVG unsanitized; rejects unsafe/malformed content.
  */
-export function sanitizeSvg(xml: string): string {
+export async function sanitizeSvg(xml: string): Promise<string> {
   if (!xml || typeof xml !== "string") {
     throw new Error("svg-empty-input");
   }
@@ -216,6 +237,11 @@ export function sanitizeSvg(xml: string): string {
 
   let cleaned: string;
   try {
+    const [{ JSDOM }, { default: createDOMPurify }] = await Promise.all([
+      import("jsdom"),
+      import("dompurify"),
+    ]);
+    const dompurify = createDOMPurify(new JSDOM("").window);
     cleaned = dompurify.sanitize(trimmed, {
       ALLOWED_TAGS,
       ALLOWED_ATTR,
@@ -257,7 +283,9 @@ export function sanitizeSvg(xml: string): string {
       ],
     });
   } catch (err) {
-    throw new Error(`svg-sanitizer-error: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(
+      `svg-sanitizer-error: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 
   if (!cleaned || cleaned.trim() === "") {
@@ -276,7 +304,10 @@ export function sanitizeSvg(xml: string): string {
   }
 
   // Reject SVGs with no content (e.g., <svg></svg> or <svg />)
-  const svgInner = cleaned.replace(/^<svg\b[^>]*>/, "").replace(/<\/svg>\s*$/i, "").trim();
+  const svgInner = cleaned
+    .replace(/^<svg\b[^>]*>/, "")
+    .replace(/<\/svg>\s*$/i, "")
+    .trim();
   if (!svgInner) {
     throw new Error("svg-empty-after-sanitization");
   }
@@ -306,14 +337,22 @@ export async function validateMediaFile(
     minDim?: number;
   } = {},
 ): Promise<MediaInfo> {
-  const { mimeType: clientMime, originalName, maxBytes = DEFAULT_MAX_BYTES, maxDim = DEFAULT_MAX_DIM, minDim = DEFAULT_MIN_DIM } = opts;
+  const {
+    mimeType: clientMime,
+    originalName,
+    maxBytes = DEFAULT_MAX_BYTES,
+    maxDim = DEFAULT_MAX_DIM,
+    minDim = DEFAULT_MIN_DIM,
+  } = opts;
 
   if (!Buffer.isBuffer(buffer) || buffer.length === 0) {
     throw new Error("فایل خالی است.");
   }
 
   if (buffer.length > maxBytes) {
-    throw new Error(`حجم فایل بیش از ${Math.round(maxBytes / 1024 / 1024)} مگابایت است.`);
+    throw new Error(
+      `حجم فایل بیش از ${Math.round(maxBytes / 1024 / 1024)} مگابایت است.`,
+    );
   }
 
   // 1. Detect MIME from actual content (magic bytes)
@@ -323,7 +362,11 @@ export async function validateMediaFile(
   }
 
   // 2. Cross-check client-provided MIME type (reject obvious spoofing)
-  if (clientMime && ALLOWED_MIME_TYPES.includes(clientMime as AllowedMimeType) && clientMime !== detectedMime) {
+  if (
+    clientMime &&
+    ALLOWED_MIME_TYPES.includes(clientMime as AllowedMimeType) &&
+    clientMime !== detectedMime
+  ) {
     throw new Error("نوع فایل با محتوای فایل مطابقت ندارد.");
   }
 
@@ -337,7 +380,7 @@ export async function validateMediaFile(
   try {
     if (isSvg) {
       const svgText = buffer.toString("utf8");
-      safeSvg = sanitizeSvg(svgText);
+      safeSvg = await sanitizeSvg(svgText);
       // Re-buffer sanitized SVG for dimension read
       const sanitizedBuffer = Buffer.from(safeSvg, "utf8");
       const meta = await sharp(sanitizedBuffer).metadata();
@@ -349,14 +392,18 @@ export async function validateMediaFile(
       height = meta.height ?? 0;
     }
   } catch (err) {
-    throw new Error(`خواندن ابعاد تصویر ناموفق بود: ${err instanceof Error ? err.message : String(err)}`);
+    throw new Error(
+      `خواندن ابعاد تصویر ناموفق بود: ${err instanceof Error ? err.message : String(err)}`,
+    );
   }
 
   if (!width || !height || width < minDim || height < minDim) {
     throw new Error("ابعاد تصویر نامعتبر است.");
   }
   if (width > maxDim || height > maxDim) {
-    throw new Error(`ابعاد تصویر بیش از حد مجاز است (حداکثر ${maxDim}×${maxDim} پیکسل).`);
+    throw new Error(
+      `ابعاد تصویر بیش از حد مجاز است (حداکثر ${maxDim}×${maxDim} پیکسل).`,
+    );
   }
 
   // 4. Content hash for deduplication (on original buffer)
