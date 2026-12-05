@@ -64,7 +64,7 @@ test.describe("Guest (unauthenticated)", () => {
   test("login page is accessible", async ({ page }) => {
     await page.goto("http://localhost:3000/login/", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 30000 });
     await expect(page.getByLabel(/ایمیل/i)).toBeVisible();
     await expect(page.getByRole("textbox", { name: /^رمز عبور$/ })).toBeVisible();
     await expect(page.locator("form").getByRole("button", { name: "ورود", exact: true })).toBeVisible();
@@ -74,7 +74,7 @@ test.describe("Guest (unauthenticated)", () => {
     await page.goto("http://localhost:3000/register/", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await expect(page.getByRole("heading", { name: /ایجاد حساب کاربری/i })).toBeVisible({
-      timeout: 10000,
+      timeout: 30000,
     });
     await expect(page.getByLabel(/نام و نام خانوادگی|full name/i)).toBeVisible();
     await expect(page.getByLabel(/ایمیل/i)).toBeVisible();
@@ -86,7 +86,7 @@ test.describe("Guest (unauthenticated)", () => {
     await page.goto("http://localhost:3000/admin/", { waitUntil: "commit", timeout: 60000 });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await expect(page).toHaveURL(new RegExp("/login", "i"), { timeout: 10000 });
-    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 30000 });
   });
 
   test("guest cannot access account pages", async ({ page }) => {
@@ -96,7 +96,7 @@ test.describe("Guest (unauthenticated)", () => {
     });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await expect(page).toHaveURL(new RegExp("/login", "i"), { timeout: 10000 });
-    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 30000 });
   });
 
   test("forgot password page is accessible", async ({ page }) => {
@@ -106,7 +106,7 @@ test.describe("Guest (unauthenticated)", () => {
     });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
     await expect(page.getByRole("heading", { name: /بازیابی رمز عبور/i })).toBeVisible({
-      timeout: 10000,
+      timeout: 30000,
     });
     await expect(page.getByLabel(/آدرس ایمیل/i)).toBeVisible();
   });

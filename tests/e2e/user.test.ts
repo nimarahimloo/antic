@@ -13,6 +13,7 @@ const TEST_USER = {
  */
 test.describe("User (authenticated)", () => {
   test.setTimeout(120000);
+  test.describe.configure({ mode: "serial" });
 
   async function loginAsTestUser(request: APIRequestContext) {
     const loginRes = await request.post("http://localhost:3001/api/auth/login", {
@@ -42,12 +43,6 @@ test.describe("User (authenticated)", () => {
         sameSite: "Lax",
       },
     ]);
-    await page.addInitScript((authToken) => {
-      const seededKey = "__antic_e2e_auth_seeded";
-      if (window.sessionStorage.getItem(seededKey)) return;
-      window.sessionStorage.setItem(seededKey, "true");
-      window.localStorage.setItem("antic_access_token", authToken);
-    }, token);
     return token;
   }
 
@@ -156,8 +151,6 @@ test.describe("User (authenticated)", () => {
 
     await page.getByRole("button", { name: /خروج|logout/i }).click();
     await expect(page).toHaveURL("http://localhost:3000/", { timeout: 10000 });
-    const tokenAfter = await page.evaluate(() => localStorage.getItem("antic_access_token"));
-    expect(tokenAfter).toBeNull();
     const sessionCookies = await page.context().cookies("http://localhost:3000");
     expect(sessionCookies.some((cookie) => cookie.name === "antic_token")).toBe(false);
 

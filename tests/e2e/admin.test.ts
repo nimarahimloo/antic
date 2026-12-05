@@ -52,8 +52,8 @@ test.describe("Admin (authenticated)", () => {
 
     // Cookie + hard navigation should land on admin
     await expect(page).toHaveURL(/\/admin/i, { timeout: 15000 });
-    const token = await page.evaluate(() => localStorage.getItem("antic_access_token"));
-    expect(token).toBeTruthy();
+    const sessionCookies = await page.context().cookies("http://localhost:3000");
+    expect(sessionCookies.some((cookie) => cookie.name === "antic_token")).toBe(true);
   });
 
   test("view admin dashboard via URL token", async ({ page }) => {
@@ -272,8 +272,8 @@ test.describe("Admin (authenticated)", () => {
 
     await page.getByRole("button", { name: /خروج|logout/i }).click();
     await expect(page).toHaveURL("http://localhost:3000/", { timeout: 10000 });
-    const tokenAfter = await page.evaluate(() => localStorage.getItem("antic_access_token"));
-    expect(tokenAfter).toBeNull();
+    const sessionCookies = await page.context().cookies("http://localhost:3000");
+    expect(sessionCookies.some((cookie) => cookie.name === "antic_token")).toBe(false);
   });
 });
 
@@ -286,9 +286,6 @@ test("bulk upload keeps per-item results and retries only unresolved items", asy
   expect(loginRes.ok()).toBeTruthy();
   const token = (await loginRes.json()).token as string;
   await page.context().addCookies([{ name: "antic_token", value: token, url: "http://localhost:3000" }]);
-  await page.addInitScript((accessToken: string) => {
-    localStorage.setItem("antic_access_token", accessToken);
-  }, token);
 
   let uploadCount = 0;
   const storedModels: Array<Record<string, unknown>> = [];
@@ -370,7 +367,6 @@ test("bulk upload keeps per-item results and retries only unresolved items", asy
 });
 
 test("admin forms and request details fit narrow mobile and tablet viewports", async ({ page }) => {
-  await page.addInitScript(() => localStorage.setItem("antic_access_token", "responsive-test-token"));
   await page.route("**/api/auth/me", async (route) => {
     await route.fulfill({ json: { id: "responsive-admin", fullName: "Admin Test", role: "admin" } });
   });
