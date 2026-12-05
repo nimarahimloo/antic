@@ -33,6 +33,18 @@ test.describe("User (authenticated)", () => {
     return JSON.parse(body) as { full_name?: string | null };
   }
 
+  async function setTestUserFullName(request: APIRequestContext, token: string, fullName: string) {
+    const response = await request.patch("http://localhost:3001/api/account/profile", {
+      headers: { Authorization: `Bearer ${token}` },
+      data: { full_name: fullName },
+    });
+    const body = await response.text();
+    expect(response.ok(), `PATCH /account/profile failed with ${response.status()}: ${body}`).toBeTruthy();
+    await expect
+      .poll(async () => (await getTestUserProfile(request, token)).full_name, { timeout: 10000 })
+      .toBe(fullName);
+  }
+
   async function authenticatePage(page: Page, request: APIRequestContext) {
     const token = await loginAsTestUser(request);
     await page.context().addCookies([
@@ -74,11 +86,7 @@ test.describe("User (authenticated)", () => {
 
     try {
       if (profileBefore.full_name !== canonicalFullName) {
-        const normalizeResponse = await request.patch("http://localhost:3001/api/account/profile", {
-          headers: { Authorization: `Bearer ${token}` },
-          data: { full_name: canonicalFullName },
-        });
-        expect(normalizeResponse.ok()).toBeTruthy();
+        await setTestUserFullName(request, token, canonicalFullName);
       }
 
       await page.goto("http://localhost:3000/account/profile/", {
@@ -107,16 +115,7 @@ test.describe("User (authenticated)", () => {
       await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
       await expect(page.getByLabel(/نام و نام خانوادگی/i)).toHaveValue(updatedFullName);
     } finally {
-      const restoreResponse = await request.patch("http://localhost:3001/api/account/profile", {
-        headers: { Authorization: `Bearer ${token}` },
-        data: { full_name: canonicalFullName },
-      });
-      expect(
-        restoreResponse.ok(),
-        `Cleanup PATCH /account/profile failed with ${restoreResponse.status()}: ${await restoreResponse.text()}`,
-      ).toBeTruthy();
-      const restoredProfile = await getTestUserProfile(request, token);
-      expect(restoredProfile.full_name).toBe(canonicalFullName);
+      await setTestUserFullName(request, token, canonicalFullName);
     }
   });
 

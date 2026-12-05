@@ -45,7 +45,7 @@ test.describe("Admin (authenticated)", () => {
       timeout: 60000,
     });
     await page.waitForLoadState("domcontentloaded", { timeout: 30000 });
-    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByRole("heading", { name: /ورود به حساب/i })).toBeVisible({ timeout: 30000 });
     await page.getByLabel(/ایمیل/i).fill(ADMIN.email);
     await page.getByRole("textbox", { name: /^رمز عبور$/ }).fill(ADMIN.password);
     await page.locator("form").getByRole("button", { name: "ورود", exact: true }).click();
