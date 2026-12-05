@@ -13,6 +13,15 @@ function generateTraceparent(): string {
   return `00-${traceId}-${spanId}-01`;
 }
 
+function withApiTrailingSlash(path: string): string {
+  const queryStart = path.search(/[?#]/);
+  const pathname = queryStart === -1 ? path : path.slice(0, queryStart);
+  const suffix = queryStart === -1 ? "" : path.slice(queryStart);
+
+  if (!pathname || pathname.endsWith("/")) return path;
+  return `${pathname}/${suffix}`;
+}
+
 /**
  * Perform a fetch request and normalise the result.
  */
@@ -36,7 +45,7 @@ async function request<T>(
 
   let res: Response;
   try {
-    res = await fetch(`${API_BASE}${path}`, {
+    res = await fetch(`${API_BASE}${withApiTrailingSlash(path)}`, {
       method: options.method ?? "GET",
       headers,
       body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
