@@ -1,8 +1,10 @@
-# Central Media Library — Implementation Plan
+# Central Media Library — Historical Implementation Plan
+
+> The media library is now implemented in the current codebase (`Media`/`MediaUsage`, `backend/src/routes/media.ts`, and `src/components/media/MediaPicker.tsx`). Keep this document as design history; verify all future changes against the live code and Prisma migrations.
 **Project:** Pardeh Antic (Next.js 16 + Express + Prisma + SQLite)  
 **Scope:** Centralize all image uploads behind a `Media` + `MediaUsage` data model so every entity field (image, gallery, coverImage, backgroundImage, logoUrl, heroSlides, viewImage, etc.) points to one canonical media record.
 
-**Source of truth for conventions:** `AGENTS.md` — keep CurtainCategory vs ShopCategory separate, no hardcoded slug lists, frontend TS/TSX only, run `npm run lint` after meaningful changes, model changes only in `backend/prisma/schema.prisma` then `prisma generate && prisma db push`.
+**Source of truth for conventions:** `AGENTS.md` — keep CurtainCategory vs ShopCategory separate, no hardcoded slug lists, frontend TS/TSX only, run `bun run lint` after meaningful changes, model changes only in `backend/prisma/schema.prisma` then `prisma generate && prisma migrate deploy`.
 
 ---
 
@@ -21,9 +23,9 @@
 
 ## Phase 0 — Prerequisites (no code yet)
 
-1. Ensure backend & frontend are running locally per `AGENTS.md` ("راه‌اندازی لوکال").
+1. Ensure backend & frontend are running locally per `AGENTS.md` ("local setup").
 2. Confirm `sharp` is installed (it is: `backend/package.json` line 49) — will be used for dimensions + SVG handling.
-3. Run `npm run typecheck` (root) and `cd backend && npm run typecheck` to establish a green baseline.
+3. Run `bun run typecheck` (root) and `cd backend && bun run typecheck` to establish a green baseline.
 
 ---
 
@@ -89,10 +91,10 @@ model MediaUsage {
 
 **Apply it:**
 ```bash
-cd backend && npx prisma generate && npx prisma db push
+cd backend && bunx prisma generate && bunx prisma migrate deploy --schema=prisma/schema.prisma
 ```
 
-**Verification:** `npx prisma studio` (optional) or query `GET /api/entities/Media` once the entity route is extended (Phase 4).
+**Verification:** `bunx prisma studio` (optional) or query `GET /api/entities/Media` once the entity route is extended (Phase 4).
 
 ---
 
@@ -228,7 +230,7 @@ media: {
     if (token) headers.Authorization = `Bearer ${token}`;
     const res = await fetch(`${API_BASE}/media`, { method: "POST", headers, body: form });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new ApiError(data.error || "آپلود رسانه ناموفق بود", { status: res.status, data });
+    if (!res.ok) throw new ApiError(data.error || "media upload failed", { status: res.status, data });
     return data.media as Media;
   },
   async get(id: string): Promise<Media> {
@@ -261,14 +263,14 @@ interface MediaPickerProps {
   max?: number;                 // for multi mode
   onSelect: (media: Media | Media[]) => void;
   accept?: string;              // e.g. "image/*"
-  title?: string;               // default "انتخاب تصویر"
+  title?: string;               // default "Select image"
 }
 ```
 
 Features:
 - Dialog overlay + content (Tailwind), RTL-friendly (Persian labels).
-- Tabbed: "کتابخانه" (library list) / "آپلود از دستگاه" (device upload).
-- Library tab: calls `api.media.list(...)`, renders a grid of image thumbnails with checkmarks/radio, search filter (`search` debounced), pagination/load-more, selected count badge, "ثبت انتخاب" confirm button.
+- Tabbed: "Library" (library list) / "Upload from device" (device upload).
+- Library tab: calls `api.media.list(...)`, renders a grid of image thumbnails with checkmarks/radio, search filter (`search` debounced), pagination/load-more, selected count badge, "Confirm selection" confirm button.
 - Upload tab: file input → `compressImage` → `api.media.upload(file)` → refresh list, auto-select newly uploaded.
 - Empty state, error state, loading spinner.
 - Returns selected media via `onSelect`.
@@ -285,8 +287,8 @@ A standalone admin page (route `/admin/media`) so editors can browse/manage the 
 
 Contents:
 - Server/client component that calls `api.media.list` (client-side via TanStack Query or useEffect — match existing admin page style).
-- Grid of media cards: thumbnail, filename, dimensions, size, upload date, `alt`/`caption` editable inline (calls `api.media.update`), "استفاده در" usage count (from a new optional `GET /api/media/:id/usages` — see note below), delete button with usage-check handling (shows 409 message with list of referencing entities).
-- "آپلود جدید" button opening MediaPicker in multi mode.
+- Grid of media cards: thumbnail, filename, dimensions, size, upload date, `alt`/`caption` editable inline (calls `api.media.update`), "Used in" usage count (from a new optional `GET /api/media/:id/usages` — see note below), delete button with usage-check handling (shows 409 message with list of referencing entities).
+- "New upload" button opening MediaPicker in multi mode.
 - Bulk delete (optional, phase-out).
 
 *Note:* If a `GET /api/media/:id/usages` endpoint is desired, add it to `backend/src/routes/media.ts` in Phase 3; otherwise derive usage count client-side is not possible without an endpoint, so either add the endpoint or hide usage count until added. Recommendation: add `GET /api/media/:id/usages` returning `{ usages: [{ entityType, entityId, fieldName }] }` in Phase 3.
@@ -295,7 +297,7 @@ Contents:
 
 ## Phase 8 — Integration points (all 10 upload locations)
 
-For each location below: keep the direct-device-upload path working but route it through `api.media.upload` (create Media record) and store `media.url` in the form field; add a "انتخاب از کتابخانه médias" button that opens `MediaPicker` and sets the field from `media.url`. For gallery fields, support multi-select and append to the gallery array.
+For each location below: keep the direct-device-upload path working but route it through `api.media.upload` (create Media record) and store `media.url` in the form field; add a "Select from the media library" button that opens `MediaPicker` and sets the field from `media.url`. For gallery fields, support multi-select and append to the gallery array.
 
 Files to edit:
 
@@ -314,7 +316,7 @@ For each, the minimal change is:
 - Import `MediaPicker` + `compressImage` (already imported).
 - Add `const [pickerOpen, setPickerOpen] = useState(false)` and `const [selectedMedia, setSelectedMedia] = useState<Media | Media[] | null>(null)`.
 - Replace the `UploadPublicFile({ file: compressed })` call with `api.media.upload(compressed)` → `res.url`.
-- Add a button "در کتابخانه medios انتخاب کن" → `setPickerOpen(true)`.
+- Add a button "Select from the media library" → `setPickerOpen(true)`.
 - Render `<MediaPicker open={pickerOpen} onOpenChange={setPickerOpen} mode="single" onSelect={(m) => { setField(m.url); setPickerOpen(false); }} />`.
 
 **MediaUsage back-fill (optional but recommended):** after setting a field to a media URL, call a server action / backend endpoint to create a `MediaUsage` row (`mediaId`, `entityType`, `entityId`, `fieldName`). This requires an endpoint `POST /api/media/usages` (add to Phase 3 routes) or reuse entity update. If not done in this iteration, deletion guard still works based on whatever rows exist; mark as "Phase 9 enhancement".
@@ -354,12 +356,12 @@ Or add to `backend/package.json` scripts: `"test:media": "..."`.
 
 ```bash
 # root
-npm run lint
-npm run typecheck
+bun run lint
+bun run typecheck
 # backend
-cd backend && npm run typecheck && npm run db:generate && npm run db:push
+cd backend && bun run typecheck && bun run db:generate && bun run db:migrate
 # restart backend dev server, then
-cd .. && npm run dev          # frontend
+cd .. && bun run dev          # frontend
 ```
 
 - Open `/admin/media` → library loads, upload works, delete works.

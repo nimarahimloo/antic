@@ -110,4 +110,4 @@ The generic `full-restore.sh` intentionally does not restore a SQLite file into 
 
 ## Bun dependency lockfiles
 
-Bun lockfiles (`bun.lock` / `bun.lockb`) are intentionally not version-controlled in this repository. Each checkout, CI job, Docker build, or server environment generates its own local lockfile by running `bun install` in the relevant project directory. Keep generated lockfiles local; do not force-add them to Git.
+The repository has two independent Bun packages, so both `bun.lock` and `backend/bun.lock` are committed. Use `bun install --frozen-lockfile` in CI and release builds to reproduce the reviewed dependency graph. Update the relevant lockfile deliberately when changing dependencies; do not delete it or generate a third package-manager lockfile.

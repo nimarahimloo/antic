@@ -1,16 +1,20 @@
 # MCP Tools Skill
 
-Invoke the پرده آنتیک MCP catalog tool bridge over Streamable HTTP. Tools
-expose read-only access to curtain categories, curtain models, shop products,
-and executed projects.
+Use this skill to invoke the Antic catalog tool bridge over Streamable HTTP. The catalog tools are intended for read-only discovery of curtain categories, curtain models, accessory products, and executed projects.
 
 ## Tools
 
 - `list_categories` — list curtain categories
 - `search_models` — search curtain models by text or category
-- `get_model` — get curtain model details by id
+- `get_model` — retrieve a curtain model by ID
 - `list_projects` — list executed projects
+- `search_shop_products` — search accessory products where the connected MCP surface exposes the shop catalog
+- `get_shop_categories` — list accessory categories where exposed
 
-## Endpoint
+## Backend endpoint
 
-- `POST /api/mcp/tools/:name` — invoke an MCP catalog tool
+```text
+POST /api/mcp/tools/:name
+```
+
+The backend executes only allowlisted tools. The externally published MCP transport is provided by the Cloudflare Worker; keep the backend/Worker shared secret private.

@@ -1,20 +1,24 @@
-# فونت‌های محلی پرده آنتیک
+# Local fonts
 
-```
+The frontend loads local Persian typefaces from this directory through `src/styles/fonts.css`.
+
+```text
 public/fonts/
-  yekan-bakh/   # body
-  kalameh/      # display
-  peyda/        # heading
+  yekan-bakh/   body font
+  kalameh/      display font
+  peyda/        heading font
 ```
 
-نصب سریع:
+To restore a prepared font archive:
 
 ```bash
-# از زیپ مرتب‌شده (دانلود از چت یا artifacts)
 unzip antic-fonts-organized.zip -d public/fonts
+```
 
-# یا از fonts-b64 داخل ریپو (اگر push شده باشد)
+If the repository contains the encoded font payload expected by the maintenance script, decode it with:
+
+```bash
 bash scripts/decode-fonts.sh
 ```
 
-فرانت از `src/styles/fonts.css` لود می‌کند.
+Do not commit unlicensed font files or replace these assets with external CDN URLs without an explicit licensing and deployment decision.

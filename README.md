@@ -1,89 +1,161 @@
-# پرده آنتیک (antic)
+# Antic Curtain
 
-فرانت **Next.js 16 (App Router) + React 19 + Tailwind** و بک‌اند **Express + Bun + Prisma + PostgreSQL** — **بدون Base44 / Wix / CDN خارجی.**
+Antic is a Persian-language curtain and accessories platform. It is a self-hosted monorepo with a Next.js frontend and an Express backend. The application does not implement a shopping cart, online checkout, payment processing, or product prices; customer requests are handled through contact and consultation flows.
 
-## دامنه داده
+## Stack
 
-| دامنه | مدل‌ها | صفحه |
-|--------|--------|------|
-| **کاتالوگ پرده** | `CurtainCategory` + `CurtainModel` | `/catalog` |
-| **فروشگاه** | `ShopCategory` + `Product` — **فقط اکسسوری** | `/shop` |
+- **Frontend:** Next.js 16 App Router, React 19, TypeScript, Tailwind CSS, Bun 1.4.5
+- **Backend:** Express 4, TypeScript, Bun, Prisma 6, PostgreSQL
+- **Testing:** Bun/Node test runners, Playwright Chromium E2E tests
+- **Workers:** Cloudflare Workers for the public MCP service and catalog refresh workflow
+- **Runtime:** Node.js 22 or newer and Bun 1.4.5 or newer
 
-فروشگاه به دسته‌های پرده وصل نیست؛ فقط اکسسوری و زیردسته‌هایش.
+The frontend and backend are separate packages. Run `bun install` in the repository root and independently in `backend/`; this repository is not a Bun workspace.
 
-## قابلیت‌ها
+## Product boundaries
 
-- کاتالوگ محصولات اکسسوری؛ بدون سبد خرید، پرداخت آنلاین یا ثبت سفارش اینترنتی
-- **پنل ادمین:** مدیریت محصولات کاتالوگ، تصاویر، دسته‌ها، مجموعه‌ها و درخواست‌های تماس
-- **فضای کاری هوش مصنوعی (`/admin/workspace`):** گفتگوی streaming و پایدار، ابزار کاتالوگ/پروژه، فایل خصوصی و تولید/ویرایش تصویر
-- **بازیابی رمز عبور** با توکن یک‌بارمصرف (`/forgot-password` → `/reset-password`)
-- **سرور MCP** برای کلاینت‌های هوش مصنوعی (`/connect` → `https://mcp.pardehantic.ir/mcp`)
+Antic has two intentionally separate catalog domains:
 
-## راه‌اندازی
+| Domain | Main models | Frontend area |
+| --- | --- | --- |
+| Curtain catalog | `CurtainCategory`, `CurtainModel` | `/catalog` |
+| Accessories store | `ShopCategory`, `Product` | `/shop` |
+
+`ShopCategory` must not be connected to `CurtainCategory`. The store contains accessories only. The application also includes projects, collections, consultation requests, account pages, an admin dashboard, and an opt-in AI workspace.
+
+## Main capabilities
+
+- Public curtain catalog, curtain models, collections, projects, and accessory catalog
+- Admin management of catalog records, products, categories, media, collections, projects, settings, requests, diagnostics, and render jobs
+- Password-based authentication with an HTTP-only `antic_token` session cookie and a backward-compatible bearer-token client path
+- User profiles, addresses, consultation history, password reset, and logout
+- AI workspace with conversations, private files, image generation, provider routing, memory, quotas, and circuit breakers
+- Public MCP discovery at `/api/mcp` and the deployed MCP endpoint at `https://mcp.pardehantic.ir/mcp`
+- PostgreSQL migrations and deterministic seed data for local development and CI
+
+## Repository layout
+
+```text
+src/                         Next.js frontend, API client, server data layer, UI
+backend/src/                 Express application, middleware, routes, services
+backend/prisma/              PostgreSQL schema, migrations, and seed script
+tests/functional/            Frontend tests that do not require a running server
+tests/e2e/                   Playwright Chromium tests
+tests/                         Additional frontend and backend tests
+cloudflare/workers/          Cloudflare MCP and catalog workflow workers
+scripts/                     Maintenance, migration, backup, and deployment scripts
+docs/                        Operational and database documentation
+.github/workflows/           CI, release-readiness, and repository automation
+```
+
+## Local development
+
+### Prerequisites
+
+Install Node.js 22+, Bun 1.4.5, and PostgreSQL 16 or another compatible PostgreSQL release. Docker Compose can provide PostgreSQL and the production-like runtime when Docker is available.
+
+### Backend
 
 ```bash
-git pull origin main
-
-# ترمینال ۱ — بک‌اند
 cd backend
 cp .env.example .env
 bun install
-# PostgreSQL must be running; configure DATABASE_URL in backend/.env
-bun run db:setup   # prisma generate + migrate deploy + seed
-bun run dev        # http://localhost:3001
+# Set DATABASE_URL, JWT_SECRET, ADMIN_EMAIL, and ADMIN_PASSWORD in .env.
+bun run db:setup       # generate Prisma client, apply migrations, and seed data
+bun run dev            # http://localhost:3001
+```
 
-# ترمینال ۲ — فرانت
-cd ..
+The default development seed creates the admin account `admin@antic.local` with password `admin123`. Change credentials and `JWT_SECRET` before using a shared or production environment.
+
+### Frontend
+
+In a second terminal:
+
+```bash
 bun install
-bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
+bun run dev            # http://localhost:3000
 ```
 
-ادمین: `admin@antic.local` / `admin123` → `/login` → `/admin`
+The frontend proxies `/api/*` and `/uploads/*` to `BACKEND_INTERNAL_URL`, which defaults to `http://localhost:3001`. If that value changes, rebuild the frontend; it is read by Next.js configuration at build time.
 
-> دیتابیس عملیاتی PostgreSQL است و از طریق Prisma مدیریت می‌شود. اسکیمای یکتا: `backend/prisma/schema.prisma`.
-> هیچ کپی دومی از اسکیما در روت وجود ندارد.
+### Useful URLs
 
-### بررسی سلامت
+- Frontend: `http://localhost:3000`
+- Backend health: `http://localhost:3001/api/health`
+- Swagger UI: `http://localhost:3001/api/docs`
+- OpenAPI JSON: `http://localhost:3001/api/docs/json`
+- Login: `http://localhost:3000/login/`
+- Admin dashboard: `http://localhost:3000/admin/`
+
+## Commands
+
+### Frontend
 
 ```bash
-bun run lint        # ESLint (flat config)
-bun run typecheck   # tsc --noEmit
-cd backend && bun run test  # backend smoke + functional
-bunx playwright test --workers=1 --project=chromium  # E2E tests
+bun install --frozen-lockfile
+bun run dev
+bun run lint
+bun run typecheck
+bun run build
+bun test tests/functional
 ```
 
-## تست
+### Backend
 
 ```bash
-# فرانت (Node test runner، بدون نیاز به سرور)
-node --test tests/functional/categoryTree.test.ts
-node --test tests/functional/installCategories.test.ts
-node --test tests/functional/curtainStyleResolve.test.ts
+cd backend
+bun install --frozen-lockfile
+bun run db:generate
+bun run db:migrate
+bun run db:seed
+bun run typecheck
+bun run build
+bun run test
+bun run test:database
+bun run test:ai-provider-gating
+```
 
-# بک‌اند (نیازمند سرور در حال اجرا روی :3001)
-cd backend && bun run test        # smoke + functional
-cd backend && bun run smoke       # فقط smoke-test.ts
-cd backend && bun run test:functional  # فقط functional-test.ts
+### End-to-end tests
 
-# E2E (Playwright Chromium)
+E2E tests require PostgreSQL, a migrated/seeded database, and Playwright Chromium. Playwright starts the backend and frontend for the test run:
+
+```bash
+# From the repository root, after backend/.env is configured and the database is seeded.
+bunx playwright install chromium
 bunx playwright test --workers=1 --project=chromium
 ```
 
-## اسکریپت به‌روزرسانی خودکار
+The CI E2E job provisions PostgreSQL, applies migrations, seeds the database, installs Chromium system dependencies, and then runs the same Chromium project. E2E is intentionally kept as a separate CI job from the documentation/update job.
 
-در هر دفعه که شاخه `main` آپدیت شود، اسکریپت `scripts/auto-fix-and-update.sh` اجرا می‌شود:
-- نصب وابستگی‌ها (bun)
-- اجرای ESLint (lint)
-- اجرای typecheck فرانت و بک‌اند
-- اجرای تست‌های بک‌اند (smoke + functional)
-- اجرای تست‌های فرانت (functional)
-- اجرای تست‌های E2E (Playwright Chromium)
-- به‌روزرسانی AGENTS.md و README.md
+## CI
 
-```bash
-bash scripts/auto-fix-and-update.sh
-```
+The `Release readiness` workflow runs on pull requests and pushes to `main`. It covers frontend checks and build, backend typecheck/build/unit/database tests, worker tests, MCP integration, Chromium E2E, and Docker runtime smoke tests.
 
-## مجوز
+The `Main Branch Auto-Fix & Update` workflow runs static checks and functional tests, then refreshes generated documentation when appropriate. It does not replace the dedicated E2E job or suppress failed tests.
 
-مجازی — پروژه شخصی /_self-hosted_.
+## Configuration and secrets
+
+Copy `.env.example` and `backend/.env.example` as starting points. Keep secrets in `backend/.env` or the deployment secret manager. Never put provider credentials, JWT secrets, database passwords, or private AI paths in `NEXT_PUBLIC_*` variables or source control.
+
+AI providers are disabled by default. Enabling a provider requires both its server-side credential and its explicit `AI_ENABLE_*` flag. Provider quotas and billing are separate from Antic's application-level request guards; review the provider's current terms before enabling inference.
+
+## Database rules
+
+- PostgreSQL is the operational database and `backend/prisma/schema.prisma` is the single schema source of truth.
+- Apply only `backend/prisma/migrations/` to PostgreSQL.
+- `backend/prisma/migrations-sqlite-legacy/` is historical and must not be applied to production PostgreSQL.
+- Keep both root `bun.lock` and `backend/bun.lock` committed.
+
+## Documentation map
+
+- [Backend API map](API_MAP.md)
+- [Backend local runbook](backend/HOW_TO_RUN.md)
+- [PostgreSQL migration and operations](docs/database-postgresql-migration.md)
+- [AI provider setup](AI_WORKSPACE_PROVIDER_SETUP.md)
+- [Render engine](backend/RENDER_ENGINE.md)
+- [Cloudflare Workers](cloudflare/workers/nvidia-mcp-server/README.md)
+- [CI workflows](.github/workflows/typescript-checks.yml)
+
+## License
+
+This is a private/self-hosted project. No open-source license is declared in the repository.
