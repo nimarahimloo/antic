@@ -63,6 +63,7 @@
 
   html {
     scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
   }
 
   body {
@@ -95,6 +96,11 @@
     -webkit-touch-callout: none;
     -webkit-user-select: none;
     user-select: none;
+  }
+
+  :is(a, button, input, select, textarea):focus-visible {
+    outline: 2px solid hsl(var(--primary));
+    outline-offset: 3px;
   }
 
   ::selection {
@@ -282,19 +288,6 @@
     outline-offset: 2px;
   }
 
-  .btn-ghost-green {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-primary/60 px-7 py-3 font-display text-sm font-bold text-primary transition-all duration-300;
-    background: transparent;
-  }
-  .btn-ghost-green:hover {
-    background: rgba(201, 162, 39, 0.12);
-    border-color: #e8c547;
-  }
-  .btn-ghost-green:focus-visible {
-    outline: 2px solid #f8f5f0;
-    outline-offset: 2px;
-  }
-
   .eyebrow {
     @apply font-display text-xs font-bold uppercase text-primary;
   }
@@ -352,5 +345,38 @@
 
   .workspace-markdown th {
     @apply bg-secondary/50 font-semibold;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-carousel,
+  .animate-shimmer,
+  .skeleton-pulse,
+  .animate-curtain,
+  .animate-fade-up,
+  .animate-fade-in {
+    animation: none !important;
+  }
+}
+
+/* Keep admin forms comfortable on touch devices without changing public-page controls. */
+@media (max-width: 1023px) {
+  .admin-shell button {
+    min-height: 2.75rem;
+  }
+
+  .admin-shell button[aria-label] {
+    min-width: 2.75rem;
+  }
+
+  .admin-shell a[aria-current="page"] {
+    min-height: 2.75rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .admin-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+    min-height: 2.75rem;
+    font-size: 16px;
   }
 }

@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Key, Globe, Sparkles, AlertCircle, Upload, Loader2, Plus, Trash2, Image as ImageIcon, Image as LibImage } from "lucide-react";
 import { api } from "@/api";
+import { request } from "@/api/core";
 import { compressImage } from "@/lib/compressImage";
 import { apiErrorMessage } from "@/lib/apiError";
 import { useAuth } from "@/lib/AuthContext";
@@ -16,10 +17,25 @@ import { OptimizedImage } from "@/components/ui/image";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildLogoPrompt, buildPageHeroPrompt } from "@/lib/adminImagePrompts";
 
 const inputCls =
   "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
+
+function subscribeToLocation(callback: () => void) {
+  window.addEventListener("popstate", callback);
+  return () => window.removeEventListener("popstate", callback);
+}
+
+function getLocationOrigin() {
+  return window.location.origin;
+}
+
+function getServerLocationOrigin() {
+  return "";
+}
 
 interface SiteSetting {
   id: string;
@@ -62,13 +78,19 @@ function emptySlide() {
 }
 
 export default function AdminSettingsPage() {
-  const appUrl = useMemo(() => window.location.origin, []);
+  const appUrl = useSyncExternalStore(
+    subscribeToLocation,
+    getLocationOrigin,
+    getServerLocationOrigin
+  );
   const { initializeAuth } = useAuth();
   const [settingId, setSettingId] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState("");
   const [slides, setSlides] = useState(DEFAULT_SLIDES);
   const [pageHeroes, setPageHeroes] = useState(buildDefaultPageHeroes);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [saving, setSaving] = useState(false);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [uploadingSlide, setUploadingSlide] = useState<number | null>(null);
@@ -101,16 +123,31 @@ export default function AdminSettingsPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      setLoading(true);
-      setError("");
       try {
-        const rows = (await api.entities.SiteSetting.list("-updated_date", 10)) as SiteSetting[];
+        // Read the raw response: entities.list normalizes malformed payloads to [],
+        // which must not be mistaken for an explicit no-record result.
+        const params = new URLSearchParams({ sort_by: "-updated_date", limit: "10" });
+        const response = await request<unknown>(`/entities/SiteSetting?${params}`);
+        const rows: SiteSetting[] | null = Array.isArray(response)
+          ? (response as SiteSetting[])
+          : response &&
+              typeof response === "object" &&
+              "items" in response &&
+              Array.isArray((response as { items: unknown[] }).items)
+            ? (response as { items: SiteSetting[] }).items
+            : null;
+        if (!rows) {
+          throw new Error("پاسخ فهرست تنظیمات معتبر نیست؛ امکان تشخیص رکورد موجود وجود ندارد.");
+        }
         const main =
           rows.find((r) => r.key === "main" || !r.key) ||
           rows[0] ||
           null;
         if (cancelled) return;
         if (main) {
+          if (typeof main.id !== "string" || !main.id.trim()) {
+            throw new Error("رکورد تنظیمات شناسهٔ معتبر ندارد؛ امکان ذخیرهٔ امن وجود ندارد.");
+          }
           setSettingId(String(main.id));
           setLogoUrl(String(main.logo_url || main.logoUrl || ""));
           setSeoTitle(String(main.seoTitle || ""));
@@ -145,9 +182,15 @@ export default function AdminSettingsPage() {
           if (ph && typeof ph === "object") {
             setPageHeroes(normalizePageHeroes(ph));
           }
+        } else {
+          setSettingId(null);
         }
       } catch (err) {
-        if (!cancelled) setError(apiErrorMessage(err));
+        if (!cancelled) {
+          const message = apiErrorMessage(err);
+          setError(message);
+          setLoadError(message);
+        }
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -155,7 +198,7 @@ export default function AdminSettingsPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loadAttempt]);
 
   async function uploadImage(file: File) {
     const compressed = await compressImage(file);
@@ -277,7 +320,7 @@ export default function AdminSettingsPage() {
       <p className="mt-1 font-body text-xs text-muted-foreground">لوگو، بنر هیرو و وضعیت استقرار</p>
 
       <div className="mt-6 space-y-6">
-        <div className="rounded-2xl border border-secondary/60 bg-card p-5">
+        <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
           <div className="flex items-center gap-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/50 text-primary">
               <ImageIcon className="h-5 w-5" />
@@ -297,7 +340,7 @@ export default function AdminSettingsPage() {
                 {logoUrl ? (
                   <OptimizedImage src={logoUrl} alt="لوگو" fill className="object-contain" sizes="80px" />
                 ) : (
-                  <OptimizedImage src="/brand/mark.svg" alt="پیش‌فرض" fill className="h-12 w-12 object-contain opacity-70" priority />
+                  <OptimizedImage src="/brand/mark.svg" alt="پیش‌فرض" fill sizes="80px" className="h-12 w-12 object-contain opacity-70" priority />
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -314,6 +357,20 @@ export default function AdminSettingsPage() {
                 >
                   <LibImage className="h-3.5 w-3.5" /> کتابخانه
                 </button>
+                <AdminAIImageAssistant
+                  contextKey="admin:settings:logo"
+                  contextTitle="لوگوی سایت آنتیک"
+                  defaultPrompt={buildLogoPrompt()}
+                  width={1024}
+                  height={1024}
+                  aspect="square"
+                  disabled={loading || saving || uploadingLogo}
+                  compact
+                  onUse={(media) => {
+                    setLogoUrl(media.url);
+                    setHint("لوگوی تولیدشده انتخاب شد؛ برای اعمال ذخیره کنید.");
+                  }}
+                />
                 {logoUrl && (
                   <button type="button" onClick={() => setLogoUrl("")} className="rounded-xl border border-secondary/70 px-3 py-2.5 text-xs text-muted-foreground hover:border-destructive hover:text-destructive">بازگشت به پیش‌فرض</button>
                 )}
@@ -322,7 +379,7 @@ export default function AdminSettingsPage() {
           )}
         </div>
 
-        <div className="rounded-2xl border border-secondary/60 bg-card p-5">
+        <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/50 text-primary">
@@ -333,7 +390,7 @@ export default function AdminSettingsPage() {
                 <p className="font-body text-xs text-muted-foreground">تصویر، عنوان و توضیح هر اسلاید</p>
               </div>
             </div>
-            <button type="button" onClick={addSlide} className="btn-ghost-gold text-xs">
+            <button type="button" onClick={addSlide} className="btn-ghost-gold min-h-11 text-xs">
               <Plus className="h-3.5 w-3.5" /> افزودن اسلاید
             </button>
           </div>
@@ -362,12 +419,12 @@ export default function AdminSettingsPage() {
                     </div>
                     <div className="sm:col-span-2">
                       <label className={labelCls}>تصویر</label>
-                      <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex min-w-0 flex-wrap items-center gap-3">
                         <div className="relative flex h-16 w-24 items-center justify-center overflow-hidden rounded-lg border border-secondary/60 bg-background">
                           {s.image ? <OptimizedImage src={s.image} alt="" fill className="object-cover" sizes="96px" /> : <Upload className="h-4 w-4 text-muted-foreground" />}
                         </div>
-                        <div className="flex gap-1">
-                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
+                        <div className="flex flex-wrap gap-1">
+                          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
                           {uploadingSlide === idx ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                           {uploadingSlide === idx ? "آپلود…" : s.image ? "تعویض" : "انتخاب"}
                           <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" disabled={uploadingSlide === idx} onChange={(e) => { const f = e.target.files?.[0] || null; e.target.value = ""; if (f) onSlideImage(idx, f); }} />
@@ -375,11 +432,26 @@ export default function AdminSettingsPage() {
                         <button
                           type="button"
                           onClick={() => setSlidePickerOpen({ open: true, idx })}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          aria-label={`انتخاب تصویر اسلاید ${idx + 1} از کتابخانه`}
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploadingSlide === idx}
                         >
                           <LibImage className="h-3 w-3" />
                         </button>
+                        <AdminAIImageAssistant
+                          contextKey={`admin:settings:slide:${idx}`}
+                          contextTitle={`تصویر اسلاید ${idx + 1} · ${s.title || s.space || "صفحهٔ اصلی"}`}
+                          defaultPrompt={buildPageHeroPrompt({ page: "صفحهٔ اصلی", title: s.title || s.space, description: s.subtitle, kind: "home-slide" })}
+                          width={1024}
+                          height={768}
+                          aspect="landscape"
+                          disabled={loading || saving || uploadingSlide === idx}
+                          compact
+                          onUse={(media) => {
+                            updateSlide(idx, "image", media.url);
+                            setHint("تصویر اسلاید انتخاب شد؛ برای اعمال ذخیره کنید.");
+                          }}
+                        />
                         </div>
                       </div>
                     </div>
@@ -392,11 +464,29 @@ export default function AdminSettingsPage() {
 
         <AdminPageHeroes value={pageHeroes} onChange={setPageHeroes} loading={loading} />
 
-        {(error || hint) && (
-          <p className={`font-body text-xs ${error ? "text-destructive" : "text-primary"}`}>{error || hint}</p>
+        {(loadError || error) && (
+          <div className="space-y-2" role="alert">
+            <p className="font-body text-xs text-destructive">{loadError || error}</p>
+            {loadError && (
+              <button
+                type="button"
+                onClick={() => {
+                  setLoading(true);
+                  setLoadError("");
+                  setError("");
+                  setLoadAttempt((attempt) => attempt + 1);
+                }}
+                disabled={loading}
+                className="rounded-lg border border-secondary/70 px-3 py-2 font-body text-xs text-foreground hover:border-primary/60 disabled:opacity-50"
+              >
+                تلاش دوباره برای بارگذاری
+              </button>
+            )}
+          </div>
         )}
+        {hint && <p className="font-body text-xs text-primary">{hint}</p>}
 
-        <button type="button" onClick={save} disabled={saving || loading} className="btn-gold">
+        <button type="button" onClick={save} disabled={saving || loading || Boolean(loadError)} className="btn-gold">
           {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {saving ? "در حال ذخیره…" : "ذخیره تنظیمات ظاهری"}
         </button>
@@ -412,7 +502,7 @@ export default function AdminSettingsPage() {
             </div>
           </div>
           <div className="mt-4 rounded-xl border border-secondary/60 bg-background p-3">
-            <p className="font-body text-[10px] text-muted-foreground">آدرس پایه</p>
+            <p className="font-body text-[11px] text-muted-foreground">آدرس پایه</p>
             <code className="mt-1 block overflow-x-auto font-mono text-xs text-primary" dir="ltr">{appUrl}/api</code>
           </div>
         </div>
@@ -458,6 +548,7 @@ export default function AdminSettingsPage() {
         if (media) setLogoUrl(media.url);
       }}
       title="انتخاب لوگو از کتابخانه"
+      aiContext={{ key: "admin:settings:logo", title: "لوگوی سایت آنتیک", defaultPrompt: buildLogoPrompt(), aspect: "square" }}
     />
 
     {slidePickerOpen && (
@@ -475,6 +566,12 @@ export default function AdminSettingsPage() {
           setSlidePickerOpen(null);
         }}
         title="انتخاب تصویر اسلاید از کتابخانه"
+        aiContext={{
+          key: `admin:settings:slide:${slidePickerOpen.idx}`,
+          title: `تصویر اسلاید ${slidePickerOpen.idx + 1}`,
+          defaultPrompt: buildPageHeroPrompt({ page: "صفحهٔ اصلی", title: slides[slidePickerOpen.idx]?.title || slides[slidePickerOpen.idx]?.space || "صفحهٔ اصلی", description: slides[slidePickerOpen.idx]?.subtitle, kind: "home-slide" }),
+          aspect: "landscape",
+        }}
       />
     )}
   </div>

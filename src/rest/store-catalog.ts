@@ -52,12 +52,14 @@ interface SearchProductsOptions {
   limit?: number;
   cursor?: string;
   categoryId?: string;
+  curtainCategorySlug?: string;
   sort?: string;
   search?: string;
+  signal?: AbortSignal;
 }
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`);
+async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${API}${path}`, { signal });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
     throw new Error(t || `Catalog error ${res.status}`);
@@ -69,16 +71,19 @@ export async function searchProducts({
   limit = 24,
   cursor,
   categoryId,
+  curtainCategorySlug,
   sort = "featured",
   search = "",
+  signal,
 }: SearchProductsOptions = {}): Promise<ProductsResponse> {
   const q = new URLSearchParams();
   q.set("limit", String(limit));
   if (cursor) q.set("cursor", String(cursor));
   if (categoryId) q.set("categoryId", categoryId);
+  if (curtainCategorySlug) q.set("curtainCategorySlug", curtainCategorySlug);
   if (sort) q.set("sort", sort);
   if (search) q.set("search", search);
-  return get(`/catalog/products?${q}`);
+  return get(`/catalog/products?${q}`, signal);
 }
 
 export function queryProducts(options: SearchProductsOptions = {}) {
@@ -122,6 +127,20 @@ export interface RelatedProject {
 
 export interface RelatedProjectsResponse {
   projects: RelatedProject[];
+}
+
+interface CategoryProjectApiRow extends RelatedProject {
+  coverImage?: string;
+  categorySlug?: string;
+}
+
+function normalizeCategoryProject(project: CategoryProjectApiRow): RelatedProject {
+  const { coverImage, categorySlug, ...canonical } = project;
+  return {
+    ...canonical,
+    cover_image: project.cover_image ?? coverImage,
+    category_slug: project.category_slug ?? categorySlug,
+  };
 }
 
 export async function getRelatedProjects(productId: string, limit = 6): Promise<RelatedProject[]> {
@@ -199,6 +218,6 @@ export async function getCategoryProjects(categorySlug: string, subcategory?: st
   const q = new URLSearchParams();
   q.set("limit", String(limit));
   if (subcategory) q.set("subcategory", subcategory);
-  const res = await get<RelatedProjectsResponse>(`/entities/CurtainCategory/${encodeURIComponent(categorySlug)}/projects?${q}`);
-  return res?.projects ?? [];
+  const res = await get<{ projects?: CategoryProjectApiRow[] }>(`/entities/CurtainCategory/${encodeURIComponent(categorySlug)}/projects?${q}`);
+  return (res?.projects ?? []).map(normalizeCategoryProject);
 }

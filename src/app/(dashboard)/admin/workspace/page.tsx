@@ -3,22 +3,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DefaultChatTransport,
-  isFileUIPart,
-  isTextUIPart,
-  isToolUIPart,
   type UIMessage,
 } from "ai";
 import { useChat } from "@ai-sdk/react";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
 import {
   AlertCircle,
-  Bot,
   Brain,
   Check,
   CircleCheck,
   Download,
-  FileImage,
   ImagePlus,
   Loader2,
   MessageSquarePlus,
@@ -28,7 +21,6 @@ import {
   Sparkles,
   Square,
   Trash2,
-  User,
   Wrench,
   X,
   Search,
@@ -40,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { downloadWorkspaceFile, PrivateImage, WorkspaceMessage } from "@/components/admin/ai-workspace/WorkspaceMessage";
 import type {
   AIWorkspaceConversation,
   AIWorkspaceFile,
@@ -50,13 +43,11 @@ import type {
 } from "@/types/ai-workspace";
 
 const ACCEPTED_FILE_TYPES = "image/jpeg,image/png,image/webp,image/gif,text/plain,text/markdown,text/csv,application/pdf,application/json";
+const ACCEPTED_FILE_MIME_TYPES = new Set(ACCEPTED_FILE_TYPES.split(","));
+const MAX_WORKSPACE_FILE_SIZE = 12 * 1024 * 1024;
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "خطای پیش‌بینی‌نشده رخ داد.";
-}
-
-function fileIdFromUrl(url: string) {
-  return url.match(/\/api\/ai\/files\/([A-Za-z0-9_-]+)/)?.[1] || null;
 }
 
 function formatTime(value?: string) {
@@ -80,246 +71,6 @@ function formatDate(value?: string) {
   } catch {
     return "";
   }
-}
-
-function PrivateImage({
-  url,
-  alt,
-  className,
-}: {
-  url: string;
-  alt: string;
-  className?: string;
-}) {
-  const directUrl = url.startsWith("data:") || url.startsWith("blob:") ? url : null;
-  const fileId = fileIdFromUrl(url);
-  const [loaded, setLoaded] = useState<{ url: string; src: string } | null>(null);
-  const [failedUrl, setFailedUrl] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (directUrl || !fileId) return;
-
-    let active = true;
-    let objectUrl: string | null = null;
-    void api.ai
-      .downloadFile(fileId)
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setLoaded({ url, src: objectUrl });
-      })
-      .catch(() => {
-        if (active) setFailedUrl(url);
-      });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [directUrl, fileId, url]);
-
-  const src = directUrl || (loaded?.url === url ? loaded.src : null);
-  const failed = !directUrl && (!fileId || failedUrl === url);
-
-  if (failed) {
-    return (
-      <div
-        className={cn(
-          "flex items-center justify-center rounded-xl bg-secondary/40 text-xs text-muted-foreground",
-          className,
-        )}
-      >
-        <FileImage className="h-6 w-6" />
-      </div>
-    );
-  }
-  if (!src) {
-    return (
-      <div
-        className={cn(
-          "flex items-center justify-center rounded-xl bg-secondary/30",
-          className,
-        )}
-      >
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-      </div>
-    );
-  }
-  return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={src}
-      alt={alt}
-      className={cn("object-cover", className)}
-      loading="lazy"
-    />
-  );
-}
-
-async function downloadWorkspaceFile(file: AIWorkspaceFile) {
-  const blob = await api.ai.downloadFile(file.id);
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = file.name || `workspace-${file.id}`;
-  document.body.appendChild(anchor);
-  anchor.click();
-  anchor.remove();
-  URL.revokeObjectURL(url);
-}
-
-type WorkspaceToolPart = {
-  type: string;
-  toolName?: string;
-  state?: string;
-  input?: unknown;
-  output?: unknown;
-  errorText?: string;
-};
-
-function ToolPart({ part }: { part: WorkspaceToolPart }) {
-  const state = part.state;
-  const status =
-    state === "output-available"
-      ? "انجام شد"
-      : state === "output-error" || state === "output-denied"
-        ? "خطا"
-        : state === "input-available"
-          ? "آمادهٔ اجرا"
-          : "در حال اجرا";
-  const details =
-    state === "output-available"
-      ? part.output
-      : state === "output-error"
-        ? part.errorText
-        : part.input;
-  const toolName =
-    part.toolName || part.type.replace(/^tool-/, "").replace(/^dynamic-tool$/, "tool");
-
-  return (
-    <details dir="rtl" className="my-2 overflow-hidden rounded-xl border border-primary/20 bg-primary/5">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs text-primary">
-        <Wrench className="h-3.5 w-3.5" />
-        <span className="font-semibold">{toolName}</span>
-        <span className="text-muted-foreground">· {status}</span>
-      </summary>
-      {details !== undefined ? (
-        <pre className="max-h-64 overflow-auto border-t border-primary/15 bg-background px-3 py-2 text-sm font-mono text-right text-muted-foreground">
-          {JSON.stringify(details, null, 2)}
-        </pre>
-      ) : null}
-    </details>
-  );
-}
-
-function WorkspaceMessage({ message }: { message: UIMessage }) {
-  const isUser = message.role === "user";
-  return (
-    <article
-      dir="rtl"
-      className={cn(
-        "flex gap-3 py-4",
-        isUser ? "justify-end" : "justify-start",
-      )}
-    >
-      <div
-        className={cn(
-          "mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
-          isUser
-            ? "bg-secondary text-secondary-foreground"
-            : "bg-primary/15 text-primary",
-        )}
-      >
-        {isUser ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
-      </div>
-      <div
-        className={cn(
-          "max-w-[86%] space-y-2 rounded-2xl px-4 py-3 text-right",
-          isUser
-            ? "bg-secondary/70 text-foreground"
-            : "border border-secondary/50 bg-card text-card-foreground",
-        )}
-      >
-        {message.parts.map((part, index) => {
-          if (isTextUIPart(part)) {
-            if (!part.text.trim()) return null;
-            if (isUser) {
-              return (
-                <p
-                  key={`${message.id}-text-${index}`}
-                  className="whitespace-pre-wrap text-sm leading-7"
-                >
-                  {part.text}
-                </p>
-              );
-            }
-            return (
-              <div
-                key={`${message.id}-text-${index}`}
-                className="workspace-markdown text-sm leading-7"
-              >
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{part.text}</ReactMarkdown>
-              </div>
-            );
-          }
-
-          if (isFileUIPart(part)) {
-            const fileId = fileIdFromUrl(part.url);
-            const isImage = part.mediaType.startsWith("image/");
-            return (
-              <div
-                key={`${message.id}-file-${index}`}
-                className="rounded-xl border border-secondary/50 bg-background/40 p-2"
-              >
-                {isImage ? (
-                  <PrivateImage
-                    url={part.url}
-                    alt={part.filename || "پیوست تصویر"}
-                    className="h-48 w-full max-w-sm rounded-lg"
-                  />
-                ) : null}
-                <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-                  <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
-                    <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{part.filename || "فایل پیوست"}</span>
-                  </span>
-                  {fileId ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void downloadWorkspaceFile({
-                          id: fileId,
-                          name: part.filename || "پیوست",
-                          mimeType: part.mediaType,
-                          size: 0,
-                          url: part.url,
-                          kind: "input",
-                          createdAt: new Date().toISOString(),
-                        })
-                      }
-                      className="text-primary hover:text-primary/80"
-                    >
-                      دریافت
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-            );
-          }
-
-          if (isToolUIPart(part)) {
-            return (
-              <ToolPart
-                key={`${message.id}-tool-${index}`}
-                part={part as WorkspaceToolPart}
-              />
-            );
-          }
-
-          return null;
-        })}
-      </div>
-    </article>
-  );
 }
 
 type PendingAttachment = {
@@ -379,6 +130,7 @@ export default function AIWorkspacePage() {
   const [imageReferences, setImageReferences] = useState<AIWorkspaceFile[]>([]);
   const [imageOutputs, setImageOutputs] = useState<AIWorkspaceFile[]>([]);
   const [generatingImage, setGeneratingImage] = useState(false);
+  const [uploadingReferences, setUploadingReferences] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioTranscript, setAudioTranscript] = useState("");
@@ -396,7 +148,7 @@ export default function AIWorkspacePage() {
   const [memoryTotal, setMemoryTotal] = useState(0);
   const [memoryLoading, setMemoryLoading] = useState(false);
   const [memoryError, setMemoryError] = useState<string | null>(null);
-  const [memoryPage, setMemoryPage] = useState(0);
+  const memoryOffsetRef = useRef(0);
   const [memorySearch, setMemorySearch] = useState("");
   const [memoryFilterType, setMemoryFilterType] = useState<string>("");
   const [memoryFilterCategory, setMemoryFilterCategory] = useState<string>("");
@@ -426,6 +178,15 @@ export default function AIWorkspacePage() {
     }
     return null;
   }, [configuredProviders, selectedModelKey]);
+  const selectedModelDetails = selectedModel
+    ? {
+        provider: configuredProviders.find((provider) => provider.id === selectedModel.provider),
+        model: configuredProviders
+          .find((provider) => provider.id === selectedModel.provider)
+          ?.models.find((model) => model.id === selectedModel.model),
+      }
+    : null;
+  const isUnavailablePinnedModel = selectedModelKey !== "auto" && !selectedModel;
   const availableImageModels = useMemo(
     () => configuredProviders.flatMap((provider) =>
       provider.imageModels
@@ -442,6 +203,10 @@ export default function AIWorkspacePage() {
     availableImageModels.some((model) => selectedImageModel === model.provider + "::" + model.id)
       ? selectedImageModel
       : "auto";
+  const pinnedImageModel = availableImageModels.find(
+    (model) => selectedImageModel === model.provider + "::" + model.id,
+  );
+  const isUnavailablePinnedImageModel = selectedImageModel !== "auto" && effectiveSelectedImageModel === "auto";
 
   const isStreaming = status === "submitted" || status === "streaming";
 
@@ -464,13 +229,14 @@ export default function AIWorkspacePage() {
   const loadMemories = useCallback(async (append = false) => {
     setMemoryLoading(true);
     setMemoryError(null);
+    const offset = append ? memoryOffsetRef.current : 0;
     try {
       const result = await api.ai.memories({
         type: memoryFilterType || undefined,
         category: memoryFilterCategory || undefined,
         search: memorySearch || undefined,
         limit: 20,
-        offset: append ? memoryPage * 20 : 0,
+        offset,
       });
       if (append) {
         setMemories((current) => [...current, ...result.memories]);
@@ -478,6 +244,7 @@ export default function AIWorkspacePage() {
         setMemories(result.memories);
       }
       setMemoryTotal(result.total);
+      memoryOffsetRef.current = offset + result.memories.length;
     } catch (err) {
       setMemoryError(errorMessage(err));
     } finally {
@@ -487,7 +254,6 @@ export default function AIWorkspacePage() {
     memoryFilterType,
     memoryFilterCategory,
     memorySearch,
-    memoryPage,
     setMemoryLoading,
     setMemoryError,
     setMemories,
@@ -505,7 +271,6 @@ export default function AIWorkspacePage() {
       });
       setShowMemoryForm(false);
       setMemoryFormData({ type: "preference", category: "", content: "", confidence: 0.8, importance: 3 });
-      setMemoryPage(0);
       await loadMemories(false);
     } catch (err) {
       setMemoryFormError(errorMessage(err));
@@ -597,15 +362,15 @@ export default function AIWorkspacePage() {
   useEffect(() => {
     (async () => {
       if (activeTab === "memory") {
-        setMemoryPage(0);
-        loadMemories();
+      memoryOffsetRef.current = 0;
+      loadMemories();
       }
     })();
   }, [activeTab, memoryFilterType, memoryFilterCategory, memorySearch, loadMemories]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages]);
+    messagesEndRef.current?.scrollIntoView({ behavior: isStreaming ? "auto" : "smooth", block: "end" });
+  }, [messages, isStreaming]);
 
   async function ensureConversation() {
     if (conversationId) return conversationId;
@@ -622,8 +387,12 @@ export default function AIWorkspacePage() {
     try {
       const result = await api.ai.conversation(id);
       setConversationId(result.conversation.id);
-      setSelectedModelKey("auto");
       setMessages(result.messages as UIMessage[]);
+      setImageReferences(
+        result.files
+          .filter((file) => file.kind === "input" && file.mimeType.startsWith("image/"))
+          .slice(0, 4),
+      );
       await refreshImages(result.conversation.id);
     } catch (err) {
       setWorkspaceError(errorMessage(err));
@@ -651,8 +420,15 @@ export default function AIWorkspacePage() {
 
   function addAttachments(files: FileList | null) {
     if (!files) return;
-    const next = [...files]
-      .filter((file) => file.size <= 12 * 1024 * 1024)
+    const candidates = [...files];
+    const rejected = candidates.filter(
+      (file) => file.size > MAX_WORKSPACE_FILE_SIZE || !ACCEPTED_FILE_MIME_TYPES.has(file.type),
+    );
+    if (rejected.length) {
+      setWorkspaceError(`حداکثر حجم هر فایل ۱۲ مگابایت است و فقط فایل‌های تصویری، متنی، CSV، JSON و PDF پذیرفته می‌شوند.`);
+    }
+    const next = candidates
+      .filter((file) => file.size <= MAX_WORKSPACE_FILE_SIZE && ACCEPTED_FILE_MIME_TYPES.has(file.type))
       .slice(0, Math.max(0, 4 - attachments.length));
     setAttachments((current) => [
       ...current,
@@ -734,7 +510,9 @@ export default function AIWorkspacePage() {
   async function uploadReferences(files: FileList | null) {
     const selectedFiles = files ? [...files] : [];
     if (!selectedFiles.length) return;
+    if (uploadingReferences) return;
     setImageError(null);
+    setUploadingReferences(true);
     try {
       const id = await ensureConversation();
       const available = Math.max(0, 4 - imageReferences.length);
@@ -749,6 +527,8 @@ export default function AIWorkspacePage() {
       setImageReferences((current) => [...current, ...uploaded]);
     } catch (err) {
       setImageError(errorMessage(err));
+    } finally {
+      setUploadingReferences(false);
     }
   }
 
@@ -817,7 +597,7 @@ export default function AIWorkspacePage() {
   }
 
   return (
-    <div className="mx-auto max-w-[1800px] space-y-5">
+    <div className="mx-auto min-w-0 max-w-[1800px] space-y-5">
       <header className="flex flex-col gap-4 rounded-2xl border border-secondary/50 bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <div className="flex items-center gap-2 text-primary">
@@ -827,7 +607,7 @@ export default function AIWorkspacePage() {
           <h1 className="mt-2 font-display text-2xl font-black text-foreground">
             فضای کاری هوش مصنوعی
           </h1>
-          <p className="mt-1 max-w-2xl text-sm leading-6 text-muted-foreground">
+          <p className="mt-1 max-w-2xl break-words text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">
             گفتگوی ابزارمحور، جستجوی دانش سایت، تولید تصویر، رونویسی صوت و حافظه بلندمدت.
           </p>
         </div>
@@ -841,6 +621,7 @@ export default function AIWorkspacePage() {
           ) : null}
           <Button
             type="button"
+            disabled={isStreaming || sendingFiles}
             onClick={() => {
               setConversationId(null);
               setSelectedModelKey("auto");
@@ -856,6 +637,73 @@ export default function AIWorkspacePage() {
           </Button>
         </div>
       </header>
+
+      <section
+        dir="rtl"
+        aria-labelledby="ai-provider-status-title"
+        className="rounded-2xl border border-secondary/50 bg-card p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 id="ai-provider-status-title" className="font-display font-bold text-foreground">
+              وضعیت اتصال مدل‌ها
+            </h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+              کلیدها فقط در backend می‌مانند. «آماده» به معنی فعال بودن route است، نه تضمین سهمیه یا رایگان‌بودن مصرف خارج از شرایط ثبت‌شده.
+            </p>
+          </div>
+          <span className="rounded-full border border-secondary/60 px-2.5 py-1 text-[11px] text-muted-foreground">
+            {configuredProviders.length.toLocaleString("fa-IR")} از {providers.length.toLocaleString("fa-IR")} آماده
+          </span>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
+          {providers.map((provider) => (
+            <article key={provider.id} className="min-w-0 rounded-xl border border-secondary/50 bg-background/40 p-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{provider.label}</h3>
+                <span className="rounded-full border border-secondary/60 px-2 py-0.5 text-[11px] text-muted-foreground">
+                  {provider.kind === "gateway" ? "Gateway" : "Inference"}
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                    provider.configured
+                      ? "bg-emerald-500/10 text-emerald-700"
+                      : "bg-secondary/60 text-muted-foreground",
+                  )}
+                >
+                  {provider.configured ? "آماده" : "تنظیم نشده"}
+                </span>
+              </div>
+              <p className="mt-2 break-words text-[11px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
+                {provider.configurationMessage}
+              </p>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {provider.models.map((model) => (
+                  <span
+                    key={model.id}
+                    className="rounded-md border border-secondary/50 bg-card px-2 py-1 text-[11px] text-foreground"
+                    title={model.id}
+                  >
+                    {model.label}
+                    {model.freeTier ? (
+                      <span className="mr-1 text-muted-foreground">
+                        · {model.freeTier === "zero-rated" ? "نرخ توکن صفر" : "سهمیهٔ محدود"}
+                      </span>
+                    ) : null}
+                  </span>
+                ))}
+              </div>
+              <details className="mt-3 border-t border-secondary/40 pt-2">
+                <summary className="cursor-pointer text-[11px] font-medium text-primary">
+                  جزئیات سهمیه و هزینه
+                </summary>
+                <p className="mt-2 break-words text-[11px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{provider.pricingNote}</p>
+              </details>
+            </article>
+          ))}
+        </div>
+      </section>
 
       {workspaceError ? (
         <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
@@ -881,13 +729,13 @@ export default function AIWorkspacePage() {
       ) : null}
 
       {/* Tab Navigation */}
-      <div className="flex gap-2 rounded-xl border border-secondary/50 bg-card p-1" role="tablist">
+      <div className="grid grid-cols-2 gap-1 rounded-xl border border-secondary/50 bg-card p-1 sm:flex sm:gap-2" role="tablist">
         <button
           role="tab"
           aria-selected={activeTab === "chat"}
           onClick={() => setActiveTab("chat")}
           className={cn(
-            "flex-1 px-4 py-2 rounded-lg text-sm font-medium transition",
+            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
             activeTab === "chat"
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",
@@ -901,7 +749,7 @@ export default function AIWorkspacePage() {
           aria-selected={activeTab === "images"}
           onClick={() => setActiveTab("images")}
           className={cn(
-            "flex-1 px-4 py-2 rounded-lg text-sm font-medium transition",
+            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
             activeTab === "images"
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",
@@ -915,7 +763,7 @@ export default function AIWorkspacePage() {
           aria-selected={activeTab === "memory"}
           onClick={() => setActiveTab("memory")}
           className={cn(
-            "flex-1 px-4 py-2 rounded-lg text-sm font-medium transition",
+            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
             activeTab === "memory"
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",
@@ -929,7 +777,7 @@ export default function AIWorkspacePage() {
           aria-selected={activeTab === "audio"}
           onClick={() => setActiveTab("audio")}
           className={cn(
-            "flex-1 px-4 py-2 rounded-lg text-sm font-medium transition",
+            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
             activeTab === "audio"
               ? "bg-primary text-primary-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground",
@@ -941,8 +789,8 @@ export default function AIWorkspacePage() {
       </div>
 
       {activeTab === "chat" && (
-        <div className="grid min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
-          <aside className="order-2 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
+        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
+          <aside className="order-2 flex min-w-0 max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
             <div className="border-b border-secondary/50 p-4">
               <h2 className="font-display font-bold text-foreground">تاریخچهٔ گفتگوها</h2>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -976,7 +824,7 @@ export default function AIWorkspacePage() {
                     <button
                       type="button"
                       onClick={() => void removeConversation(conversation.id)}
-                      className="mr-1 rounded-lg p-2 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
+                      className="mr-1 rounded-lg p-2 text-muted-foreground opacity-100 transition hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
                       aria-label={`حذف ${conversation.title}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -991,13 +839,13 @@ export default function AIWorkspacePage() {
             </div>
           </aside>
 
-          <section className="order-1 flex min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-2">
+          <section className="order-1 flex min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-2">
             <div className="flex flex-col gap-3 border-b border-secondary/50 p-4 sm:flex-row sm:items-center">
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
                 <label className="flex items-center gap-2 text-xs text-muted-foreground">
                   <span className="shrink-0 font-semibold">مدل گفتگو</span>
                   <select
-                    value={selectedModelKey}
+                    value={selectedModel ? selectedModelKey : "auto"}
                     onChange={(event) => setSelectedModelKey(event.target.value)}
                     disabled={isStreaming || !configuredProviders.length}
                     className="max-w-full rounded-lg border border-secondary bg-background px-3 py-2 text-xs text-foreground outline-none focus:border-primary"
@@ -1015,14 +863,23 @@ export default function AIWorkspacePage() {
                     ))}
                   </select>
                 </label>
-                {selectedModel ? (
-                  <span className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
-                    انتخاب دستی · {selectedModel.provider}
-                  </span>
+                {selectedModel && selectedModelDetails?.provider && selectedModelDetails.model ? (
+                  <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
+                    <span className="block font-semibold">
+                      مدل ثابت · {selectedModelDetails.provider.label} · {selectedModelDetails.model.label}
+                    </span>
+                    <span className="mt-1 block text-[11px] text-muted-foreground">
+                      در حالت انتخاب دستی، این پیام به مدل دیگری منتقل نمی‌شود.
+                    </span>
+                  </div>
                 ) : (
                   <span className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700">
                     <CircleCheck className="h-3 w-3 fill-current" />
-                    <span>روتینگ خودکار با Failover</span>
+                    <span>
+                      {isUnavailablePinnedModel
+                        ? "مدل قبلی در دسترس نیست؛ اکنون Auto فعال است"
+                        : "Auto · جابه‌جایی فقط بین providerهای آماده و مدل‌های مجاز"}
+                    </span>
                   </span>
                 )}
               </div>
@@ -1062,7 +919,7 @@ export default function AIWorkspacePage() {
               </div>
             ) : null}
 
-            <form onSubmit={submitChat} className="border-t border-secondary/50 p-4">
+            <form onSubmit={submitChat} className="border-t border-secondary/50 p-3 sm:p-4">
               {attachments.length ? (
                 <div className="mb-3 flex flex-wrap gap-2">
                   {attachments.map((attachment) => (
@@ -1092,7 +949,7 @@ export default function AIWorkspacePage() {
                   ))}
                 </div>
               ) : null}
-              <div className="flex items-end gap-2 rounded-2xl border border-secondary/60 bg-background/70 p-2 focus-within:border-primary/60">
+              <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-secondary/60 bg-background/70 p-2 focus-within:border-primary/60">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -1108,7 +965,7 @@ export default function AIWorkspacePage() {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={attachments.length >= 4 || isStreaming}
-                  className="rounded-xl p-2.5 text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-40"
+                  className="min-h-11 min-w-11 shrink-0 rounded-xl p-2.5 text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-40"
                   aria-label="افزودن پیوست"
                 >
                   <Paperclip className="h-5 w-5" />
@@ -1124,7 +981,7 @@ export default function AIWorkspacePage() {
                   }}
                   rows={2}
                   placeholder="پیام خود را بنویسید؛ Enter برای ارسال و Shift+Enter برای خط جدید"
-                  className="max-h-40 min-h-12 flex-1 resize-none rounded-xl border border-secondary bg-card px-3 py-2 text-sm text-right text-foreground outline-none placeholder:text-muted-foreground"
+                  className="max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-secondary bg-card px-3 py-2 text-sm text-right text-foreground outline-none placeholder:text-muted-foreground"
                   style={{ direction: "rtl", textAlign: "right" }}
                 />
                 {isStreaming ? (
@@ -1152,278 +1009,13 @@ export default function AIWorkspacePage() {
             </form>
           </section>
 
-          <aside className="order-3 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
-            <div className="border-b border-secondary/50 p-4">
-              <div className="flex items-center gap-2">
-                <ImagePlus className="h-5 w-5 text-primary" />
-                <h2 className="font-display font-bold text-foreground">استودیوی تصویر</h2>
-              </div>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                FLUX.2 واقعی با حداکثر چهار تصویر مرجع خصوصی.
-              </p>
-            </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
-              <div>
-                <label htmlFor="image-prompt" className="mb-2 block text-xs font-semibold text-foreground">
-                  درخواست تصویر
-                </label>
-                <textarea
-                  id="image-prompt"
-                  value={imagePrompt}
-                  onChange={(event) => setImagePrompt(event.target.value)}
-                  rows={5}
-                  placeholder="مثلاً: پردهٔ شید مشکی مینیمال در پذیرایی روشن با نور عصر"
-                  className="w-full resize-none rounded-xl border border-secondary/60 bg-background px-3 py-2 text-sm leading-6 text-foreground outline-none focus:border-primary"
-                  style={{ direction: "rtl", textAlign: "right" }}
-                />
-              </div>
-
-              <div className="space-y-3">
-                <label className="block text-xs text-muted-foreground">
-                  مدل تصویر
-                  <select
-                    value={effectiveSelectedImageModel}
-                    onChange={(event) => setSelectedImageModel(event.target.value)}
-                    disabled={generatingImage}
-                    className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
-                    {availableImageModels.map((model) => (
-                      <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
-                        {model.provider} · {model.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block text-xs text-muted-foreground">
-                  اندازه
-                  <select
-                    value={`${imageWidth}x${imageHeight}`}
-                    onChange={(event) => {
-                      const [width, height] = event.target.value.split("x").map(Number);
-                      setImageWidth(width);
-                      setImageHeight(height);
-                    }}
-                    className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="512x512">۵۱۲ × ۵۱۲</option>
-                    <option value="768x768">۷۶۸ × ۷۶۸</option>
-                    <option value="1024x1024">۱۰۲۴ × ۱۰۲۴</option>
-                    <option value="1024x768">۱۰۲۴ × ۷۶۸</option>
-                    <option value="768x1024">۷۶۸ × ۱۰۲۴</option>
-                  </select>
-                </label>
-              </div>
-
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">تصاویر مرجع</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {imageReferences.length} از ۴
-                  </span>
-                </div>
-                <input
-                  ref={referenceInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  multiple
-                  className="hidden"
-                  onChange={(event) => {
-                    void uploadReferences(event.target.files);
-                    event.target.value = "";
-                  }}
-                />
-                <div className="grid grid-cols-4 gap-2">
-                  {imageReferences.map((file) => (
-                    <div key={file.id} className="group relative aspect-square overflow-hidden rounded-xl border border-secondary/60">
-                      <PrivateImage
-                        url={file.url}
-                        alt={file.name}
-                        className="h-full w-full"
-                      />
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setImageReferences((current) =>
-                            current.filter((reference) => reference.id !== file.id),
-                          )
-                        }
-                        className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-0 transition group-hover:opacity-100"
-                        aria-label="حذف تصویر مرجع"
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </div>
-                  ))}
-                  {imageReferences.length < 4 ? (
-                    <button
-                      type="button"
-                      onClick={() => referenceInputRef.current?.click()}
-                      className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-secondary/70 bg-background/40 text-muted-foreground transition hover:border-primary/60 hover:text-primary"
-                      aria-label="افزودن تصویر مرجع"
-                    >
-                      <ImagePlus className="h-5 w-5" />
-                    </button>
-                  ) : null}
-                </div>
-              </div>
-
-              {imageError ? (
-                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">
-                  {imageError}
-                </div>
-              ) : null}
-
-              <Button
-                type="button"
-                className="w-full"
-                onClick={() => void generateImage()}
-                disabled={
-                  generatingImage ||
-                  !imagePrompt.trim() ||
-                  !availableImageModels.length
-                }
-              >
-                {generatingImage ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="h-4 w-4" />
-                )}
-                {generatingImage ? "در حال تولید..." : "تولید تصویر"}
-              </Button>
-
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">خروجی‌های اخیر</span>
-                  {imageOutputs.length ? (
-                    <span className="text-[11px] text-muted-foreground">
-                      {imageOutputs.length.toLocaleString("fa-IR")}
-                    </span>
-                  ) : null}
-                </div>
-                {imageOutputs.length ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {imageOutputs.map((file) => (
-                      <div
-                        key={file.id}
-                        className="group overflow-hidden rounded-xl border border-secondary/60 bg-background/40"
-                      >
-                        <PrivateImage
-                          url={file.url}
-                          alt={file.prompt || "تصویر تولیدشده"}
-                          className="aspect-square w-full"
-                        />
-                        <div className="flex items-center justify-between p-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setImageReferences((current) =>
-                                current.length < 4 ? [...current, file] : current,
-                              );
-                              setImagePrompt((current) =>
-                                current ||
-                                "این تصویر را به‌عنوان مرجع، با حفظ سبک و جزئیات، ویرایش کن.",
-                              );
-                            }}
-                            className="text-[11px] text-primary hover:underline"
-                          >
-                            استفاده به‌عنوان مرجع
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void downloadWorkspaceFile(file)}
-                            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                            aria-label="دریافت تصویر"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-secondary/60 p-5 text-center text-xs leading-6 text-muted-foreground">
-                    <Check className="mx-auto mb-2 h-5 w-5 text-emerald-500" />
-                    خروجی‌های خصوصی این گفتگو اینجا نگهداری می‌شوند.
-                  </div>
-                )}
-              </div>
-            </div>
-          </aside>
         </div>
       )}
 
       {activeTab === "images" && (
-        <div className="grid min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)_360px]">
-          <aside className="order-2 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
-            <div className="border-b border-secondary/50 p-4">
-              <h2 className="font-display font-bold text-foreground">تاریخچهٔ گفتگوها</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                گفتگو و پیوست‌ها به‌صورت محلی و خصوصی نگهداری می‌شوند.
-              </p>
-            </div>
-            <div className="flex-1 space-y-1 overflow-y-auto p-2">
-              {conversations.length ? (
-                conversations.map((conversation) => (
-                  <div
-                    key={conversation.id}
-                    className={cn(
-                      "group flex items-center gap-1 rounded-xl border border-transparent transition-colors",
-                      conversation.id === conversationId
-                        ? "border-primary/20 bg-primary/10"
-                        : "hover:bg-secondary/40",
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => void openConversation(conversation.id)}
-                      className="min-w-0 flex-1 px-3 py-3 text-right"
-                    >
-                      <span className="block truncate text-sm font-semibold text-foreground">
-                        {conversation.title}
-                      </span>
-                      <span className="mt-1 block text-[11px] text-muted-foreground">
-                        {conversation.messageCount || 0} پیام · {formatTime(conversation.updatedAt)}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void removeConversation(conversation.id)}
-                      className="mr-1 rounded-lg p-2 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
-                      aria-label={`حذف ${conversation.title}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <p className="p-4 text-center text-xs leading-6 text-muted-foreground">
-                  هنوز گفتگویی ندارید.
-                </p>
-              )}
-            </div>
-          </aside>
-
-          <section className="order-1 flex min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-2">
-            <div className="flex flex-col gap-3 border-b border-secondary/50 p-4 sm:flex-row sm:items-center">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-                <span className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700">
-                  <ImagePlus className="h-3.5 w-3.5" />
-                  <span>حالت استودیوی تصویر</span>
-                </span>
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto px-4 py-8 text-center">
-              <ImagePlus className="mx-auto h-16 w-16 text-muted-foreground/50" />
-              <h3 className="mt-4 font-display text-lg font-bold text-foreground">استودیوی تصویر</h3>
-              <p className="mt-2 text-sm leading-7 text-muted-foreground">
-                از تب «استودیوی تصویر» در نوار بالا برای تولید و ویرایش تصاویر با FLUX.2 استفاده کنید.
-              </p>
-            </div>
-          </section>
-
-          <aside className="order-3 flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
+        <div className="w-full">
+          <section className="mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
             <div className="border-b border-secondary/50 p-4">
               <div className="flex items-center gap-2">
                 <ImagePlus className="h-5 w-5 text-primary" />
@@ -1434,137 +1026,148 @@ export default function AIWorkspacePage() {
               </p>
             </div>
 
-            <div className="flex-1 space-y-4 overflow-y-auto p-4">
-              <div>
-                <label htmlFor="image-prompt" className="mb-2 block text-xs font-semibold text-foreground">
-                  درخواست تصویر
-                </label>
-                <textarea
-                  id="image-prompt"
-                  value={imagePrompt}
-                  onChange={(event) => setImagePrompt(event.target.value)}
-                  rows={5}
-                  placeholder="مثلاً: پردهٔ شید مشکی مینیمال در پذیرایی روشن با نور عصر"
-                  className="w-full resize-none rounded-xl border border-secondary/60 bg-background px-3 py-2 text-sm leading-6 text-foreground outline-none focus:border-primary"
-                  style={{ direction: "rtl", textAlign: "right" }}
-                />
-              </div>
-
-              <div className="space-y-3">
-                <label className="block text-xs text-muted-foreground">
-                  مدل تصویر
-                  <select
-                    value={effectiveSelectedImageModel}
-                    onChange={(event) => setSelectedImageModel(event.target.value)}
-                    disabled={generatingImage}
-                    className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
-                    {availableImageModels.map((model) => (
-                      <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
-                        {model.provider} · {model.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="block text-xs text-muted-foreground">
-                  اندازه
-                  <select
-                    value={`${imageWidth}x${imageHeight}`}
-                    onChange={(event) => {
-                      const [width, height] = event.target.value.split("x").map(Number);
-                      setImageWidth(width);
-                      setImageHeight(height);
-                    }}
-                    className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                  >
-                    <option value="512x512">۵۱۲ × ۵۱۲</option>
-                    <option value="768x768">۷۶۸ × ۷۶۸</option>
-                    <option value="1024x1024">۱۰۲۴ × ۱۰۲۴</option>
-                    <option value="1024x768">۱۰۲۴ × ۷۶۸</option>
-                    <option value="768x1024">۷۶۸ × ۱۰۲۴</option>
-                  </select>
-                </label>
-              </div>
-
-              <div>
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">تصاویر مرجع</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {imageReferences.length} از ۴
-                  </span>
+            <div className="grid flex-1 gap-6 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
+              <div className="space-y-4">
+                  <div>
+                    <label htmlFor="image-prompt" className="mb-2 block text-xs font-semibold text-foreground">
+                      درخواست تصویر
+                    </label>
+                  <textarea
+                    id="image-prompt"
+                    value={imagePrompt}
+                    onChange={(event) => setImagePrompt(event.target.value)}
+                    rows={5}
+                    placeholder="مثلاً: پردهٔ شید مشکی مینیمال در پذیرایی روشن با نور عصر"
+                    className="w-full resize-none rounded-xl border border-secondary/60 bg-background px-3 py-2 text-sm leading-6 text-foreground outline-none focus:border-primary"
+                    style={{ direction: "rtl", textAlign: "right" }}
+                  />
                 </div>
-                <input
-                  ref={referenceInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  multiple
-                  className="hidden"
-                  onChange={(event) => {
-                    void uploadReferences(event.target.files);
-                    event.target.value = "";
-                  }}
-                />
-                <div className="grid grid-cols-4 gap-2">
-                  {imageReferences.map((file) => (
-                    <div key={file.id} className="group relative aspect-square overflow-hidden rounded-xl border border-secondary/60">
-                      <PrivateImage
-                        url={file.url}
-                        alt={file.name}
-                        className="h-full w-full"
-                      />
+
+                <div className="space-y-3">
+                  <label className="block text-xs text-muted-foreground">
+                    مدل تصویر
+                    <select
+                      value={effectiveSelectedImageModel}
+                      onChange={(event) => setSelectedImageModel(event.target.value)}
+                      disabled={generatingImage}
+                      className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
+                    >
+                      <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
+                      {availableImageModels.map((model) => (
+                        <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
+                          {model.provider} · {model.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <p className="-mt-2 text-[11px] leading-5 text-muted-foreground">
+                    {isUnavailablePinnedImageModel
+                      ? "مدل قبلی در دسترس نیست؛ اکنون Auto فعال است."
+                      : effectiveSelectedImageModel === "auto"
+                        ? imageReferences.length
+                          ? "Auto: جابه‌جایی بین مدل‌های آماده‌ای که از تصویر مرجع پشتیبانی می‌کنند."
+                          : "Auto: جابه‌جایی بین مدل‌های تصویر آماده در صورت خطای provider."
+                        : `مدل ثابت · ${pinnedImageModel?.label || "مدل انتخابی"}؛ در صورت خطا به مدل دیگری منتقل نمی‌شود.`}
+                  </p>
+                  <label className="block text-xs text-muted-foreground">
+                    اندازه
+                    <select
+                      value={`${imageWidth}x${imageHeight}`}
+                      onChange={(event) => {
+                        const [width, height] = event.target.value.split("x").map(Number);
+                        setImageWidth(width);
+                        setImageHeight(height);
+                      }}
+                      className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
+                    >
+                      <option value="512x512">۵۱۲ × ۵۱۲</option>
+                      <option value="768x768">۷۶۸ × ۷۶۸</option>
+                      <option value="1024x1024">۱۰۲۴ × ۱۰۲۴</option>
+                      <option value="1024x768">۱۰۲۴ × ۷۶۸</option>
+                      <option value="768x1024">۷۶۸ × ۱۰۲۴</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-xs font-semibold text-foreground">تصاویر مرجع</span>
+                    <span className="text-[11px] text-muted-foreground">
+                      {imageReferences.length} از ۴
+                    </span>
+                  </div>
+                  <input
+                    ref={referenceInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/gif"
+                    multiple
+                    className="hidden"
+                    onChange={(event) => {
+                      void uploadReferences(event.target.files);
+                      event.target.value = "";
+                    }}
+                  />
+                  <div className="grid grid-cols-4 gap-2">
+                    {imageReferences.map((file) => (
+                      <div key={file.id} className="group relative aspect-square overflow-hidden rounded-xl border border-secondary/60">
+                        <PrivateImage
+                          url={file.url}
+                          alt={file.name}
+                          className="h-full w-full"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setImageReferences((current) =>
+                              current.filter((reference) => reference.id !== file.id),
+                            )
+                          }
+                          className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"
+                          aria-label="حذف تصویر مرجع"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    ))}
+                    {imageReferences.length < 4 ? (
                       <button
                         type="button"
-                        onClick={() =>
-                          setImageReferences((current) =>
-                            current.filter((reference) => reference.id !== file.id),
-                          )
-                        }
-                        className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-0 transition group-hover:opacity-100"
-                        aria-label="حذف تصویر مرجع"
+                        onClick={() => referenceInputRef.current?.click()}
+                        className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-secondary/70 bg-background/40 text-muted-foreground transition hover:border-primary/60 hover:text-primary"
+                        aria-label="افزودن تصویر مرجع"
                       >
-                        <X className="h-3 w-3" />
+                        <ImagePlus className="h-5 w-5" />
                       </button>
-                    </div>
-                  ))}
-                  {imageReferences.length < 4 ? (
-                    <button
-                      type="button"
-                      onClick={() => referenceInputRef.current?.click()}
-                      className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-secondary/70 bg-background/40 text-muted-foreground transition hover:border-primary/60 hover:text-primary"
-                      aria-label="افزودن تصویر مرجع"
-                    >
-                      <ImagePlus className="h-5 w-5" />
-                    </button>
-                  ) : null}
+                    ) : null}
+                  </div>
                 </div>
+
+                {imageError ? (
+                  <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">
+                    {imageError}
+                  </div>
+                ) : null}
+
+                <Button
+                  type="button"
+                  className="w-full"
+                  onClick={() => void generateImage()}
+                  disabled={
+                    generatingImage ||
+                    !imagePrompt.trim() ||
+                    !availableImageModels.length
+                  }
+                >
+                  {generatingImage ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-4 w-4" />
+                  )}
+                  {generatingImage ? "در حال تولید..." : "تولید تصویر"}
+                </Button>
+
               </div>
-
-              {imageError ? (
-                <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">
-                  {imageError}
-                </div>
-              ) : null}
-
-              <Button
-                type="button"
-                className="w-full"
-                onClick={() => void generateImage()}
-                disabled={
-                  generatingImage ||
-                  !imagePrompt.trim() ||
-                  !availableImageModels.length
-                }
-              >
-                {generatingImage ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <Sparkles className="h-4 w-4" />
-                )}
-                {generatingImage ? "در حال تولید..." : "تولید تصویر"}
-              </Button>
-
-              <div>
+              <div className="min-w-0">
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground">خروجی‌های اخیر</span>
                   {imageOutputs.length ? (
@@ -1621,7 +1224,7 @@ export default function AIWorkspacePage() {
                 )}
               </div>
             </div>
-          </aside>
+          </section>
         </div>
       )}
 
@@ -1653,7 +1256,7 @@ export default function AIWorkspacePage() {
               accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/webm,audio/ogg,audio/mp4,audio/m4a,audio/x-m4a,audio/flac,audio/aac"
               onChange={(event) => {
                 const file = event.target.files?.[0] || null;
-                setAudioError(null);
+                setAudioError(file && file.size > MAX_WORKSPACE_FILE_SIZE ? "حجم فایل صوتی نباید بیشتر از ۱۲ مگابایت باشد." : null);
                 setAudioTranscript("");
                 setAudioDuration(null);
                 setAudioFile(file);
@@ -1716,7 +1319,7 @@ export default function AIWorkspacePage() {
       )}
 
       {activeTab === "memory" && (
-        <div className="grid min-h-[720px] gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
+        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
           <aside className="flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
             <div className="border-b border-secondary/50 p-4">
               <div className="flex items-center gap-2">
@@ -1736,19 +1339,21 @@ export default function AIWorkspacePage() {
                   value={memorySearch}
                   onChange={(e) => {
                     setMemorySearch(e.target.value);
-                    setMemoryPage(0);
                   }}
                   placeholder="جستجو در خاطرات..."
                   className="w-full pl-10 pr-3 py-2 rounded-xl border border-secondary/60 bg-background text-sm text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
                 />
               </div>
               <div className="flex gap-2">
-                <Select value={memoryFilterType} onValueChange={setMemoryFilterType}>
+                <Select
+                  value={memoryFilterType || "__all_types__"}
+                  onValueChange={(value) => setMemoryFilterType(value === "__all_types__" ? "" : value)}
+                >
                   <SelectTrigger className="flex-1">
                     <SelectValue placeholder="نوع خاطره" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">همه انواع</SelectItem>
+                    <SelectItem value="__all_types__">همه انواع</SelectItem>
                     {memoryTypes.map((type) => (
                       <SelectItem key={type.value} value={type.value}>
                         {type.label}
@@ -1756,12 +1361,15 @@ export default function AIWorkspacePage() {
                     ))}
                   </SelectContent>
                 </Select>
-                <Select value={memoryFilterCategory} onValueChange={setMemoryFilterCategory}>
+                <Select
+                  value={memoryFilterCategory || "__all_categories__"}
+                  onValueChange={(value) => setMemoryFilterCategory(value === "__all_categories__" ? "" : value)}
+                >
                   <SelectTrigger className="flex-1">
                     <SelectValue placeholder="دسته‌بندی" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">همه دسته‌ها</SelectItem>
+                    <SelectItem value="__all_categories__">همه دسته‌ها</SelectItem>
                     <SelectItem value="curtain_catalog">کاتالوگ پرده</SelectItem>
                     <SelectItem value="shop_accessories">فروشگاه اکسسوری</SelectItem>
                     <SelectItem value="projects">پروژه‌ها</SelectItem>
@@ -1803,12 +1411,15 @@ export default function AIWorkspacePage() {
                   </label>
                   <label className="block text-xs text-muted-foreground">
                     دسته‌بندی
-                    <Select value={memoryFormData.category} onValueChange={(v) => setMemoryFormData((prev) => ({ ...prev, category: v }))}>
+                    <Select
+                      value={memoryFormData.category || "__none__"}
+                      onValueChange={(value) => setMemoryFormData((prev) => ({ ...prev, category: value === "__none__" ? "" : value }))}
+                    >
                       <SelectTrigger className="mt-1 h-9 w-full">
                         <SelectValue placeholder="انتخابی (اختیاری)" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">بدون دسته‌بندی</SelectItem>
+                        <SelectItem value="__none__">بدون دسته‌بندی</SelectItem>
                         <SelectItem value="curtain_catalog">کاتالوگ پرده</SelectItem>
                         <SelectItem value="shop_accessories">فروشگاه اکسسوری</SelectItem>
                         <SelectItem value="projects">پروژه‌ها</SelectItem>
@@ -1856,15 +1467,15 @@ export default function AIWorkspacePage() {
                       />
                     </label>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <Button
-                      className="flex-1"
+                      className="min-h-11 w-full flex-1 sm:w-auto"
                       onClick={editingMemory ? updateMemory : createMemory}
                       disabled={!memoryFormData.content.trim()}
                     >
                       {editingMemory ? "ذخیره تغییرات" : "افزودن خاطره"}
                     </Button>
-                    <Button variant="outline" className="flex-1" onClick={cancelMemoryForm}>
+                    <Button variant="outline" className="min-h-11 w-full flex-1 sm:w-auto" onClick={cancelMemoryForm}>
                       انصراف
                     </Button>
                   </div>
@@ -1900,7 +1511,7 @@ export default function AIWorkspacePage() {
             </div>
           </aside>
 
-          <section className="flex min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
+          <section className="flex min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
             <div className="border-b border-secondary/50 p-4">
               <h2 className="font-display font-bold text-foreground">لیست خاطرات</h2>
               <p className="mt-1 text-xs text-muted-foreground">
@@ -1941,7 +1552,7 @@ export default function AIWorkspacePage() {
                             {memory.type === "correction" && <Wrench className="h-4 w-4" />}
                           </div>
                           <div className="flex-1 min-w-0">
-                            <div className="flex items-center gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [overflow-wrap:anywhere]">
                               <span className="font-semibold text-foreground">{typeInfo?.label || memory.type}</span>
                               {memory.category && (
                                 <span className="px-2 py-0.5 rounded-full bg-secondary/50 text-muted-foreground">
@@ -1957,8 +1568,8 @@ export default function AIWorkspacePage() {
                                 اهمیت: {memory.importance}/5
                               </span>
                             </div>
-                            <p className="mt-1 text-sm leading-6 text-foreground whitespace-pre-wrap">{memory.content}</p>
-                            <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+                            <p className="mt-1 break-words text-sm leading-6 text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">{memory.content}</p>
+                            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                               <span>ایجاد: {formatDate(memory.createdAt)}</span>
                               {memory.updatedAt !== memory.createdAt && (
                                 <>
@@ -1974,7 +1585,7 @@ export default function AIWorkspacePage() {
                               )}
                             </div>
                           </div>
-                          <div className="flex items-center gap-1 opacity-0 transition group-hover:opacity-100">
+                          <div className="flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
                             <button
                               type="button"
                               onClick={() => startEditMemory(memory)}

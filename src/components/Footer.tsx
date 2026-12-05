@@ -9,25 +9,36 @@ import { ThumbnailImage } from "@/components/ui/image";
 
 const DEFAULT_LOGO = "/brand/mark.svg";
 
+function toTelHref(phone: string): string {
+  const digits = phone.replace(/[^\d+]/g, "");
+  return `tel:${digits}`;
+}
+
 export default function Footer() {
   const { categories } = useCurtainCategories({ catalogOnly: true });
   const topCats = (categories || []).slice(0, 6);
   const { appPublicSettings } = useAuth();
+  const contactSettings = appPublicSettings?.public_settings as
+    | { contact?: { phone?: unknown; phone_display?: unknown } }
+    | undefined;
+  const configuredPhone = String(contactSettings?.contact?.phone || "");
+  const phoneDisplay = String(contactSettings?.contact?.phone_display || SITE_PHONE_DISPLAY);
+  const phoneHref = configuredPhone ? toTelHref(configuredPhone) : SITE_PHONE_HREF;
   const logoSrc =
     appPublicSettings?.public_settings?.logo_url ||
     appPublicSettings?.public_settings?.logoUrl ||
     DEFAULT_LOGO;
 
   return (
-    <footer className="border-t border-secondary/60 bg-background">
-      <div className="mx-auto max-w-7xl px-5 py-16 lg:px-10 lg:py-24">
-        <div className="grid gap-12 md:grid-cols-4">
+    <footer className="border-t border-secondary/60 bg-background pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-0">
+      <div className="mx-auto max-w-7xl px-5 py-10 lg:px-10 lg:py-24">
+        <div className="grid gap-8 md:gap-12 md:grid-cols-4">
           <div className="md:col-span-1">
             <div className="flex items-center gap-3">
               <ThumbnailImage src={logoSrc} alt="Antic Curtain" size={44} className="object-contain" />
               <div className="flex flex-col leading-none">
                 <span className="font-display text-lg font-bold text-foreground">پرده آنتیک</span>
-                <span className="mt-1 font-body text-[10px] tracking-wider text-primary">ANTIC CURTAIN</span>
+                <span className="mt-1 font-body text-[11px] tracking-wider text-primary">ANTIC CURTAIN</span>
               </div>
             </div>
             <p className="mt-5 font-body text-sm leading-7 text-muted-foreground">
@@ -78,7 +89,7 @@ export default function Footer() {
             <ul className="space-y-3 font-body text-sm text-muted-foreground">
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 text-primary" />
-                <a href={SITE_PHONE_HREF} className="hover:text-primary">{SITE_PHONE_DISPLAY}</a>
+                <a href={phoneHref} className="hover:text-primary">{phoneDisplay}</a>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="h-4 w-4 text-primary" />
@@ -103,7 +114,7 @@ export default function Footer() {
           </div>
         </div>
 
-        <div className="gold-rule my-12" />
+        <div className="gold-rule my-8 md:my-12" />
 
         <div className="flex flex-col items-center gap-4 md:flex-row md:justify-between text-center md:text-right">
           <p className="font-body text-xs text-muted-foreground">© ۱۴۰۵ پرده آنتیک — تمامی حقوق محفوظ است.</p>

@@ -10,12 +10,13 @@ import { OptimizedImage } from "@/components/ui/image";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildInstallReferencePrompt } from "@/lib/adminImagePrompts";
 
 interface CurtainCategoryItem {
   id?: string;
   name: string;
   slug: string;
-  mechanism?: string;
 }
 
 interface InstallReferenceRow {
@@ -128,8 +129,7 @@ export function InstallReferenceManager() {
         <div>
           <h2 className="font-display text-sm font-black text-foreground">نمونه‌های اجرای واقعی (قالب اصلی)</h2>
           <p className="font-body text-xs text-muted-foreground">
-            برای هر دسته فنی کاتالوگ (شید، رومن، زبرا، …) یک عکس محصول واقعی آپلود کنید.
-            سیستم ناحیه پرده را پیدا می‌کند، chroma می‌سازد و پارچهٔ مدل را روی همان عکس می‌نشاند.
+            برای مستندسازی نصب واقعی، عکس واقعی بارگذاری کنید. عکس‌های این فهرست در حال حاضر ورودی صف رندر سرور نیستند؛ رندر از قالب سبز جداگانهٔ هر دسته استفاده می‌کند.
           </p>
           <p className="mt-1 text-[11px] text-muted-foreground">
             دسته‌های فضایی مثل پذیرایی / هتل اینجا نیستند — آن‌ها فقط برای نمونه‌کار پروژه‌اند.
@@ -138,11 +138,11 @@ export function InstallReferenceManager() {
         </div>
       </div>
 
-      {error && <p className="mb-3 text-[10px] text-destructive">{error}</p>}
+      {error && <p className="mb-3 text-[11px] text-destructive">{error}</p>}
 
       {!installCats.length ? (
         <p className="rounded-xl border border-dashed border-secondary/70 p-6 text-center text-xs text-muted-foreground">
-          دسته فنی ثبت نشده. از «دسته‌بندی کاتالوگ» دسته با سازوکار نصب (شید، رومن، …) اضافه کنید.
+          دسته قابل رندر ثبت نشده. ابتدا دسته‌های واقعی پرده را با slug معتبر در کاتالوگ اضافه کنید.
         </p>
       ) : (
         <div className="space-y-3">
@@ -156,15 +156,14 @@ export function InstallReferenceManager() {
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-bold text-foreground">{cat.name}</p>
-                    <p className="font-mono text-[9px] text-muted-foreground" dir="ltr">
+                    <p className="font-mono text-[11px] text-muted-foreground" dir="ltr">
                       {slug}
-                      {cat.mechanism ? ` · ${cat.mechanism}` : ""}
                     </p>
                   </div>
                   <div className="flex gap-1">
                     <label
                       htmlFor={`install-ref-upload-${slug}`}
-                      className="flex cursor-pointer items-center gap-1 rounded-lg border border-primary/50 px-2 py-1 text-[10px] text-primary"
+                      className="flex cursor-pointer items-center gap-1 rounded-lg border border-primary/50 px-2 py-1 text-[11px] text-primary"
                     >
                       {busy === slug ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -189,11 +188,40 @@ export function InstallReferenceManager() {
                     <button
                       type="button"
                       onClick={() => setPickerSlug(slug)}
-                      className="cursor-pointer items-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                      aria-label="انتخاب عکس نصب از کتابخانه رسانه"
+                      title="انتخاب از کتابخانه رسانه"
+                      className="flex cursor-pointer items-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                       disabled={busy === slug}
                     >
                       <LibImage className="h-3 w-3" />
                     </button>
+                    <AdminAIImageAssistant
+                      contextKey={`admin:install-reference:${slug}`}
+                      contextTitle={`تصویر مرجع AI نصب · ${cat.name}`}
+                      defaultPrompt={buildInstallReferencePrompt(cat.name, slug)}
+                      width={1024}
+                      height={768}
+                      aspect="landscape"
+                      disabled={busy === slug}
+                      compact
+                      onUse={async (media) => {
+                        setBusy(slug);
+                        setError("");
+                        try {
+                          await api.entities.InstallReference.create({
+                            style: slug,
+                            image: media.url,
+                            note: "ai-generated-not-real",
+                          });
+                          await load();
+                          adminToasts.uploaded("تصویر AI مرجع نصب · غیرواقعی", cat.name);
+                        } catch (e) {
+                          setError(apiErrorMessage(e));
+                        } finally {
+                          setBusy(null);
+                        }
+                      }}
+                    />
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
@@ -204,6 +232,11 @@ export function InstallReferenceManager() {
                           <OptimizedImage src={r.image} alt={cat.name} fill className="object-cover" sizes="80px" />
                         ) : (
                           <ImageIcon className="h-4 w-4 text-muted-foreground" />
+                        )}
+                        {r.note?.includes("ai-generated") && (
+                          <span className="absolute bottom-0 inset-x-0 bg-black/75 px-1 py-0.5 text-center text-[11px] text-white">
+                            AI · غیرواقعی
+                          </span>
                         )}
                         <button
                           type="button"
@@ -216,7 +249,7 @@ export function InstallReferenceManager() {
                       </div>
                     ))
                   ) : (
-                    <span className="flex h-20 items-center text-[10px] text-muted-foreground">
+                    <span className="flex h-20 items-center text-[11px] text-muted-foreground">
                       هنوز عکس مرجع نیست — یک عکس نصب واقعی آپلود کنید
                     </span>
                   )}
@@ -254,6 +287,15 @@ export function InstallReferenceManager() {
             setPickerSlug(null);
           }}
           title="انتخاب عکس نصب از کتابخانه"
+          aiContext={{
+            key: `admin:install-reference:${pickerSlug}`,
+            title: `تصویر مرجع نصب · ${installCats.find((category) => category.slug === pickerSlug)?.name || pickerSlug}`,
+            defaultPrompt: buildInstallReferencePrompt(
+              installCats.find((category) => category.slug === pickerSlug)?.name || pickerSlug,
+              pickerSlug,
+            ),
+            aspect: "landscape",
+          }}
         />
       )}
 

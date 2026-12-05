@@ -71,3 +71,56 @@
 .transition-lift:hover {
   transform: translateY(-2px);
 }
+
+.page-enter {
+  animation: page-enter var(--ds-dur-base) var(--ds-ease) both;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.nav-progress {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 100;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(270deg, hsl(var(--primary)), hsl(var(--accent)), hsl(var(--primary)));
+  box-shadow: 0 0 12px hsl(var(--primary) / 0.55);
+  transform-origin: right center;
+}
+
+.nav-progress--active {
+  animation: nav-progress 1.1s var(--ds-ease) infinite;
+}
+
+@keyframes nav-progress {
+  0% {
+    transform: scaleX(0.12);
+    opacity: 0.7;
+  }
+  65% {
+    transform: scaleX(0.82);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(0.94);
+    opacity: 0.85;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nav-progress--active {
+    animation: none;
+    transform: scaleX(0.65);
+  }
+}

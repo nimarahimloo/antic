@@ -4,16 +4,18 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ds";
+import { reportDiagnosticError } from "@/lib/diagnosticReporter";
 
 export default function PublicError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error("[public-route]", error);
+    reportDiagnosticError(error, "next_route_error");
   }, [error]);
 
   return (
@@ -27,7 +29,7 @@ export default function PublicError({
               بارگذاری این صفحه کامل نشد. می‌توانید دوباره تلاش کنید یا به صفحه اصلی برگردید.
             </p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <Button type="button" onClick={reset}>
+              <Button type="button" onClick={retry}>
                 تلاش مجدد
               </Button>
               <Button asChild variant="outline">

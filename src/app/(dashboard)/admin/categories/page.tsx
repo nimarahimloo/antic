@@ -3,7 +3,7 @@
 import { OptimizedImage } from "@/components/ui/image";
 import { useEffect, useMemo, useState } from "react";
 import AdminEntityPage from "@/components/admin/AdminEntityPage";
-import { useCurtainCategories, allCategorySelectOptions } from "@/hooks/useCurtainCategories";
+import { useCurtainCategories } from "@/hooks/useCurtainCategories";
 import { api } from "@/api";
 import { parseSubs, collectSubSlugs } from "@/lib/categoryTree";
 
@@ -120,11 +120,6 @@ export default function AdminCategoriesPage() {
       getInitialValue: (record: Record<string, unknown>) => String(parentSlugMap.get(record.id as string) || ""),
       treeOptions,
     },
-    {
-      key: "mechanism",
-      label: "دسته بندی",
-      type: "select",
-    },
     { key: "order", label: "ترتیب", type: "number", placeholder: "1" },
     {
       key: "in_catalog",
@@ -138,6 +133,7 @@ export default function AdminCategoriesPage() {
       key: "collectionIds",
       label: "مجموعه‌ها",
       type: "multiselect",
+      required: true,
       placeholder: "مجموعه‌ها را انتخاب کنید",
       options: collectionOptions,
     },
@@ -148,7 +144,11 @@ export default function AdminCategoriesPage() {
       key: "image",
       label: "کاور",
       render: (v: unknown) =>
-        v ? <OptimizedImage src={String(v)} alt="" fill className="h-10 w-10 rounded-lg object-cover" priority /> : "—",
+        v ? (
+          <div className="relative h-10 w-10 overflow-hidden rounded-lg">
+            <OptimizedImage src={String(v)} alt="" fill className="object-cover" priority sizes="40px" />
+          </div>
+        ) : "—",
     },
     {
       key: "name",
@@ -170,7 +170,7 @@ export default function AdminCategoriesPage() {
               </span>
             )}
             {descendantCount > 0 && (
-              <span className="font-body text-[10px] text-muted-foreground block">
+              <span className="font-body text-[11px] text-muted-foreground block">
                 {descendantCount} زیردسته
               </span>
             )}
@@ -179,15 +179,6 @@ export default function AdminCategoriesPage() {
       },
     },
     { key: "slug", label: "شناسه" },
-    {
-      key: "mechanism",
-      label: "دسته بندی",
-      render: (v: unknown) => {
-        if (!v) return "—";
-        const cat = categories.find((c) => c.slug === String(v).toLowerCase());
-        return cat?.name || String(v);
-      },
-    },
     {
       key: "in_catalog",
       label: "کاتالوگ",
@@ -209,7 +200,6 @@ export default function AdminCategoriesPage() {
       columns={columns}
       sortBy="order"
       options={{
-        mechanism: allCategorySelectOptions(categories),
         collectionIds: collectionOptions,
         treeOptions,
       }}

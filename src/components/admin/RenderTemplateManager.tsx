@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Loader2, Upload, Trash2, Image as LibImage } from "lucide-react";
 import { api } from "@/api";
-import { resolveStyle, MECHANISM_LABELS } from "@/lib/curtainStyleResolve";
 import { filterInstallCategories } from "@/lib/installCategories";
 import { apiErrorMessage } from "@/lib/apiError";
 import { adminToasts } from "@/lib/adminToast";
@@ -11,12 +10,13 @@ import { OptimizedImage } from "@/components/ui/image";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildRenderTemplatePrompt } from "@/lib/adminImagePrompts";
 
 interface CurtainCategoryItem {
   id?: string;
   name: string;
   slug: string;
-  mechanism?: string;
 }
 
 interface RenderTemplateRow {
@@ -98,18 +98,16 @@ export function RenderTemplateManager() {
       await api.entities.RenderTemplate.create({ style: cat.slug, image: url });
     }
 
-    // آینه روی mechanism تا مدل‌هایی که فقط با سازوکار match می‌شوند هم پیدا کنند
-    const mechanism = cat.mechanism || resolveStyle({ category_slug: cat.slug });
-    if (mechanism && mechanism !== cat.slug) {
-      const mechRow = templates.find(
-        (r) => String(r.style || "").toLowerCase() === String(mechanism).toLowerCase()
-      );
-      if (mechRow) {
-        await api.entities.RenderTemplate.update(mechRow.id, { image: url });
-      } else {
-        await api.entities.RenderTemplate.create({ style: mechanism, image: url });
-      }
+  };
+
+  const saveFromLibrary = async (cat: CurtainCategoryItem, url: string) => {
+    const existing = rowOf(cat.slug);
+    if (existing) {
+      await api.entities.RenderTemplate.update(existing.id, { style: cat.slug, image: url });
+    } else {
+      await api.entities.RenderTemplate.create({ style: cat.slug, image: url });
     }
+
   };
 
   const handleMultiUpload = async (cat: CurtainCategoryItem, files: File[]) => {
@@ -166,15 +164,18 @@ export function RenderTemplateManager() {
   }
 
   return (
-    <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
+    <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-3 sm:p-5">
       <div className="mb-3">
         <span className="eyebrow mb-2 block">قالب سبز (chroma) — دسته‌های فنی</span>
-        <p className="max-w-3xl text-xs leading-6 text-muted-foreground">
+        <p className="max-w-3xl break-words text-xs leading-6 text-muted-foreground">
           برای هر دسته یک <strong>عکس باکیفیت با ناحیه پارچه سبز chroma</strong> آپلود کنید (مثل رومن تاشو، زبرا نواری، پنل، کرکره).
           بدون این آپلود، رندر مدل‌ها ضعیف یا کارتونی می‌شود. ساخت خودکار هندسی حذف شده است.
         </p>
         <p className="mt-2 text-[11px] text-muted-foreground">
           پوشش: <strong>{covered}/{installCats.length}</strong> دسته دارای قالب سبز آپلودشده
+        </p>
+        <p className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-2 text-[11px] leading-5 text-muted-foreground">
+          تصویر AI ممکن است سبز #00FF00 کاملاً تخت نسازد. پیش از استفاده، preview را از نظر ماسک سبز خالص، نبود سبزی روی قاب و لبه‌های تمیز بازبینی کنید؛ خروجی مدل جای اندازه‌گیری فیزیکی قالب را نمی‌گیرد.
         </p>
       </div>
 
@@ -183,19 +184,17 @@ export function RenderTemplateManager() {
 
       {!installCats.length ? (
         <p className="rounded-xl border border-dashed border-secondary/70 p-6 text-center text-xs text-muted-foreground">
-          دسته فنی نیست. در دسته‌بندی کاتالوگ، برای دسته فیلد مکانیزم بگذارید.
+          دسته‌ای برای رندر پیدا نشد. دسته‌های واقعی پرده را با slug معتبر در کاتالوگ ثبت کنید.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {installCats.map((cat) => {
-            const mechanism = cat.mechanism || resolveStyle({ category_slug: cat.slug });
-            const mechLabel = (MECHANISM_LABELS as Record<string, string>)[mechanism] || mechanism;
             const img = imageOf(cat.slug) ?? undefined;
             const hasImg = Boolean(img);
             return (
               <div
                 key={cat.id || cat.slug}
-                className="rounded-xl border border-secondary/60 bg-background p-2"
+                className="min-w-0 rounded-xl border border-secondary/60 bg-background p-3 sm:p-2"
               >
                 <div className="relative aspect-[4/3] overflow-hidden rounded-lg bg-secondary/30">
                   {hasImg ? (
@@ -209,21 +208,18 @@ export function RenderTemplateManager() {
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-1 px-2 text-center">
                       <Upload className="h-5 w-5 text-muted-foreground/50" />
-                      <span className="text-[10px] leading-4 text-muted-foreground">
+                      <span className="text-[11px] leading-4 text-muted-foreground">
                         هنوز قالب سبز ندارد
                       </span>
                     </div>
                   )}
                 </div>
-                <p className="mt-2 text-xs font-bold text-foreground truncate">{cat.name}</p>
-                <p className="mt-0.5 font-mono text-[9px] text-muted-foreground" dir="ltr">
+                <p className="mt-2 break-words text-xs font-bold text-foreground">{cat.name}</p>
+                <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground" dir="ltr">
                   {cat.slug}
                 </p>
-                <p className="mt-0.5 text-[9px] text-muted-foreground">
-                  سازوکار: {mechLabel}
-                </p>
-                <div className="mt-2 flex gap-1.5">
-                  <div className="flex-1">
+                <div className="mt-2 flex flex-wrap items-stretch gap-2 [&>div>button]:min-h-11">
+                  <div className="min-w-0 flex-1">
                     <input
                       type="file"
                       id={`upload-${cat.slug}`}
@@ -239,7 +235,7 @@ export function RenderTemplateManager() {
                     />
                     <label
                       htmlFor={`upload-${cat.slug}`}
-                      className="flex w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-primary/50 py-1.5 text-[10px] font-bold text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-primary/50 px-2 py-2 text-center text-[11px] font-bold leading-4 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {busy === cat.slug ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -252,18 +248,43 @@ export function RenderTemplateManager() {
                   <button
                     type="button"
                     onClick={() => setPickerSlug(cat.slug)}
-                    className="cursor-pointer items-center justify-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                    aria-label="انتخاب قالب سبز از کتابخانه رسانه"
+                    title="انتخاب از کتابخانه رسانه"
+                    className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-3 py-2 text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                     disabled={busy === cat.slug}
                   >
                     <LibImage className="h-3 w-3" />
                   </button>
+                  <AdminAIImageAssistant
+                    contextKey={`admin:render-template:${cat.slug}`}
+                    contextTitle={`قالب سبز رندر · ${cat.name}`}
+                    defaultPrompt={buildRenderTemplatePrompt(cat.name, cat.slug)}
+                    width={1024}
+                    height={768}
+                    aspect="landscape"
+                    disabled={busy === cat.slug}
+                    compact
+                    onUse={async (media) => {
+                      setBusy(cat.slug);
+                      setError("");
+                      try {
+                        await saveFromLibrary(cat, media.url);
+                        await reload();
+                        setOkMsg("قالب تولیدشده ثبت شد؛ پیش از اتکا به رندر، خلوص ماسک chroma را دستی کنترل کنید.");
+                      } catch (e) {
+                        setError(apiErrorMessage(e));
+                      } finally {
+                        setBusy(null);
+                      }
+                    }}
+                  />
                   {hasImg && (
                     <button
                       type="button"
                       disabled={busy === cat.slug}
                       onClick={() => handleRemove(cat)}
                       aria-label="حذف قالب"
-                      className="rounded-lg border border-secondary/70 px-2 text-muted-foreground hover:border-destructive hover:text-destructive"
+                      className="min-h-11 min-w-11 rounded-lg border border-secondary/70 px-3 text-muted-foreground hover:border-destructive hover:text-destructive"
                     >
                       <Trash2 className="h-3 w-3" />
                     </button>
@@ -284,38 +305,30 @@ export function RenderTemplateManager() {
           mode="single"
           onSelect={(selected) => {
             const media = Array.isArray(selected) ? selected[0] : selected;
-            if (media && pickerSlug) {
-              const cat = categories.find((c) => c.slug === pickerSlug);
-              if (cat) {
-                const url = media.url;
-                const existing = rowOf(cat.slug);
-                if (existing) {
-                  void api.entities.RenderTemplate.update(existing.id, {
-                    style: cat.slug,
-                    image: url,
-                  });
-                } else {
-                  void api.entities.RenderTemplate.create({ style: cat.slug, image: url });
-                }
-                // Mirror on mechanism
-                const mechanism = cat.mechanism || resolveStyle({ category_slug: cat.slug });
-                if (mechanism && mechanism !== cat.slug) {
-                  const mechRow = templates.find(
-                    (r) => String(r.style || "").toLowerCase() === String(mechanism).toLowerCase()
-                  );
-                  if (mechRow) {
-                    void api.entities.RenderTemplate.update(mechRow.id, { image: url });
-                  } else {
-                    void api.entities.RenderTemplate.create({ style: mechanism, image: url });
-                  }
-                }
-                void reload();
-                setOkMsg("ذخیره شد.");
-              }
-            }
+            const selectedSlug = pickerSlug;
             setPickerSlug(null);
+            if (!media || !selectedSlug) return;
+            const cat = categories.find((c) => c.slug === selectedSlug);
+            if (!cat) return;
+
+            setBusy(selectedSlug);
+            setError("");
+            void saveFromLibrary(cat, media.url)
+              .then(() => reload())
+              .then(() => setOkMsg("ذخیره شد."))
+              .catch((e) => setError(apiErrorMessage(e)))
+              .finally(() => setBusy(null));
           }}
           title="انتخاب قالب سبز از کتابخانه"
+          aiContext={{
+            key: `admin:render-template:${pickerSlug}`,
+            title: `قالب سبز رندر · ${categories.find((category) => category.slug === pickerSlug)?.name || pickerSlug}`,
+            defaultPrompt: buildRenderTemplatePrompt(
+              categories.find((category) => category.slug === pickerSlug)?.name || pickerSlug,
+              pickerSlug,
+            ),
+            aspect: "landscape",
+          }}
         />
       )}
 

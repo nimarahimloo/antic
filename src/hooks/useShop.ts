@@ -8,6 +8,7 @@ import { apiErrorMessage } from "@/lib/apiError";
 
 export const SORTS = CATALOG_SORTS;
 const SYSTEM_CATEGORY_SLUG = "all-products";
+const INITIAL_PRODUCTS_CURSOR = "initial-server-products";
 
 interface Product {
   id: string;
@@ -53,19 +54,39 @@ interface UseShopOptions {
   pageSize?: number;
   initialCategories?: Category[];
   initialProducts?: Product[];
+  initialNextCursor?: string | null;
 }
 
 export function useShop({
   pageSize = 24,
   initialCategories,
   initialProducts,
+  initialNextCursor,
 }: UseShopOptions = {}): UseShopReturn {
   const [categories, setCategories] = useState<Category[]>(initialCategories || []);
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
   const [sort, setSort] = useState("featured");
   const [filters, setFilters] = useState<Record<string, unknown>>({});
   const [attempt, setAttempt] = useState(0);
-  const [page, setPage] = useState<PageState>({ key: null, products: initialProducts || null, cursor: null, error: null, loadingMore: false });
+  // Undefined means no server page was available; an empty array is a valid empty page.
+  const hydratedProducts = initialProducts === undefined ? null : initialProducts;
+  const initialPageKey = JSON.stringify([pageSize, null, "featured", "", 0]);
+  const [page, setPage] = useState<PageState>({
+    key: hydratedProducts ? initialPageKey : null,
+    products: hydratedProducts,
+    cursor:
+      hydratedProducts !== null
+        ? initialNextCursor !== undefined
+          ? initialNextCursor
+          : hydratedProducts.length >= pageSize
+            ? INITIAL_PRODUCTS_CURSOR
+            : null
+        : null,
+    error: null,
+    loadingMore: false,
+  });
+  const initialProductsKey = useRef(hydratedProducts !== null ? initialPageKey : null);
+  const initialCategoriesLoaded = useRef(initialCategories !== undefined);
   const generation = useRef(0);
   const pendingMore = useRef<{ generation: number; key: string } | null>(null);
   const key = JSON.stringify([
@@ -79,6 +100,7 @@ export function useShop({
   currentKey.current = key;
 
   useEffect(() => {
+    if (initialCategoriesLoaded.current) return;
     let alive = true;
     deduplicateRequest(dedupeKey("shop-categories", { limit: 100 }), () =>
       queryCategories({ limit: 100 })
@@ -95,25 +117,37 @@ export function useShop({
   }, []);
 
   useEffect(() => {
+    if (initialProductsKey.current !== null) {
+      if (initialProductsKey.current === key) return;
+      initialProductsKey.current = null;
+    }
+
     const id = ++generation.current;
     const generationSnapshot = generation.current;
     let alive = true;
+    const controller = new AbortController();
     pendingMore.current = null;
-    setPage({ key, products: null, cursor: null, error: null, loadingMore: false });
     const [limit, categoryId, selectedSort, search] = JSON.parse(key);
-    searchProducts({ limit, categoryId, sort: selectedSort, search })
+    searchProducts({ limit, categoryId, sort: selectedSort, search, signal: controller.signal })
       .then((res) => {
         if (alive && generation.current === id && currentKey.current === key) {
           setPage({ key, products: res.products, cursor: res.nextCursor ?? null, error: null, loadingMore: false });
         }
       })
       .catch((e) => {
-        if (alive && generation.current === id && currentKey.current === key) {
-          setPage({ key, products: [], cursor: null, error: apiErrorMessage(e) || "Couldn't load products.", loadingMore: false });
+        if (!controller.signal.aborted && alive && generation.current === id && currentKey.current === key) {
+          setPage((previous) => ({
+            key,
+            products: previous.products ?? [],
+            cursor: null,
+            error: apiErrorMessage(e) || "Couldn't load products.",
+            loadingMore: false,
+          }));
         }
       });
     return () => {
       alive = false;
+      controller.abort();
       generation.current = generationSnapshot + 1;
     };
   }, [key]);
@@ -125,7 +159,28 @@ export function useShop({
     const isCurrent = () => generation.current === request.generation && currentKey.current === key;
     setPage((p) => ({ ...p, loadingMore: true, error: null }));
     try {
-      const res = await searchProducts({ limit: pageSize, cursor: page.cursor });
+      let res;
+      const [limit, categoryId, selectedSort, search] = JSON.parse(key);
+      if (page.cursor === INITIAL_PRODUCTS_CURSOR) {
+        const firstPage = await searchProducts({ limit, categoryId, sort: selectedSort, search });
+        res = firstPage.nextCursor
+          ? await searchProducts({
+              limit,
+              cursor: firstPage.nextCursor,
+              categoryId,
+              sort: selectedSort,
+              search,
+            })
+          : { products: [], nextCursor: null };
+      } else {
+        res = await searchProducts({
+          limit: pageSize,
+          cursor: page.cursor,
+          categoryId,
+          sort: selectedSort,
+          search,
+        });
+      }
       if (isCurrent())
         setPage((p) => {
           const seen = new Set((p.products || []).map((product) => product.id));
@@ -160,7 +215,7 @@ export function useShop({
     setSort,
     filters,
     setFilters,
-    products: current ? page.products : null,
+    products: page.products,
     loading: !current || page.products === null,
     error: current ? page.error : null,
     retry,

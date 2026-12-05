@@ -63,32 +63,39 @@ export async function createPasswordResetToken(email: string): Promise<string | 
 export async function redeemPasswordResetToken(rawToken: string, newPassword: string): Promise<boolean> {
   if (!rawToken || !newPassword) return false;
 
-  const row = await prisma.passwordResetToken.findUnique({
-    where: { tokenHash: sha256(rawToken) },
-    include: { user: true },
+  const tokenHash = sha256(rawToken);
+  const now = new Date();
+  const passwordHash = await hashPassword(newPassword);
+
+  // Claim the token with a conditional update inside the same transaction as
+  // the password change. Two concurrent requests can therefore not both pass
+  // the old read-then-write sequence: exactly one updateMany can claim it.
+  return prisma.$transaction(async (tx) => {
+    const claimed = await tx.passwordResetToken.updateMany({
+      where: { tokenHash, usedAt: null, expiresAt: { gt: now } },
+      data: { usedAt: now },
+    });
+    if (claimed.count !== 1) return false;
+
+    const row = await tx.passwordResetToken.findUnique({
+      where: { tokenHash },
+      select: { userId: true },
+    });
+    if (!row) return false;
+
+    await tx.user.update({
+      where: { id: row.userId },
+      data: { passwordHash },
+    });
+
+    // Drop every other outstanding token for this account.
+    await tx.passwordResetToken.updateMany({
+      where: { userId: row.userId, usedAt: null },
+      data: { usedAt: now },
+    });
+
+    return true;
   });
-
-  if (!row) return false;
-  if (row.usedAt) return false;
-  if (row.expiresAt.getTime() < Date.now()) return false;
-
-  await prisma.user.update({
-    where: { id: row.userId },
-    data: { passwordHash: await hashPassword(newPassword) },
-  });
-
-  await prisma.passwordResetToken.update({
-    where: { id: row.id },
-    data: { usedAt: new Date() },
-  });
-
-  // Drop every other outstanding token for this account.
-  await prisma.passwordResetToken.updateMany({
-    where: { userId: row.userId, usedAt: null },
-    data: { usedAt: new Date() },
-  });
-
-  return true;
 }
 
 /** Housekeeping — remove expired tokens. Safe to call periodically. */

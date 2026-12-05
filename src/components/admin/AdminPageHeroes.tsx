@@ -6,6 +6,8 @@ import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
 import { OptimizedImage } from "@/components/ui/image";
 import { MediaPicker } from "@/components/media/MediaPicker";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildPageHeroPrompt } from "@/lib/adminImagePrompts";
 
 const inputCls =
   "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
@@ -104,7 +106,7 @@ export default function AdminPageHeroes({
   }
 
   return (
-    <div className="rounded-2xl border border-secondary/60 bg-card p-5">
+    <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/50 text-primary">
           <ImageIcon className="h-5 w-5" />
@@ -144,7 +146,7 @@ export default function AdminPageHeroes({
                   </div>
                   <div className="sm:col-span-2">
                     <label className={labelCls}>تصویر پس‌زمینه</label>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex min-w-0 flex-wrap items-center gap-3">
                       <div className="relative flex h-16 w-28 items-center justify-center overflow-hidden rounded-lg border border-secondary/60 bg-background">
                         {h.image ? (
                           <OptimizedImage src={h.image} alt="" fill className="object-cover" sizes="112px" />
@@ -152,8 +154,8 @@ export default function AdminPageHeroes({
                           <Upload className="h-4 w-4 text-muted-foreground" />
                         )}
                       </div>
-                      <div className="flex gap-1">
-                        <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
+                      <div className="flex flex-wrap gap-1">
+                        <label className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2 font-body text-xs font-bold text-primary">
                           {uploadingPage === d.key ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Upload className="h-3.5 w-3.5" />}
                           {uploadingPage === d.key ? "آپلود…" : h.image ? "تعویض تصویر" : "بارگذاری تصویر"}
                           <input
@@ -171,11 +173,23 @@ export default function AdminPageHeroes({
                         <button
                           type="button"
                           onClick={() => setHeroPickerKey(d.key)}
-                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[10px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          aria-label={`انتخاب تصویر Hero صفحه ${d.label} از کتابخانه`}
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploadingPage === d.key}
                         >
                           <LibImage className="h-3 w-3" />
                         </button>
+                        <AdminAIImageAssistant
+                          contextKey={`admin:page-hero:${d.key}`}
+                          contextTitle={`تصویر Hero صفحهٔ ${d.label}`}
+                          defaultPrompt={buildPageHeroPrompt({ page: d.label, title: h.title, description: h.description })}
+                          width={1024}
+                          height={768}
+                          aspect="landscape"
+                          disabled={loading || uploadingPage === d.key}
+                          compact
+                          onUse={(media) => update(d.key, "image", media.url)}
+                        />
                       </div>
                       {h.image ? (
                         <button type="button" onClick={() => update(d.key, "image", "")} className="text-xs text-muted-foreground hover:text-destructive">
@@ -206,6 +220,16 @@ export default function AdminPageHeroes({
             setHeroPickerKey(null);
           }}
           title="انتخاب تصویر هیرو از کتابخانه"
+          aiContext={{
+            key: `admin:page-hero:${heroPickerKey}`,
+            title: `تصویر Hero صفحهٔ ${PAGE_HERO_DEFS.find((def) => def.key === heroPickerKey)?.label || "سایت"}`,
+            defaultPrompt: buildPageHeroPrompt({
+              page: PAGE_HERO_DEFS.find((def) => def.key === heroPickerKey)?.label || "سایت",
+              title: value[heroPickerKey]?.title || "",
+              description: value[heroPickerKey]?.description,
+            }),
+            aspect: "landscape",
+          }}
         />
       )}
     </div>

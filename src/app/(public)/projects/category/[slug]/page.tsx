@@ -5,8 +5,7 @@ import { ArrowRight } from "lucide-react";
 import CategoryCoverCard from "@/components/CategoryCoverCard";
 import ProjectCard from "@/components/ProjectCard";
 import { mosaicGridClass, mosaicItemClass } from "@/lib/mosaicLayout";
-import { api } from "@/api";
-import { getCurtainCategory } from "@/lib/server-data";
+import { getCurtainCategory, getProjects } from "@/lib/server-data";
 
 export const revalidate = 3600;
 
@@ -24,25 +23,16 @@ type ProjectItem = {
 
 async function getCategoryAndProjects({ params }: PortfolioCategoryPageProps) {
   const { slug } = await params;
-  const category = await getCurtainCategory(slug);
+  const [category, rows] = await Promise.all([
+    getCurtainCategory(slug),
+    getProjects({ category_slug: slug }, 100),
+  ]);
 
   if (!category) {
     return null;
   }
 
-  let projects: ProjectItem[] = [];
-
-  try {
-    const rows = await api.entities.Project.filter(
-      { category_slug: slug },
-      { sort: "-created_date", limit: 100 }
-    );
-
-    projects = Array.isArray(rows) ? (rows as ProjectItem[]) : [];
-  } catch (error) {
-    // Keep the category page available if the projects endpoint is temporarily unavailable.
-    console.error("[projects/category] Failed to load projects", error);
-  }
+  const projects = Array.isArray(rows) ? (rows as ProjectItem[]) : [];
 
   return { category, projects };
 }
@@ -89,12 +79,13 @@ function PortfolioCategoryPageContent({
           </div>
 
           {category.image ? (
-            <div className="overflow-hidden rounded-3xl border border-secondary/60">
+            <div className="relative aspect-[16/10] overflow-hidden rounded-3xl border border-secondary/60">
               <OptimizedImage
                 src={category.image}
                 alt={category.name}
                 fill
-                className="aspect-[16/10] w-full object-cover"
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="h-full w-full object-cover"
                 priority
               />
             </div>
@@ -126,10 +117,11 @@ function PortfolioCategoryPageContent({
           <div className={mosaicGridClass}>
             {rootProjects.map((project, index) => (
               <ProjectCard
-                key={project.id}
-                project={project}
-                className={mosaicItemClass(index)}
-              />
+                  key={project.id}
+                  project={project}
+                  className={mosaicItemClass(index)}
+                  priority={index === 0}
+                />
             ))}
           </div>
         </div>

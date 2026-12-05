@@ -4,7 +4,9 @@ import { type ReactNode } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import BottomTabBar from "@/components/BottomTabBar";
-import CustomerAssistant from "@/components/agent/CustomerAssistant";
+import dynamic from "next/dynamic";
+
+const CustomerAssistant = dynamic(() => import("@/components/agent/CustomerAssistant"), { ssr: false });
 
 /**
  * App chrome for public shells.
@@ -12,7 +14,7 @@ import CustomerAssistant from "@/components/agent/CustomerAssistant";
  */
 export default function Layout({ children }: { children: ReactNode }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background overflow-x-hidden">
+    <div className="flex min-h-dvh flex-col bg-background overflow-x-hidden">
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:right-3 focus:z-[60] focus:rounded-full focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-primary-foreground"
@@ -20,7 +22,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         پرش به محتوا
       </a>
       <Header />
-      <main id="main-content" className="flex-1 pb-20 md:pb-0 outline-none" tabIndex={-1}>
+      <main id="main-content" className="flex-1 pb-20 outline-none md:pb-0" tabIndex={-1}>
         {children}
       </main>
       <Footer />

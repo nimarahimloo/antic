@@ -12,13 +12,14 @@ import {
   parseSort,
   type EntityName,
 } from "../lib/entities.js";
-import { fromApi, toApi, toApiList } from "../lib/serialize.js";
+import { fromApi, toApi, toApiForViewer, toApiList } from "../lib/serialize.js";
 import { HttpError, sendError } from "../lib/errors.js";
 import { routeParam } from "../lib/routeParams.js";
 import { optionalAuth, requireAdmin, type AuthedRequest } from "../middleware/auth.js";
 import { ensureCategoryTemplateBackground } from "../services/categoryTemplate.js";
 import { renderOneModel } from "../services/renderQueue.js";
 import { syncMediaUsage, extractImageUrls } from "../lib/mediaSync.js";
+import { publicConsultationRateLimiter } from "../lib/rateLimit.js";
 
 /** Parse the JSON subcategories field stored on CurtainCategory rows. */
 function parseCategorySubs(raw: unknown): Array<{ name: string; slug: string }> {
@@ -280,6 +281,9 @@ router.get("/:Entity/count", optionalAuth, async (req: AuthedRequest, res) => {
       if (typeof v === "string") filter[k] = v;
     }
     let where: Record<string, unknown> = parseFilter(filter);
+    if (meta.name === "Collection" && req.user?.role !== "admin") {
+      where = Object.keys(where).length ? { AND: [where, { active: true }] } : { active: true };
+    }
     const search = typeof req.query.search === "string" ? req.query.search : "";
     const sw = searchWhere(meta.name, search);
     if (sw) where = Object.keys(where).length ? { AND: [where, sw] } : sw;
@@ -312,6 +316,9 @@ router.get("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
     }
 
     let where: Record<string, unknown> = parseFilter(filter);
+    if (meta.name === "Collection" && req.user?.role !== "admin") {
+      where = Object.keys(where).length ? { AND: [where, { active: true }] } : { active: true };
+    }
     const search =
       (typeof req.query.search === "string" && req.query.search) ||
       (typeof req.query.q === "string" && !String(req.query.q).startsWith("{") ? req.query.q : "") ||
@@ -332,7 +339,7 @@ router.get("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
     const list = rows.map((row: any) => {
       const { collections: _cols, ...rest } = row;
       const collectionIds = _cols ? _cols.map((c: { collectionId: string }) => c.collectionId) : [];
-      return { ...toApi(rest), collectionIds };
+      return { ...toApiForViewer(rest, meta.name, req.user?.role), collectionIds };
     });
     res.json(list);
   } catch (err) {
@@ -347,24 +354,39 @@ router.get("/:Entity/:id", optionalAuth, async (req: AuthedRequest, res) => {
     const include = meta.name === "Project" || meta.name === "CurtainCategory"
       ? { collections: { select: { collectionId: true } } }
       : undefined;
-    // @ts-expect-error dynamic
-    const row = await meta.model.findUnique({ where: { id: req.params.id }, include });
+    const dynamicModel = meta.model as any;
+    const row = meta.name === "Collection" && req.user?.role !== "admin"
+      ? await dynamicModel.findFirst({ where: { id: req.params.id, active: true }, include })
+      : await dynamicModel.findUnique({ where: { id: req.params.id }, include });
     if (!row) throw new HttpError(404, "Not found");
     const { collections: _cols, ...rest } = row as any;
     const collectionIds = _cols ? _cols.map((c: { collectionId: string }) => c.collectionId) : [];
-    res.json({ ...toApi(rest), collectionIds });
+    res.json({ ...toApiForViewer(rest, meta.name, req.user?.role), collectionIds });
   } catch (err) {
     sendError(res, err);
   }
 });
 
-router.post("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
+router.post(
+  "/:Entity",
+  optionalAuth,
+  (req, res, next) => {
+    if (routeParam(req, "Entity") === "ConsultationRequest") {
+      return publicConsultationRateLimiter(req, res, next);
+    }
+    next();
+  },
+  async (req: AuthedRequest, res) => {
   try {
     const meta = getMeta(routeParam(req, "Entity"));
     if (meta.name === "User") throw new HttpError(403, "Use /api/auth/register to create users");
     if (!canWrite(meta, req.user, true)) throw new HttpError(403, "Forbidden");
     const body = req.body || {};
     const collectionIds = Array.isArray(body.collectionIds) ? body.collectionIds : [];
+
+    if ((meta.name === "Project" || meta.name === "CurtainCategory") && collectionIds.length === 0) {
+      throw new HttpError(400, "حداقل یک مجموعه برای این مورد الزامی است");
+    }
 
     // parentSlug is a virtual field for CurtainCategory hierarchy — not a Prisma column.
     const parentSlug = typeof body.parentSlug === "string" ? body.parentSlug : null;
@@ -409,10 +431,8 @@ router.post("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
           }
         }
 
-        if (collectionIds.length > 0) {
-          await validateCollectionsExist(tx, collectionIds);
-          await writeCollectionRelations(tx, meta.name, created.id, collectionIds);
-        }
+        await validateCollectionsExist(tx, collectionIds);
+        await writeCollectionRelations(tx, meta.name, created.id, collectionIds);
 
         return created;
       });
@@ -485,6 +505,10 @@ router.put("/:Entity/:id", requireAdmin, async (req: AuthedRequest, res) => {
     const body = req.body || {};
     const hasCollectionIds = "collectionIds" in body;
     const collectionIds = hasCollectionIds && Array.isArray(body.collectionIds) ? body.collectionIds : null;
+
+    if ((meta.name === "Project" || meta.name === "CurtainCategory") && hasCollectionIds && collectionIds!.length === 0) {
+      throw new HttpError(400, "حداقل یک مجموعه برای این مورد الزامی است");
+    }
 
     // parentSlug is a virtual field for CurtainCategory hierarchy — not a Prisma column.
     // It is managed via the parent row's subcategories JSON.

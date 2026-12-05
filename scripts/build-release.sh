@@ -60,6 +60,7 @@ cp -a "$ROOT/$WEB_DIST_DIR/standalone/." "$WORK/web/"
 mkdir -p "$WORK/web/.next"
 cp -a "$ROOT/$WEB_DIST_DIR/static" "$WORK/web/.next/static"
 cp -a "$ROOT/public" "$WORK/web/public"
+cp "$ROOT/scripts/check-next-static-assets.mjs" "$WORK/check-next-static-assets.mjs"
 
 echo "==> build بک‌اند (خروجی staging، بدون حذف dist فعال)"
 cd "$ROOT/backend"
@@ -141,7 +142,15 @@ command -v pm2 >/dev/null 2>&1 && {
 echo "==> health"
 sleep 2
 curl -sf http://127.0.0.1:3001/api/health && echo || echo "(بک‌اند هنوز بالا نیست)"
-curl -sf -o /dev/null http://127.0.0.1:3000/ && echo "فرانت OK" || echo "(فرانت هنوز بالا نیست)"
+if ! curl -sf -o /dev/null http://127.0.0.1:3000/; then
+  echo "ERROR: frontend root page did not respond after release." >&2
+  exit 1
+fi
+if ! node "$HERE/check-next-static-assets.mjs" http://127.0.0.1:3000 / /login; then
+  echo "ERROR: frontend references missing or unreadable Next.js static assets." >&2
+  exit 1
+fi
+echo "Frontend pages and static assets verified."
 EOS
 chmod +x "$WORK/deploy.sh"
 

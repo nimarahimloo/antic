@@ -27,12 +27,25 @@ export default function ProductCard({ product }: { product: Product }) {
     <article className="light-leak overflow-hidden rounded-2xl border border-secondary/60 bg-card transition-all duration-500 hover:border-primary/50">
       <Link href={`/product/${product.slug}`} className="group relative block aspect-[4/5] overflow-hidden bg-secondary/40">
         {image ? (
-          <OptimizedImage src={storeImage(image) ?? undefined} alt={product.name} fill className="h-full w-full object-cover transition-all duration-700 ease-out group-hover:scale-105" />
+          <OptimizedImage
+            src={storeImage(image) ?? undefined}
+            alt={product.name}
+            fill
+            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="h-full w-full object-cover transition-all duration-700 ease-out group-hover:scale-105"
+          />
         ) : (
           <div className="flex h-full items-center justify-center font-body text-xs text-muted-foreground">بدون تصویر</div>
         )}
         {hoverImage && (
-          <OptimizedImage src={storeImage(hoverImage) ?? undefined} alt="" aria-hidden="true" fill className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-100" />
+          <OptimizedImage
+            src={storeImage(hoverImage) ?? undefined}
+            alt=""
+            aria-hidden="true"
+            fill
+            sizes="(max-width: 768px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="absolute inset-0 h-full w-full object-cover opacity-0 transition-opacity duration-700 group-hover:opacity-100"
+          />
         )}
       </Link>
 

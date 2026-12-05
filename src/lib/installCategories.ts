@@ -30,7 +30,6 @@ interface Category {
   id?: string;
   name: string;
   slug: string;
-  mechanism?: string | undefined;
   inCatalog?: boolean;
   in_catalog?: boolean;
 }
@@ -48,7 +47,6 @@ export function isInstallCategory(cat: Category | null | undefined): boolean {
   if (!isInCatalog(cat)) return false;
   const slug = String(cat.slug).toLowerCase().trim();
   if (SPACE_ONLY.has(slug)) return false;
-  if (cat.mechanism && String(cat.mechanism).trim()) return true;
   if (FABRIC_HINT.test(slug)) return true;
   // نام فارسی فنی
   const name = String(cat.name || "");

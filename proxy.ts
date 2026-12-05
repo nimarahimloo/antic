@@ -9,13 +9,13 @@ const AUTH_COOKIE = "antic_token";
 const LEGACY_TOKEN_KEY = "antic_access_token";
 
 /**
- * Next.js Middleware — route protection without React client state.
+ * Next.js Proxy — route protection without React client state.
  *
  * - /admin/*  requires session cookie
  * - /account/* requires session cookie
  * Role enforcement for admin APIs remains on the backend (requireAdmin).
  */
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token =
     request.cookies.get(AUTH_COOKIE)?.value ||

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { Phone, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,8 @@ interface ContactFormProps {
   phoneHref?: string;
 }
 
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
 export default function ContactForm({
   phoneDisplay = "۰۲۱-۹۱۰۰۰۰۰۰",
   phoneHref = "tel:02191000000",
@@ -24,9 +26,44 @@ export default function ContactForm({
     FormData
   >(submitConsultationAction, undefined);
 
+  // Render Turnstile widget
+  useEffect(() => {
+    if (TURNSTILE_SITE_KEY && typeof window !== "undefined") {
+      // @ts-expect-error - turnstile loaded from Cloudflare script
+      if (window.turnstile) {
+        // @ts-expect-error - turnstile global
+        window.turnstile.render("#cf-turnstile", {
+          sitekey: TURNSTILE_SITE_KEY,
+          theme: "light",
+        });
+      } else {
+        // Load Turnstile script if not already loaded
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+          // @ts-expect-error - turnstile loaded
+          if (window.turnstile) {
+            // @ts-expect-error - turnstile global
+            window.turnstile.render("#cf-turnstile", {
+              sitekey: TURNSTILE_SITE_KEY,
+              theme: "light",
+            });
+          }
+        };
+        document.head.appendChild(script);
+      }
+    }
+  }, []);
+
   if (state?.ok) {
     return (
-      <div className="animate-fade-up rounded-2xl border border-primary/40 bg-card p-8 text-center">
+      <div
+        className="animate-fade-up rounded-2xl border border-primary/40 bg-card p-8 text-center"
+        role="status"
+        aria-live="polite"
+      >
         <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
           <Check className="h-6 w-6" />
         </div>
@@ -46,7 +83,11 @@ export default function ContactForm({
       <h3 className="font-display text-lg font-bold text-foreground">فرم تماس</h3>
 
       {state?.error ? (
-        <p className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 font-body text-sm text-destructive">
+        <p
+          className="rounded-xl border border-destructive/40 bg-destructive/10 px-4 py-3 font-body text-sm text-destructive"
+          role="alert"
+          aria-live="assertive"
+        >
           {state.error}
         </p>
       ) : null}
@@ -92,6 +133,10 @@ export default function ContactForm({
           disabled={pending}
         />
       </div>
+
+      {/* Turnstile widget */}
+      <div id="cf-turnstile" className="" />
+
       <Button type="submit" className="w-full" style={{ minHeight: 48 }} disabled={pending}>
         {pending ? "در حال ارسال…" : "ارسال درخواست"}
       </Button>

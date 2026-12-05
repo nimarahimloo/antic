@@ -74,9 +74,14 @@ export const authApi = {
     });
   },
   setToken,
-  logout(redirectUrl?: string) {
-    clearToken();
-    request("/auth/logout", { method: "POST", suppressAuthEvent: true }).catch(() => {});
+  async logout(redirectUrl?: string) {
+    try {
+      await request("/auth/logout", { method: "POST", suppressAuthEvent: true });
+    } catch {
+      // Preserve local logout and navigation when the server cannot be reached.
+    } finally {
+      clearToken();
+    }
     if (typeof window !== "undefined" && redirectUrl) {
       navigateTo(redirectUrl);
     }

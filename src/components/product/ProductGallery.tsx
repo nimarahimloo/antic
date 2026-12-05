@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { ZoomIn, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { mediaKey } from "@/lib/storeImage";
 import { OptimizedImage } from "@/components/ui/image";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 interface ImageItem {
@@ -34,20 +35,16 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
     }
   }, [focusUrl, images]);
 
+  // Escape، قفل اسکرول، تلهٔ فوکوس و بازگرداندن فوکوس توسط Dialog (Radix) انجام می‌شود.
   useEffect(() => {
     if (!lightbox) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setLightbox(false);
       // RTL: ArrowRight goes next (right), ArrowLeft goes previous (left)
       if (e.key === "ArrowRight") setActiveIndex((i) => (i + 1) % images.length);
       if (e.key === "ArrowLeft") setActiveIndex((i) => (i - 1 + images.length) % images.length);
     };
     window.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [lightbox, images.length]);
 
   if (images.length === 0) {
@@ -70,33 +67,39 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
   };
 
   return (
+    <Dialog open={lightbox} onOpenChange={setLightbox}>
     <>
       <div className="flex flex-col gap-3">
         <div className="relative w-full">
-          <div
-            className="relative aspect-square cursor-zoom-in overflow-hidden rounded-2xl border border-secondary/60 bg-card"
-            onMouseEnter={() => setHovering(true)}
-            onMouseLeave={() => setHovering(false)}
-            onMouseMove={onMove}
-            onClick={() => setLightbox(true)}
-          >
+          <DialogTrigger asChild>
+            <button
+              type="button"
+              className="relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl border border-secondary/60 bg-card p-0 text-right"
+              onMouseEnter={() => setHovering(true)}
+              onMouseLeave={() => setHovering(false)}
+              onMouseMove={onMove}
+              aria-label={`بزرگ‌نمایی تصویر ${productName}`}
+              aria-haspopup="dialog"
+            >
             <OptimizedImage
               src={current.url}
               alt={current.altText || productName}
               fill
+              sizes="(max-width: 1024px) 100vw, 500px"
               className={cn(
                 "object-cover transition-transform duration-150",
-                hovering ? "scale-190" : "scale-100"
+                hovering ? "scale-[1.9]" : "scale-100"
               )}
               style={hovering ? { transformOrigin: `${origin.x}% ${origin.y}%` } : undefined}
               priority
               quality={90}
             />
-            <span className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-1.5 rounded-full bg-background/70 px-3 py-1.5 backdrop-blur-md">
+            <span className="pointer-events-none absolute bottom-3 end-3 flex items-center gap-1.5 rounded-full bg-background/70 px-3 py-1.5 backdrop-blur-md">
               <ZoomIn className="h-3.5 w-3.5 text-primary" />
-              <span className="font-body text-[10px] text-foreground">برای بزرگ‌نمایی، اشاره کنید</span>
+              <span className="font-body text-[11px] text-foreground">برای بزرگ‌نمایی، اشاره کنید</span>
             </span>
-          </div>
+            </button>
+          </DialogTrigger>
 
           {images.length > 1 && (
             <>
@@ -104,7 +107,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
                 type="button"
                 onClick={() => go(-1)}
                 aria-label="تصویر قبلی"
-                className="absolute top-1/2 right-3 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
+                className="absolute top-1/2 start-3 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
               >
                 <ChevronRight className="h-5 w-5" />
               </button>
@@ -112,7 +115,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
                 type="button"
                 onClick={() => go(1)}
                 aria-label="تصویر بعدی"
-                className="absolute top-1/2 left-3 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
+                className="absolute top-1/2 end-3 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
               >
                 <ChevronLeft className="h-5 w-5" />
               </button>
@@ -129,6 +132,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
                 type="button"
                 onClick={() => setActiveIndex(i)}
                 aria-label={`نمایش تصویر ${i + 1}`}
+                aria-current={activeIndex === i ? "true" : undefined}
                 className={`relative aspect-square w-16 shrink-0 overflow-hidden rounded-xl border transition-all sm:w-20 ${
                   activeIndex === i
                     ? "border-primary ring-2 ring-primary/40"
@@ -142,16 +146,22 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
         )}
       </div>
 
-      {lightbox && (
-        <div
-          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-black/95 p-4"
+        <DialogContent
+          aria-modal="true"
+          aria-describedby={undefined}
+          className="!fixed !inset-0 !left-0 !top-0 !flex !h-[100dvh] !max-h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !flex-col !items-center !justify-center !gap-0 !overflow-hidden !rounded-none !border-0 !bg-black/95 !p-4 sm:!rounded-none"
           onClick={() => setLightbox(false)}
         >
+          <DialogTitle className="sr-only">گالری تصاویر {productName}</DialogTitle>
+
           <button
             type="button"
-            onClick={() => setLightbox(false)}
-            aria-label="بستن"
-            className="z-20 absolute top-5 left-5 flex h-10 w-10 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLightbox(false);
+            }}
+            aria-label="بستن گالری"
+            className="absolute top-5 end-5 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
             <X className="h-5 w-5" />
           </button>
@@ -162,7 +172,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
               go(-1);
             }}
             aria-label="تصویر قبلی"
-            className="z-20 absolute top-1/2 right-4 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+            className="absolute top-1/2 start-4 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
             <ChevronRight className="h-6 w-6" />
           </button>
@@ -173,23 +183,28 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
               go(1);
             }}
             aria-label="تصویر بعدی"
-            className="z-20 absolute top-1/2 left-4 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
+            className="absolute top-1/2 end-4 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
             <ChevronLeft className="h-6 w-6" />
           </button>
 
-          <div className="relative max-w-[90vw] max-h-[78vh] flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+          <div className="relative min-h-0 w-full max-w-5xl flex-1" onClick={(e) => e.stopPropagation()}>
             <OptimizedImage
               src={current.url}
               alt={current.altText || productName}
               fill
+              sizes="(max-width: 768px) 100vw, 1024px"
               className="rounded-xl object-contain"
               priority
               quality={90}
             />
           </div>
 
-          <div className="mt-5 flex gap-2 overflow-x-auto no-scrollbar" onClick={(e) => e.stopPropagation()}>
+          <p className="mt-3 font-body text-xs text-white/80" aria-live="polite">
+            تصویر {activeIndex + 1} از {images.length}
+          </p>
+
+          <div className="mt-2 flex w-full max-w-full justify-center gap-2 overflow-x-auto no-scrollbar" onClick={(e) => e.stopPropagation()}>
             {images.map((img, i) => (
               <button
                 key={i}
@@ -199,13 +214,14 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
                   activeIndex === i ? "border-primary opacity-100" : "border-transparent opacity-60 hover:opacity-90"
                 }`}
                 aria-label={`تصویر ${i + 1}`}
+                aria-current={activeIndex === i ? "true" : undefined}
               >
                 <OptimizedImage src={img.url} alt="" fill className="object-cover" sizes="56px" />
               </button>
             ))}
           </div>
-        </div>
-      )}
+        </DialogContent>
     </>
+    </Dialog>
   );
 }

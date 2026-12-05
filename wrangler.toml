@@ -1,0 +1,33 @@
+name = "antic"
+main = "src/worker.ts"
+compatibility_date = "2024-12-01"
+
+[assets]
+directory = ".next/static"
+binding = "ASSETS"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "antic"
+database_id = "xxx"
+
+[[kv_namespaces]]
+binding = "KV"
+id = "xxx"
+
+[observability]
+enabled = true
+sampling_rate = 0.1
+
+[build]
+command = "npm run build"
+watch_dirs = ["src"]
+
+[vars]
+NODE_ENV = "production"
+NEXT_TELEMETRY_DISABLED = "1"
+
+# Tracing configuration
+# W3C Trace Context headers are automatically propagated by Cloudflare Workers
+# Trace context is forwarded to backend via Next.js middleware
+# Custom spans can be created in API routes using ctx.trace.startSpan()

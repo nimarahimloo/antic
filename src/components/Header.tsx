@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, LayoutDashboard, LogIn, User, ChevronLeft, Phone } from "lucide-react";
@@ -34,10 +34,28 @@ function isActivePath(pathname: string, to: string) {
   return pathname === to || pathname.startsWith(`${to}/`);
 }
 
+function subscribeToScroll(onStoreChange: () => void) {
+  window.addEventListener("scroll", onStoreChange, { passive: true });
+  return () => window.removeEventListener("scroll", onStoreChange);
+}
+
+function getScrollSnapshot() {
+  return window.scrollY > 24;
+}
+
+function getServerScrollSnapshot() {
+  return false;
+}
+
 export default function Header() {
-  const [scrolled, setScrolled] = useState(false);
-  const [open, setOpen] = useState(false);
+  const scrolled = useSyncExternalStore(
+    subscribeToScroll,
+    getScrollSnapshot,
+    getServerScrollSnapshot,
+  );
+  const [openPathname, setOpenPathname] = useState<string | null>(null);
   const pathname = usePathname();
+  const open = pathname !== null && openPathname === pathname;
   const { user, isAuthenticated, appPublicSettings } = useAuth();
   const isAdmin = Boolean(isAuthenticated && user?.role === "admin");
   const isUser = Boolean(isAuthenticated && user && user.role !== "admin");
@@ -45,17 +63,6 @@ export default function Header() {
     appPublicSettings?.public_settings?.logo_url ||
     appPublicSettings?.public_settings?.logoUrl ||
     DEFAULT_LOGO;
-
-  useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
 
   return (
     <header
@@ -66,7 +73,7 @@ export default function Header() {
           : "bg-transparent border-b border-transparent",
       )}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:h-20 sm:px-5 lg:px-10">
+      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1 px-2.5 min-[360px]:gap-2 min-[360px]:px-4 sm:h-20 sm:px-5 lg:px-10">
         <Link href="/" className="group flex shrink-0 items-center gap-2.5 sm:gap-3">
           <OptimizedImage
             src={logoSrc}
@@ -77,7 +84,7 @@ export default function Header() {
           />
           <span className="hidden flex-col leading-none sm:flex">
             <span className="font-display text-lg font-bold text-foreground">پرده آنتیک</span>
-            <span className="font-body text-[10px] tracking-wider text-primary">ANTIC CURTAIN</span>
+            <span className="font-body text-[11px] tracking-wider text-primary">ANTIC CURTAIN</span>
           </span>
         </Link>
 
@@ -134,7 +141,7 @@ export default function Header() {
 
           <Link
             href="/contact"
-            className="flex h-10 items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-primary transition-colors hover:bg-primary hover:text-primary-foreground lg:px-5"
+            className="flex h-10 items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-2.5 text-primary transition-colors hover:bg-primary hover:text-primary-foreground min-[360px]:px-4 lg:px-5"
             aria-label="تماس با ما"
           >
             <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
@@ -158,7 +165,7 @@ export default function Header() {
                 ? "border-primary/60 bg-primary/10 text-primary"
                 : "border-secondary text-foreground hover:border-primary/50 hover:text-primary",
             )}
-            onClick={() => setOpen(true)}
+            onClick={() => setOpenPathname(pathname)}
             aria-label="باز کردن منو"
             aria-expanded={open}
             aria-controls="mobile-nav-drawer"
@@ -168,16 +175,16 @@ export default function Header() {
         </div>
       </div>
 
-      <Sheet open={open} onOpenChange={setOpen}>
+      <Sheet open={open} onOpenChange={(nextOpen) => setOpenPathname(nextOpen ? pathname : null)}>
         <SheetContent
           id="mobile-nav-drawer"
-          className="fixed right-0 top-0 z-50 flex h-full w-[min(100vw-3rem,22rem)] flex-col gap-0 border-l border-secondary/50 bg-background p-0 sm:max-w-md"
+          className="fixed right-0 top-0 z-50 flex h-full w-[min(100vw_-_3rem,22rem)] flex-col gap-0 border-l border-secondary/50 bg-background p-0 sm:max-w-md"
         >
           <SheetHeader className="space-y-0 border-b border-secondary/50 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-right">
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={() => setOpenPathname(null)}
                 className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-secondary text-foreground/80 transition-colors hover:border-primary hover:text-primary"
                 aria-label="بستن منو"
               >
@@ -188,7 +195,7 @@ export default function Header() {
                   <SheetTitle className="font-display text-base font-bold text-foreground">
                     پرده آنتیک
                   </SheetTitle>
-                  <SheetDescription className="font-body text-[10px] tracking-wider text-primary">
+                  <SheetDescription className="font-body text-[11px] tracking-wider text-primary">
                     ANTIC CURTAIN
                   </SheetDescription>
                 </div>
@@ -215,7 +222,7 @@ export default function Header() {
                   <li key={item.label}>
                     <Link
                       href={item.to}
-                      onClick={() => setOpen(false)}
+                      onClick={() => setOpenPathname(null)}
                       className={cn(
                         "flex items-center justify-between gap-2 rounded-xl px-3 py-3 font-body text-sm transition-colors",
                         active
@@ -239,7 +246,7 @@ export default function Header() {
               <li>
                 <Link
                   href="/contact"
-                  onClick={() => setOpen(false)}
+                  onClick={() => setOpenPathname(null)}
                   className="flex items-center gap-2.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-3 font-display text-sm font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
                 >
                   <Phone className="h-4 w-4 shrink-0" />
@@ -250,7 +257,7 @@ export default function Header() {
                 <li>
                   <Link
                     href="/admin"
-                    onClick={() => setOpen(false)}
+                    onClick={() => setOpenPathname(null)}
                     className="flex items-center gap-2.5 rounded-xl px-3 py-3 font-display text-sm font-bold text-primary transition-colors hover:bg-primary/10"
                   >
                     <LayoutDashboard className="h-4 w-4 shrink-0" />
@@ -262,7 +269,7 @@ export default function Header() {
                 <li>
                   <Link
                     href="/account"
-                    onClick={() => setOpen(false)}
+                    onClick={() => setOpenPathname(null)}
                     className="flex items-center gap-2.5 rounded-xl px-3 py-3 font-display text-sm font-bold text-primary transition-colors hover:bg-primary/10"
                   >
                     <User className="h-4 w-4 shrink-0" />
@@ -275,7 +282,7 @@ export default function Header() {
                   <button
                     type="button"
                     onClick={() => {
-                      setOpen(false);
+                      setOpenPathname(null);
                       openAuthModal("login");
                     }}
                     className="flex w-full items-center gap-2.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-3 font-body text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"

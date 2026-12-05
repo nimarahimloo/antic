@@ -1,7 +1,7 @@
 /** Segment loading for /collections/* (outside (public) group). */
 export default function CollectionsLoading() {
   return (
-    <div className="min-h-screen bg-background px-5 py-10 lg:px-10" aria-busy="true">
+    <div className="min-h-dvh bg-background px-5 py-10 lg:px-10" aria-busy="true">
       <div className="mx-auto max-w-7xl space-y-8">
         <div className="space-y-3 animate-pulse">
           <div className="h-3 w-24 rounded-full bg-primary/25" />

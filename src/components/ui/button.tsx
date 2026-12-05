@@ -9,13 +9,13 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "rounded-full bg-primary text-primary-foreground shadow-[0_0_0_0_rgba(201,162,39,0)] hover:bg-[#E8C547] hover:shadow-[0_8px_30px_-8px_rgba(201,162,39,0.55)] hover:-translate-y-px",
+          "rounded-full bg-primary text-primary-foreground shadow-none hover:bg-accent hover:shadow-[var(--ds-shadow-gold)] hover:-translate-y-px",
         gold:
-          "rounded-full bg-primary text-primary-foreground shadow-[0_0_0_0_rgba(201,162,39,0)] hover:bg-[#E8C547] hover:shadow-[0_8px_30px_-8px_rgba(201,162,39,0.55)] hover:-translate-y-px",
+          "rounded-full bg-primary text-primary-foreground shadow-none hover:bg-accent hover:shadow-[var(--ds-shadow-gold)] hover:-translate-y-px",
         destructive:
           "rounded-full bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "rounded-full border border-primary/55 bg-transparent text-primary hover:border-[#E8C547] hover:bg-primary/10",
+          "rounded-full border border-primary/55 bg-transparent text-primary hover:border-accent hover:bg-primary/10",
         secondary:
           "rounded-full border border-secondary bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost:

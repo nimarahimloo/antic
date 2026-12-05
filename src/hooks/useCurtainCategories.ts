@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api, deduplicateRequest } from "@/api";
 
 export interface Category {
@@ -10,7 +10,7 @@ export interface Category {
   image: string | null;
   description: string;
   order: number;
-  mechanism: string | null;
+  mechanism?: string | null;
   subcategories: Array<{ name: string; slug: string }>;
   inCatalog: boolean;
   in_catalog: boolean;
@@ -110,19 +110,18 @@ export function useCurtainCategories({
   catalogOnly = false,
   initialData,
 }: UseCurtainCategoriesOptions = {}) {
-  const [categories, setCategories] = useState<Category[]>(() => {
-    if (initialData && initialData.length > 0) {
-      const list = initialData
-        .map((row) => normalizeCategory(row as Record<string, unknown>))
-        .filter((c): c is Category => c !== null);
-      // Seed browser cache only — never during SSR.
-      if (list.length && !readCache()) writeCache(list);
-      return list;
-    }
-    return readCache() || [];
-  });
-  const [loading, setLoading] = useState(!readCache() && !(initialData && initialData.length));
+  const normalizedInitialData = useMemo(() => {
+    if (initialData === undefined) return null;
+    return initialData
+      .map((row) => normalizeCategory(row as Record<string, unknown>))
+      .filter((c): c is Category => c !== null);
+  }, [initialData]);
+  // Module cache must never affect the first render: it is browser-wide state and
+  // may have been seeded by another component between SSR and hydration.
+  const [categories, setCategories] = useState<Category[]>(() => normalizedInitialData ?? []);
+  const [loading, setLoading] = useState(normalizedInitialData === null);
   const [error, setError] = useState<string | null>(null);
+  const previousInitialData = useRef(normalizedInitialData);
 
   const fetchCategories = useCallback(async (force = false): Promise<Category[]> => {
     const hit = readCache();
@@ -141,8 +140,11 @@ export function useCurtainCategories({
 
   const reload = useCallback(
     (force = false) => {
-      setLoading(true);
-      return fetchCategories(force)
+      return Promise.resolve()
+        .then(() => {
+          setLoading(true);
+          return fetchCategories(force);
+        })
         .then((list) => {
           setCategories(list);
           setError(null);
@@ -155,20 +157,25 @@ export function useCurtainCategories({
   );
 
   useEffect(() => {
-    // Only fetch on mount if there is no browser cache AND no initial data.
-    if (!readCache() && !initialData) {
-      let alive = true;
-      reload(false).then(() => {
-        if (!alive) {
-          /* unmounted */
-        }
-      });
-      return () => {
-        alive = false;
-      };
+    // RSC data is authoritative for this component's first render; seed the
+    // shared cache only after hydration has started, never during render.
+    if (normalizedInitialData !== null) {
+      if (normalizedInitialData !== previousInitialData.current) {
+        previousInitialData.current = normalizedInitialData;
+        // This effect synchronizes refreshed RSC props after the initial render.
+        setCategories(normalizedInitialData);
+        setError(null);
+        setLoading(false);
+      }
+      writeCache(normalizedInitialData);
+      return;
     }
+
+    previousInitialData.current = null;
+
+    reload(false);
     const onVis = () => {
-      if (document.visibilityState === "visible" && !readCache() && !initialData) {
+      if (document.visibilityState === "visible" && !readCache()) {
         reload(false);
       }
     };
@@ -176,7 +183,7 @@ export function useCurtainCategories({
     return () => {
       document.removeEventListener("visibilitychange", onVis);
     };
-  }, [reload, initialData]);
+  }, [reload, normalizedInitialData]);
 
   const visible = catalogOnly ? filterCatalogCategories(categories) : categories;
   return { categories: visible, allCategories: categories, loading, error, reload };
@@ -214,23 +221,10 @@ export function pickVisualCategories(categories: Category[], limit = 6): Categor
   return pool.slice(0, limit);
 }
 
-const SYSTEM_MECHANISMS = new Set([
-  "shade",
-  "double",
-  "roman",
-  "zebra",
-  "roller",
-  "panel",
-  "pleated-manual",
-  "pleated-chain",
-  "pleated-sheer",
-]);
-
 export function pickSystemCategories(categories: Category[], limit = 6): Category[] {
   if (!categories?.length) return [];
   const system = categories.filter(
     (c) =>
-      (c.mechanism && SYSTEM_MECHANISMS.has(c.mechanism)) ||
       (c.subcategories && c.subcategories.length > 0),
   );
   const pool = system.length >= 2 ? system : categories;

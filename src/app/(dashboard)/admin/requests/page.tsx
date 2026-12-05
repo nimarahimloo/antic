@@ -18,18 +18,21 @@ export default function AdminRequestsPage() {
   const [requests, setRequests] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
+  const [error, setError] = useState("");
 
   // Confirmation dialogs
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
 
   const load = useCallback(() => {
     setLoading(true);
+    setError("");
     api.entities.ConsultationRequest
       .list("-created_date", 300)
       .then((data) => setRequests((data || []) as Record<string, unknown>[]))
       .catch((err) => {
         console.error("Failed to load requests:", err);
         setRequests([]);
+        setError(apiErrorMessage(err));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -89,9 +92,19 @@ export default function AdminRequestsPage() {
         </p>
       </div>
 
+      {error && (
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <p className="font-body text-xs text-destructive">{error}</p>
+          <button type="button" onClick={load} className="btn-ghost-gold px-3 py-1.5 text-xs">
+            تلاش دوباره
+          </button>
+        </div>
+      )}
+
       <div className="mb-5 flex flex-wrap gap-2">
         {chips.map((s) => (
           <button
+            type="button"
             key={s.value}
             onClick={() => setFilter(s.value)}
             className={`rounded-full border px-4 py-2 font-body text-xs transition-colors ${
@@ -105,7 +118,7 @@ export default function AdminRequestsPage() {
         ))}
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-secondary/60 bg-card">
+      <div className="hidden overflow-hidden rounded-2xl border border-secondary/60 bg-card xl:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[760px]">
             <thead>
@@ -165,6 +178,7 @@ export default function AdminRequestsPage() {
                     </td>
                     <td className="px-4 py-3 text-left">
                       <button
+                        type="button"
                         onClick={() => remove(r)}
                         aria-label="حذف"
                         className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
@@ -178,6 +192,76 @@ export default function AdminRequestsPage() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <div className="space-y-3 xl:hidden" aria-label="فهرست درخواست‌ها">
+        {loading ? (
+          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center" role="status">
+            <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+            <span className="sr-only">در حال بارگذاری درخواست‌ها</span>
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center font-body text-sm text-muted-foreground">
+            درخواستی یافت نشد.
+          </div>
+        ) : (
+          filtered.map((request) => {
+            const name = String(request.name || "بدون نام");
+            const requestId = String(request.id);
+            return (
+              <article key={requestId} className="min-w-0 space-y-3 rounded-2xl border border-secondary/60 bg-card p-3 sm:p-4">
+                <div className="flex min-w-0 items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="break-words font-display text-sm font-bold text-foreground">{name}</h2>
+                    <a href={`tel:${String(request.phone || "")}`} dir="ltr" className="mt-1 inline-block break-all font-body text-sm text-primary">
+                      {String(request.phone || "شمارهٔ تماس ثبت نشده")}
+                    </a>
+                  </div>
+                  <time className="shrink-0 text-xs text-muted-foreground">
+                    {request.created_date ? new Date(String(request.created_date)).toLocaleDateString("fa-IR") : "—"}
+                  </time>
+                </div>
+
+                <dl className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="min-w-0 rounded-lg bg-background/50 p-2">
+                    <dt className="text-muted-foreground">مرجع</dt>
+                    <dd className="mt-1 break-words text-foreground">{String(request.reference || "—")}</dd>
+                  </div>
+                  <div className="min-w-0 rounded-lg bg-background/50 p-2">
+                    <dt className="text-muted-foreground">نوع فضا</dt>
+                    <dd className="mt-1 break-words text-foreground">{String(request.space_type || "—")}</dd>
+                  </div>
+                </dl>
+
+                <div className="min-w-0 rounded-lg border border-secondary/50 bg-background/40 p-3">
+                  <p className="mb-1 text-xs font-semibold text-muted-foreground">توضیحات درخواست</p>
+                  <p className="whitespace-pre-wrap break-words text-sm leading-6 text-foreground">{String(request.message || "توضیحی ثبت نشده است.")}</p>
+                </div>
+
+                <div className="flex items-center gap-2 border-t border-secondary/50 pt-3">
+                  <select
+                    aria-label={`تغییر وضعیت درخواست ${name}`}
+                    value={String(request.status || "new")}
+                    onChange={(e) => setStatus(request, e.target.value)}
+                    className="min-h-11 min-w-0 flex-1 rounded-lg border border-secondary bg-background px-3 py-2 font-body text-sm text-foreground"
+                  >
+                    {STATUS_OPTIONS.map((status) => (
+                      <option key={status.value} value={status.value}>{status.label}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => remove(request)}
+                    aria-label={`حذف درخواست ${name}`}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </article>
+            );
+          })
+        )}
       </div>
 
       {dialogState.open && dialogState.options && (

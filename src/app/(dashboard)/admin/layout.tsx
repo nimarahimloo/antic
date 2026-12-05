@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Package, ShoppingBag, FileText, Settings, LogOut, ChevronLeft, ChevronRight, Sparkles, UploadCloud, Palette, FolderOpen, Image, Activity } from "lucide-react";
+import { LayoutDashboard, Package, ShoppingBag, FileText, Settings, LogOut, Menu, X, Sparkles, UploadCloud, Palette, FolderOpen, Image, Activity } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 import { LoginModal } from "@/components/LoginModal";
@@ -14,7 +14,7 @@ const ADMIN_NAV = [
   { label: "فضای کاری هوش مصنوعی", href: "/admin/workspace", icon: Sparkles },
   { label: "درخواست‌ها", href: "/admin/requests", icon: FileText },
   { label: "مجموعه‌ها", href: "/admin/collections", icon: FolderOpen },
-  { label: "مدل‌ها", href: "/admin/models", icon: Package },
+  { label: "پارچه‌های کاتالوگ", href: "/admin/models", icon: Package },
   { label: "پروژه‌ها", href: "/admin/projects", icon: FileText },
   { label: "دسته‌بندی‌ها", href: "/admin/categories", icon: Package },
   { label: "هارمونی بافت و رنگ", href: "/admin/fabric-library", icon: Palette },
@@ -31,9 +31,10 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [, setRefreshKey] = useState(0);
   const pathname = usePathname();
+  const [sidebarState, setSidebarState] = useState(() => ({ pathname, open: false }));
+  const sidebarOpen = sidebarState.pathname === pathname && sidebarState.open;
+  const [refreshKey, setRefreshKey] = useState(0);
   const router = useRouter();
   const {
     user,
@@ -83,26 +84,26 @@ export default function AdminLayout({
   }
 
   const handleLogout = () => {
-    logout(true);
-    router.push("/");
+    void logout(true);
   };
 
   return (
-    <div className="flex min-h-screen bg-background overflow-x-hidden">
+    <div className="flex min-h-dvh bg-background overflow-x-hidden">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 z-40 bg-black/60 lg:hidden backdrop-blur-sm"
-          onClick={() => setSidebarOpen(false)}
+          onClick={() => setSidebarState({ pathname, open: false })}
           aria-hidden="true"
         />
       )}
 
       {/* Sidebar */}
       <aside
+        id="admin-sidebar"
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-72 flex flex-col border-r border-secondary/60 bg-background transition-transform duration-300 lg:relative lg:translate-x-0",
-          sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
+          "fixed inset-y-0 right-0 z-50 w-72 flex flex-col border-l border-secondary/60 bg-background transition-transform duration-300 lg:relative lg:translate-x-0",
+          sidebarOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0"
         )}
         aria-label="منوی مدیریت"
       >
@@ -112,11 +113,11 @@ export default function AdminLayout({
           </Link>
           <button
             type="button"
-            onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-2.5 rounded-xl text-muted-foreground hover:bg-secondary/50"
+            onClick={() => setSidebarState({ pathname, open: false })}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-xl text-muted-foreground hover:bg-secondary/50 lg:hidden"
             aria-label="بستن منو"
           >
-            <ChevronLeft className="h-5 w-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
@@ -129,8 +130,10 @@ export default function AdminLayout({
                 <li key={item.href}>
                   <Link
                     href={item.href}
+                    onClick={() => setSidebarState({ pathname, open: false })}
+                    aria-current={active ? "page" : undefined}
                     className={cn(
-                      "flex items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm transition-colors",
+                      "flex min-h-11 items-center gap-3 rounded-xl px-3 py-3 font-body text-sm transition-colors",
                       active
                         ? "bg-primary/10 text-primary font-semibold"
                         : "text-foreground/90 hover:bg-secondary/40 hover:text-foreground"
@@ -147,7 +150,7 @@ export default function AdminLayout({
           <div className="mt-6 border-t border-secondary/60 pt-6">
             <button
               onClick={handleLogout}
-              className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm text-destructive transition-colors hover:bg-destructive/10"
+              className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm text-destructive transition-colors hover:bg-destructive/10"
             >
               <LogOut className="h-5 w-5" />
               خروج
@@ -161,11 +164,13 @@ export default function AdminLayout({
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-secondary/60 bg-background/90 backdrop-blur-md px-4 lg:px-6">
           <button
             type="button"
-            onClick={() => setSidebarOpen(true)}
-            className="lg:hidden p-2.5 rounded-lg text-muted-foreground hover:bg-secondary/50"
-            aria-label="باز کردن منو"
+            onClick={() => setSidebarState({ pathname, open: true })}
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary/50 lg:hidden"
+            aria-label="باز کردن منوی مدیریت"
+            aria-expanded={sidebarOpen}
+            aria-controls="admin-sidebar"
           >
-            <ChevronRight className="h-5 w-5" />
+                <Menu className="h-5 w-5" />
           </button>
           <div className="flex-1" />
           <div className="flex items-center gap-4">
@@ -178,7 +183,7 @@ export default function AdminLayout({
           </div>
         </header>
 
-        <main className="p-4 lg:p-6">{children}</main>
+        <main key={refreshKey} className="admin-shell min-w-0 p-3 sm:p-4 lg:p-6">{children}</main>
       </div>
 
       {/* Login modal — shown when the admin token expires (401/403) */}

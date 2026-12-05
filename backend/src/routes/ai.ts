@@ -1,6 +1,6 @@
 import { Router } from "express";
 import multer from "multer";
-import { randomUUID } from "crypto";
+import { randomUUID, timingSafeEqual } from "crypto";
 import { parseBuffer } from "music-metadata";
 import { z } from "zod";
 import {
@@ -51,6 +51,7 @@ import {
   reserveAIUsage,
 } from "../services/aiUsage.js";
 import { generateWorkspaceImage } from "../services/aiImages.js";
+import { enqueueAIImageJob, isAIImageQueueEnabled } from "../services/aiImageQueue.js";
 import {
   classifyProviderError,
   getBreakerStatus,
@@ -117,7 +118,93 @@ const audioUpload = multer({
   },
 });
 
+function queueWorkerAuthorized(req: AuthedRequest) {
+  const expected = Buffer.from(process.env.MCP_WORKER_TOKEN || "", "utf8");
+  const header = req.headers.authorization || "";
+  const provided = Buffer.from(header.startsWith("Bearer ") ? header.slice(7) : "", "utf8");
+  return expected.length > 0 && expected.length === provided.length && timingSafeEqual(expected, provided);
+}
+
+router.post("/internal/jobs/process", async (req: AuthedRequest, res) => {
+  if (!queueWorkerAuthorized(req)) {
+    res.status(401).json({ error: "Unauthorized" });
+    return;
+  }
+  try {
+    const body = z.object({ jobId: z.string().min(8).max(64) }).parse(req.body || {});
+    const attemptHeader = Number(req.headers["x-queue-attempt"] || 1);
+    const attempt = Number.isFinite(attemptHeader) ? Math.max(1, Math.floor(attemptHeader)) : 1;
+    const job = await prisma.aIImageJob.findUnique({ where: { id: body.jobId } });
+    if (!job) {
+      res.status(404).json({ error: "Job not found" });
+      return;
+    }
+    if (job.status === "completed" || job.status === "failed") {
+      res.status(200).json({ ok: true, status: job.status });
+      return;
+    }
+    // Duplicate deliveries must not start a second provider request while the first is active.
+    if (job.status === "processing" && Date.now() - job.updatedAt.getTime() < 5 * 60 * 1000) {
+      // Keep the Queue delivery alive; the active attempt may still complete or the lease may need recovery.
+      res.status(503).json({ ok: true, status: "processing" });
+      return;
+    }
+
+    const claim = await prisma.aIImageJob.updateMany({
+      where: {
+        id: job.id,
+        OR: [
+          { status: "queued" },
+          { status: "processing", updatedAt: { lt: new Date(Date.now() - 5 * 60 * 1000) } },
+        ],
+      },
+      data: { status: "processing", attempts: attempt, errorCode: null, errorMessage: null },
+    });
+    if (claim.count !== 1) {
+      const current = await prisma.aIImageJob.findUnique({ where: { id: job.id }, select: { status: true } });
+      res.status(200).json({ ok: true, status: current?.status || "processing" });
+      return;
+    }
+    try {
+      const payload = JSON.parse(job.payloadJson) as Parameters<typeof generateWorkspaceImage>[0];
+      const result = await generateWorkspaceImage({ ...payload, deadlineAt: Date.now() + 230_000 });
+      await prisma.aIImageJob.update({
+        where: { id: job.id },
+        data: {
+          status: "completed",
+          resultFileId: result.file.id,
+          provider: result.provider,
+          model: result.model,
+          resultJson: JSON.stringify({ width: result.width, height: result.height, estimatedQuotaUnits: result.estimatedQuotaUnits, reused: result.reused }),
+          errorCode: null,
+          errorMessage: null,
+          completedAt: new Date(),
+        },
+      });
+      res.status(200).json({ ok: true, status: "completed" });
+    } catch (error) {
+      const permanent = error instanceof HttpError && [400, 401, 403, 404, 504].includes(error.status);
+      const exhausted = attempt >= 5;
+      const failed = permanent || exhausted;
+      const errorCode = error instanceof HttpError ? String(error.status) : "image_generation_failed";
+      const errorMessage = error instanceof HttpError ? error.message.slice(0, 500) : "تولید تصویر موقتاً ناموفق بود؛ درخواست دوباره تلاش می‌شود.";
+      await prisma.aIImageJob.update({
+        where: { id: job.id },
+        data: { status: failed ? "failed" : "queued", errorCode, errorMessage, attempts: attempt, ...(failed ? { completedAt: new Date() } : {}) },
+      });
+      if (failed) {
+        res.status(200).json({ ok: false, status: "failed" });
+      } else {
+        res.status(503).json({ ok: false, status: "retrying" });
+      }
+    }
+  } catch (error) {
+    res.status(error instanceof z.ZodError ? 400 : 500).json({ error: "Queue job processing failed" });
+  }
+});
+
 router.use(requireAdmin);
+
 
 function userId(req: AuthedRequest) {
   if (!req.user?.sub) throw new HttpError(401, "Authentication required");
@@ -604,6 +691,19 @@ router.get("/images", async (req: AuthedRequest, res) => {
   }
 });
 
+router.get("/images/jobs/:id", async (req: AuthedRequest, res) => {
+  try {
+    const ownerId = userId(req);
+    const job = await prisma.aIImageJob.findFirst({ where: { id: routeParam(req, "id"), userId: ownerId } });
+    if (!job) throw new HttpError(404, "درخواست تولید تصویر پیدا نشد.");
+    const file = job.resultFileId ? await prisma.aIFile.findFirst({ where: { id: job.resultFileId, userId: ownerId } }) : null;
+    const result = job.resultJson ? JSON.parse(job.resultJson) as Record<string, unknown> : {};
+    res.json({ job: { id: job.id, status: job.status, attempts: job.attempts, errorCode: job.errorCode, errorMessage: job.errorMessage, createdAt: job.createdAt.toISOString(), updatedAt: job.updatedAt.toISOString(), completedAt: job.completedAt?.toISOString() || null }, file: file ? serializeAIFile(file) : null, provider: job.provider, model: job.model, ...result });
+  } catch (error) {
+    sendError(res, error);
+  }
+});
+
 router.post("/images/generate", async (req: AuthedRequest, res) => {
   try {
     const ownerId = userId(req);
@@ -638,7 +738,8 @@ router.post("/images/generate", async (req: AuthedRequest, res) => {
       );
     }
 
-    const result = await generateWorkspaceImage({
+    const requestKey = body.requestKey || String(req.headers["idempotency-key"] || "").trim() || null;
+    const imageInput = {
       userId: ownerId,
       conversationId,
       prompt: body.prompt,
@@ -648,19 +749,67 @@ router.post("/images/generate", async (req: AuthedRequest, res) => {
       height: body.height || 1024,
       steps: body.steps,
       guidance: body.guidance,
-      requestKey:
-        body.requestKey ||
-        String(req.headers["idempotency-key"] || "").trim() ||
-        null,
-    });
+      requestKey,
+    };
+
+    if (isAIImageQueueEnabled()) {
+      if (!process.env.MCP_WORKER_TOKEN?.trim()) {
+        throw new HttpError(503, "MCP_WORKER_TOKEN برای فعال‌سازی صف تصویر تنظیم نشده است.");
+      }
+      if (requestKey) {
+        const existingFile = await prisma.aIFile.findFirst({ where: { userId: ownerId, requestKey, kind: "output" } });
+        if (existingFile) {
+          const metadata = existingFile.metadataJson ? JSON.parse(existingFile.metadataJson) as Record<string, unknown> : {};
+          res.status(200).json({ file: serializeAIFile(existingFile), reused: true, provider: existingFile.provider, model: existingFile.model, width: metadata.width, height: metadata.height, estimatedQuotaUnits: metadata.estimatedQuotaUnits || 0 });
+          return;
+        }
+      }
+
+      let job = requestKey ? await prisma.aIImageJob.findUnique({ where: { requestKey } }) : null;
+      if (job && job.userId !== ownerId) throw new HttpError(409, "کلید تکراری درخواست تصویر معتبر نیست.");
+      if (job?.status === "completed") {
+        const resultFile = job.resultFileId
+          ? await prisma.aIFile.findFirst({ where: { id: job.resultFileId, userId: ownerId } })
+          : null;
+        if (resultFile) {
+          const metadata = job.resultJson ? JSON.parse(job.resultJson) as Record<string, unknown> : {};
+          res.status(200).json({ file: serializeAIFile(resultFile), reused: true, provider: job.provider, model: job.model, ...metadata });
+          return;
+        }
+        job = await prisma.aIImageJob.update({
+          where: { id: job.id },
+          data: { status: "queued", payloadJson: JSON.stringify(imageInput), resultFileId: null, resultJson: null, provider: null, model: null, errorCode: null, errorMessage: null, attempts: 0, completedAt: null },
+        });
+      }
+      if (job?.status === "processing" && Date.now() - job.updatedAt.getTime() >= 5 * 60 * 1000) {
+        job = await prisma.aIImageJob.update({
+          where: { id: job.id },
+          data: { status: "queued", payloadJson: JSON.stringify(imageInput), attempts: 0, errorCode: null, errorMessage: null, completedAt: null },
+        });
+      }
+      if (job?.status === "failed" || job?.status === "enqueue_failed") {
+        job = await prisma.aIImageJob.update({ where: { id: job.id }, data: { status: "queued", payloadJson: JSON.stringify(imageInput), errorCode: null, errorMessage: null, attempts: 0, completedAt: null } });
+      } else if (!job) {
+        job = await prisma.aIImageJob.create({ data: { userId: ownerId, conversationId, requestKey, payloadJson: JSON.stringify(imageInput) } });
+      }
+      if (job.status === "queued") {
+        try {
+          await enqueueAIImageJob(job.id);
+        } catch (error) {
+          await prisma.aIImageJob.update({ where: { id: job.id }, data: { status: "enqueue_failed", errorCode: "queue_unavailable", errorMessage: error instanceof Error ? error.message.slice(0, 500) : "Queue unavailable" } });
+          throw error;
+        }
+      }
+      res.status(202).json({ job: { id: job.id, status: job.status, createdAt: job.createdAt.toISOString() }, routing: { mode: body.model ? "manual" : "automatic", candidates: candidates.map((c) => ({ provider: c.providerId, model: c.modelId })) } });
+      return;
+    }
+
+    const result = await generateWorkspaceImage(imageInput);
     res.status(result.reused ? 200 : 201).json({
       ...result,
       routing: {
         mode: body.model ? "manual" : "automatic",
-        candidates: candidates.map((c) => ({
-          provider: c.providerId,
-          model: c.modelId,
-        })),
+        candidates: candidates.map((c) => ({ provider: c.providerId, model: c.modelId })),
       },
     });
   } catch (error) {
@@ -679,7 +828,7 @@ router.post("/chat", async (req: AuthedRequest, res) => {
         conversationId: z.string().trim().min(1),
         // Both fields must be supplied together and are checked against the
         // configured provider/model allowlist below.
-        provider: z.enum(["cloudflare", "google", "nvidia", "openrouter"]).optional(),
+        provider: z.enum(["cloudflare", "google", "nvidia", "openrouter", "groq", "vercel"]).optional(),
         model: z.string().trim().min(1).max(200).optional(),
         messages: z.array(z.unknown()).min(1),
         trigger: z.string().optional(),
@@ -842,7 +991,8 @@ router.post("/chat", async (req: AuthedRequest, res) => {
         outputLimit,
       );
 
-      // Reserve quota for this candidate. 429 → try next candidate.
+      // Application quota/auth/validation failures are terminal; they must not
+      // trigger a provider waterfall or mutate breaker state.
       let usage;
       try {
         usage = await reserveAIUsage({
@@ -853,6 +1003,9 @@ router.post("/chat", async (req: AuthedRequest, res) => {
           estimatedUnits: estimatedQuotaUnits,
         });
       } catch (error) {
+        if (error instanceof HttpError && [400, 401, 403, 404, 429].includes(error.status)) {
+          throw error;
+        }
         recordProviderFailure(providerId, modelId);
         lastError = error;
         continue;

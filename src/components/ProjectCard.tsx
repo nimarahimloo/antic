@@ -13,9 +13,10 @@ interface Project {
 interface ProjectCardProps {
   project: Project;
   className?: string;
+  priority?: boolean;
 }
 
-export default function ProjectCard({ project, className = "" }: ProjectCardProps) {
+export default function ProjectCard({ project, className = "", priority = false }: ProjectCardProps) {
   return (
     <Link href={`/projects/${project.id}`} className={`group block h-full min-h-0 ${className}`}>
       <div className="relative aspect-[4/3] h-full min-h-[180px] overflow-hidden rounded-2xl border border-secondary/60 bg-card lg:aspect-auto lg:min-h-full">
@@ -24,8 +25,9 @@ export default function ProjectCard({ project, className = "" }: ProjectCardProp
             src={project.cover_image}
             alt={project.title}
             fill
+            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
             className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-            priority
+            priority={priority}
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center bg-secondary/40">

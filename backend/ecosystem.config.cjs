@@ -17,6 +17,7 @@ module.exports = {
       env: {
         NODE_ENV: "production",
         PORT: "3001",
+        HOST: "127.0.0.1",
       },
       error_file: "/var/log/pm2/antic-api-error.log",
       out_file: "/var/log/pm2/antic-api-out.log",

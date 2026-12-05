@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { SITE_PHONE, SITE_PHONE_DISPLAY } from "@/lib/siteContact";
 
 /**
  * Canonical server-side data layer for the Next.js App Router.
@@ -22,6 +23,47 @@ function resolveBackendUrl(): string {
 }
 
 const BACKEND_URL = resolveBackendUrl();
+
+// ---------------------------------------------------------------------------
+// Timeout-guarded fetch
+// ---------------------------------------------------------------------------
+// Server-side data fetches must never block SSR indefinitely. If the backend
+// (:3001) or database is slow/unreachable, the fetch aborts and callers degrade
+// gracefully instead of streaming a partial page shell until the client times out.
+const SERVER_DATA_FETCH_TIMEOUT_MS = Number(
+  process.env.SERVER_DATA_FETCH_TIMEOUT_MS || '5000',
+);
+
+async function fetchWithTimeout(
+  url: string | URL,
+  init: RequestInit = {},
+  { timeoutMs = SERVER_DATA_FETCH_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Wraps any promise with a hard timeout. Use at the page/component level as a
+ * backstop so a hanging data fetch never blocks SSR beyond `timeoutMs`.
+ */
+export async function withTimeout<T>(
+  promise: Promise<T>,
+  { timeoutMs = SERVER_DATA_FETCH_TIMEOUT_MS }: { timeoutMs?: number } = {},
+): Promise<T> {
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(
+      () => reject(new Error(`server-data timeout after ${timeoutMs}ms`)),
+      timeoutMs,
+    ),
+  );
+  return Promise.race([promise, timeout]);
+}
 
 // ---------------------------------------------------------------------------
 // Shared types (single source of truth for RSC + client islands)
@@ -75,7 +117,7 @@ async function fetchEntities(
 ): Promise<unknown[]> {
   const url = `${BACKEND_URL}/api/entities/${entity}?${params}`;
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       next: { revalidate, tags },
       headers: { "Content-Type": "application/json" },
     });
@@ -103,7 +145,7 @@ async function fetchEntity(
 ): Promise<Record<string, unknown> | null> {
   const url = `${BACKEND_URL}/api/entities/${entity}/${encodeURIComponent(id)}`;
   try {
-    const res = await fetch(url, {
+    const res = await fetchWithTimeout(url, {
       next: {
         revalidate,
         tags: tags ?? [`entity:${entity}`, `entity:${entity}:${id}`],
@@ -127,7 +169,7 @@ async function fetchJson<T>(
   revalidate = 3600,
 ): Promise<T> {
   const url = path.startsWith("http") ? path : `${BACKEND_URL}${path.startsWith("/") ? path : `/${path}`}`;
-  const res = await fetch(url, {
+  const res = await fetchWithTimeout(url, {
     next: { revalidate, tags },
     headers: { "Content-Type": "application/json" },
   });
@@ -332,17 +374,21 @@ export const getShopCategories = cache(async () => {
   return data?.categories ?? [];
 });
 
-export const getShopProducts = cache(async (filters: Record<string, unknown> = {}) => {
+export const getShopProductsPage = cache(async (filters: Record<string, unknown> = {}) => {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined && value !== null) params.set(key, String(value));
   }
-  const data = await fetchJson<{ products?: Record<string, unknown>[] }>(
+  const data = await fetchJson<{ products?: Record<string, unknown>[]; nextCursor?: string | null }>(
     `/api/catalog/products?${params}`,
     ["catalog-products"],
     1800,
   );
-  return data?.products ?? [];
+  return { products: data?.products ?? [], nextCursor: data?.nextCursor };
+});
+
+export const getShopProducts = cache(async (filters: Record<string, unknown> = {}) => {
+  return (await getShopProductsPage(filters)).products;
 });
 
 export const getShopProduct = cache(async (slug: string) => {
@@ -430,15 +476,15 @@ export const getSiteContact = cache(async (): Promise<SiteContact> => {
       (settings as { public_settings?: { contact?: Record<string, unknown> } })?.public_settings
         ?.contact || {};
     return {
-      phone: String(contact.phone || "+98 21 1234 5678"),
-      phoneDisplay: String(contact.phone_display || "۰۲۱-۱۲۳۴۵۶۷۸"),
+      phone: String(contact.phone || SITE_PHONE),
+      phoneDisplay: String(contact.phone_display || SITE_PHONE_DISPLAY),
       email: String(contact.email || "info@antic-curtain.ir"),
       address: String(contact.address || "تهران، نمایشگاه دائمی پرده"),
     };
   } catch {
     return {
-      phone: "+98 21 1234 5678",
-      phoneDisplay: "۰۲۱-۱۲۳۴۵۶۷۸",
+      phone: SITE_PHONE,
+      phoneDisplay: SITE_PHONE_DISPLAY,
       email: "info@antic-curtain.ir",
       address: "تهران، نمایشگاه دائمی پرده",
     };

@@ -226,6 +226,34 @@ async function main() {
   // —— create parent category + subs ——
   const testId = "ft-functional-test";
   let catId: string | null = null;
+  let projectId: string | null = null;
+  let testCollectionId: string | null = null;
+  let createdTestCollection = false;
+  if (token) {
+    const collections = await req("/api/entities/Collection?limit=1", { token });
+    const existing = Array.isArray(collections.data)
+      ? collections.data[0] as { id?: string } | undefined
+      : undefined;
+    if (existing?.id) {
+      testCollectionId = existing.id;
+    } else {
+      const created = await req("/api/entities/Collection", {
+        method: "POST",
+        token,
+        body: {
+          title: "Functional Test Collection",
+          slug: `ft-collection-${Date.now()}`,
+          description: "Disposable collection for functional tests",
+          active: false,
+        },
+      });
+      testCollectionId = (created.data as { id?: string })?.id || null;
+      createdTestCollection = Boolean(testCollectionId);
+    }
+    testCollectionId
+      ? ok("prepare test collection")
+      : fail("prepare test collection", `${collections.status} ${JSON.stringify(collections.data)}`);
+  }
   const parentSlug = `ft-parent-${testId}`;
   {
     const r = await req("/api/entities/CurtainCategory", {
@@ -234,8 +262,8 @@ async function main() {
       body: {
         name: `FT Parent ${testId}`,
         slug: parentSlug,
-        mechanism: "shade",
         order: 9000,
+        collectionIds: testCollectionId ? [testCollectionId] : [],
         subcategories: [
           { name: "زیر۱", slug: `ft-sub-a-${testId}` },
           { name: "زیر۲", slug: `ft-sub-b-${testId}` },
@@ -288,7 +316,6 @@ async function main() {
   }
 
   // —— create project sample ——
-  let projectId: string | null = null;
   {
     const r = await req("/api/entities/Project", {
       method: "POST",
@@ -299,6 +326,7 @@ async function main() {
         subcategory: `ft-sub-b-${testId}`,
         cover_image: "https://via.placeholder.com/400",
         description: "functional test sample",
+        collectionIds: testCollectionId ? [testCollectionId] : [],
       },
     });
     if ((r.status === 201 || r.status === 200) && (r.data as { id?: string })?.id) {
@@ -429,6 +457,12 @@ async function main() {
     if (catId) {
       await req(`/api/entities/CurtainCategory/${catId}`, { method: "DELETE", token });
       ok("cleanup category");
+    }
+    if (createdTestCollection && testCollectionId) {
+      const removed = await req(`/api/entities/Collection/${testCollectionId}`, { method: "DELETE", token });
+      removed.status === 204 || removed.status === 200
+        ? ok("cleanup test collection")
+        : fail("cleanup test collection", String(removed.status));
     }
   }
 

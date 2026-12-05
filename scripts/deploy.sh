@@ -72,9 +72,19 @@ case "${DATABASE_URL:-}" in
   *) fail "DATABASE_URL must point to PostgreSQL. Run the approved SQLite-to-PostgreSQL migration first." ;;
 esac
 
-for required_command in bun pm2 pg_dump curl git; do
+for required_command in bun pm2 pg_dump pg_isready curl git node df awk find; do
   command -v "$required_command" >/dev/null || fail "$required_command is required."
 done
+
+
+pg_isready --dbname="$DATABASE_URL" --quiet ||
+  fail "PostgreSQL is not accepting connections; no deployment changes were made."
+pm2 ping >/dev/null 2>&1 || fail "PM2 daemon is not responding."
+
+if command -v nginx >/dev/null 2>&1; then
+  nginx -t || fail "Existing Nginx configuration is invalid; refusing deployment."
+fi
+
 
 # Never reset, restore, stash, or overwrite server-side changes. An absent
 # tracked backup artifact (*.bak*) is preserved as-is if it is the only local
@@ -143,6 +153,27 @@ for index in "${!PRE_PULL_BACKUP_DELETIONS[@]}"; do
     fail "The set of locally absent backup artifacts changed during pull."
 done
 
+# Clean old build artifacts only when the currently served build is demonstrably healthy.
+# This preserves the last known-good rollback build if the running frontend is already broken.
+if [[ -s "$ROOT/.next/BUILD_ID" && -d "$ROOT/.next/server" ]] &&
+   curl -fsS --max-time 8 http://127.0.0.1:3000/ >/dev/null; then
+  find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
+    \( -name '.next-staging-*' -o -name '.next-previous-*' -o -name '.next-failed-*' \) \
+    -exec rm -rf -- {} +
+else
+  find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
+    \( -name '.next-staging-*' -o -name '.next-failed-*' \) \
+    -exec rm -rf -- {} +
+  echo "WARNING: Current frontend is not healthy; preserving .next-previous-* rollback directories." >&2
+fi
+
+# Check disk space after safe cleanup so stale build artifacts cannot block recovery.
+AVAILABLE_KB="$(df -Pk "$ROOT" | awk 'NR==2 {print $4}')"
+MIN_FREE_KB="${ANTIC_MIN_FREE_KB:-2097152}"
+[[ "$AVAILABLE_KB" =~ ^[0-9]+$ ]] || fail "Could not determine free disk space."
+(( AVAILABLE_KB >= MIN_FREE_KB )) ||
+  fail "Only $((AVAILABLE_KB / 1024)) MiB free; at least $((MIN_FREE_KB / 1024)) MiB is required."
+
 mkdir -p "$BACKUP_DIR"
 
 # Verify production prerequisites and take backups before database/schema work.
@@ -197,6 +228,9 @@ bunx prisma generate --schema=prisma/schema.prisma
 # have completed the one-time SQLite -> PostgreSQL cutover.
 bunx prisma migrate deploy --schema=prisma/schema.prisma
 bun run build
+
+# Validate the deployed data/upload references before touching live processes.
+(bun run postdeploy) || fail "Backend post-deploy integrity check failed; live services were not restarted."
 cd "$ROOT"
 
 # Swap the validated build atomically on the same filesystem.
@@ -219,14 +253,14 @@ NEW_BUILD_INSTALLED=1
 DEPLOY_FAILURE=""
 echo "==> Restart services"
 if pm2 describe antic-api >/dev/null 2>&1; then
-  pm2 restart antic-api --update-env || DEPLOY_FAILURE="Could not restart antic-api."
+  pm2 restart "$ROOT/backend/ecosystem.config.cjs" --only antic-api --update-env || DEPLOY_FAILURE="Could not restart antic-api from its ecosystem config."
 else
   pm2 start "$ROOT/backend/ecosystem.config.cjs" || DEPLOY_FAILURE="Could not start antic-api."
 fi
 
 if [[ -z "$DEPLOY_FAILURE" ]]; then
   if pm2 describe antic-web >/dev/null 2>&1; then
-    pm2 restart antic-web --update-env || DEPLOY_FAILURE="Could not restart antic-web."
+    pm2 restart "$ROOT/ecosystem.config.cjs" --only antic-web --update-env || DEPLOY_FAILURE="Could not restart antic-web from its ecosystem config."
   else
     pm2 start "$ROOT/ecosystem.config.cjs" || DEPLOY_FAILURE="Could not start antic-web."
   fi
@@ -235,17 +269,28 @@ fi
 # Validate Nginx before reloading it; a failed test must fail the deployment.
 if [[ -z "$DEPLOY_FAILURE" ]] && command -v nginx >/dev/null && [[ -f "$ROOT/deploy/nginx/antic.conf" ]]; then
   echo "==> Nginx validation and reload"
-  if ! install -m 0644 "$ROOT/deploy/nginx/antic.conf" /etc/nginx/sites-available/antic ||
-     ! ln -sfn /etc/nginx/sites-available/antic /etc/nginx/sites-enabled/antic ||
+  if ! install -m 0644 "$ROOT/deploy/nginx/antic.conf" /etc/nginx/sites-available/pardehantic ||
+     ! rm -f /etc/nginx/sites-enabled/antic /etc/nginx/sites-available/antic ||
+     ! ln -sfn /etc/nginx/sites-available/pardehantic /etc/nginx/sites-enabled/pardehantic ||
      ! nginx -t ||
      ! systemctl reload nginx; then
     DEPLOY_FAILURE="Nginx validation or reload failed."
   fi
 fi
 
+EXPECTED_BUILD_ID="$(cat "$ROOT/.next/BUILD_ID")"
+
 health_check() {
-  curl -fsS --max-time 8 http://127.0.0.1:3001/api/health >/dev/null &&
-    curl -fsS --max-time 8 http://127.0.0.1:3000/ >/dev/null
+  local api_state web_state current_build_id
+  api_state="$(pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s);const p=a.find(x=>x.name==="antic-api");process.stdout.write(p?.pm2_env?.status||"missing")}catch{process.stdout.write("invalid")}})')"
+  web_state="$(pm2 jlist | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const a=JSON.parse(s);const p=a.find(x=>x.name==="antic-web");process.stdout.write(p?.pm2_env?.status||"missing")}catch{process.stdout.write("invalid")}})')"
+  current_build_id="$(cat "$ROOT/.next/BUILD_ID" 2>/dev/null || true)"
+
+  [[ "$api_state" == "online" && "$web_state" == "online" ]] &&
+    [[ "$current_build_id" == "$EXPECTED_BUILD_ID" ]] &&
+    curl -fsS --max-time 8 http://127.0.0.1:3001/api/health >/dev/null &&
+    curl -fsS --max-time 10 http://127.0.0.1:3000/ >/dev/null &&
+    curl -fsS --max-time 10 http://127.0.0.1:3000/login >/dev/null
 }
 
 HEALTH_OK=0
@@ -260,12 +305,50 @@ if [[ -z "$DEPLOY_FAILURE" ]]; then
   done
 fi
 
+
 if [[ "$HEALTH_OK" -eq 1 ]]; then
-  pm2 save || echo "WARNING: PM2 process list could not be saved." >&2
-  echo "Deployment successful."
-  if [[ "$PREVIOUS_BUILD_MOVED" -eq 1 ]]; then
-    echo "Previous frontend build retained at: $ROOT/$PREVIOUS_DIST_DIR"
+  echo "==> Verify Next.js assets referenced by live pages"
+  if ! node "$ROOT/scripts/check-next-static-assets.mjs" http://127.0.0.1:3000 / /login; then
+    HEALTH_OK=0
+    DEPLOY_FAILURE="A live page references a missing or unreadable Next.js static asset."
   fi
+fi
+
+if [[ "$HEALTH_OK" -eq 1 ]]; then
+  # Purge the edge + origin caches after a release so replaced assets and
+  # pages are served fresh instead of lingering for the whole cache TTL.
+  echo "==> Purge caches"
+  if [[ -d /var/cache/nginx ]]; then
+    find /var/cache/nginx -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
+  fi
+  if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+    zone_name="$(printf '%s' "${NEXT_PUBLIC_SITE_URL:-https://pardehantic.ir}" | sed -E 's#^https?://##; s#[:/].*$##')"
+    zone_id="$(curl -fsS --max-time 20 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=$zone_name" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const d=JSON.parse(s);process.stdout.write((d.result&&d.result[0]&&d.result[0].id)||"")}catch{process.stdout.write("")}})' 2>/dev/null || true)"
+    if [[ -n "$zone_id" ]]; then
+      purge_payload="$(printf '{"files":["https://%s/*"]}' "$zone_name")"
+      purge_response="$(curl -sS --max-time 30 -X POST \
+        -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+        -H 'Content-Type: application/json' \
+        --data "$purge_payload" \
+        "https://api.cloudflare.com/client/v4/zones/$zone_id/purge_cache" 2>&1 || true)"
+      if printf '%s' "$purge_response" | grep -q '"success":true'; then
+        echo "Cloudflare edge cache purged for $zone_name"
+      else
+        echo "WARNING: Cloudflare cache purge failed: $purge_response" >&2
+      fi
+    else
+      echo "WARNING: Could not resolve the Cloudflare zone id; skipping the edge purge." >&2
+    fi
+  fi
+
+  pm2 save || echo "WARNING: PM2 process list could not be saved." >&2
+
+  # Healthy release: discard every rollback/staging artifact. .next is canonical.
+  find "$ROOT" -mindepth 1 -maxdepth 1 -type d \
+    \( -name '.next-staging-*' -o -name '.next-previous-*' -o -name '.next-failed-*' \) \
+    -exec rm -rf -- {} +
+
+  echo "Deployment successful. Active Next.js BUILD_ID: $EXPECTED_BUILD_ID"
   exit 0
 fi
 

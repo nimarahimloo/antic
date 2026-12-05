@@ -2,8 +2,8 @@
 
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence } from "framer-motion";
-import { ArrowDown, ChevronRight, ChevronLeft } from "lucide-react";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { ArrowDown, ChevronRight, ChevronLeft, Pause, Play } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { HeroImage } from "@/components/ui/image";
 
@@ -36,6 +36,7 @@ const FALLBACK_SLIDES = [
 
 export default function HeroSlider() {
   const { appPublicSettings } = useAuth();
+  const reduceMotion = useReducedMotion();
   const slides = useMemo(() => {
     const raw = appPublicSettings?.public_settings?.hero_slides || appPublicSettings?.public_settings?.heroSlides;
     if (Array.isArray(raw) && raw.length) {
@@ -52,42 +53,72 @@ export default function HeroSlider() {
     return FALLBACK_SLIDES;
   }, [appPublicSettings]);
 
-  const [index, setIndex] = useState(0);
+  const [selection, setSelection] = useState({ slideCount: slides.length, index: 0 });
   const [direction, setDirection] = useState(1);
+  const [animated, setAnimated] = useState(false);
+  const [isManuallyPaused, setIsManuallyPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocusWithin, setIsFocusWithin] = useState(false);
+  const [isCoarsePointer, setIsCoarsePointer] = useState(false);
+  const index = selection.slideCount === slides.length ? selection.index : 0;
+  const autoplayPaused = Boolean(isManuallyPaused || isHovered || isFocusWithin || reduceMotion || isCoarsePointer);
 
   useEffect(() => {
-    setIndex(0);
-  }, [slides.length]);
+    const mediaQuery = window.matchMedia("(pointer: coarse)");
+    const updateCoarsePointer = () => setIsCoarsePointer(mediaQuery.matches);
+    updateCoarsePointer();
+    mediaQuery.addEventListener("change", updateCoarsePointer);
+    return () => mediaQuery.removeEventListener("change", updateCoarsePointer);
+  }, []);
 
   const paginate = useCallback(
     (dir: number) => {
+      setAnimated(true);
       setDirection(dir);
-      setIndex((prev) => (prev + dir + slides.length) % slides.length);
+      setSelection({
+        slideCount: slides.length,
+        index: (index + dir + slides.length) % slides.length,
+      });
     },
-    [slides.length]
+    [index, slides.length]
   );
 
   useEffect(() => {
-    if (slides.length < 2) return;
+    if (slides.length < 2 || autoplayPaused) return;
     const timer = setInterval(() => {
+      setAnimated(true);
       setDirection(1);
-      setIndex((prev) => (prev + 1) % slides.length);
+      setSelection((prev) => {
+        const currentIndex = prev.slideCount === slides.length ? prev.index : 0;
+        return {
+          slideCount: slides.length,
+          index: (currentIndex + 1) % slides.length,
+        };
+      });
     }, 6000);
     return () => clearInterval(timer);
-  }, [slides.length]);
+  }, [autoplayPaused, slides.length]);
 
   const slide = slides[index] || slides[0];
 
   return (
-    <section className="relative h-[100svh] min-h-[600px] w-full overflow-hidden bg-background">
-      <AnimatePresence mode="wait" custom={direction}>
+    <section
+      className="relative h-[clamp(31rem,78svh,48rem)] w-full overflow-hidden bg-background lg:h-[100svh]"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocusCapture={() => setIsFocusWithin(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setIsFocusWithin(false);
+      }}
+    >
+      <AnimatePresence mode="wait" custom={direction} initial={false}>
         <motion.div
           key={index}
           custom={direction}
-          initial={{ opacity: 0, scale: 1.05 }}
+          initial={reduceMotion ? false : { opacity: 0, scale: 1.05 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 1 }}
-          transition={{ duration: 1.2, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: reduceMotion ? 0 : 1.2, ease: [0.16, 1, 0.3, 1] }}
           className="absolute inset-0"
         >
           <HeroImage src={slide.image} alt={`پرده برای ${slide.title}`} priority />
@@ -99,9 +130,9 @@ export default function HeroSlider() {
       <div className="relative z-10 flex h-full flex-col items-center justify-center px-5 text-center">
         <motion.div
           key={`text-${index}`}
-          initial={{ opacity: 0, y: 24 }}
+          initial={animated ? { opacity: 0, y: 24 } : false}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.9, delay: 0.25, ease: [0.16, 1, 0.3, 1] }}
+          transition={{ duration: reduceMotion ? 0 : 0.9, delay: reduceMotion ? 0 : 0.25, ease: [0.16, 1, 0.3, 1] }}
           className="max-w-2xl"
         >
           <h1 className="font-display text-5xl font-black leading-[1.05] text-foreground lg:text-7xl">
@@ -115,10 +146,10 @@ export default function HeroSlider() {
 
       <motion.div
         key={`cta-${index}`}
-        initial={{ opacity: 0, y: 16 }}
+        initial={animated ? { opacity: 0, y: 16 } : false}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, delay: 0.6, ease: [0.16, 1, 0.3, 1] }}
-        className="absolute bottom-24 left-1/2 z-10 -translate-x-1/2 lg:bottom-28"
+        transition={{ duration: reduceMotion ? 0 : 0.8, delay: reduceMotion ? 0 : 0.6, ease: [0.16, 1, 0.3, 1] }}
+        className="absolute bottom-[calc(8rem+env(safe-area-inset-bottom))] left-1/2 z-10 -translate-x-1/2 lg:bottom-28"
       >
         <Link href="/projects" className="btn-gold">
           نمونه‌های اجرا شده
@@ -128,6 +159,16 @@ export default function HeroSlider() {
 
       {slides.length > 1 && (
         <>
+          <button
+            type="button"
+            onClick={() => setIsManuallyPaused((paused) => !paused)}
+            disabled={Boolean(reduceMotion) || isCoarsePointer}
+            aria-label={reduceMotion ? "پخش خودکار به‌دلیل تنظیم کاهش حرکت غیرفعال است" : isCoarsePointer ? "پخش خودکار در دستگاه لمسی غیرفعال است" : isManuallyPaused ? "ادامه پخش خودکار اسلایدها" : "توقف پخش خودکار اسلایدها"}
+            aria-pressed={isManuallyPaused}
+            className="absolute bottom-[calc(5rem+env(safe-area-inset-bottom))] end-4 z-10 flex h-11 w-11 items-center justify-center rounded-full border border-secondary/60 bg-background/70 text-foreground backdrop-blur disabled:cursor-not-allowed disabled:opacity-60 lg:bottom-8 lg:end-8"
+          >
+            {isManuallyPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+          </button>
           <button
             type="button"
             onClick={() => paginate(-1)}
@@ -145,14 +186,15 @@ export default function HeroSlider() {
             <ChevronLeft className="h-5 w-5" />
           </button>
 
-          <div className="absolute bottom-8 left-1/2 z-10 flex -translate-x-1/2 gap-2">
+          <div className="absolute bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 gap-2 lg:bottom-8">
             {slides.map((_, i) => (
               <button
                 key={i}
                 type="button"
                 onClick={() => {
+                  setAnimated(true);
                   setDirection(i > index ? 1 : -1);
-                  setIndex(i);
+                  setSelection({ slideCount: slides.length, index: i });
                 }}
                 className={`h-1.5 rounded-full transition-all ${
                   i === index ? "w-8 bg-primary" : "w-2 bg-secondary"

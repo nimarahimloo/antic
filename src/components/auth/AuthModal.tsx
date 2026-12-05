@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
+import { canonicalizeReturnTo } from "@/lib/authReturnTo";
 import {
   Dialog,
   DialogContent,
@@ -58,13 +59,13 @@ function Field({
       </Label>
       <div className="relative">
         {icon ? (
-          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true">
+          <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden="true">
             {icon}
           </span>
         ) : null}
         {children}
         {trailing ? (
-          <span className="absolute left-3 top-1/2 z-10 -translate-y-1/2">{trailing}</span>
+          <span className="absolute end-3 top-1/2 z-10 -translate-y-1/2">{trailing}</span>
         ) : null}
       </div>
     </div>
@@ -80,7 +81,11 @@ export function AuthModal({
 }: AuthModalProps) {
   const formId = useId();
   const { login, register } = useAuth();
-  const [mode, setMode] = useState<AuthModalMode>(initialMode);
+  const [modeSelection, setModeSelection] = useState<{
+    initialMode: AuthModalMode;
+    mode: AuthModalMode;
+  } | null>(null);
+  const mode = modeSelection?.initialMode === initialMode ? modeSelection.mode : initialMode;
   const [identifier, setIdentifier] = useState("");
   const [fullName, setFullName] = useState("");
   const [password, setPassword] = useState("");
@@ -93,13 +98,7 @@ export function AuthModal({
   const errorId = `${formId}-error`;
 
   useEffect(() => {
-    if (open) setMode(initialMode);
-  }, [open, initialMode]);
-
-  useEffect(() => {
     if (!open) return;
-    setError("");
-    setForgotSent(false);
     const t = setTimeout(() => firstFieldRef.current?.focus(), 50);
     return () => clearTimeout(t);
   }, [open, mode]);
@@ -108,9 +107,16 @@ export function AuthModal({
   const passwordsMatch = passwordConfirm.length === 0 || password === passwordConfirm;
 
   const switchMode = (next: AuthModalMode) => {
-    setMode(next);
+    setModeSelection({ initialMode, mode: next });
     setError("");
     setForgotSent(false);
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    setModeSelection(null);
+    setError("");
+    setForgotSent(false);
+    onOpenChange(nextOpen);
   };
 
   const title =
@@ -122,7 +128,7 @@ export function AuthModal({
 
   const afterAuth = (role?: string) => {
     onOpenChange(false);
-    const dest = role === "admin" ? "/admin" : returnTo || "/";
+    const dest = role === "admin" ? "/admin" : canonicalizeReturnTo(returnTo);
     window.location.assign(dest);
   };
 
@@ -164,19 +170,25 @@ export function AuthModal({
 
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault();
+    const email = identifier.trim();
+    if (!email || !firstFieldRef.current?.checkValidity()) {
+      setError("لطفاً آدرس ایمیل معتبری وارد کنید");
+      return;
+    }
     setLoading(true);
     setError("");
     try {
-      await api.auth.requestPasswordReset(identifier.trim());
+      await api.auth.requestPasswordReset(email);
     } catch {
-      /* always show success to avoid enumeration */
+      // Keep success indistinguishable for existing and unknown email addresses.
+    } finally {
+      setLoading(false);
     }
     setForgotSent(true);
-    setLoading(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md gap-0 overflow-hidden p-0 sm:rounded-2xl" dir="rtl">
         <DialogHeader className="border-b border-border px-6 py-5 text-right">
           <DialogTitle id={`${formId}-title`} className="font-display text-xl font-bold">
@@ -190,11 +202,10 @@ export function AuthModal({
         </DialogHeader>
 
         {mode !== "forgot" && (
-          <div className="flex border-b border-border" role="tablist" aria-label="انتخاب نوع حساب">
+          <div className="flex border-b border-border" role="group" aria-label="انتخاب نوع حساب">
             <button
               type="button"
-              role="tab"
-              aria-selected={mode === "login"}
+              aria-pressed={mode === "login"}
               className={cn(
                 "flex-1 py-3 font-body text-sm font-semibold transition-colors",
                 mode === "login" ? "border-b-2 border-primary text-primary" : "text-muted-foreground",
@@ -205,8 +216,7 @@ export function AuthModal({
             </button>
             <button
               type="button"
-              role="tab"
-              aria-selected={mode === "register"}
+              aria-pressed={mode === "register"}
               className={cn(
                 "flex-1 py-3 font-body text-sm font-semibold transition-colors",
                 mode === "register" ? "border-b-2 border-primary text-primary" : "text-muted-foreground",
@@ -238,7 +248,7 @@ export function AuthModal({
                   required
                   disabled={loading}
                   placeholder="admin@antic.local"
-                  className="h-11 pr-10"
+                  className="h-11 ps-10"
                 />
               </Field>
               <Field
@@ -265,7 +275,7 @@ export function AuthModal({
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pl-10 pr-10"
+                  className="h-11 ps-10 pe-10"
                 />
               </Field>
               <div className="flex justify-end">
@@ -276,7 +286,7 @@ export function AuthModal({
               <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>
                 {loading ? (
                   <>
-                    <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
                     در حال ورود…
                   </>
                 ) : (
@@ -297,7 +307,7 @@ export function AuthModal({
                   onChange={(e) => setFullName(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pr-10"
+                  className="h-11 ps-10"
                 />
               </Field>
               <Field id={`${formId}-reg-email`} label="ایمیل" icon={<Mail className="h-4 w-4" />}>
@@ -309,7 +319,7 @@ export function AuthModal({
                   onChange={(e) => setIdentifier(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pr-10"
+                  className="h-11 ps-10"
                 />
               </Field>
               <Field
@@ -336,7 +346,7 @@ export function AuthModal({
                   onChange={(e) => setPassword(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pl-10 pr-10"
+                  className="h-11 ps-10 pe-10"
                 />
               </Field>
               {password.length > 0 && (
@@ -371,13 +381,13 @@ export function AuthModal({
                   onChange={(e) => setPasswordConfirm(e.target.value)}
                   required
                   disabled={loading}
-                  className="h-11 pr-10"
+                  className="h-11 ps-10"
                 />
               </Field>
               <Button type="submit" className="h-11 w-full font-semibold" disabled={loading || !passwordsMatch}>
                 {loading ? (
                   <>
-                    <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                    <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
                     در حال ثبت‌نام…
                   </>
                 ) : (
@@ -404,13 +414,13 @@ export function AuthModal({
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
                       disabled={loading}
-                      className="h-11 pr-10"
+                      className="h-11 ps-10"
                     />
                   </Field>
                   <Button type="submit" className="h-11 w-full" disabled={loading}>
                     {loading ? (
                       <>
-                        <Loader2 className="ml-2 h-4 w-4 animate-spin" aria-hidden="true" />
+                        <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
                         در حال ارسال…
                       </>
                     ) : (

@@ -146,7 +146,7 @@ export default function FabricLibrary({
                 <div className="absolute inset-0 bg-gradient-to-t from-card via-card/20 to-transparent opacity-90" />
               </div>
               <div className="relative mt-auto flex flex-1 flex-col justify-end p-6">
-                <span className="mb-2 font-display text-[10px] tracking-[0.35em] text-primary/90">
+                <span className="mb-2 font-display text-[11px] tracking-[0.35em] text-primary/90">
                   {String(item.slug).toUpperCase()}
                 </span>
                 <h3 className="font-display text-2xl font-bold text-foreground drop-shadow-sm lg:text-[1.65rem]">

@@ -23,9 +23,13 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - run: bun install
+      - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run lint
+      - name: Run frontend functional tests
+        run: bun test tests/functional
+      - name: Build production frontend
+        run: bun run build
 
   backend:
     name: Bun backend checks
@@ -54,7 +58,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - run: bun install
+      - run: bun install --frozen-lockfile
       - name: Validate database and deployment scripts
         run: |
           python3 -m py_compile scripts/migrate-sqlite-to-postgres.py
@@ -65,6 +69,7 @@ jobs:
       - name: Verify applied migrations match the Prisma schema
         run: bunx prisma migrate diff --from-url "$DATABASE_URL" --to-schema-datamodel prisma/schema.prisma --exit-code
       - run: bun run typecheck
+      - run: bun run build
       - run: bun run test
       - run: bun run test:database
       - name: AI provider opt-in safety tests
@@ -108,7 +113,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - run: bun install
+      - run: bun install --frozen-lockfile
       - run: bunx prisma generate --schema=prisma/schema.prisma
       - run: bunx prisma migrate deploy --schema=prisma/schema.prisma
       - run: bun test scripts/mcp-integration.test.ts

@@ -30,7 +30,7 @@ function formatCount(value: number): string {
 
 const QUICK_LINKS = [
   { href: "/admin/requests", label: "درخواست‌های مشاوره", desc: "پیگیری لیدها", icon: FileText },
-  { href: "/admin/models", label: "مدل‌های پرده", desc: "مدیریت کاتالوگ", icon: Package },
+  { href: "/admin/models", label: "پارچه‌های کاتالوگ", desc: "مدیریت پارچه‌ها", icon: Package },
   { href: "/admin/products", label: "محصولات فروشگاه", desc: "اکسسوری و ملزومات", icon: ShoppingBag },
   { href: "/admin/workspace", label: "فضای کاری AI", desc: "تولید و ویرایش محتوا", icon: Sparkles },
   { href: "/admin/bulk-upload", label: "بارگذاری گروهی", desc: "ورود سریع داده", icon: UploadCloud },
@@ -50,8 +50,6 @@ export default function AdminDashboardClient({
   useEffect(() => {
     if (initialStats && reloadVersion === 0) return;
     let active = true;
-    setIsLoading(true);
-    setLoadError(null);
 
     request<DashboardStats>("/diagnostic/overview")
       .then((overview) => {
@@ -79,7 +77,7 @@ export default function AdminDashboardClient({
   const statCards = [
     { title: "کاربران", value: displayed(stats?.totalUsers), icon: Users, tone: "text-primary" },
     { title: "محصولات", value: displayed(stats?.totalProducts), icon: ShoppingBag, tone: "text-primary" },
-    { title: "مدل‌ها", value: displayed(stats?.totalModels), icon: Package, tone: "text-primary" },
+    { title: "پارچه‌ها", value: displayed(stats?.totalModels), icon: Package, tone: "text-primary" },
     { title: "دسته‌ها", value: displayed(stats?.totalCategories), icon: FolderOpen, tone: "text-primary" },
     { title: "درخواست‌ها", value: displayed(stats?.totalRequests), icon: FileText, tone: "text-primary" },
   ];
@@ -99,7 +97,11 @@ export default function AdminDashboardClient({
           <button
             type="button"
             className="font-bold underline"
-            onClick={() => setReloadVersion((v) => v + 1)}
+            onClick={() => {
+              setIsLoading(true);
+              setLoadError(null);
+              setReloadVersion((v) => v + 1);
+            }}
           >
             تلاش مجدد
           </button>

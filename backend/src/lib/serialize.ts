@@ -1,3 +1,5 @@
+import { installImageForViewer } from "./installAccess.js";
+
 type AnyRec = Record<string, unknown>;
 
 const FIELD_MAP: Record<string, string> = {
@@ -266,6 +268,23 @@ export function toApi(row: AnyRec | null | undefined): AnyRec | null {
   if (row.fullName != null && out.name == null) {
     out.name = row.fullName;
   }
+  return out;
+}
+
+/** Serialize a row for an API viewer, applying public install-render approval. */
+export function toApiForViewer(
+  row: AnyRec | null | undefined,
+  entity: string,
+  role?: string,
+): AnyRec | null {
+  const out = toApi(row);
+  if (!out || !row || entity !== "CurtainModel") return out;
+
+  out.install_image = installImageForViewer(
+    typeof row.installImage === "string" ? row.installImage : null,
+    typeof row.installStatus === "string" ? row.installStatus : null,
+    role,
+  );
   return out;
 }
 

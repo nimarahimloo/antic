@@ -7,6 +7,8 @@ import { compressImage } from "@/lib/compressImage";
 import { apiErrorMessage } from "@/lib/apiError";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { OptimizedImage } from "@/components/ui/image";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildProductImagePrompt } from "@/lib/adminImagePrompts";
 
 const GALLERY_MAX = 20;
 const ACCEPT = "image/jpeg,image/png,image/webp,image/gif";
@@ -18,6 +20,7 @@ type ProductMediaItem =
 interface Product {
   id: string;
   name: string;
+  curtainCategoryId?: string | null;
   plainDescription?: string;
   visible?: boolean;
   mainCategoryId?: string | null;
@@ -30,6 +33,7 @@ interface Product {
 interface Category {
   id: string;
   name: string;
+  slug?: string;
 }
 
 interface Collection {
@@ -75,6 +79,7 @@ const empty = {
   image: "",
   gallery: [] as string[],
   categoryId: "",
+  curtainCategoryId: "",
   collectionIds: [] as string[],
   visible: true,
 };
@@ -82,6 +87,7 @@ const empty = {
 export default function AdminProductsPage() {
   const [rows, setRows] = useState<Product[]>([]);
   const [cats, setCats] = useState<Category[]>([]);
+  const [curtainCats, setCurtainCats] = useState<Category[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [loading, setLoading] = useState(true);
   const [editing, setEditing] = useState<Product | null>(null);
@@ -90,12 +96,14 @@ export default function AdminProductsPage() {
   const [uploadingCover, setUploadingCover] = useState(false);
   const [uploadingGallery, setUploadingGallery] = useState(false);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [hint, setHint] = useState("");
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
   const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
 
   const load = useCallback(() => {
     setLoading(true);
+    setLoadError("");
     Promise.all([
       fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/catalog/admin/products`, { headers: authHeaders() }).then((r) => {
         if (!r.ok) throw new Error("load");
@@ -112,16 +120,28 @@ export default function AdminProductsPage() {
           if (!r.ok) throw new Error("load collections");
           return r.json() as Promise<Collection[]>;
         })
-        .catch(() => []),
+        .catch((err) => {
+          setLoadError("بارگذاری مجموعه‌ها ناموفق بود؛ بدون مجموعه امکان ذخیره محصول وجود ندارد.");
+          throw err;
+        }),
+      fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/entities/CurtainCategory?sort_by=order&limit=500`, { headers: authHeaders() })
+        .then((r) => {
+          if (!r.ok) throw new Error("load curtain categories");
+          return r.json() as Promise<Category[] | { items?: Category[] }>;
+        })
+        .then((data) => Array.isArray(data) ? data : data?.items ?? [])
+        .catch(() => [] as Category[]),
     ])
-      .then(([products, categories, collectionsData]) => {
+      .then(([products, categories, collectionsData, curtainCategories]) => {
         setRows(Array.isArray(products) ? products : []);
         setCats(Array.isArray(categories) ? categories : []);
         setCollections(Array.isArray(collectionsData) ? collectionsData : []);
+        setCurtainCats(Array.isArray(curtainCategories) ? curtainCategories : []);
       })
       .catch((err) => {
         console.error("Failed to load products:", err);
         setRows([]);
+        setLoadError(apiErrorMessage(err));
       })
       .finally(() => setLoading(false));
   }, []);
@@ -147,6 +167,7 @@ export default function AdminProductsPage() {
       image: p.media?.main?.image?.url || "",
       gallery: extractGallery(p),
       categoryId: p.mainCategoryId || "",
+      curtainCategoryId: p.curtainCategoryId || "",
       visible: p.visible !== false,
       collectionIds: [],
     });
@@ -230,6 +251,10 @@ export default function AdminProductsPage() {
       setError("نام الزامی است");
       return;
     }
+    if (!Array.isArray(form.collectionIds) || form.collectionIds.length === 0) {
+      setError("انتخاب حداقل یک مجموعه برای هر محصول الزامی است.");
+      return;
+    }
     setSaving(true);
     setError("");
     const body = {
@@ -238,6 +263,7 @@ export default function AdminProductsPage() {
       image: form.image || null,
       gallery: Array.isArray(form.gallery) ? form.gallery.filter(Boolean).slice(0, GALLERY_MAX) : [],
       categoryId: form.categoryId || null,
+      curtainCategoryId: form.curtainCategoryId || null,
       visible: form.visible,
       collectionIds: Array.isArray(form.collectionIds) ? form.collectionIds : [],
     };
@@ -267,10 +293,14 @@ export default function AdminProductsPage() {
   async function remove(p: Product) {
     if (!window.confirm(`حذف «${String(p.name)}»؟`)) return;
     try {
-      await fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/catalog/admin/products/${p.id}`, {
+      const response = await fetch(`${process.env.NEXT_PUBLIC_API_BASE || "/api"}/catalog/admin/products/${p.id}`, {
         method: "DELETE",
         headers: authHeaders(),
       });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || "حذف محصول ناموفق بود");
+      }
       load();
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -278,7 +308,7 @@ export default function AdminProductsPage() {
   }
 
   const inputCls =
-    "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
+    "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary sm:text-sm";
   const busy = uploadingCover || uploadingGallery || saving;
 
   return (
@@ -296,8 +326,16 @@ export default function AdminProductsPage() {
       </div>
 
       {error && !editing && <p className="mb-4 text-xs text-destructive">{error}</p>}
+      {loadError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+          <p className="text-xs text-destructive">{loadError}</p>
+          <button type="button" onClick={load} className="btn-ghost-gold px-3 py-1.5 text-xs">
+            تلاش دوباره
+          </button>
+        </div>
+      )}
 
-      <div className="overflow-hidden rounded-2xl border border-secondary/60 bg-card">
+      <div className="hidden overflow-hidden rounded-2xl border border-secondary/60 bg-card md:block">
         <div className="overflow-x-auto">
           <table className="w-full min-w-[640px]">
             <thead>
@@ -338,6 +376,7 @@ export default function AdminProductsPage() {
                           <button
                             type="button"
                             onClick={() => openEdit(p)}
+                            aria-label="ویرایش محصول"
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                           >
                             <Pencil className="h-3.5 w-3.5" />
@@ -345,6 +384,7 @@ export default function AdminProductsPage() {
                           <button
                             type="button"
                             onClick={() => remove(p)}
+                            aria-label="حذف محصول"
                             className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -360,15 +400,53 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
+      <div className="space-y-3 md:hidden" aria-label="فهرست محصولات">
+        {!loading && rows.length === 0 && (
+          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+            محصولی نیست.
+          </div>
+        )}
+        {loading && (
+          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center" role="status">
+            <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
+            <span className="sr-only">در حال بارگذاری محصولات</span>
+          </div>
+        )}
+        {!loading && rows.map((product) => {
+          const imageUrl = product.media?.main?.image?.url;
+          const productName = String(product.name || "محصول بدون نام");
+          return (
+            <article key={String(product.id)} className="flex min-w-0 items-center gap-3 rounded-2xl border border-secondary/60 bg-card p-3">
+              {imageUrl ? (
+                <OptimizedImage src={String(imageUrl)} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
+              ) : (
+                <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-secondary/40 text-xs text-muted-foreground">بی‌تصویر</div>
+              )}
+              <div className="min-w-0 flex-1">
+                <h2 className="break-words font-display text-sm font-bold text-foreground">{productName}</h2>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <button type="button" onClick={() => openEdit(product)} aria-label={`ویرایش ${productName}`} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-secondary/70 px-3 text-sm text-muted-foreground hover:border-primary hover:text-primary">
+                    <Pencil className="h-4 w-4" /> <span>ویرایش</span>
+                  </button>
+                  <button type="button" onClick={() => remove(product)} aria-label={`حذف ${productName}`} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-secondary/70 px-3 text-sm text-muted-foreground hover:border-destructive hover:text-destructive">
+                    <Trash2 className="h-4 w-4" /> <span>حذف</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+
       {editing !== null && (
         <div
-          className="fixed inset-0 z-50 overflow-y-auto bg-black/80 p-4 lg:p-6"
+          className="fixed inset-0 z-50 overflow-y-auto bg-black/80 p-2 sm:p-4 lg:p-6"
           onClick={closeModal}
         >
           <form
             onSubmit={save}
             onClick={(e) => e.stopPropagation()}
-            className="mx-auto my-8 w-full max-w-lg lg:max-w-2xl rounded-2xl border border-secondary/60 bg-card p-6 lg:p-8"
+            className="admin-shell mx-auto my-2 w-full max-w-lg rounded-2xl border border-secondary/60 bg-card p-4 sm:my-8 sm:p-6 lg:max-w-2xl lg:p-8"
             noValidate
           >
             <div className="mb-6 flex items-center justify-between">
@@ -402,7 +480,7 @@ export default function AdminProductsPage() {
                 <div className="flex flex-wrap items-center gap-3">
                   <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-secondary/60 bg-background">
                     {form.image ? (
-                      <OptimizedImage src={String(form.image)} alt="" fill className="h-full w-full object-cover" />
+                                <OptimizedImage src={String(form.image)} alt="" fill className="object-cover" sizes="80px" />
                     ) : (
                       <Upload className="h-5 w-5 text-muted-foreground" />
                     )}
@@ -433,11 +511,23 @@ export default function AdminProductsPage() {
                     <button
                       type="button"
                       onClick={() => setCoverPickerOpen(true)}
+                      aria-label="انتخاب تصویر کاور از کتابخانه"
                       className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-3 py-2.5 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
                       disabled={uploadingCover}
                     >
                       <LibImage className="h-3.5 w-3.5" />
                     </button>
+                    <AdminAIImageAssistant
+                      contextKey="admin:product:cover"
+                      contextTitle="کاور محصول فروشگاه"
+                      defaultPrompt={buildProductImagePrompt({ name: form.name, description: form.description })}
+                      width={1024}
+                      height={1024}
+                      aspect="square"
+                      disabled={saving || uploadingCover || uploadingGallery}
+                      compact
+                      onUse={(media) => setForm((current) => ({ ...current, image: media.url }))}
+                    />
                     {form.image && (
                       <button
                         type="button"
@@ -460,7 +550,7 @@ export default function AdminProductsPage() {
                       key={`${url}-${idx}`}
                       className="relative h-20 w-20 overflow-hidden rounded-xl border border-secondary/60"
                     >
-                      <OptimizedImage src={String(url)} alt="" fill className="h-full w-full object-cover" />
+                      <OptimizedImage src={String(url)} alt="" fill className="object-cover" sizes="80px" />
                       <button
                         type="button"
                         onClick={() =>
@@ -469,7 +559,7 @@ export default function AdminProductsPage() {
                             gallery: (f.gallery || []).filter((_, i) => i !== idx),
                           }))
                         }
-                        className="absolute inset-0 bg-black/50 text-[10px] text-white opacity-0 hover:opacity-100"
+                        className="absolute start-1 top-1 flex h-10 w-10 items-center justify-center rounded-full bg-black/75 text-white opacity-100 shadow-sm"
                         aria-label="حذف"
                       >
                         <X className="h-3 w-3" />
@@ -487,7 +577,7 @@ export default function AdminProductsPage() {
                         ) : (
                           <>
                             <Upload className="h-4 w-4" />
-                            <span className="text-[9px] font-bold">افزودن</span>
+                            <span className="text-[11px] font-bold">افزودن</span>
                           </>
                         )}
                         <input
@@ -510,12 +600,26 @@ export default function AdminProductsPage() {
                         disabled={uploadingGallery}
                       >
                         <LibImage className="h-4 w-4" />
-                        <span className="text-[9px] font-bold">کتابخانه</span>
+                        <span className="text-[11px] font-bold">کتابخانه</span>
                       </button>
+                      <AdminAIImageAssistant
+                        contextKey="admin:product:gallery"
+                        contextTitle="گالری محصول فروشگاه"
+                        defaultPrompt={buildProductImagePrompt({ name: form.name, description: form.description, gallery: true })}
+                        width={1024}
+                        height={1024}
+                        aspect="square"
+                        disabled={saving || uploadingCover || uploadingGallery || (form.gallery || []).length >= GALLERY_MAX}
+                        compact
+                        onUse={(media) => setForm((current) => ({
+                          ...current,
+                          gallery: [...(Array.isArray(current.gallery) ? current.gallery : []), media.url].slice(0, GALLERY_MAX),
+                        }))}
+                      />
                     </div>
                   )}
                 </div>
-                <p className="mt-1 text-[10px] text-muted-foreground">
+                <p className="mt-1 text-[11px] text-muted-foreground">
                   {(form.gallery || []).length}/{GALLERY_MAX} — JPG/PNG/WebP — در صفحه محصول زیر تصویر اصلی
                 </p>
               </div>
@@ -531,6 +635,7 @@ export default function AdminProductsPage() {
                         <span className="font-body text-xs text-primary">{col?.title || cid}</span>
                         <button
                           type="button"
+                          aria-label="حذف مجموعه از محصول"
                           onClick={() =>
                             setForm((f) => ({
                               ...f,
@@ -585,6 +690,29 @@ export default function AdminProductsPage() {
                     </option>
                   ))}
                 </select>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  این دسته برای فروشگاه است و از دستهٔ کاتالوگ پرده جدا نگه داشته می‌شود.
+                </p>
+              </div>
+              <div>
+                <label className="mb-1.5 block font-body text-xs text-muted-foreground">
+                  نمایش در کاتالوگ پرده (اختیاری)
+                </label>
+                <select
+                  className={inputCls}
+                  value={String(form.curtainCategoryId)}
+                  onChange={(e) => setForm((f) => ({ ...f, curtainCategoryId: e.target.value }))}
+                >
+                  <option value="">بدون ارتباط با دستهٔ پرده</option>
+                  {curtainCats.map((category) => (
+                    <option key={String(category.id)} value={String(category.id)}>
+                      {String(category.name)}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  با انتخاب دسته، محصول در اسلایدر همان صفحهٔ کاتالوگ و نمونه‌های اجراشده نمایش داده می‌شود.
+                </p>
               </div>
               <div>
                 <label className="mb-1.5 block font-body text-xs text-muted-foreground">
@@ -611,7 +739,7 @@ export default function AdminProductsPage() {
               </div>
               {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
               {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
-              <div className="mt-6 flex gap-3">
+              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
                 <button type="button" onClick={closeModal} className="btn-ghost-gold flex-1">
                   انصراف
                 </button>
@@ -634,6 +762,7 @@ export default function AdminProductsPage() {
           if (media) setForm((f) => ({ ...f, image: media.url }));
         }}
         title="انتخاب تصویر کاور از کتابخانه"
+        aiContext={{ key: "admin:product:cover", title: "کاور محصول فروشگاه", defaultPrompt: buildProductImagePrompt({ name: form.name, description: form.description }), aspect: "square" }}
       />
 
       <MediaPicker
@@ -650,6 +779,7 @@ export default function AdminProductsPage() {
           });
         }}
         title="انتخاب تصاویر گالری از کتابخانه"
+        aiContext={{ key: "admin:product:gallery", title: "گالری محصول فروشگاه", defaultPrompt: buildProductImagePrompt({ name: form.name, description: form.description, gallery: true }), aspect: "square" }}
       />
     </div>
   );

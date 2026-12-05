@@ -10,7 +10,7 @@ interface Category {
   image: string | null;
   description: string;
   order: number;
-  mechanism: string | null;
+  mechanism?: string | null;
   subcategories: Array<{ name: string; slug: string }> | string;
   inCatalog: boolean;
   in_catalog: boolean;

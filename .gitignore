@@ -5,7 +5,7 @@
 backend/.env
 backend/.env.*
 !backend/.env.example
-
+my-agent/bun.lock
 # Dependencies
 node_modules/
 **/node_modules/
@@ -89,13 +89,6 @@ Thumbs.db
 
 # Misc
 pnpm-lock.yaml
-
-# Bun lockfiles are intentionally local to each checkout/environment.
-# Run bun install to generate the lockfile for the current machine.
-bun.lock
-bun.lockb
-**/bun.lock
-**/bun.lockb
 
 # Keploy test artifacts (may contain recorded tokens/secrets)
 backend/keploy/

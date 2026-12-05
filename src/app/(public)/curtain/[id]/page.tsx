@@ -186,7 +186,7 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
 function Spec({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg bg-background/50 px-4 py-3">
-      <p className="font-body text-[10px] text-muted-foreground">{label}</p>
+      <p className="font-body text-[11px] text-muted-foreground">{label}</p>
       <p className="font-display text-sm font-bold text-foreground">{value}</p>
     </div>
   );

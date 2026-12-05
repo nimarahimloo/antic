@@ -135,8 +135,8 @@ export default function CategoryTreeSelector({
       return (
         <div
           key={node.slug}
-          className="flex items-center gap-1.5 w-full"
-          style={{ paddingLeft: node.level * 18 }}
+          className="flex min-w-0 items-center gap-1.5 w-full"
+          style={{ paddingInlineStart: Math.min(node.level * 14, 70) }}
         >
           {hasChildren ? (
             <button
@@ -145,7 +145,7 @@ export default function CategoryTreeSelector({
                 e.stopPropagation();
                 toggleExpand(node.slug);
               }}
-              className="flex h-6 w-6 items-center justify-center rounded text-[10px] text-muted-foreground hover:text-primary transition-colors"
+              className="flex h-6 w-6 items-center justify-center rounded text-[11px] text-muted-foreground hover:text-primary transition-colors"
               aria-label={isExpanded(node.slug) ? "بستن زیردسته‌ها" : "باز کردن زیردسته‌ها"}
             >
               {isExpanded(node.slug) ? (
@@ -163,7 +163,7 @@ export default function CategoryTreeSelector({
               if (disabled) return;
               onChange(node.slug);
             }}
-            className={`flex items-center gap-2 w-full rounded-lg border px-3 py-1.5 text-sm font-body transition-colors ${
+            className={`flex min-w-0 items-center gap-2 w-full rounded-lg border px-3 py-2 text-right text-sm font-body transition-colors ${
               selected
                 ? "border-primary bg-primary/10 text-primary"
                 : disabled
@@ -178,7 +178,7 @@ export default function CategoryTreeSelector({
               : undefined}
           >
             {selected && <Circle className="h-3 w-3 fill-primary" />}
-            <span className={disabled ? "italic opacity-60" : ""}>{node.name}</span>
+            <span className={`min-w-0 break-words ${disabled ? "italic opacity-60" : ""}`}>{node.name}</span>
           </button>
         </div>
       );

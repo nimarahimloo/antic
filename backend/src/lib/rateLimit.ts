@@ -66,6 +66,22 @@ export const registerRateLimiter = createRateLimiter({
   code: "RATE_LIMIT_REGISTER",
 });
 
+/** Public consultation ingress must not become an unbounded spam endpoint. */
+export const publicConsultationRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  message: "تعداد درخواست‌های مشاوره بیش از حد مجاز است. لطفاً بعداً تلاش کنید.",
+  code: "RATE_LIMIT_CONSULTATION",
+});
+
+/** Public studio uploads consume memory and image-processing CPU. */
+export const publicUploadRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  message: "تعداد بارگذاری‌های عمومی بیش از حد مجاز است. لطفاً بعداً تلاش کنید.",
+  code: "RATE_LIMIT_PUBLIC_UPLOAD",
+});
+
 /**
  * Rate limiter for password reset requests (forgot-password).
  * - 3 requests per hour per IP
@@ -108,4 +124,21 @@ export const resetPasswordRateLimiter = createRateLimiter({
   max: 5,
   message: "تعداد تلاش‌های تغییر رمز عبور بیش از حد مجاز است. لطفاً ۱۵ دقیقه صبر کنید.",
   code: "RATE_LIMIT_RESET_PASSWORD",
+});
+
+/** Public browser telemetry is bounded to prevent abuse and storage exhaustion. */
+export const diagnosticIngestRateLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 30,
+  message: "تعداد گزارش‌های خطا بیش از حد مجاز است. لطفاً بعداً تلاش کنید.",
+  code: "RATE_LIMIT_DIAGNOSTIC_INGEST",
+});
+
+/** Global backstop for distributed abuse of the unauthenticated telemetry endpoint. */
+export const diagnosticIngestGlobalRateLimiter = createRateLimiter({
+  windowMs: 5 * 60 * 1000,
+  max: 1_000,
+  message: "حجم گزارش‌های خطا موقتاً بیش از حد مجاز است.",
+  code: "RATE_LIMIT_DIAGNOSTIC_INGEST_GLOBAL",
+  customKeyGenerator: () => "diagnostic-ingest-global",
 });

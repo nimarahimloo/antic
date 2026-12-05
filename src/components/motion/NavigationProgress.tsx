@@ -1,49 +1,73 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 
-/**
- * Thin gold progress line at the top of the viewport during route changes.
- */
+const MAX_PENDING_MS = 15_000;
+const SETTLE_DELAY_MS = 180;
+
 export function NavigationProgress() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const reduceMotion = useReducedMotion();
-  const [visible, setVisible] = useState(false);
-  const [key, setKey] = useState(0);
+  const routeKey = `${pathname}?${searchParams.toString()}`;
+  const lastRouteKey = useRef(routeKey);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
-    if (reduceMotion) return;
-    setKey((k) => k + 1);
-    setVisible(true);
-    const done = window.setTimeout(() => setVisible(false), 480);
-    return () => window.clearTimeout(done);
-  }, [pathname, searchParams, reduceMotion]);
+    const clearTimer = () => {
+      if (timer.current) clearTimeout(timer.current);
+      timer.current = null;
+    };
 
-  if (reduceMotion) return null;
+    const onDocumentClick = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const link = target.closest<HTMLAnchorElement>("a[href]");
+      if (!link || link.hasAttribute("download") || (link.target && link.target !== "_self")) return;
+
+      let destination: URL;
+      try {
+        destination = new URL(link.href, window.location.href);
+      } catch {
+        return;
+      }
+      if (destination.origin !== window.location.origin || destination.protocol !== window.location.protocol) return;
+      if (destination.pathname === window.location.pathname && destination.search === window.location.search) return;
+
+      clearTimer();
+      setPending(true);
+      timer.current = setTimeout(() => setPending(false), MAX_PENDING_MS);
+    };
+
+    document.addEventListener("click", onDocumentClick, true);
+    return () => {
+      document.removeEventListener("click", onDocumentClick, true);
+      clearTimer();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (lastRouteKey.current === routeKey) return;
+    lastRouteKey.current = routeKey;
+    if (!pending) return;
+
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
+      setPending(false);
+      timer.current = null;
+    }, SETTLE_DELAY_MS);
+  }, [routeKey, pending]);
+
+  if (!pending) return null;
 
   return (
-    <AnimatePresence>
-      {visible && (
-        <motion.div
-          key={key}
-          className="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[2px] origin-right overflow-hidden"
-          initial={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          aria-hidden="true"
-        >
-          <motion.div
-            className="h-full w-full bg-gradient-to-l from-primary via-accent to-primary shadow-[0_0_12px_hsl(var(--primary)/0.55)]"
-            initial={{ scaleX: 0 }}
-            animate={{ scaleX: 1 }}
-            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-            style={{ transformOrigin: "right center" }}
-          />
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <>
+      <div className="nav-progress nav-progress--active" aria-hidden="true" />
+      <span className="sr-only" role="status" aria-live="polite">
+        در حال باز شدن صفحه…
+      </span>
+    </>
   );
 }

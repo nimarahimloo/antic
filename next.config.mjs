@@ -36,22 +36,20 @@ const imageRemotePatterns = [
   },
 ];
 
-const isDev = process.env.NODE_ENV === 'development';
-
 const nextConfig = {
+  trailingSlash: true,
   reactStrictMode: true,
   poweredByHeader: false,
   distDir: buildDistDir,
   output: process.env.NEXT_OUTPUT_STANDALONE === 'true' ? 'standalone' : undefined,
   images: {
     remotePatterns: imageRemotePatterns,
-    formats: ['image/avif', 'image/webp'],
-    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048, 3840],
+    formats: ['image/webp'],
+    deviceSizes: [640, 750, 828, 1080, 1200, 1920, 2048],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
-    minimumCacheTTL: 60 * 60 * 24 * 30,
+    minimumCacheTTL: 60 * 60 * 24 * 7,
     dangerouslyAllowSVG: true,
-    contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
-    qualities: [75, 80, 85, 90],
+    qualities: [75, 80, 85, 90]
   },
   experimental: {
     serverActions: {
@@ -69,6 +67,10 @@ const nextConfig = {
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          {
+            key: 'Content-Security-Policy',
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pardehantic.ir/cdn-cgi/ https://static.cloudflareinsights.com/; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; frame-ancestors 'none';",
+          },
         ],
       },
       {

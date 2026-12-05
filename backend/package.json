@@ -20,7 +20,7 @@
     "smoke": "bun scripts/smoke-test.ts",
     "test:functional": "bun scripts/functional-test.ts",
     "test:mcp:integration": "bun test scripts/mcp-integration.test.ts",
-    "test": "bun test scripts/confirmation-toast.test.ts scripts/mailer-transport.test.ts tests/error-handling.test.ts && bun scripts/media-validation.test.ts && bun scripts/media-security.test.ts && bun tests/ai-routing.test.ts && bun test tests/cloudflare-web-search.test.ts",
+    "test": "bun test scripts/confirmation-toast.test.ts scripts/mailer-transport.test.ts tests/error-handling.test.ts tests/install-access.test.ts && bun scripts/media-validation.test.ts && bun scripts/media-security.test.ts && bun tests/ai-routing.test.ts && bun test tests/cloudflare-web-search.test.ts && bun run test:diagnostic-events && bun run test:diagnostic-capture",
     "render:batch": "bun scripts/run-batch.ts",
     "chroma:ensure": "bun scripts/ensure-chroma.ts",
     "typecheck": "tsc --noEmit",
@@ -29,6 +29,8 @@
     "test:media:validation": "bun test scripts/media-validation.test.ts",
     "test:media:routes": "BASE=http://localhost:3001 bun scripts/media-routes.test.ts",
     "test:database": "bun test tests/collection-relations.test.ts tests/diagnostic-problems.test.ts tests/dashboard-overview.test.ts && bun tests/ai-quota.test.ts",
+    "test:diagnostic-events": "bun test tests/diagnostic-events.test.ts",
+    "test:diagnostic-capture": "bun test tests/diagnostic-capture.test.ts",
     "test:api": "bun run smoke && bun run test:functional",
     "db:migrate:sqlite-to-postgres": "python3 scripts/migrate-sqlite-to-postgres.py",
     "db:migrate": "bunx prisma migrate deploy --schema=prisma/schema.prisma",
@@ -77,5 +79,8 @@
     "@types/node": "^22.13.10",
     "typescript": "^5.8.2"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.4.5",
+  "trustedDependencies": [
+    "core-js-pure"
+  ]
 }

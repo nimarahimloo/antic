@@ -1,10 +1,10 @@
 "use client";
 
 import { OptimizedImage } from "@/components/ui/image";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, LoaderCircle } from "lucide-react";
 import { apiErrorMessage } from "@/lib/apiError";
 
 interface Collection {
@@ -41,7 +41,7 @@ interface CollectionPageContentProps {
   slug: string;
 }
 
-function ProjectCard({ project }: { project: Project }) {
+function ProjectCard({ project, priority = false }: { project: Project; priority?: boolean }) {
   return (
     <Link href={`/projects/${project.id}`} className="group block">
       <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-secondary/50 bg-card transition-all duration-300 hover:border-primary/40 hover:shadow-[0_12px_24px_-6px_rgba(201,162,39,0.15)]">
@@ -51,8 +51,9 @@ function ProjectCard({ project }: { project: Project }) {
               src={project.cover_image}
               alt={project.title}
               fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
               className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-              priority
+              priority={priority}
             />
           ) : (
             <div className="h-full w-full bg-gradient-to-br from-[#d9cfc0] via-[#b5a48c] to-[#8f7d64]" />
@@ -61,7 +62,7 @@ function ProjectCard({ project }: { project: Project }) {
         <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent opacity-90" />
         <div className="relative mt-auto flex flex-1 flex-col justify-end p-5">
-          <span className="mb-2 block font-display text-[10px] tracking-[0.35em] text-primary/90">
+          <span className="mb-2 block font-display text-[11px] tracking-[0.35em] text-primary/90">
             نمونه اجرا
           </span>
           <h3 className="font-display text-lg font-black text-foreground group-hover:text-primary transition-colors">
@@ -79,7 +80,7 @@ function ProjectCard({ project }: { project: Project }) {
 }
 
 function ProjectsGrid({ projects, loading }: { projects: Project[]; loading: boolean }) {
-  if (loading) {
+  if (loading && !projects.length) {
     return (
       <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
@@ -89,7 +90,7 @@ function ProjectsGrid({ projects, loading }: { projects: Project[]; loading: boo
     );
   }
 
-  if (projects.length === 0) {
+  if (!projects.length) {
     return (
       <div className="flex flex-col items-center justify-center py-20 text-center">
         <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary/50 mb-4">
@@ -108,10 +109,18 @@ function ProjectsGrid({ projects, loading }: { projects: Project[]; loading: boo
   }
 
   return (
-    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-      {projects.map((project) => (
-        <ProjectCard key={project.id} project={project} />
-      ))}
+    <div aria-busy={loading}>
+      {loading && (
+        <p className="mb-4 inline-flex items-center gap-2 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
+          <LoaderCircle className="h-4 w-4 animate-spin text-primary" aria-hidden="true" />
+          در حال به‌روزرسانی نمونه‌ها…
+        </p>
+      )}
+      <div className={`grid gap-6 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${loading ? "opacity-65" : "opacity-100"}`}>
+        {projects.map((project, index) => (
+          <ProjectCard key={project.id} project={project} priority={index === 0} />
+        ))}
+      </div>
     </div>
   );
 }
@@ -120,18 +129,22 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const { replace } = useRouter();
+  const [isNavigating, startTransition] = useTransition();
 
   const activeCategory = searchParams.get("category") || undefined;
   const activeSubcategory = searchParams.get("subcategory") || undefined;
 
   const [projects, setProjects] = useState<Project[]>([]);
-  const [loadedSlug, setLoadedSlug] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [errorResult, setErrorResult] = useState<{ key: string; message: string } | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
+  const requestKey = JSON.stringify([slug, activeCategory || "", retryCount]);
 
   // Load projects for the collection with optional category filter
   useEffect(() => {
     if (!slug) return;
     let alive = true;
+    const requestForKey = requestKey;
     const params = new URLSearchParams();
     if (activeCategory) params.set("categorySlug", activeCategory);
     fetch(`/api/entities/Collection/${encodeURIComponent(slug)}/projects?${params.toString()}`, {
@@ -144,30 +157,32 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
       .then((data) => {
         if (!alive) return;
         setProjects(Array.isArray(data?.projects) ? data.projects : []);
-        setError(null);
+        setErrorResult(null);
       })
       .catch((err) => {
         console.error("Failed to load collection projects:", apiErrorMessage(err));
         if (!alive) return;
-        setError("امکان بارگذاری پروژه‌ها وجود ندارد. لطفاً دوباره تلاش کنید.");
-        setProjects([]);
+        setErrorResult({ key: requestForKey, message: "امکان بارگذاری پروژه‌ها وجود ندارد. لطفاً دوباره تلاش کنید." });
       })
       .finally(() => {
-        if (alive) setLoadedSlug(slug);
+        if (alive) setLoadedKey(requestForKey);
       });
     return () => { alive = false };
-  }, [slug, activeCategory]);
+  }, [slug, activeCategory, retryCount, requestKey]);
 
-  const loadingProjects = loadedSlug !== slug;
+  const loadingProjects = loadedKey !== requestKey;
+  const error = errorResult?.key === requestKey ? errorResult.message : null;
 
   const filteredProjects = useMemo(
-    () =>
-      projects.filter((p) => {
+    () => {
+      if (loadingProjects || error) return projects;
+      return projects.filter((p) => {
         if (activeCategory && p.categorySlug !== activeCategory) return false;
         if (activeSubcategory && p.subcategory !== activeSubcategory) return false;
         return true;
-      }),
-    [projects, activeCategory, activeSubcategory]
+      });
+    },
+    [projects, activeCategory, activeSubcategory, loadingProjects, error]
   );
 
   // Get subcategories for the active category
@@ -213,14 +228,16 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
     if (categorySlug) params.set("category", categorySlug);
     else params.delete("category");
     params.delete("subcategory");
-    replace(pathname + "?" + params.toString());
+    const query = params.toString();
+    startTransition(() => replace(query ? `${pathname}?${query}` : pathname));
   };
 
   const handleSubcategoryChange = (subcategorySlug: string) => {
     const params = new URLSearchParams(searchParams);
     if (subcategorySlug) params.set("subcategory", subcategorySlug);
     else params.delete("subcategory");
-    replace(pathname + "?" + params.toString());
+    const query = params.toString();
+    startTransition(() => replace(query ? `${pathname}?${query}` : pathname));
   };
 
   return (
@@ -246,8 +263,7 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
             <button
               type="button"
               onClick={() => {
-                setError(null);
-                window.dispatchEvent(new Event("collection-retry"));
+                setRetryCount((count) => count + 1);
               }}
               className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-destructive px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/20"
             >
@@ -271,23 +287,36 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
             ) : null}
           </div>
           {collection.coverImage ? (
-            <div className="relative overflow-hidden rounded-2xl border border-secondary/60">
-              <OptimizedImage src={collection.coverImage} alt={collection.title} fill className="h-[300px] w-full object-cover lg:h-[400px]" />
+            <div className="relative h-[300px] overflow-hidden rounded-2xl border border-secondary/60 lg:h-[400px]">
+              <OptimizedImage
+                src={collection.coverImage}
+                alt={collection.title}
+                fill
+                sizes="(max-width: 1024px) 100vw, 50vw"
+                className="h-[300px] w-full object-cover lg:h-[400px]"
+              />
             </div>
           ) : null}
         </div>
 
         {/* Category Filter */}
         <div className="mt-12 lg:mt-16">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-display text-lg font-bold text-foreground">
               فیلتر دسته‌بندی
             </h2>
+            {(isNavigating || loadingProjects) && (
+              <span className="inline-flex items-center gap-1.5 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
+                <LoaderCircle className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
+                در حال به‌روزرسانی
+              </span>
+            )}
           </div>
-          <div className="mb-6 flex flex-wrap gap-2">
+          <div className="mb-6 flex flex-wrap gap-2" aria-busy={isNavigating || loadingProjects}>
             <button
               type="button"
               onClick={() => handleCategoryChange("")}
+              aria-pressed={!activeCategory}
               className={
                 "rounded-full border px-4 py-2 font-body text-sm transition-colors " +
                 (!activeCategory
@@ -302,6 +331,7 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
                 key={c.slug}
                 type="button"
                 onClick={() => handleCategoryChange(c.slug)}
+                aria-pressed={activeCategory === c.slug}
                 className={
                   "rounded-full border px-4 py-2 font-body text-sm transition-colors " +
                   (activeCategory === c.slug
@@ -320,6 +350,7 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
               <button
                 type="button"
                 onClick={() => handleSubcategoryChange("")}
+                aria-pressed={!activeSubcategory}
                 className={
                   "rounded-full border px-3 py-1.5 font-body text-xs transition-colors " +
                   (!activeSubcategory
@@ -334,6 +365,7 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
                   key={sub.slug}
                   type="button"
                   onClick={() => handleSubcategoryChange(sub.slug)}
+                  aria-pressed={activeSubcategory === sub.slug}
                   className={
                     "rounded-full border px-3 py-1.5 font-body text-xs transition-colors " +
                     (activeSubcategory === sub.slug

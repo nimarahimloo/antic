@@ -13,22 +13,23 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  Image,
+  Image as ImageIcon,
   Upload,
   Search,
   CheckCircle2,
   Circle,
   Loader2,
-  Image as ImageIcon,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildGenericMediaPrompt } from "@/lib/adminImagePrompts";
 
 const PAGE_SIZE = 24;
+const MAX_FILE_SIZE = 12 * 1024 * 1024;
 
 interface MediaPickerProps {
   open: boolean;
@@ -38,6 +39,14 @@ interface MediaPickerProps {
   onSelect: (media: Media | Media[]) => void;
   accept?: string;
   title?: string;
+  aiContext?: {
+    key: string;
+    title: string;
+    defaultPrompt: string;
+    width?: number;
+    height?: number;
+    aspect?: "square" | "landscape" | "portrait";
+  };
 }
 
 const ALLOWED_MIMES: string[] = [
@@ -85,6 +94,7 @@ export function MediaPicker({
   onSelect,
   accept,
   title = "انتخاب تصویر",
+  aiContext,
 }: MediaPickerProps) {
   const [tab, setTab] = useState<"library" | "upload">("library");
   const [items, setItems] = useState<Media[]>([]);
@@ -179,6 +189,10 @@ export function MediaPicker({
       adminToast("error", "نوع فایل نامعتبر", "فقط فایل تصویری مجاز است.");
       return;
     }
+    if (file.size > MAX_FILE_SIZE) {
+      adminToast("error", "حجم فایل زیاد است", "حداکثر حجم تصویر ۱۲ مگابایت است.");
+      return;
+    }
     setUploading(true);
     setError("");
     try {
@@ -212,10 +226,15 @@ export function MediaPicker({
   const renderMediaItem = (media: Media) => {
     const sel = isSelected(media.id);
     return (
-      <div
+      <button
         key={media.id}
-        className="relative group rounded-xl border border-secondary/60 overflow-hidden cursor-pointer hover:border-primary transition-colors"
+        type="button"
+        aria-pressed={sel}
+        aria-label={`${sel ? "حذف از انتخاب" : "انتخاب"} ${media.originalName || media.filename}`}
         onClick={() => toggleSelect(media)}
+        className={`group relative aspect-[4/3] min-h-0 cursor-pointer overflow-hidden rounded-xl border text-right transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
+          sel ? "border-primary" : "border-secondary/60 hover:border-primary"
+        }`}
       >
         <OptimizedImage
           src={media.url}
@@ -224,7 +243,11 @@ export function MediaPicker({
           className="object-cover aspect-[4/3]"
           sizes="160px"
         />
-        <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+        <div
+          className={`absolute inset-0 flex items-center justify-center bg-black/40 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 ${
+            sel ? "opacity-100" : "opacity-0 [@media(hover:none)]:opacity-100"
+          }`}
+        >
           {mode === "single" ? (
             <Circle className="h-6 w-6" />
           ) : (
@@ -237,32 +260,37 @@ export function MediaPicker({
             </div>
           )}
         </div>
-        <div className="absolute top-2 right-2 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 backdrop-blur text-xs text-white">
+        <span
+          aria-hidden="true"
+          className={`absolute top-2 start-2 flex h-6 w-6 items-center justify-center rounded-full border text-xs shadow-sm backdrop-blur ${
+            sel ? "border-primary bg-primary text-primary-foreground" : "border-white/70 bg-black/45 text-white"
+          }`}
+        >
+          {sel ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Circle className="h-2.5 w-2.5" />}
+        </span>
+        <div className="absolute top-2 end-2 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 backdrop-blur text-xs text-white">
           {media.width}×{media.height}
         </div>
-        <div className="absolute bottom-0 left-0 right-0 p-2 bg-gradient-to-t from-black/70 to-transparent">
+        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent p-2">
           <div className="flex items-center justify-between">
             <div className="truncate font-body text-xs text-white">
               {media.originalName || media.filename}
             </div>
             {sel && (
-              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-[10px]">
+              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-[11px]">
                 {mode === "multi" ? selectedMedia.findIndex((m) => m.id === media.id) + 1 : "1"}
               </div>
             )}
           </div>
         </div>
-      </div>
+      </button>
     );
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogTrigger asChild>
-        <button type="button" className="hidden" />
-      </DialogTrigger>
-      <DialogContent className="sm:max-w-[720px] max-w-[95vw] max-h-[90vh] flex flex-col">
-        <DialogHeader>
+      <DialogContent className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-none flex-col gap-2 overflow-hidden p-3 sm:h-auto sm:max-h-[90dvh] sm:max-w-[720px] sm:p-6">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {mode === "multi"
@@ -271,21 +299,24 @@ export function MediaPicker({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col h-full overflow-hidden">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {/* Tabs */}
-          <div className="flex border-b border-secondary/60">
+          <div className="flex shrink-0 border-b border-secondary/60" role="group" aria-label="منبع تصویر">
             <button
+              type="button"
+              aria-pressed={tab === "library"}
               onClick={() => setTab("library")}
-              className={`flex items-center gap-2 px-4 py-3 text-xs font-medium transition-colors border-b-2 ${
+              className={`flex min-w-0 flex-1 flex-wrap items-center justify-center gap-2 px-2 py-3 text-center text-xs font-medium leading-tight transition-colors border-b-2 sm:px-4 ${
                 tab === "library" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-muted-foreground"
               }`}
             >
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <Image className="h-4 w-4" aria-hidden="true" /> کتابخانه رسانه
+              <ImageIcon className="h-4 w-4" aria-hidden="true" /> کتابخانه رسانه
             </button>
             <button
+              type="button"
+              aria-pressed={tab === "upload"}
               onClick={() => setTab("upload")}
-              className={`flex items-center gap-2 px-4 py-3 text-xs font-medium transition-colors border-b-2 ${
+              className={`flex min-w-0 flex-1 flex-wrap items-center justify-center gap-2 px-2 py-3 text-center text-xs font-medium leading-tight transition-colors border-b-2 sm:px-4 ${
                 tab === "upload" ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-muted-foreground"
               }`}
             >
@@ -295,12 +326,11 @@ export function MediaPicker({
 
           {/* Library Tab */}
           {tab === "library" && (
-            <div className="flex-1 overflow-hidden flex flex-col">
-              <div className="px-4 py-3 flex items-center gap-3 border-b border-secondary/60 bg-background/30">
-                <div className="flex-1 relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <div className="flex shrink-0 flex-col items-stretch gap-2 border-b border-secondary/60 bg-background/30 px-3 py-2 sm:flex-row sm:items-center sm:gap-3 sm:px-4 sm:py-3">
+                <div className="relative min-w-0 w-full flex-1">
+                  <Search className="absolute end-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                   <input
-                    ref={() => {}}
                     type="search"
                     value={search}
                     onChange={(e) => {
@@ -310,7 +340,8 @@ export function MediaPicker({
                       setSelectedMedia([]);
                     }}
                     placeholder="جستجو در کتابخانه…"
-                    className="w-full rounded-lg border border-secondary/60 bg-background px-3 py-2 pl-9 text-sm text-foreground focus:border-primary focus:outline-none transition-colors"
+                    aria-label="جستجو در کتابخانه رسانه"
+                    className="min-h-11 w-full min-w-0 rounded-lg border border-secondary/60 bg-background px-3 py-2 pe-9 text-base text-foreground transition-colors focus:border-primary focus:outline-none sm:text-sm"
                   />
                 </div>
                 <select
@@ -321,7 +352,8 @@ export function MediaPicker({
                     setSelectedIds(new Set());
                     setSelectedMedia([]);
                   }}
-                  className="rounded-lg border border-secondary/60 bg-background px-2 py-1.5 text-xs text-foreground focus:border-primary focus:outline-none"
+                  aria-label="فیلتر فرمت تصویر"
+                  className="min-h-11 w-full max-w-full rounded-lg border border-secondary/60 bg-background px-2 py-2 text-sm text-foreground focus:border-primary focus:outline-none sm:w-auto sm:max-w-[45%] sm:text-xs"
                 >
                   <option value="">همه فرمت‌ها</option>
                   {ALLOWED_MIMES.map((m) => (
@@ -331,9 +363,9 @@ export function MediaPicker({
                 {loading && <Loader2 className="h-4 w-4 animate-spin text-primary" />}
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4">
+              <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
                 {error && (
-                  <div className="mb-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[10px] text-destructive">
+                  <div className="mb-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive">
                     {error}
                   </div>
                 )}
@@ -345,31 +377,35 @@ export function MediaPicker({
                     </p>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
                     {items.map(renderMediaItem)}
                   </div>
                 )}
               </div>
 
               {/* Pagination */}
-              <div className="px-4 py-3 border-t border-secondary/60 bg-background/50 flex items-center justify-between">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-secondary/60 bg-background/50 px-3 py-2 sm:px-4 sm:py-3">
                 <div className="font-body text-xs text-muted-foreground">
                   نمایش {offset + 1}–{Math.min(offset + items.length, total)} از {total}
                 </div>
                 <div className="flex items-center gap-2">
                   <button
+                    type="button"
+                    aria-label="صفحه قبلی"
                     onClick={() => setOffset((p) => Math.max(0, p - PAGE_SIZE))}
                     disabled={offset === 0 || loading}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    <ChevronLeft className="h-4 w-4" />
-                  </button>
-                  <button
-                    onClick={() => setOffset((p) => p + PAGE_SIZE)}
-                    disabled={offset + items.length >= total || loading}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <ChevronRight className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="صفحه بعدی"
+                    onClick={() => setOffset((p) => p + PAGE_SIZE)}
+                    disabled={offset + items.length >= total || loading}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-secondary/60 text-xs text-foreground hover:bg-secondary/50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -378,52 +414,83 @@ export function MediaPicker({
 
           {/* Upload Tab */}
           {tab === "upload" && (
-            <div className="flex-1 overflow-y-auto p-8">
-              <div className="max-w-sm mx-auto">
-                <div
-                  className="rounded-2xl border-2 border-dashed border-secondary/60 bg-card/40 p-12 text-center transition-colors hover:border-primary/60 cursor-pointer"
+            <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-8">
+              <div className="mx-auto w-full max-w-sm">
+                <button
+                  type="button"
+                  disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
+                  className="w-full cursor-pointer rounded-2xl border-2 border-dashed border-secondary/60 bg-card/40 p-5 text-center transition-colors hover:border-primary/60 disabled:cursor-wait disabled:opacity-60 sm:p-10"
                 >
                   {uploading ? (
                     <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary mb-3" />
                   ) : (
                     <UploadCloudIcon className="mx-auto h-10 w-10 text-muted-foreground mb-3" />
                   )}
-                  <p className="font-display text-sm font-bold text-foreground mb-1">
+                  <p className="mb-1 break-words font-display text-sm font-bold text-foreground">
                     {uploading ? "در حال بارگذاری…" : "تصویر را اینجا بکشید یا کلیک کنید"}
                   </p>
-                  <p className="font-body text-[11px] text-muted-foreground mb-4">
+                  <p className="mb-4 break-words font-body text-[11px] text-muted-foreground">
                     فرمت‌ها: {mimeAcceptLabel(accept)} — حداکثر ۱۲ مگابایت
                   </p>
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept={accept || "image/*"}
-                    className="hidden"
-                    disabled={uploading}
-                    onChange={onFileChange}
-                  />
-                </div>
+                </button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept={accept || "image/*"}
+                  className="hidden"
+                  disabled={uploading}
+                  onChange={onFileChange}
+                  aria-label="بارگذاری تصویر از دستگاه"
+                />
                 {error && (
-                  <div className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[10px] text-destructive">
+                  <div className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive">
                     {error}
                   </div>
                 )}
+                <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-3">
+                  <p className="mb-2 text-[11px] font-semibold text-foreground">یا تصویر مناسب این بخش را بسازید</p>
+                  <AdminAIImageAssistant
+                    contextKey={aiContext?.key || `media-picker:${title}`}
+                    contextTitle={aiContext?.title || title}
+                    defaultPrompt={aiContext?.defaultPrompt || buildGenericMediaPrompt()}
+                    width={aiContext?.width || 1024}
+                    height={aiContext?.height || 1024}
+                    aspect={aiContext?.aspect || "square"}
+                    disabled={uploading || (mode === "multi" && selectedCount >= maxSelection)}
+                    onUse={(media) => {
+                      if (offset === 0 && !search.trim() && !mimeFilter) {
+                        setItems((previous) => [media, ...previous.filter((item) => item.id !== media.id)].slice(0, PAGE_SIZE));
+                        setTotal((previous) => previous + 1);
+                      } else {
+                        setOffset(0);
+                        setSearch("");
+                        setMimeFilter("");
+                      }
+                      if (mode === "single") {
+                        onSelect(media);
+                      } else {
+                        onSelect([...selectedMedia, media].slice(0, maxSelection));
+                      }
+                      onOpenChange(false);
+                    }}
+                  />
+                </div>
               </div>
             </div>
           )}
         </div>
 
-        <DialogFooter>
+        <DialogFooter className="shrink-0 gap-2 border-t border-secondary/60 bg-background px-0 py-3 sm:flex-row sm:items-center sm:justify-between">
           {tab === "library" && selectedCount > 0 && (
-            <div className="flex items-center gap-2 font-body text-xs text-primary">
+            <div className="flex flex-wrap items-center gap-2 font-body text-xs text-primary sm:ms-auto">
               <CheckCircle2 className="h-4 w-4" /> {selectedCount} تصویر انتخاب شده
             </div>
           )}
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="btn-ghost-gold"
+            className="btn-ghost-gold min-h-11 w-full whitespace-normal px-3 sm:w-auto"
             disabled={tab === "upload" && uploading}
           >
             انصراف
@@ -432,7 +499,7 @@ export function MediaPicker({
             type="button"
             onClick={handleConfirm}
             disabled={selectedCount === 0 || (tab === "upload" && uploading)}
-            className="btn-gold"
+            className="btn-gold min-h-11 w-full whitespace-normal px-3 sm:w-auto"
           >
             {selectedCount === 0 ? "انتخاب نشده" : mode === "multi" ? "تایید انتخاب" : "انتخاب تصویر"}
           </button>

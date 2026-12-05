@@ -10,7 +10,7 @@ export default function AdminModelsPage() {
 
   const fields = [
     { key: "image", label: "عکس پارچه", type: "image", required: true },
-    { key: "code", label: "کد محصول", required: true, placeholder: "ZB-001" },
+    { key: "code", label: "کد پارچه", required: true, placeholder: "ZB-001" },
     { key: "name", label: "نام (اختیاری)", placeholder: "خالی = همان کد" },
     {
       key: "category_slug",
@@ -26,9 +26,16 @@ export default function AdminModelsPage() {
       key: "image",
       label: "نمایش",
       render: (_v: unknown, r: Record<string, unknown>) => (
-        <div className="h-14 w-20 overflow-hidden rounded-lg border border-secondary/60">
+        <div className="relative h-14 w-20 overflow-hidden rounded-lg border border-secondary/60">
           {r.install_image ? (
-            <OptimizedImage src={String(r.install_image)} alt="" fill className="h-full w-full object-cover" priority />
+            <OptimizedImage
+              src={String(r.install_image)}
+              alt=""
+              fill
+              sizes="80px"
+              className="h-full w-full object-cover"
+              priority
+            />
           ) : (
             <FabricSwatch fabric={r} />
           )}
@@ -46,21 +53,21 @@ export default function AdminModelsPage() {
       label: "نصب",
       render: (_v: unknown, r: Record<string, unknown>) => {
         if (r.install_pending === "rendering")
-          return <span className="text-[10px] text-primary">رندر…</span>;
+          return <span className="text-[11px] text-primary">رندر…</span>;
         if (r.install_image)
           return (
-            <span className="text-[10px] text-primary">
+            <span className="text-[11px] text-primary">
               آماده{r.install_score != null ? ` · ${r.install_score}` : ""}
             </span>
           );
-        return <span className="text-[10px] text-muted-foreground">—</span>;
+        return <span className="text-[11px] text-muted-foreground">—</span>;
       },
     },
   ];
 
   return (
     <AdminEntityPage
-      title="مدل‌های پرده"
+      title="پارچه‌های کاتالوگ"
       entity="CurtainModel"
       fields={fields}
       columns={columns}

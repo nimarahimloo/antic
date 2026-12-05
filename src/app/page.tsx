@@ -17,7 +17,7 @@ import {
   CatalogTeaserSkeleton,
   ContactCTASkeleton,
 } from "@/components/Skeletons";
-import { getCollections, getCurtainCategories } from "@/lib/server-data";
+import { getCollections, getCurtainCategories, withTimeout } from "@/lib/server-data";
 
 /** ISR: public home is cacheable; data layer uses next.revalidate + tags. */
 export const revalidate = 3600;
@@ -26,10 +26,9 @@ export default async function HomePage() {
   let collections: Awaited<ReturnType<typeof getCollections>> = [];
   let categories: Awaited<ReturnType<typeof getCurtainCategories>> = [];
   try {
-    const [cols, cats] = await Promise.all([
-      getCollections(true),
-      getCurtainCategories(true),
-    ]);
+    const [cols, cats] = await withTimeout(
+      Promise.all([getCollections(true), getCurtainCategories(true)]),
+    );
     collections = cols;
     categories = cats;
   } catch {

@@ -28,13 +28,13 @@ interface CurtainModelRow {
   categorySlug?: string;
   subcategory?: string;
   fabric?: string;
-  mechanism?: string;
 }
 
 export function InstallReviewManager() {
   const [rows, setRows] = useState<CurtainModelRow[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [compare, setCompare] = useState<CurtainModelRow | null>(null);
+  const [error, setError] = useState("");
 
   // Confirmation dialogs for approve/reject/regenerate
   const {
@@ -65,8 +65,13 @@ export function InstallReviewManager() {
             .filter((m: CurtainModelRow) => Boolean(m.install_image))
         )
       )
-      .catch((err) => console.error("Failed to load models:", apiErrorMessage(err)));
+      .catch((err) => setError(apiErrorMessage(err)));
   }, []);
+
+  const handleReload = useCallback(() => {
+    setError("");
+    reload();
+  }, [reload]);
 
   useEffect(() => {
     reload();
@@ -74,11 +79,14 @@ export function InstallReviewManager() {
 
   const act = useCallback(async (id: string, task: () => Promise<void>) => {
     setBusy(id);
+    setError("");
     try {
       await task();
       await reload();
     } catch (err) {
-      console.error("Action failed:", apiErrorMessage(err));
+      const message = apiErrorMessage(err);
+      setError(message);
+      throw err;
     } finally {
       setBusy(null);
     }
@@ -99,8 +107,12 @@ export function InstallReviewManager() {
       variant: "primary",
     });
     if (!confirmed) return;
-    setStatus(m, "approved");
-    adminToasts.approved("نمای نصب", m.code);
+    try {
+      await setStatus(m, "approved");
+      adminToasts.approved("نمای نصب", m.code);
+    } catch {
+      // act already exposes the actionable error in the panel.
+    }
   };
 
   const handleReject = async (m: CurtainModelRow) => {
@@ -112,8 +124,12 @@ export function InstallReviewManager() {
       variant: "destructive",
     });
     if (!confirmed) return;
-    setStatus(m, "rejected");
-    adminToasts.rejected("نمای نصب", m.code);
+    try {
+      await setStatus(m, "rejected");
+      adminToasts.rejected("نمای نصب", m.code);
+    } catch {
+      // act already exposes the actionable error in the panel.
+    }
   };
 
   const handleRegenerate = async (m: CurtainModelRow) => {
@@ -125,14 +141,25 @@ export function InstallReviewManager() {
       variant: "warning",
     });
     if (!confirmed) return;
-    regenerate(m);
-    adminToasts.regenerated("نمای نصب", m.code);
+    try {
+      await regenerate(m);
+      adminToasts.regenerated("نمای نصب", m.code);
+    } catch {
+      // act already exposes the actionable error in the panel.
+    }
   };
 
   if (!rows) {
     return (
-      <div className="mt-6 flex justify-center py-10">
-        <Loader2 className="h-6 w-6 animate-spin text-primary" />
+      <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
+        {error ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-destructive">{error}</p>
+            <button type="button" onClick={handleReload} className="btn-ghost-gold px-3 py-1.5 text-xs">تلاش دوباره</button>
+          </div>
+        ) : (
+          <div className="flex justify-center py-5"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div>
+        )}
       </div>
     );
   }
@@ -154,9 +181,10 @@ export function InstallReviewManager() {
     <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
       <span className="eyebrow mb-2 block">بازبینی هوشمند نماهای واقعی</span>
       <p className="mb-4 text-xs leading-6 text-muted-foreground">
-        هر نما قبل از نمایش با پارچهٔ اصلی و نمونه‌های اجراشدهٔ شما مقایسه می‌شود (سازوکار، یراق‌آلات، تطابق پارچه، هم‌راستایی طرح، واقع‌گرایی).
+        هر نما قبل از نمایش با پارچهٔ اصلی و نمونه‌های اجراشدهٔ شما مقایسه می‌شود (تطابق فرم، یراق‌آلات، تطابق پارچه، هم‌راستایی طرح، واقع‌گرایی).
         فقط نماهای تأییدشده به مشتری نشان داده می‌شوند؛ تصمیم نهایی با شماست.
       </p>
+      {error && <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">{error}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((m) => {
           const [label, cls] = BADGE[m.install_status as keyof typeof BADGE] || [
@@ -184,12 +212,12 @@ export function InstallReviewManager() {
               </button>
               <div className="mt-2 flex items-center justify-between text-xs">
                 <span className="font-bold text-foreground">{m.code}</span>
-                <span className={`rounded-full border px-2 py-0.5 text-[10px] ${cls}`}>
+                <span className={`rounded-full border px-2 py-0.5 text-[11px] ${cls}`}>
                   {label}{m.install_score != null && ` · ${m.install_score}/10`}
                 </span>
               </div>
               {m.install_review && (
-                <p className="mt-1 text-[10px] leading-5 text-muted-foreground">{m.install_review}</p>
+                <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{m.install_review}</p>
               )}
               <div className="mt-2 flex gap-1.5">
                 {busy === m.id ? (
@@ -199,21 +227,21 @@ export function InstallReviewManager() {
                     <button
                       type="button"
                       onClick={() => handleApprove(m)}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-primary/50 py-1.5 text-[10px] text-primary"
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-primary/50 py-1.5 text-[11px] text-primary"
                     >
                       <Check className="h-3 w-3" /> تأیید
                     </button>
                     <button
                       type="button"
                       onClick={() => handleReject(m)}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-secondary/70 py-1.5 text-[10px] text-muted-foreground"
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-secondary/70 py-1.5 text-[11px] text-muted-foreground"
                     >
                       <X className="h-3 w-3" /> رد
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRegenerate(m)}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-secondary/70 py-1.5 text-[10px] text-muted-foreground"
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-secondary/70 py-1.5 text-[11px] text-muted-foreground"
                     >
                       <RefreshCw className="h-3 w-3" /> ساخت دوباره
                     </button>

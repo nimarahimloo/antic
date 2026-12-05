@@ -227,14 +227,14 @@ router.post("/", requireAdmin, (req: AuthedRequest, res, next) => {
         };
         const ext = extMap[info.mimeType];
 
-        // Build storage path for the ORIGINAL file (private, under uploads/media/originals/)
+        // Build storage path for the ORIGINAL file in a non-public namespace.
         const { storagePath: origStoragePath, fullPath: origFullPath, url: origUrl } =
-          storagePathFor(info.sha256, ext);
+          storagePathFor(info.sha256, ext, "private");
 
-        // Build storage path for the WEBP derivative (public, under uploads/media/webp/)
+        // Build storage path for the WEBP derivative in the public namespace.
         const webpExt = ".webp";
         const { storagePath: webpStoragePath, fullPath: webpFullPath, url: webpUrl } =
-          storagePathFor(info.sha256, webpExt);
+          storagePathFor(info.sha256, webpExt, "public");
 
         // Ensure target directories exist
         const origTargetDir = path.dirname(origFullPath);
@@ -265,6 +265,7 @@ router.post("/", requireAdmin, (req: AuthedRequest, res, next) => {
             width: info.width,
             height: info.height,
             storagePath: webpStoragePath,
+            originalStoragePath: origStoragePath,
             url: webpUrl, // Public URL points to WebP derivative
             webpUrl,
             originalSize: info.originalSize,
@@ -311,9 +312,9 @@ router.patch("/:id", requireAdmin, async (req: AuthedRequest, res) => {
   try {
     const { alt, caption, title } = req.body || {};
     const data: Record<string, unknown> = {};
-    if (alt !== undefined) data.alt = String(alt);
-    if (caption !== undefined) data.caption = String(caption);
-    if (title !== undefined) data.title = String(title);
+    if (alt !== undefined) data.alt = String(alt).slice(0, 500);
+    if (caption !== undefined) data.caption = String(caption).slice(0, 2000);
+    if (title !== undefined) data.title = String(title).slice(0, 200);
 
     if (Object.keys(data).length === 0) {
       throw new HttpError(400, "هیچ فیلد برای به‌روزرسانی ارسال نشده است.");
@@ -391,13 +392,18 @@ router.delete("/:id", requireAdmin, async (req: AuthedRequest, res) => {
 
     // Delete files from disk (both original and WebP)
     const uploadDir = resolveUploadDir();
-    const fullPath = path.resolve(uploadDir, media.storagePath);
-    deleteFileIfExists(fullPath);
+    const uploadRoot = path.resolve(uploadDir);
+    const safePath = (relativePath: unknown): string | null => {
+      if (typeof relativePath !== "string" || !relativePath) return null;
+      const candidate = path.resolve(uploadRoot, relativePath);
+      return candidate === uploadRoot || candidate.startsWith(`${uploadRoot}${path.sep}`) ? candidate : null;
+    };
+    deleteFileIfExists(safePath(media.originalStoragePath) || "");
+    deleteFileIfExists(safePath(media.storagePath) || "");
     // Also delete WebP derivative if it has a different path
     if (media.webpUrl) {
       const webpSlug = media.webpUrl.replace(/^\/uploads\//, "");
-      const webpFullPath = path.resolve(uploadDir, webpSlug);
-      deleteFileIfExists(webpFullPath);
+      deleteFileIfExists(safePath(webpSlug) || "");
     }
 
     // Delete MediaUsage rows then Media record (cascade via Prisma also works, but explicit is clear)

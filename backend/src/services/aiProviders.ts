@@ -4,12 +4,15 @@ import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { HttpError } from "../lib/errors.js";
 import { getWorkersAIChatModel } from "./cloudflareWorkersAI.js";
 
-export type AIProviderId = "cloudflare" | "google" | "nvidia" | "openrouter";
+export type AIProviderId = "cloudflare" | "google" | "nvidia" | "openrouter" | "groq" | "vercel";
+export type AIProviderKind = "inference" | "gateway";
+export type AIFreeTier = "quota-limited" | "zero-rated";
 
 export type AIModelInfo = {
   id: string;
   label: string;
   supportsTools: boolean;
+  freeTier?: AIFreeTier;
   /** Workers AI neuron rates per one million tokens. */
   inputNeuronsPerMillion?: number;
   outputNeuronsPerMillion?: number;
@@ -25,8 +28,10 @@ export type AIImageModelInfo = {
 export type AIProviderInfo = {
   id: AIProviderId;
   label: string;
+  kind: AIProviderKind;
   configured: boolean;
   configurationMessage: string;
+  pricingNote: string;
   models: AIModelInfo[];
   imageModels: AIImageModelInfo[];
 };
@@ -36,6 +41,7 @@ const CLOUDFLARE_MODELS: AIModelInfo[] = [
     id: "@cf/zai-org/glm-4.7-flash",
     label: "GLM 4.7 Flash",
     supportsTools: true,
+    freeTier: "quota-limited",
     inputNeuronsPerMillion: 5_500,
     outputNeuronsPerMillion: 36_400,
   },
@@ -43,6 +49,7 @@ const CLOUDFLARE_MODELS: AIModelInfo[] = [
     id: "@cf/openai/gpt-oss-20b",
     label: "GPT-OSS 20B",
     supportsTools: true,
+    freeTier: "quota-limited",
     inputNeuronsPerMillion: 18_182,
     outputNeuronsPerMillion: 27_273,
   },
@@ -50,6 +57,7 @@ const CLOUDFLARE_MODELS: AIModelInfo[] = [
     id: "@cf/openai/gpt-oss-120b",
     label: "GPT-OSS 120B",
     supportsTools: true,
+    freeTier: "quota-limited",
     inputNeuronsPerMillion: 31_818,
     outputNeuronsPerMillion: 68_182,
   },
@@ -60,26 +68,25 @@ const GOOGLE_MODELS: AIModelInfo[] = [
     id: "gemini-4-hydrogen",
     label: "Gemini 4 Hydrogen",
     supportsTools: true,
+    freeTier: "quota-limited",
   },
   {
     id: "gemini-3.8-flash",
     label: "Gemini 3.8 Flash",
     supportsTools: true,
+    freeTier: "quota-limited",
   },
   {
     id: "gemini-3.6-flash",
     label: "Gemini 3.6 Flash",
     supportsTools: true,
+    freeTier: "quota-limited",
   },
   {
     id: "gemini-3.5-flash-lite",
     label: "Gemini 3.5 Flash Lite",
     supportsTools: true,
-  },
-  {
-    id: "gemini-3.1-flash-lite",
-    label: "Gemini 3.1 Flash Lite",
-    supportsTools: true,
+    freeTier: "quota-limited",
   },
 ];
 
@@ -90,16 +97,19 @@ const OPENROUTER_MODELS: AIModelInfo[] = [
     id: "google/gemma-4-26b-a4b-it:free",
     label: "Gemma 4 26B (Free)",
     supportsTools: true,
+    freeTier: "zero-rated",
   },
   {
     id: "liquid/lfm-3-1.7b:free",
     label: "LFM 3 1.7B (Free)",
     supportsTools: true,
+    freeTier: "zero-rated",
   },
   {
     id: "baidu/ernie-5.5-flash-preview:free",
     label: "ERNIE 5.5 Flash (Free)",
     supportsTools: true,
+    freeTier: "zero-rated",
   },
 ];
 
@@ -126,21 +136,47 @@ const NVIDIA_MODELS: AIModelInfo[] = [
     id: "nvidia/nemotron-3.5-lightning-30b-a3b",
     label: "Nemotron 3.5 Lightning 30B (NVIDIA Free)",
     supportsTools: true,
+    freeTier: "quota-limited",
   },
   {
     id: "nvidia/nemotron-3-ultra-550b-a55b",
     label: "Nemotron 3 Ultra 550B (NVIDIA Free)",
     supportsTools: true,
+    freeTier: "quota-limited",
   },
   {
     id: "nvidia/nemotron-3.5-bolt-e4b",
     label: "Nemotron 3.5 Bolt E4B (NVIDIA Free)",
     supportsTools: true,
+    freeTier: "quota-limited",
   },
   {
     id: "openai/gpt-oss-20b",
     label: "GPT-OSS 20B (NVIDIA Free)",
     supportsTools: true,
+    freeTier: "quota-limited",
+  },
+];
+
+// Groq's official Free Plan lists GPT-OSS 120B with tool use and a
+// model-specific quota. Keep the adapter to this verified free-plan model.
+const GROQ_MODELS: AIModelInfo[] = [
+  {
+    id: "openai/gpt-oss-120b",
+    label: "GPT-OSS 120B (سهمیهٔ Free در Groq)",
+    supportsTools: true,
+    freeTier: "quota-limited",
+  },
+];
+
+// Vercel AI Gateway's current free-tier catalogue lists this zero-priced model
+// with tool use. No paid model or application-level fallback is allowlisted.
+const VERCEL_MODELS: AIModelInfo[] = [
+  {
+    id: "nvidia/nemotron-3.5-lightning-free",
+    label: "Nemotron 3.5 Lightning (مدل Free در Vercel Gateway)",
+    supportsTools: true,
+    freeTier: "zero-rated",
   },
 ];
 
@@ -177,6 +213,14 @@ function nvidiaApiKey() {
   return process.env.NVIDIA_API_KEY?.trim();
 }
 
+function groqApiKey() {
+  return process.env.GROQ_API_KEY?.trim();
+}
+
+function vercelGatewayApiKey() {
+  return process.env.VERCEL_AI_GATEWAY_API_KEY?.trim();
+}
+
 export function isCloudflareConfigured() {
   const { accountId, apiToken } = cloudflareCredentials();
   return enabled("AI_ENABLE_CLOUDFLARE") && Boolean(accountId && apiToken);
@@ -194,60 +238,112 @@ export function isOpenRouterConfigured() {
   return enabled("AI_ENABLE_OPENROUTER") && Boolean(openRouterApiKey());
 }
 
+export function isGroqConfigured() {
+  return enabled("AI_ENABLE_GROQ") && Boolean(groqApiKey());
+}
+
+export function isVercelConfigured() {
+  return enabled("AI_ENABLE_VERCEL_AI_GATEWAY") && Boolean(vercelGatewayApiKey());
+}
+
 export function listAIProviders(): AIProviderInfo[] {
   const { accountId, apiToken } = cloudflareCredentials();
   const cloudflareReady = isCloudflareConfigured();
   const googleReady = isGoogleConfigured();
   const nvidiaReady = isNVIDIAConfigured();
   const openRouterReady = isOpenRouterConfigured();
+  const groqReady = isGroqConfigured();
+  const vercelReady = isVercelConfigured();
 
   return [
     {
       id: "cloudflare",
       label: "Cloudflare Workers AI",
+      kind: "inference",
       configured: cloudflareReady,
       configurationMessage: cloudflareReady
         ? "متصل — سهمیهٔ روزانهٔ Workers AI فعال است."
         : !accountId || !apiToken
           ? "برای فعال‌سازی CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN را در backend تنظیم کنید."
           : "Cloudflare با AI_ENABLE_CLOUDFLARE=false غیرفعال شده است.",
+      pricingNote:
+        "سهمیهٔ Workers Free محدود است؛ مصرف مازاد در Workers Paid صورتحساب دارد. حساب Gateway متصل postpaid است، بنابراین فعال‌سازی به‌تنهایی سقف صورتحساب ایجاد نمی‌کند.",
       models: CLOUDFLARE_MODELS,
       imageModels: cloudflareReady ? CLOUDFLARE_IMAGE_MODELS : [],
     },
     {
       id: "google",
       label: "Google Gemini (Free)",
+      kind: "inference",
       configured: googleReady,
       configurationMessage: googleReady
         ? "متصل — فقط مدل‌های Free مجاز هستند."
         : !googleApiKey()
           ? "GOOGLE_GENERATIVE_AI_API_KEY تنظیم نشده است."
           : "برای فعال‌سازی AI_ENABLE_GOOGLE=true را تنظیم کنید.",
+      pricingNote:
+        "Free Tier فقط برای مدل‌ها/سهمیه‌های واجدشرایط است؛ سهمیهٔ پروژه و مناطق پشتیبانی‌شده را در AI Studio بررسی کنید. در Free Tier ممکن است داده برای بهبود محصولات استفاده شود.",
       models: GOOGLE_MODELS,
       imageModels: [],
     },
     {
       id: "nvidia",
       label: "NVIDIA NIM (Free)",
+      kind: "inference",
       configured: nvidiaReady,
       configurationMessage: nvidiaReady
         ? "متصل — سهمیهٔ رایگان NVIDIA NIM فعال است (بدون کارت بانکی)."
         : !nvidiaApiKey()
           ? "NVIDIA_API_KEY تنظیم نشده است. کلید را از build.nvidia.com/settings دریافت کنید."
           : "NVIDIA با AI_ENABLE_NVIDIA=false غیرفعال شده است.",
+      pricingNote:
+        "دسترسی و محدودیت endpointهای Free به حساب و ظرفیت جاری NVIDIA وابسته است؛ quota را در داشبورد بررسی کنید.",
       models: NVIDIA_MODELS,
       imageModels: nvidiaReady ? NVIDIA_IMAGE_MODELS : [],
     },
     {
       id: "openrouter",
       label: "OpenRouter (Free)",
+      kind: "gateway",
       configured: openRouterReady,
       configurationMessage: openRouterReady
         ? "متصل — فقط مدل‌های :free مجاز هستند."
         : !openRouterApiKey()
           ? "OPENROUTER_API_KEY تنظیم نشده است."
           : "برای فعال‌سازی AI_ENABLE_OPENROUTER=true را تنظیم کنید.",
+      pricingNote:
+        "فقط variantهای :free در allowlist هستند؛ درخواست رایگان محدودیت روزانه دارد و فهرست/ظرفیت می‌تواند تغییر کند. اپ هیچ fallback به مدل پولی تعریف نمی‌کند.",
       models: OPENROUTER_MODELS,
+      imageModels: [],
+    },
+    {
+      id: "groq",
+      label: "GroqCloud (Free Plan)",
+      kind: "inference",
+      configured: groqReady,
+      configurationMessage: groqReady
+        ? "متصل — فقط GPT-OSS 120B با سهمیهٔ Free Plan مجاز است."
+        : !groqApiKey()
+          ? "GROQ_API_KEY تنظیم نشده است."
+          : "برای فعال‌سازی AI_ENABLE_GROQ=true را تنظیم کنید.",
+      pricingNote:
+        "Free Plan برای این مدل سقف‌های سازمانی دارد؛ در عبور از حد درخواست 429 می‌گیرد. قیمت‌های Developer Plan جدا هستند؛ طرح پولی را فعال نکنید مگر با پذیرش هزینه.",
+      models: GROQ_MODELS,
+      imageModels: [],
+    },
+    {
+      id: "vercel",
+      label: "Vercel AI Gateway (مدل Free)",
+      kind: "gateway",
+      configured: vercelReady,
+      configurationMessage: vercelReady
+        ? "متصل — فقط Nemotron مدل نرخ‌صفر با tool use مجاز است؛ eligibility حساب خود را تأیید کنید."
+        : !vercelGatewayApiKey()
+          ? "VERCEL_AI_GATEWAY_API_KEY تنظیم نشده است."
+          : "برای فعال‌سازی AI_ENABLE_VERCEL_AI_GATEWAY=true را تنظیم کنید.",
+      pricingNote:
+        "مدل allowlist‌شده در کاتالوگ نرخ Free دارد. استفاده از اعتبار Free Gateway نیازمند روش پرداخت معتبر تیم است؛ خرید اعتبار، BYOK یا add-onها می‌توانند هزینه ایجاد کنند. از مدل‌های دیگر و fallback در تنظیمات Gateway استفاده نکنید.",
+      models: VERCEL_MODELS,
       imageModels: [],
     },
   ];
@@ -305,6 +401,30 @@ export function getChatModel(providerId: AIProviderId, modelId: string): Languag
     return provider(modelId);
   }
 
+  if (providerId === "groq") {
+    const apiKey = groqApiKey();
+    if (!apiKey) throw new HttpError(503, "کلید Groq API تنظیم نشده است.");
+    const provider = createOpenAICompatible({
+      name: "groq",
+      baseURL: "https://api.groq.com/openai/v1",
+      apiKey,
+      includeUsage: true,
+    });
+    return provider(modelId);
+  }
+
+  if (providerId === "vercel") {
+    const apiKey = vercelGatewayApiKey();
+    if (!apiKey) throw new HttpError(503, "کلید Vercel AI Gateway تنظیم نشده است.");
+    const provider = createOpenAICompatible({
+      name: "vercel-ai-gateway",
+      baseURL: "https://ai-gateway.vercel.sh/v1",
+      apiKey,
+      includeUsage: true,
+    });
+    return provider(modelId);
+  }
+
   const apiKey = openRouterApiKey();
   if (!apiKey) throw new HttpError(503, "کلید OpenRouter تنظیم نشده است.");
   const provider = createOpenAICompatible({
@@ -341,11 +461,9 @@ export function estimateChatNeurons(
   outputTokens: number,
 ) {
   if (providerId !== "cloudflare") {
-    // Non-Cloudflare providers (NVIDIA, Google, OpenRouter) do not report
-    // neuron usage through this SDK. Return 0 units: their usage is tracked
-    // purely by request count (dailyChatRequests / dailyImageCount), never by
-    // invented credit amounts. Unknown consumption must never be treated as
-    // measured usage.
+    // Non-Cloudflare providers do not use Workers AI Neuron accounting here.
+    // Return 0 units rather than inventing provider credits or monetary usage;
+    // application request/token guards are separate from upstream quotas.
     return 0;
   }
   const model = CLOUDFLARE_MODELS.find((item) => item.id === modelId);

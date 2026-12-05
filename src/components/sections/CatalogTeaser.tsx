@@ -1,6 +1,6 @@
-import Image from "next/image";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
+import { OptimizedImage } from "@/components/ui/image";
 
 /**
  * Server Component — teaser toward the full catalog.
@@ -21,7 +21,7 @@ export default function CatalogTeaser() {
               انتخاب آگاهانه، قدم اول یک اجرای تمیز است.
             </p>
             <div className="mt-2 flex flex-wrap gap-3">
-              <Link href="/catalog" className="btn-ghost-green inline-flex items-center gap-2">
+              <Link href="/catalog" className="btn-ghost-gold inline-flex items-center gap-2">
                 مشاهده کاتالوگ
                 <ArrowLeft className="h-4 w-4" aria-hidden />
               </Link>
@@ -33,7 +33,7 @@ export default function CatalogTeaser() {
           <div className="relative">
             <div className="ds-card relative aspect-[4/3] overflow-hidden border-primary/15">
               <div className="absolute inset-3 overflow-hidden rounded-[calc(var(--radius)+0.25rem)] border border-primary/20">
-                <Image
+                <OptimizedImage
                   src="/images/migrated/4c8e23e61_generated_image.png"
                   alt="نمونه پرده لوکس در فضای داخلی"
                   fill

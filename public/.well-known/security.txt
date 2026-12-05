@@ -1,0 +1,9 @@
+# Security.txt for pardehantic.ir
+Contact: mailto:security@pardehantic.ir
+Contact: https://pardehantic.ir/contact
+Encryption: https://pardehantic.ir/.well-known/pgp-key.txt
+Policy: https://pardehantic.ir/security-policy
+Acknowledgments: https://pardehantic.ir/hall-of-fame
+Preferred-Languages: en, fa
+Canonical: https://pardehantic.ir/.well-known/security.txt
+Expires: 2027-12-05T00:00:00.000Z

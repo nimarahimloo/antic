@@ -29,6 +29,7 @@ export interface RequestOptions {
   body?: unknown;
   auth?: boolean;
   headers?: Record<string, string>;
+  signal?: AbortSignal;
   /**
    * When true, a 401 response does not dispatch AUTH_EVENT / force login redirect.
    * Use for expected guest probes (e.g. GET /auth/me with no session).

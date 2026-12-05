@@ -11,6 +11,7 @@ import {
   type AllowedMimeType,
 } from "../services/mediaValidation.js";
 import { storagePathFor, deleteFileIfExists, resolveUploadDir } from "../lib/mediaStorage.js";
+import { publicUploadRateLimiter } from "../lib/rateLimit.js";
 
 const uploadDir = process.env.UPLOAD_DIR || "./uploads";
 fs.mkdirSync(uploadDir, { recursive: true });
@@ -109,11 +110,13 @@ async function handleUpload(req: AuthedRequest, res: import("express").Response,
     };
     const ext = extMap[info.mimeType];
 
-    // Build storage path for the ORIGINAL file (private, under uploads/media/YYYY/MM/)
-    const { storagePath: origStoragePath, fullPath: origFullPath, url: origUrl } = storagePathFor(info.sha256, ext);
+    // Build storage path for the ORIGINAL file in a non-public namespace.
+    const { storagePath: origStoragePath, fullPath: origFullPath, url: origUrl } =
+      storagePathFor(info.sha256, ext, "private");
 
-    // Build storage path for the WEBP derivative (public, under uploads/media/webp/)
-    const { storagePath: webpStoragePath, fullPath: webpFullPath, url: webpUrl } = storagePathFor(info.sha256, ".webp");
+    // Build storage path for the WEBP derivative in the public namespace.
+    const { storagePath: webpStoragePath, fullPath: webpFullPath, url: webpUrl } =
+      storagePathFor(info.sha256, ".webp", "public");
 
     // Ensure target directories exist
     fs.mkdirSync(path.dirname(origFullPath), { recursive: true });
@@ -147,6 +150,6 @@ router.post("/", requireAdmin, handleUpload);
  * Public upload for virtual studio (window photo only).
  * Images only, size-capped. No auth required so customers can try studio.
  */
-router.post("/public", optionalAuth, handleUpload);
+router.post("/public", publicUploadRateLimiter, optionalAuth, handleUpload);
 
 export default router;

@@ -1,11 +1,12 @@
 /**
  * AI provider routing layer — automatic failover, health checks, circuit breakers,
- * and quota-aware selection for the Pardeh Antic AI Workspace.
+ * and static-allowlist route selection for the Pardeh Antic AI Workspace.
  *
  * Design goals:
- *  - Never activate a paid provider. Only free-tier providers are eligible.
- *  - When the primary provider reaches its quota or is unhealthy, automatically
- *    route to the next eligible free provider without user intervention.
+ *  - Route only to explicitly enabled providers and reviewed model allowlists.
+ *  - On retryable errors or unhealthy routes, continue to the next eligible candidate.
+ *  - Provider quotas and billing remain upstream controls; local usage limits are
+ *    not provider-level or organization-wide billing caps.
  *  - Circuit breakers trip on repeated failures and auto-recover after a cooldown.
  *  - Conversation context (stored messages) is preserved across failover because
  *      the backend re-sends the full message history to whichever provider is selected.
@@ -19,8 +20,6 @@ import {
   type AIModelInfo,
   type AIImageModelInfo,
 } from "./aiProviders.js";
-import { getAILimits, utcDayStart } from "./aiUsage.js";
-import { prisma } from "../lib/prisma.js";
 
 /** A routable candidate: a specific provider + model. */
 export type AIRouteCandidate = {
@@ -30,15 +29,6 @@ export type AIRouteCandidate = {
   label: string;
   supportsReferences?: boolean;
   maxReferences?: number;
-};
-
-/** Quota snapshot for a provider on the current UTC day. */
-type ProviderQuota = {
-  provider: string;
-  usedUnits: number;
-  usedRequests: number;
-  limitUnits: number;
-  limitRequests: number;
 };
 
 /* ─────────────────────────── circuit breaker ─────────────────────────── */
@@ -97,37 +87,18 @@ function recordBreakerFailure(providerId: AIProviderId, modelId: string) {
   }
 }
 
-/* ─────────────────────────── quota tracking ─────────────────────────── */
-
-function isProviderQuotaExceeded(providerId: AIProviderId): boolean {
-  const limits = getAILimits();
-  const start = utcDayStart();
-  // We only enforce provider-level daily caps for providers that have a known
-  // free-tier limit. Cloudflare uses neurons; NVIDIA uses credits/RPM; Google
-  // and OpenRouter use their own free-tier limits. All are enforced as
-  // conservative local guards so we never accidentally generate charges.
-  return false; // enforced per-operation in reserveAIUsage; see route layer
-}
-
-async function getProviderUsageToday(providerId: string): Promise<{
-  units: number;
-  requests: number;
-}> {
-  const start = utcDayStart();
-  const rows = await prisma.aIUsage.findMany({
-    where: { provider: providerId, createdAt: { gte: start } },
-    select: { units: true, status: true },
-  });
-  const units = rows.reduce((s, r) => s + (r.units || 0), 0);
-  const requests = rows.filter((r) => r.status !== "error").length;
-  return { units, requests };
-}
-
 /* ─────────────────────────── candidate selection ─────────────────────────── */
 
-/** Priority-ordered free providers for chat. Cloudflare Workers AI is the
- *  primary inference path; optional free providers are fallback-only. */
-const CHAT_PROVIDER_PRIORITY: AIProviderId[] = ["cloudflare", "nvidia", "google", "openrouter"];
+/** Priority-ordered free-safe chat providers and gateways. Only explicitly
+ *  enabled providers and their static free-model allowlists are eligible. */
+const CHAT_PROVIDER_PRIORITY: AIProviderId[] = [
+  "cloudflare",
+  "nvidia",
+  "google",
+  "groq",
+  "openrouter",
+  "vercel",
+];
 
 export { CHAT_PROVIDER_PRIORITY };
 
@@ -205,7 +176,10 @@ export type AIRouteError = {
  *   - provider configured status
  *   - circuit breaker (open breakers are skipped)
  *   - capability (tools required or not)
- *   - quota headroom (conservative local guard)
+ *   - configured static allowlists, requested capability, and circuit-breaker health
+ *
+ * Provider-side quotas are not queried here; application usage limits are enforced
+ * by the route layer and do not guarantee upstream billing limits.
  *
  * Returns an ordered list so the caller can attempt failover.
  */

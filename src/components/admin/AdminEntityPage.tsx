@@ -1,8 +1,10 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useId, useRef } from "react";
+import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api";
-import { Plus, Pencil, Trash2, X, Loader2, Upload, Sparkles, Image } from "lucide-react";
+import { request } from "@/api/core";
+import { Plus, X, Loader2, Upload, Sparkles, Image as ImageIcon } from "lucide-react";
 import { compressImage } from "@/lib/compressImage";
 import { analyzeFabric } from "@/components/catalog/photo/fabricAnalyzer";
 import { adminToast } from "@/lib/adminToast";
@@ -12,12 +14,30 @@ import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import CategoryTreeSelector from "@/components/admin/CategoryTreeSelector";
+import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { buildEntityImagePrompt } from "@/lib/adminImagePrompts";
+import { AdminEntityRecordList, type ColumnConfig } from "@/components/admin/AdminEntityRecordList";
 
 const inputCls =
-  "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
+  "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary sm:text-sm";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
 const WIDE_TYPES = ["textarea", "list", "sublist", "image", "gallery", "multiselect"];
 const GALLERY_MAX = 20;
+
+function parseEntityListResponse(response: unknown): Record<string, unknown>[] | null {
+  const rows = Array.isArray(response)
+    ? response
+    : response &&
+        typeof response === "object" &&
+        "items" in response &&
+        Array.isArray((response as { items: unknown[] }).items)
+      ? (response as { items: unknown[] }).items
+      : null;
+  if (!rows || rows.some((row) => !row || typeof row !== "object" || Array.isArray(row))) {
+    return null;
+  }
+  return rows as Record<string, unknown>[];
+}
 
 interface FieldConfig {
   key: string;
@@ -41,12 +61,6 @@ interface FieldConfig {
   excludeSlug?: string | null;
   // For tree type: descendant slugs of the category being edited (cycle prevention)
   descendantSlugs?: Set<string>;
-}
-
-interface ColumnConfig {
-  key: string;
-  label: string;
-  render?: (value: unknown, record: Record<string, unknown>) => React.ReactNode;
 }
 
 interface AdminEntityPageProps {
@@ -83,8 +97,12 @@ export default function AdminEntityPage({
   const [pickerMode, setPickerMode] = useState<"single" | "multi">("single");
   const [pickerFieldKey, setPickerFieldKey] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [tableError, setTableError] = useState("");
   const [hint, setHint] = useState("");
+  const idPrefix = useId();
+  const dialogTitleRef = useRef<HTMLHeadingElement>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
 
   // Confirmation dialog for delete operations
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
@@ -92,10 +110,17 @@ export default function AdminEntityPage({
   const load = useCallback(() => {
     setLoading(true);
     setTableError("");
-    api.entities[entity as keyof typeof api.entities]
-      .list(sortBy, 500)
-      .then((data) => setRecords((data || []) as Record<string, unknown>[]))
-      .catch((err) => setTableError(apiErrorMessage(err)))
+    const params = new URLSearchParams({ sort_by: String(sortBy), limit: "500" });
+    request<unknown>(`/entities/${encodeURIComponent(entity)}?${params}`)
+      .then((response) => {
+        const rows = parseEntityListResponse(response);
+        if (!rows) throw new Error("پاسخ فهرست معتبر نیست؛ برای جلوگیری از ثبت تکراری، دوباره تلاش کنید.");
+        setRecords(rows);
+      })
+      .catch((err) => {
+        setRecords([]);
+        setTableError(apiErrorMessage(err));
+      })
       .finally(() => setLoading(false));
   }, [entity, sortBy]);
 
@@ -106,6 +131,7 @@ export default function AdminEntityPage({
   }, [load]);
 
   function openNew() {
+    if (loading || tableError) return;
     const initial: Record<string, unknown> = {};
     fields.forEach((f) => {
       if (f.type === "boolean") initial[f.key] = f.default !== undefined ? !!f.default : false;
@@ -113,7 +139,9 @@ export default function AdminEntityPage({
       else initial[f.key] = "";
     });
     setError("");
+    setFieldErrors({});
     setHint("");
+    returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setForm(initial);
     setEditing({} as Record<string, unknown>);
   }
@@ -146,7 +174,9 @@ export default function AdminEntityPage({
       else initial[f.key] = v ?? "";
     });
     setError("");
+    setFieldErrors({});
     setHint("");
+    returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setForm(initial);
     setEditing(record);
   }
@@ -154,16 +184,30 @@ export default function AdminEntityPage({
   function closeModal() {
     setEditing(null);
     setError("");
+    setFieldErrors({});
     setHint("");
     setUploadingField(null);
   }
 
-  function renderFieldInput(f: FieldConfig) {
+  function renderFieldInput(
+    f: FieldConfig,
+    fieldId: string,
+    labelId: string,
+    fieldErrorId: string,
+    fieldError?: string,
+  ) {
     const fieldOptions = typeof f.getOptions === "function" ? f.getOptions(form, options) : options[f.key] || [];
+    const fieldAccessibility = {
+      "aria-labelledby": labelId,
+      "aria-required": f.required || undefined,
+      "aria-invalid": fieldError ? true : undefined,
+      "aria-describedby": fieldError ? fieldErrorId : undefined,
+    };
 
     if (f.type === "select") {
       return (
         <select
+          id={fieldId}
           value={String(form[f.key] ?? "")}
           onChange={(e) => {
             const val = e.target.value;
@@ -174,6 +218,8 @@ export default function AdminEntityPage({
             });
           }}
           className={inputCls}
+          required={f.required}
+          {...fieldAccessibility}
         >
           <option value="">انتخاب کنید…</option>
           {fieldOptions.map((o) => (
@@ -192,7 +238,13 @@ export default function AdminEntityPage({
         (editing?.id ? descendantSlugs[String(editing.id)] : undefined) ||
         new Set<string>();
       return (
-        <div className="w-full">
+        <div
+          id={fieldId}
+          className="w-full"
+          role="group"
+          aria-labelledby={labelId}
+          aria-describedby={fieldError ? fieldErrorId : undefined}
+        >
           <CategoryTreeSelector
             value={String(form[f.key] ?? "")}
             onChange={(v) =>
@@ -210,31 +262,45 @@ export default function AdminEntityPage({
     if (f.type === "textarea") {
       return (
         <textarea
+          id={fieldId}
           rows={3}
           value={String(form[f.key] ?? "")}
           onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}
           placeholder={f.placeholder}
           className={`${inputCls} resize-none`}
+          required={f.required}
+          {...fieldAccessibility}
         />
       );
     }
     if (f.type === "boolean") {
       return (
-        <label className="flex cursor-pointer items-center gap-2.5 py-2">
+        <label id={labelId} htmlFor={fieldId} className="flex cursor-pointer items-center gap-2.5 py-2">
           <input
+            id={fieldId}
             type="checkbox"
             checked={!!form[f.key]}
             onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.checked }))}
             className="h-4 w-4"
             style={{ accentColor: "#C9A227" }}
+            {...fieldAccessibility}
           />
-          <span className="font-body text-xs text-foreground">{f.placeholder || "فعال"}</span>
+          <span className="font-body text-xs text-foreground">
+            {f.placeholder ? `${f.label}: ${f.placeholder}` : f.label}
+            {f.required && <span className="sr-only"> (اجباری)</span>}
+          </span>
         </label>
       );
     }
     if (f.type === "image") {
       return (
-        <div className="flex flex-col items-start gap-3">
+        <div
+          id={fieldId}
+          className="flex flex-col items-start gap-3"
+          role="group"
+          aria-labelledby={labelId}
+          aria-describedby={fieldError ? fieldErrorId : undefined}
+        >
           <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-secondary/60 bg-background">
             {form[f.key] ? (
               <OptimizedImage src={String(form[f.key])} alt="" fill className="object-cover" sizes="80px" />
@@ -281,9 +347,27 @@ export default function AdminEntityPage({
                 className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-4 py-2.5 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
                 disabled={uploadingField === f.key || analyzing}
               >
-                {/* eslint-disable-next-line jsx-a11y/alt-text */}
-                <Image className="h-4 w-4" aria-hidden="true" /> کتابخانه
+                <ImageIcon className="h-4 w-4" aria-hidden="true" /> کتابخانه
               </button>
+              <AdminAIImageAssistant
+                contextKey={`entity:${entity}:${f.key}`}
+                contextTitle={`${title} · ${f.label}`}
+                defaultPrompt={buildEntityImagePrompt({ entity, title, fieldLabel: f.label, fieldKey: f.key, record: form })}
+                width={1024}
+                height={entity === "Project" || entity === "CurtainCategory" ? 768 : 1024}
+                aspect={entity === "Project" || entity === "CurtainCategory" ? "landscape" : "square"}
+                disabled={saving || Boolean(uploadingField) || analyzing}
+                compact
+                onUse={async (media) => {
+                  setForm((current) => ({ ...current, [f.key]: media.url }));
+                  setFieldErrors((current) => {
+                    const next = { ...current };
+                    delete next[f.key];
+                    return next;
+                  });
+                  if (f.key === "image" && autoAnalyzeFabric) await applyFabricAnalysis(media.url);
+                }}
+              />
               {form[f.key] != null && String(form[f.key]).trim() !== "" && (
                 <button
                   type="button"
@@ -300,7 +384,13 @@ export default function AdminEntityPage({
     }
     if (f.type === "gallery") {
       return (
-        <div className="space-y-3">
+        <div
+          id={fieldId}
+          className="space-y-3"
+          role="group"
+          aria-labelledby={labelId}
+          aria-describedby={fieldError ? fieldErrorId : undefined}
+        >
           <div className="flex flex-wrap items-center gap-2">
             <label
               className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-4 py-2.5 font-body text-xs font-bold text-primary"
@@ -328,23 +418,40 @@ export default function AdminEntityPage({
               type="button"
               onClick={() => {
                 setPickerFieldKey(f.key);
-                setPickerMode("multi");
-                setPickerOpen(true);
-              }}
-              className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-4 py-2.5 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
-              disabled={uploadingField === f.key}
-            >
-              {/* eslint-disable-next-line jsx-a11y/alt-text */}
-              <Image className="h-4 w-4" aria-hidden="true" /> کتابخانه
-            </button>
-          </div>
+                  setPickerMode("multi");
+                  setPickerOpen(true);
+                }}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-4 py-2.5 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
+                disabled={uploadingField === f.key}
+                >
+                <ImageIcon className="h-4 w-4" aria-hidden="true" /> کتابخانه
+              </button>
+              <AdminAIImageAssistant
+                contextKey={`entity:${entity}:${f.key}`}
+                contextTitle={`${title} · ${f.label}`}
+                defaultPrompt={buildEntityImagePrompt({ entity, title, fieldLabel: f.label, fieldKey: f.key, record: form })}
+                width={1024}
+                height={768}
+                aspect="landscape"
+                disabled={saving || Boolean(uploadingField) || analyzing || (Array.isArray(form[f.key]) && (form[f.key] as unknown[]).length >= GALLERY_MAX)}
+                compact
+                onUse={(media) => {
+                  setForm((current) => {
+                    const images = Array.isArray(current[f.key]) ? current[f.key] as unknown[] : [];
+                    if (images.length >= GALLERY_MAX) return current;
+                    return { ...current, [f.key]: [...images, media.url] };
+                  });
+                }}
+              />
+            </div>
           <div className="flex flex-wrap gap-2">
             {(Array.isArray(form[f.key]) ? (form[f.key] as unknown[]) : []).map((url, i) => (
-              <div key={i} className="relative h-16 w-16 overflow-hidden rounded-lg border border-secondary/60">
+              <div key={i} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-secondary/60">
                 <ThumbnailImage src={String(url)} alt="" size={64} className="object-cover" />
                 <button
                   type="button"
-                  className="absolute inset-0 bg-black/50 text-[10px] text-white opacity-0 hover:opacity-100"
+                  aria-label={`حذف تصویر ${i + 1}`}
+                  className="absolute inset-0 bg-black/50 text-[11px] text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                   onClick={() =>
                     setForm((s) => ({
                       ...s,
@@ -362,7 +469,12 @@ export default function AdminEntityPage({
     }
     if (f.type === "multiselect") {
       return (
-        <div className="space-y-3">
+        <div
+          className="space-y-3"
+          role="group"
+          aria-labelledby={labelId}
+          aria-describedby={fieldError ? fieldErrorId : undefined}
+        >
           <div className="flex flex-wrap gap-2">
             {(Array.isArray(form[f.key]) ? (form[f.key] as unknown[]) : []).map((val, i) => {
               const opt = fieldOptions.find((o) => o.value === String(val));
@@ -371,6 +483,7 @@ export default function AdminEntityPage({
                   <span className="font-body text-xs text-primary">{opt?.label || String(val)}</span>
                   <button
                     type="button"
+                    aria-label={`حذف ${opt?.label || String(val)}`}
                     onClick={() =>
                       setForm((s) => ({
                         ...s,
@@ -386,6 +499,7 @@ export default function AdminEntityPage({
             })}
           </div>
           <select
+            id={fieldId}
             value=""
             onChange={(e) => {
               const val = e.target.value;
@@ -398,8 +512,10 @@ export default function AdminEntityPage({
               e.target.value = "";
             }}
             className={inputCls}
+            required={f.required && !(Array.isArray(form[f.key]) && (form[f.key] as unknown[]).length > 0)}
+            {...fieldAccessibility}
           >
-            <option value="" disabled selected>
+            <option value="" disabled>
               جستجو و انتخاب مجموعه…
             </option>
             {fieldOptions.map((o) => (
@@ -414,36 +530,51 @@ export default function AdminEntityPage({
     if (f.type === "list" || f.type === "sublist") {
       return (
         <input
+          id={fieldId}
           type="text"
           value={String(form[f.key] ?? "")}
           onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}
           placeholder={f.placeholder || "با ویرگول جدا کنید"}
           className={inputCls}
+          required={f.required}
+          {...fieldAccessibility}
         />
       );
     }
     return (
       <input
+        id={fieldId}
         type={f.type === "number" ? "number" : "text"}
         value={String(form[f.key] ?? "")}
         onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}
         placeholder={f.placeholder}
         className={inputCls}
+        required={f.required}
+        {...fieldAccessibility}
       />
     );
   }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    setError("");
     const missing = fields.filter((f) => {
       if (!f.required) return false;
+      if (f.type === "multiselect") return !(Array.isArray(form[f.key]) && (form[f.key] as unknown[]).some(Boolean));
       if (f.type === "gallery") return !(Array.isArray(form[f.key]) && (form[f.key] as unknown[]).length);
       return !String(form[f.key] ?? "").trim();
     });
     if (missing.length) {
-      setError("لطفاً فیلدهای الزامی را تکمیل کنید.");
+      const collectionRequired = missing.some((field) => field.key === "collectionIds");
+      const collectionMessage = "انتخاب حداقل یک مجموعه برای این مورد الزامی است.";
+      setFieldErrors(Object.fromEntries(missing.map((field) => [
+        field.key,
+        field.key === "collectionIds" ? collectionMessage : "تکمیل این فیلد الزامی است.",
+      ])));
+      setError(collectionRequired ? collectionMessage : "لطفاً فیلدهای الزامی را تکمیل کنید.");
       return;
     }
+    setFieldErrors({});
     const payload: Record<string, unknown> = {};
     fields.forEach((f) => {
       const v = form[f.key] as unknown;
@@ -624,6 +755,12 @@ export default function AdminEntityPage({
   );
 
   return (
+    <Dialog.Root
+      open={editing !== null}
+      onOpenChange={(open) => {
+        if (!open && !saving && !uploadingField) closeModal();
+      }}
+    >
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <div>
@@ -631,137 +768,134 @@ export default function AdminEntityPage({
           <p className="mt-1 font-body text-xs text-muted-foreground">
             {loading ? "…" : `${records.length} مورد ثبت‌شده`}
           </p>
+          {!loading && !tableError && (
+            <p className="mt-1 font-body text-[11px] text-muted-foreground" role="note">
+              حداکثر ۵۰۰ مورد بارگذاری می‌شود؛ جستجو فقط در میان همین موارد است.
+            </p>
+          )}
         </div>
-        <div className="flex w-full gap-3 sm:w-auto">
+        <div className="flex w-full min-w-0 gap-2 sm:w-auto sm:gap-3">
           <input
             type="search"
+            aria-label={`جستجو در ${title}`}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="جستجو…"
-            className={`${inputCls} sm:w-56`}
+            className={`${inputCls} min-w-0 flex-1 sm:w-56 sm:flex-none`}
           />
-          <button type="button" onClick={openNew} className="btn-gold shrink-0">
+          <button
+            type="button"
+            onClick={openNew}
+            disabled={loading || Boolean(tableError)}
+            className="btn-gold shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+          >
             <Plus className="h-4 w-4" /> افزودن
           </button>
         </div>
       </div>
 
-      {tableError && <p className="mb-4 font-body text-xs text-destructive">{tableError}</p>}
-
-      <div className="overflow-hidden rounded-2xl border border-secondary/60 bg-card">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px]">
-            <thead>
-              <tr className="border-b border-secondary/60">
-                {columns.map((c) => (
-                  <th key={c.key} className="px-4 py-3 text-right font-body text-xs text-muted-foreground">
-                    {c.label}
-                  </th>
-                ))}
-                <th className="px-4 py-3 text-left font-body text-xs text-muted-foreground">عملیات</th>
-              </tr>
-            </thead>
-            <tbody>
-              {loading ? (
-                <tr>
-                  <td colSpan={columns.length + 1} className="px-4 py-16">
-                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-                  </td>
-                </tr>
-              ) : filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={columns.length + 1} className="px-4 py-16 text-center font-body text-sm text-muted-foreground">
-                    موردی یافت نشد.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((record) => (
-                  <tr key={String(record.id)} className="border-b border-secondary/40 last:border-0 hover:bg-background/40">
-                    {columns.map((c) => (
-                      <td key={c.key} className="px-4 py-3 align-middle font-body text-xs text-foreground">
-                        {c.render ? c.render(record[c.key], record) : (record[c.key] != null ? String(record[c.key]) : "—")}
-                      </td>
-                    ))}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openEdit(record)}
-                          aria-label="ویرایش"
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => remove(record)}
-                          aria-label="حذف"
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
+      {tableError && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3" role="alert" aria-live="assertive">
+          <p className="font-body text-xs text-destructive">{tableError}</p>
+          <button type="button" onClick={load} className="btn-ghost-gold px-3 py-1.5 text-xs" aria-label="تلاش دوباره برای بارگذاری">
+            تلاش دوباره
+          </button>
         </div>
-      </div>
+      )}
+
+      <AdminEntityRecordList
+        title={title}
+        columns={columns}
+        records={records}
+        filteredRecords={filtered}
+        loading={loading}
+        tableError={tableError}
+        onEdit={openEdit}
+        onDelete={remove}
+      />
 
       {editing !== null && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-black/80 p-4" onClick={closeModal}>
-          <form
-            onSubmit={submit}
-            onClick={(e) => e.stopPropagation()}
-            className="mx-auto my-8 w-full max-w-2xl rounded-3xl border border-secondary/60 bg-card p-6 lg:p-8"
-            noValidate
+        <Dialog.Portal>
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/80" />
+          <Dialog.Content
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              dialogTitleRef.current?.focus();
+            }}
+            onCloseAutoFocus={(event) => {
+              const returnFocus = returnFocusRef.current;
+              if (returnFocus?.isConnected) {
+                event.preventDefault();
+                returnFocus.focus();
+              }
+            }}
+            className="admin-shell fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-secondary/60 bg-card p-4 text-foreground outline-none sm:p-6 lg:p-8"
           >
-            <div className="mb-6 flex items-center justify-between">
-              <h3 className="font-display text-lg font-black text-foreground">
-                {editing?.id ? `ویرایش ${title}` : `افزودن ${title}`}
-              </h3>
-              <button
-                type="button"
-                onClick={closeModal}
-                aria-label="بستن"
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+            <form onSubmit={submit} noValidate aria-describedby={error ? `${idPrefix}-form-error` : undefined}>
+              <div className="mb-5 flex items-start justify-between gap-3 sm:mb-6">
+                <Dialog.Title ref={dialogTitleRef} tabIndex={-1} className="min-w-0 break-words pt-2 font-display text-lg font-black text-foreground">
+                  {editing?.id ? `ویرایش ${title}` : `افزودن ${title}`}
+                </Dialog.Title>
+                <Dialog.Description className="sr-only">
+                  موارد دارای ستاره الزامی هستند.
+                </Dialog.Description>
+                <button
+                  type="button"
+                  onClick={closeModal}
+                  disabled={saving || Boolean(uploadingField)}
+                  aria-label="بستن پنجرهٔ ویرایش"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {fields.map((f) => (
-                <div key={f.key} className={WIDE_TYPES.includes(f.type ?? "") ? "sm:col-span-2" : ""}>
-                  <label className={labelCls}>
-                    {f.label}
-                    {f.required && <span className="text-primary"> *</span>}
-                  </label>
-                  {renderFieldInput(f)}
-                </div>
-              ))}
-            </div>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {fields.map((f) => {
+                  const fieldId = `${idPrefix}-${f.key}`;
+                  const labelId = `${fieldId}-label`;
+                  const fieldErrorId = `${fieldId}-error`;
+                  const fieldError = fieldErrors[f.key];
+                  const isGroupedField = ["tree", "image", "gallery"].includes(f.type ?? "");
+                  return (
+                    <div key={f.key} className={WIDE_TYPES.includes(f.type ?? "") ? "sm:col-span-2" : ""}>
+                      {f.type !== "boolean" && (
+                        <label id={labelId} htmlFor={isGroupedField ? undefined : fieldId} className={labelCls}>
+                          {f.label}
+                          {f.required && <span className="text-primary" aria-hidden="true"> *</span>}
+                          {f.required && <span className="sr-only"> (اجباری)</span>}
+                        </label>
+                      )}
+                      {renderFieldInput(f, fieldId, labelId, fieldErrorId, fieldError)}
+                      {fieldError && (
+                        <p id={fieldErrorId} className="mt-1.5 font-body text-xs text-destructive" role="alert">
+                          {fieldError}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
 
-            {hint && (
-              <p className="mt-4 flex items-center gap-2 font-body text-xs text-primary">
-                <Sparkles className="h-3.5 w-3.5" /> {hint}
-              </p>
-            )}
-            {error && <p className="mt-3 font-body text-xs text-destructive">{error}</p>}
+              {hint && (
+                <p className="mt-4 flex items-center gap-2 font-body text-xs text-primary" role="status" aria-live="polite">
+                  <Sparkles className="h-3.5 w-3.5" aria-hidden="true" /> {hint}
+                </p>
+              )}
+              {error && <p id={`${idPrefix}-form-error`} className="mt-3 font-body text-xs text-destructive" role="alert" aria-live="assertive">{error}</p>}
 
-            <div className="mt-6 flex justify-end gap-3">
-              <button type="button" onClick={closeModal} className="btn-ghost-gold">
-                انصراف
-              </button>
-              <button type="submit" disabled={saving} className="btn-gold">
-                {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                {editing?.id ? "ذخیره تغییرات" : "ثبت"}
-              </button>
-            </div>
-          </form>
-        </div>
+              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
+                <button type="button" onClick={closeModal} disabled={saving || Boolean(uploadingField)} className="btn-ghost-gold w-full sm:w-auto">
+                  انصراف
+                </button>
+                <button type="submit" disabled={saving} aria-busy={saving} className="btn-gold w-full justify-center sm:w-auto">
+                  {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
+                  {editing?.id ? "ذخیره تغییرات" : "ثبت"}
+                </button>
+              </div>
+            </form>
+          </Dialog.Content>
+        </Dialog.Portal>
       )}
 
       {dialogState.open && dialogState.options && (
@@ -802,7 +936,20 @@ export default function AdminEntityPage({
           setPickerOpen(false);
         }}
         title="انتخاب تصویر از کتابخانه"
+        aiContext={{
+          key: `entity:${entity}:${pickerFieldKey || "image"}`,
+          title: `${title} · ${fields.find((field) => field.key === pickerFieldKey)?.label || "تصویر"}`,
+          defaultPrompt: buildEntityImagePrompt({
+            entity,
+            title,
+            fieldLabel: fields.find((field) => field.key === pickerFieldKey)?.label || "تصویر",
+            fieldKey: pickerFieldKey || "image",
+            record: form,
+          }),
+          aspect: fields.find((field) => field.key === pickerFieldKey)?.type === "gallery" ? "landscape" : "square",
+        }}
       />
     </div>
+    </Dialog.Root>
   );
 }

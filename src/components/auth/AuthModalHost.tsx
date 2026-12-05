@@ -1,9 +1,15 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AuthModal, type AuthModalMode } from "@/components/auth/AuthModal";
 import { useAuth } from "@/lib/AuthContext";
+
+type AuthModalRequest = {
+  mode: AuthModalMode;
+  returnTo: string;
+  softClose: boolean;
+};
 
 /**
  * Global host for the auth modal.
@@ -17,85 +23,83 @@ export function AuthModalHost() {
   const pathname = usePathname();
   const router = useRouter();
 
-  const [open, setOpen] = useState(false);
-  const [mode, setMode] = useState<AuthModalMode>("login");
-  const [returnTo, setReturnTo] = useState("/");
-  const [softClose, setSoftClose] = useState(true);
+  const [eventRequest, setEventRequest] = useState<AuthModalRequest | null>(null);
+  const [dismissedRouteKey, setDismissedRouteKey] = useState<string | null>(null);
 
-  const openModal = useCallback(
-    (nextMode: AuthModalMode = "login", nextReturnTo = "/", soft = true) => {
-      setMode(nextMode);
-      setReturnTo(nextReturnTo);
-      setSoftClose(soft);
-      setOpen(true);
-    },
-    [],
-  );
+  const queryMode = searchParams.get("auth");
+  const routeMode: AuthModalMode | null =
+    pathname === "/login"
+      ? "login"
+      : pathname === "/register"
+        ? "register"
+        : pathname === "/forgot-password"
+          ? "forgot"
+          : null;
+  const modeFromQuery: AuthModalMode | null =
+    queryMode === "login" || queryMode === "register" || queryMode === "forgot"
+      ? queryMode
+      : null;
+  const authMode = modeFromQuery || routeMode;
+  const routeRequest = authMode
+    ? {
+        key: `${pathname}:${authMode}`,
+        request: {
+          mode: authMode,
+          returnTo: searchParams.get("returnTo") || (routeMode ? "/" : pathname || "/"),
+          softClose: true,
+        },
+      }
+    : null;
+  const contextRequest: AuthModalRequest | null = showLoginModal
+    ? { mode: "login", returnTo: pathname || "/admin", softClose: false }
+    : null;
+  const activeRequest =
+    eventRequest ??
+    contextRequest ??
+    (routeRequest && routeRequest.key !== dismissedRouteKey ? routeRequest.request : null);
 
-  // Deep-link routes and query strings both open the shared auth dialog.
-  // Route handling is intentionally owned here rather than relying only on a
-  // custom event from the page: the page effect can run before this host has
-  // registered its event listener during initial hydration.
-  useEffect(() => {
-    const queryMode = searchParams.get("auth");
-    const routeMode: AuthModalMode | null =
-      pathname === "/login"
-        ? "login"
-        : pathname === "/register"
-          ? "register"
-          : pathname === "/forgot-password"
-            ? "forgot"
-            : null;
-    const modeFromQuery =
-      queryMode === "login" || queryMode === "register" || queryMode === "forgot"
-        ? queryMode
-        : null;
-    const auth = modeFromQuery || routeMode;
-
-    if (auth) {
-      const rt = searchParams.get("returnTo") || (routeMode ? "/" : pathname || "/");
-      openModal(auth, rt, true);
-    }
-  }, [searchParams, pathname, openModal]);
-
-  // Token-expiry modal from AuthContext
-  useEffect(() => {
-    if (showLoginModal) {
-      openModal("login", pathname || "/admin", false);
-    }
-  }, [showLoginModal, pathname, openModal]);
-
-  // Custom event from Header / any component
+  // Custom events are an external source of modal requests, so this effect only
+  // manages the subscription; request state changes in the event handler.
   useEffect(() => {
     const handler = (e: Event) => {
       const detail = (e as CustomEvent<{ mode?: AuthModalMode; returnTo?: string }>).detail || {};
-      openModal(detail.mode || "login", detail.returnTo || pathname || "/", true);
+      setEventRequest({
+        mode: detail.mode || "login",
+        returnTo: detail.returnTo || pathname || "/",
+        softClose: true,
+      });
     };
     window.addEventListener("antic:auth-modal", handler);
     return () => window.removeEventListener("antic:auth-modal", handler);
-  }, [openModal, pathname]);
+  }, [pathname]);
 
   const handleOpenChange = (next: boolean) => {
-    setOpen(next);
-    if (!next) {
-      closeLoginModal();
-      // Strip ?auth= from URL without full reload
-      if (searchParams.get("auth")) {
-        const params = new URLSearchParams(searchParams.toString());
-        params.delete("auth");
-        const q = params.toString();
-        router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
-      }
+    if (next) {
+      setEventRequest(activeRequest ?? { mode: "login", returnTo: pathname || "/", softClose: true });
+      setDismissedRouteKey(null);
+      return;
+    }
+
+    setEventRequest(null);
+    if (routeRequest) setDismissedRouteKey(routeRequest.key);
+    closeLoginModal();
+
+    // Strip ?auth= from URL without full reload.
+    if (searchParams.get("auth")) {
+      const params = new URLSearchParams(searchParams.toString());
+      params.delete("auth");
+      const q = params.toString();
+      router.replace(q ? `${pathname}?${q}` : pathname, { scroll: false });
     }
   };
 
   return (
     <AuthModal
-      open={open}
+      open={Boolean(activeRequest)}
       onOpenChange={handleOpenChange}
-      mode={mode}
-      returnTo={returnTo}
-      softClose={softClose}
+      mode={activeRequest?.mode ?? "login"}
+      returnTo={activeRequest?.returnTo ?? "/"}
+      softClose={activeRequest?.softClose ?? true}
     />
   );
 }

@@ -331,6 +331,42 @@ async function handleRpc(message, env) {
 }
 
 const worker = {
+  async queue(batch, env) {
+    const backendUrl = env?.AI_QUEUE_BACKEND_URL || "https://pardehantic.ir/api/ai/internal/jobs/process";
+    const token = String(env?.MCP_WORKER_TOKEN || "");
+    if (!token) {
+      for (const message of batch.messages) message.retry({ delaySeconds: 30 });
+      return;
+    }
+    for (const message of batch.messages) {
+      const jobId = message.body && typeof message.body.jobId === "string" ? message.body.jobId : "";
+      if (!/^[a-zA-Z0-9_-]{8,64}$/.test(jobId)) {
+        console.error("[AI queue] discarded malformed message");
+        message.ack();
+        continue;
+      }
+      try {
+        const response = await fetch(backendUrl, {
+          method: "POST",
+          headers: {
+            authorization: `Bearer ${token}`,
+            "content-type": "application/json",
+            "x-queue-attempt": String(message.attempts || 1)
+          },
+          body: JSON.stringify({ jobId }),
+          signal: AbortSignal.timeout(240000)
+        });
+        if (response.ok) message.ack();
+        else {
+          console.error("[AI queue] backend rejected job", { jobId, status: response.status, attempt: message.attempts || 1 });
+          message.retry({ delaySeconds: Math.min(60, Math.max(5, Number(message.attempts || 1) * 5)) });
+        }
+      } catch (error) {
+        console.error("[AI queue] backend request failed", { jobId, message: error instanceof Error ? error.message : "unknown" });
+        message.retry({ delaySeconds: Math.min(60, Math.max(5, Number(message.attempts || 1) * 5)) });
+      }
+    }
+  },
   async fetch(request, env) {
     const url = new URL(request.url);
 
@@ -348,6 +384,30 @@ const worker = {
         scope: "public-read-only-catalog",
         inferenceEnabled: false
       });
+    }
+
+    if (url.pathname === "/internal/ai-jobs" && request.method === "POST") {
+      const expectedToken = String(env?.MCP_WORKER_TOKEN || "");
+      if (!expectedToken || request.headers.get("authorization") !== `Bearer ${expectedToken}`) {
+        return json({ error: "Unauthorized" }, 401);
+      }
+      if (!env?.AI_JOBS || typeof env.AI_JOBS.send !== "function") {
+        return json({ error: "Queue binding is unavailable" }, 503);
+      }
+      const raw = await readLimitedBody(request);
+      if (raw === null) return json({ error: "Request too large" }, 413);
+      let payload;
+      try { payload = JSON.parse(raw); } catch { return json({ error: "Invalid JSON" }, 400); }
+      if (!isRecord(payload) || typeof payload.jobId !== "string" || !/^[a-zA-Z0-9_-]{8,64}$/.test(payload.jobId)) {
+        return json({ error: "Invalid jobId" }, 400);
+      }
+      try {
+        await env.AI_JOBS.send({ jobId: payload.jobId });
+        return json({ accepted: true, jobId: payload.jobId }, 202);
+      } catch (error) {
+        console.error("[AI queue] enqueue failed", error instanceof Error ? error.message : "unknown");
+        return json({ error: "Queue enqueue failed" }, 503);
+      }
     }
 
     if (url.pathname !== "/mcp") {

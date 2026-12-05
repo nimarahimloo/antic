@@ -1,6 +1,6 @@
 import Link from "next/link";
-import Image from "next/image";
 import { ArrowLeft } from "lucide-react";
+import { OptimizedImage } from "@/components/ui/image";
 
 interface Collection {
   id: string;
@@ -45,7 +45,7 @@ export default function CollectionsSection({
             >
               <div className="relative aspect-[4/3] overflow-hidden">
                 {collection.coverImage ? (
-                  <Image
+                  <OptimizedImage
                     src={collection.coverImage}
                     alt={collection.title}
                     fill

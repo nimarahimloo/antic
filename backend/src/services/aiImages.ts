@@ -13,6 +13,7 @@ import { classifyProviderError, recordProviderFailure, recordProviderSuccess } f
 import { completeAIUsage, reserveAIUsage } from "./aiUsage.js";
 
 const CLOUDFLARE_AI_ROOT = "https://api.cloudflare.com/client/v4";
+const IMAGE_JOB_DEADLINE_MS = 230_000;
 
 function cloudflareCredentials() {
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
@@ -145,6 +146,7 @@ export async function generateWorkspaceImage(input: {
   steps?: number;
   guidance?: number;
   requestKey?: string | null;
+  deadlineAt?: number;
 }) {
   const prompt = input.prompt.trim();
   if (!prompt) throw new HttpError(400, "متن درخواست تصویر الزامی است.");
@@ -180,8 +182,11 @@ export async function generateWorkspaceImage(input: {
 
   let lastError: unknown = null;
   const exhaustedProviders = new Set<AIProviderId>();
+  const deadlineAt = input.deadlineAt ?? Date.now() + IMAGE_JOB_DEADLINE_MS;
 
   for (const candidate of input.modelCandidates) {
+    const remainingMs = deadlineAt - Date.now();
+    if (remainingMs <= 0) throw new HttpError(504, "مهلت تولید تصویر به پایان رسید.");
     const { providerId, modelId } = candidate;
     if (exhaustedProviders.has(providerId)) continue;
     const model = getAIImageModelInfo(providerId, modelId);
@@ -231,7 +236,7 @@ export async function generateWorkspaceImage(input: {
           method: "POST",
           headers: { Authorization: `Bearer ${apiToken}` },
           body: form,
-          signal: AbortSignal.timeout(120_000),
+          signal: AbortSignal.timeout(Math.min(120_000, remainingMs)),
         });
       } else if (providerId === "nvidia" && modelId === "nvidia/cosmos3-nano") {
         if (references.length) throw new HttpError(400, "مدل NVIDIA Cosmos تصویر مرجع نمی‌پذیرد؛ برای ویرایش تصویر مرجع از مدل Cloudflare FLUX استفاده کنید.");
@@ -246,7 +251,7 @@ export async function generateWorkspaceImage(input: {
             num_inference_steps: steps,
             guidance_scale: Math.min(Math.max(guidance, 1), 7),
           }),
-          signal: AbortSignal.timeout(180_000),
+          signal: AbortSignal.timeout(Math.min(180_000, remainingMs)),
         });
       } else {
         throw new HttpError(400, "ارائه‌دهندهٔ تولید تصویر پشتیبانی نمی‌شود.");
@@ -340,6 +345,11 @@ export async function generateWorkspaceImage(input: {
 
       const classified = classifyProviderError(providerId, modelId, error);
       if (classified.status === 429 || classified.status === 402 || classified.status === 503) {
+        exhaustedProviders.add(providerId);
+      }
+      if ((classified.status !== undefined && classified.status >= 500) ||
+        (error && typeof error === "object" &&
+          ["AbortError", "TimeoutError"].includes(String((error as { name?: unknown }).name)))) {
         exhaustedProviders.add(providerId);
       }
       console.error("[AI image] Provider attempt failed", {

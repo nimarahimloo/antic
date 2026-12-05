@@ -1,11 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Image from "next/image";
 import ReactMarkdown from "react-markdown";
 import Link from "next/link";
 import { Bot, Check, Copy, ExternalLink, User } from "lucide-react";
 import { Message } from "@/components/agent/FloatingBot";
+import { OptimizedImage } from "@/components/ui/image";
 
 function InternalLink({ href, children, onNavigate }: { href: string | undefined; children: React.ReactNode; onNavigate?: () => void }) {
   if (!href) return <span>{children}</span>;
@@ -40,9 +40,9 @@ function ModelCards({ items, onNavigate }: { items: Array<{ id: string; href?: s
           onClick={() => onNavigate?.()}
           className="group overflow-hidden rounded-xl border border-secondary/60 bg-background/80 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
         >
-          <div className="aspect-[4/3] overflow-hidden bg-secondary/30">
+          <div className="relative aspect-[4/3] overflow-hidden bg-secondary/30">
             {it.image ? (
-              <Image
+              <OptimizedImage
                 src={it.image}
                 alt=""
                 fill
@@ -50,7 +50,7 @@ function ModelCards({ items, onNavigate }: { items: Array<{ id: string; href?: s
                 sizes="50vw"
               />
             ) : (
-              <div className="flex h-full items-center justify-center text-[10px] text-muted-foreground">
+              <div className="flex h-full items-center justify-center text-[11px] text-muted-foreground">
                 بدون تصویر
               </div>
             )}
@@ -58,7 +58,7 @@ function ModelCards({ items, onNavigate }: { items: Array<{ id: string; href?: s
           <div className="p-2">
             <p className="line-clamp-1 font-display text-[11px] font-bold text-foreground">{it.title}</p>
             {it.subtitle && (
-              <p className="mt-0.5 line-clamp-1 font-body text-[9px] text-muted-foreground">{it.subtitle}</p>
+              <p className="mt-0.5 line-clamp-1 font-body text-[11px] text-muted-foreground">{it.subtitle}</p>
             )}
           </div>
         </Link>
@@ -152,6 +152,7 @@ function CopyBtn({ text }: { text: string }) {
     <button
       type="button"
       title="کپی"
+      aria-label="کپی متن پیام"
       onClick={async (e) => {
         e.stopPropagation();
         try {
@@ -162,9 +163,12 @@ function CopyBtn({ text }: { text: string }) {
           /* ignore */
         }
       }}
-      className="rounded-md p-1 text-muted-foreground/50 opacity-0 transition hover:bg-black/5 hover:text-foreground group-hover:opacity-100"
+      className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground/50 transition hover:bg-black/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       {ok ? <Check className="h-3 w-3 text-primary" /> : <Copy className="h-3 w-3" />}
+      <span className="sr-only" role="status">
+        {ok ? "کپی شد" : ""}
+      </span>
     </button>
   );
 }
@@ -206,7 +210,7 @@ export default function MessageBubble({ message, onQuickReply, mode = "customer"
             <div className="flex flex-wrap justify-end gap-1.5">
               {(message.attachments ?? []).map((a, i) =>
                 a.type === "image" ? (
-                  <Image
+                  <OptimizedImage
                     key={i}
                     src={a.url}
                     alt=""
@@ -227,7 +231,7 @@ export default function MessageBubble({ message, onQuickReply, mode = "customer"
             </div>
           ) : null}
           {message.pending && (
-            <p className="text-left font-body text-[9px] text-muted-foreground/80">در حال ارسال…</p>
+            <p className="text-left font-body text-[11px] text-muted-foreground/80">در حال ارسال…</p>
           )}
         </div>
         <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary">
@@ -247,7 +251,7 @@ export default function MessageBubble({ message, onQuickReply, mode = "customer"
         <Bot className="h-3.5 w-3.5" />
       </div>
       <div className="w-full max-w-[min(88%,340px)] sm:max-w-[82%]">
-        <div className="relative rounded-2xl rounded-bl-md border border-secondary/40 bg-card px-3.5 py-2.5 pl-8 text-right shadow-sm">
+        <div className="relative rounded-2xl rounded-bl-md border border-secondary/40 bg-card px-3.5 py-2.5 pl-9 text-right shadow-sm">
           <div className="absolute left-1.5 top-1.5">
             <CopyBtn text={message.content || ""} />
           </div>

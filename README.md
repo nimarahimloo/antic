@@ -49,7 +49,7 @@ bun run dev        # http://localhost:3000  →  پروکسی /api و /uploads
 bun run lint        # ESLint (flat config)
 bun run typecheck   # tsc --noEmit
 cd backend && bun run test  # backend smoke + functional
-npx playwright test --workers=1 --project=chromium  # E2E tests
+bunx playwright test --workers=1 --project=chromium  # E2E tests
 ```
 
 ## تست
@@ -66,7 +66,7 @@ cd backend && bun run smoke       # فقط smoke-test.ts
 cd backend && bun run test:functional  # فقط functional-test.ts
 
 # E2E (Playwright Chromium)
-npx playwright test --workers=1 --project=chromium
+bunx playwright test --workers=1 --project=chromium
 ```
 
 ## اسکریپت به‌روزرسانی خودکار
@@ -87,4 +87,3 @@ bash scripts/auto-fix-and-update.sh
 ## مجوز
 
 مجازی — پروژه شخصی /_self-hosted_.
-

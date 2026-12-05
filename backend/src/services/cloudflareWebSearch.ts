@@ -9,9 +9,16 @@ const MAX_DESCRIPTION_CHARS = 1_200;
 
 type SearchPayload = {
   success?: boolean;
+  ok?: boolean;
   items?: Array<Record<string, unknown>>;
   metadata?: { requestId?: string; latencyMs?: number };
   errors?: Array<{ code?: number; message?: string }>;
+  error?: {
+    code?: string;
+    status?: number;
+    gatewayRequestId?: string;
+    retryable?: boolean;
+  };
 };
 
 function searchConfig() {
@@ -106,7 +113,7 @@ export async function performCloudflareWebSearch(
     : 15_000;
   const endpoint =
     `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(config.accountId)}` +
-    "/ai/websearch/";
+    "/ai/websearch";
 
   let response: Response;
   try {
@@ -136,17 +143,28 @@ export async function performCloudflareWebSearch(
   }
 
   const payload = (await response.json().catch(() => null)) as SearchPayload | null;
-  if (!response.ok || !payload || payload.success === false) {
-    const upstreamMessage = payload?.errors?.[0]?.message;
+  if (!response.ok || !payload || payload.success === false || payload.ok === false) {
+    const upstreamMessage =
+      payload?.errors?.[0]?.message || payload?.error?.code;
+    const status =
+      response.status === 400 || response.status === 403 || response.status === 402 || response.status === 429
+        ? response.status
+        : 502;
     throw new HttpError(
-      response.status === 402 ? 402 : response.status === 429 ? 429 : 502,
+      status,
       response.status === 402
         ? "کلید BYOK یا اعتبار ارائه‌دهندهٔ جست‌وجو در AI Gateway در دسترس نیست."
-        : response.status === 429
-          ? "محدودیت نرخ جست‌وجوی وب فعال شده است."
-          : "سرویس جست‌وجوی وب پاسخ معتبر برنگرداند.",
+        : response.status === 403
+          ? "قابلیت Web Search برای این Gateway یا حساب فعال نیست."
+          : response.status === 429
+            ? "محدودیت نرخ جست‌وجوی وب فعال شده است."
+            : response.status === 400
+              ? "تنظیمات درخواست Web Search معتبر نیست؛ Provider، Gateway و BYOK Alias را بررسی کنید."
+              : "سرویس جست‌وجوی وب پاسخ معتبر برنگرداند.",
       {
-        code: "cloudflare_web_search_failed",
+        code: payload?.error?.code || "cloudflare_web_search_failed",
+        requestId: payload?.error?.gatewayRequestId,
+        retryable: payload?.error?.retryable,
         upstreamStatus: response.status,
         upstreamMessage: typeof upstreamMessage === "string" ? upstreamMessage.slice(0, 240) : undefined,
       },
