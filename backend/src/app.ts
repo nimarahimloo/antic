@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors";
-import * as helmetModule from "helmet";
+import { createRequire } from "node:module";
+import type { RequestHandler } from "express";
+import type { HelmetOptions } from "helmet";
 import path from "path";
 import crypto from "crypto";
 import authRoutes from "./routes/auth.js";
@@ -93,7 +95,8 @@ app.set("trust proxy", 1);
  *  'unsafe-inline' is avoided in production; use nonce/hash if needed.
  *  Development CSP retains relaxed settings for hot-reload and debugging. */
 const isProduction = process.env.NODE_ENV === "production";
-const helmet = helmetModule.default;
+const require = createRequire(import.meta.url);
+const helmet = require("helmet") as (options?: Readonly<HelmetOptions>) => RequestHandler;
 
 app.use(
   helmet({
