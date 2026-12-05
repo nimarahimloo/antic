@@ -23,16 +23,22 @@ export function AuthModalHost() {
   const pathname = usePathname();
   const router = useRouter();
 
+  // Next is configured with trailingSlash=true, so deep links may arrive as
+  // either `/login` or `/login/`. Normalize before selecting the modal mode;
+  // otherwise the page effect can dispatch its open event before this host
+  // recognizes the route, making auth E2E tests (and real deep links) flaky.
+  const normalizedPathname = pathname.replace(/\/+$/, "") || "/";
+
   const [eventRequest, setEventRequest] = useState<AuthModalRequest | null>(null);
   const [dismissedRouteKey, setDismissedRouteKey] = useState<string | null>(null);
 
   const queryMode = searchParams.get("auth");
   const routeMode: AuthModalMode | null =
-    pathname === "/login"
+    normalizedPathname === "/login"
       ? "login"
-      : pathname === "/register"
+      : normalizedPathname === "/register"
         ? "register"
-        : pathname === "/forgot-password"
+        : normalizedPathname === "/forgot-password"
           ? "forgot"
           : null;
   const modeFromQuery: AuthModalMode | null =
@@ -42,7 +48,7 @@ export function AuthModalHost() {
   const authMode = modeFromQuery || routeMode;
   const routeRequest = authMode
     ? {
-        key: `${pathname}:${authMode}`,
+        key: `${normalizedPathname}:${authMode}`,
         request: {
           mode: authMode,
           returnTo: searchParams.get("returnTo") || (routeMode ? "/" : pathname || "/"),

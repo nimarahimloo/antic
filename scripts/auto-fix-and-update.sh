@@ -71,19 +71,9 @@ else
   exit 1
 fi
 
-# --- 6. Run E2E tests (Playwright manages backend and frontend servers) ---
-echo "[6/6] Running E2E tests (Playwright Chromium)..."
-if bunx playwright test --workers=1 --project=chromium > /tmp/e2e-tests.txt 2>&1; then
-  echo "   ✓ E2E tests passed"
-else
-  echo "   ✗ E2E tests failed:"
-  cat /tmp/e2e-tests.txt
-  exit 1
-fi
-
 echo ""
 echo "=============================================="
-echo "  All fix agents passed successfully"
+echo "  Static checks and unit tests passed successfully"
 echo "=============================================="
 
 # --- Update AGENTS.md ---

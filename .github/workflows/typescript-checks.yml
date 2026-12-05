@@ -85,6 +85,52 @@ jobs:
           node-version: 22
       - run: node --test cloudflare/workers/nvidia-mcp-server/worker.test.mjs
 
+  e2e:
+    name: Chromium end-to-end tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: antic
+          POSTGRES_PASSWORD: antic-ci-password
+          POSTGRES_DB: antic
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U antic -d antic"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://antic:antic-ci-password@127.0.0.1:5432/antic?schema=public
+      ADMIN_EMAIL: admin@antic.local
+      ADMIN_PASSWORD: admin123
+      TEST_USER_EMAIL: user@antic.local
+      TEST_USER_PASSWORD: user123
+      SEED_TEST_USER: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      CI: "true"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: backend
+      - run: bunx playwright install --with-deps chromium
+      - run: bunx prisma generate --schema=prisma/schema.prisma
+        working-directory: backend
+      - run: bunx prisma migrate deploy --schema=prisma/schema.prisma
+        working-directory: backend
+      - run: bun run db:seed
+        working-directory: backend
+      - run: bunx playwright test --workers=1 --project=chromium
+
   mcp-integration:
     name: MCP client-to-backend integration
     runs-on: ubuntu-latest

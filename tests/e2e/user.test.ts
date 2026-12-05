@@ -104,13 +104,16 @@ test.describe("User (authenticated)", () => {
       await page.getByRole("button", { name: "ذخیره پروفایل", exact: true }).click();
       await page.getByRole("button", { name: "ذخیره", exact: true }).click();
       const updateResponse = await updateResponsePromise;
-      expect(
-        updateResponse.ok(),
-        `PATCH /account/profile failed with ${updateResponse.status()}: ${await updateResponse.text()}`,
-      ).toBeTruthy();
+      if (!updateResponse.ok()) {
+        const responseBody = updateResponse.status() >= 300 && updateResponse.status() < 400
+          ? `redirected to ${updateResponse.headers()["location"] || "an unknown location"}`
+          : await updateResponse.text();
+        throw new Error(`PATCH /account/profile failed with ${updateResponse.status()}: ${responseBody}`);
+      }
 
-      const persistedProfile = await getTestUserProfile(request, token);
-      expect(persistedProfile.full_name).toBe(updatedFullName);
+      await expect
+        .poll(async () => (await getTestUserProfile(request, token)).full_name, { timeout: 15000 })
+        .toBe(updatedFullName);
 
       await page.reload({ waitUntil: "domcontentloaded", timeout: 60000 });
       await expect(page.getByLabel(/نام و نام خانوادگی/i)).toHaveValue(updatedFullName);
