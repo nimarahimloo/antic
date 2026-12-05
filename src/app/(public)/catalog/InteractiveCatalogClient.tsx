@@ -24,7 +24,6 @@ interface InteractiveCatalogClientProps {
   /** Normalized categories from `@/lib/server-data` (RSC). */
   initialCategories?: CurtainCategory[];
   initialCategory?: string;
-  initialSubcategory?: string;
   initialCategoryCounts: Record<string, number>;
 }
 
@@ -32,10 +31,8 @@ export default function InteractiveCatalogClient({
   initialCategories,
   initialSubcategory,
   initialCategory,
-  initialSubcategory,
   initialCategoryCounts,
 }: InteractiveCatalogClientProps) {
-  const {
     categories: allCats,
     loading: catsLoading,
     error: categoriesError,
@@ -43,7 +40,6 @@ export default function InteractiveCatalogClient({
   } = useCurtainCategories({
     catalogOnly: true,
     initialData: initialCategories,
-  });
 
   const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "");
   const [selectedSubcategory, setSelectedSubcategory] = useState<string>(initialSubcategory || "");
