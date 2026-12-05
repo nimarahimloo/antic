@@ -135,7 +135,7 @@ export default function ContactForm({
       </div>
 
       {/* Turnstile widget */}
-      <div id="cf-turnstile" className="hidden" />
+      <div id="cf-turnstile" className="" />
 
       <Button type="submit" className="w-full" style={{ minHeight: 48 }} disabled={pending}>
         {pending ? "در حال ارسال…" : "ارسال درخواست"}

@@ -1,0 +1,3 @@
+
+# Content Signals - AI crawler preferences
+Content-Signal: ai-train=no, search=yes, ai-input=no

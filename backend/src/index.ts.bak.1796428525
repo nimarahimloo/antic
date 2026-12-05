@@ -1,0 +1,58 @@
+import "dotenv/config";
+import app from "./app.js";
+import { recordDiagnosticEvent, scrubDiagnosticText } from "./services/diagnosticEvents.js";
+
+const port = Number(process.env.PORT) || 3001;
+// PM2 production config binds to loopback; container deployments can set HOST=0.0.0.0.
+const host = process.env.HOST || "0.0.0.0";
+
+const server = app.listen(port, host, () => {
+  console.log(`antic-backend listening on http://${host}:${port}`);
+});
+
+function persistProcessError(error: unknown, kind: "unhandled_rejection" | "uncaught_exception") {
+  const normalized = error instanceof Error ? error : new Error(String(error));
+  console.error(kind, scrubDiagnosticText(normalized.message, 2_000) || "[empty error message]");
+  return recordDiagnosticEvent({
+    source: "process",
+    kind,
+    errorType: normalized.name,
+    message: normalized.message,
+    stack: normalized.stack,
+  }).catch((diagnosticError) => {
+    const message = diagnosticError instanceof Error ? diagnosticError.message : "unknown error";
+    console.error("Failed to persist process diagnostic event", scrubDiagnosticText(message, 1_000) || "unknown error");
+  });
+}
+
+}
+
+import { prisma } from "./lib/prisma";
+
+async function gracefulShutdown() {
+  console.log('[shutdown] Received signal, closing Prisma...');
+  try {
+    await prisma.$disconnect();
+
+import { prisma } from "./lib/prisma";
+
+async function gracefulShutdown() {
+  console.log('[shutdown] Received signal, closing Prisma...');
+  try {
+    await prisma.$disconnect();
+    console.log('[shutdown] Prisma disconnected');
+  } catch (e) {
+    console.error('[shutdown] Prisma disconnect error:', e);
+  }
+  process.exit(0);
+}
+process.on('SIGTERM', gracefulShutdown);
+process.on('SIGINT', gracefulShutdown);
+process.on('uncaughtException', async (e) => {
+  console.error('[uncaughtException]', e);
+  await gracefulShutdown();
+});
+process.on('unhandledRejection', async (e) => {
+  console.error('[unhandledRejection]', e);
+  await gracefulShutdown();
+});

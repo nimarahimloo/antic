@@ -133,7 +133,7 @@ export default function ContactCTA() {
               </label>
 
               {/* Turnstile widget */}
-              <div id="cf-turnstile-cta" className="mb-4 hidden" />
+              <div id="cf-turnstile-cta" className="mb-4" />
 
               <button type="submit" className="btn-gold w-full justify-center" style={{ minHeight: 48 }} disabled={pending}>
                 {pending ? "در حال ارسال…" : "ارسال درخواست"}
