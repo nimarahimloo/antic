@@ -1,0 +1,52 @@
+name = "antic-edge"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "antic-db"
+database_id = "c77783b7-5cc0-4d07-ac5d-858159c8c7b3"
+
+[[kv_namespaces]]
+binding = "SESSION_KV"
+id = "093c447f4e674228a23bc945569fd5c9"
+
+[[kv_namespaces]]
+binding = "CACHE_KV"
+id = "5307a241bc2449448099e284ea402c3a"
+
+[[kv_namespaces]]
+binding = "AI_KV"
+id = "4bed4ba2478d47f6b35a25851f967262"
+
+[ai]
+binding = "AI"
+
+[observability]
+enabled = true
+
+[env.production]
+name = "antic-edge"
+# Configure the real origin with `wrangler secret put BACKEND_ORIGIN --env production`
+# before production deployment. Use `.dev.vars` for local development.
+
+[[env.production.d1_databases]]
+binding = "DB"
+database_name = "antic-db"
+database_id = "c77783b7-5cc0-4d07-ac5d-858159c8c7b3"
+
+[[env.production.kv_namespaces]]
+binding = "SESSION_KV"
+id = "093c447f4e674228a23bc945569fd5c9"
+
+[[env.production.kv_namespaces]]
+binding = "CACHE_KV"
+id = "5307a241bc2449448099e284ea402c3a"
+
+[[env.production.kv_namespaces]]
+binding = "AI_KV"
+id = "4bed4ba2478d47f6b35a25851f967262"
+
+[env.production.ai]
+binding = "AI"
