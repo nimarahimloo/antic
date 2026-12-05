@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "bun --watch src/index.ts",
-    "build": "tsc -p tsconfig.json",
+    "build": "bunx prisma generate && tsc -p tsconfig.json",
     "start": "bun dist/src/index.js",
     "db:generate": "bunx prisma generate",
     "db:seed": "bun prisma/seed.ts",
