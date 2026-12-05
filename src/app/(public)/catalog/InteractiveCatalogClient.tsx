@@ -31,7 +31,6 @@ export default function InteractiveCatalogClient({
   initialCategories,
   initialCategory,
   initialSubcategory,
-  initialCategoryCounts,
 }: InteractiveCatalogClientProps) {
   const {
     categories: allCats,
@@ -39,7 +38,6 @@ export default function InteractiveCatalogClient({
     error: categoriesError,
     reload: reloadCategories,
   } = useCurtainCategories({
-    catalogOnly: true,
     initialData: initialCategories,
   });
 
