@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# بک‌آپ روزانه پرده آنتیک → zip → ربات بله
-# نیاز در /etc/antic-backup.env:
 #   BALE_BOT_TOKEN=...
 #   BALE_CHAT_ID=...
 set -euo pipefail
@@ -8,7 +6,6 @@ set -euo pipefail
 ROOT="${ANTIC_ROOT:-/var/www/antic}"
 ENV_FILE="${ANTIC_BACKUP_ENV:-/etc/antic-backup.env}"
 BACKUP_DIR="${ANTIC_BACKUP_DIR:-/var/backups/antic}"
-# زمان تهران برای نمایش
 export TZ="${ANTIC_BACKUP_TZ:-Asia/Tehran}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 HUMAN_DATE="$(date '+%Y/%m/%d')"

@@ -31,7 +31,6 @@ function fileExists(image: string | null | undefined): boolean {
   }
 }
 
-/** قالب موجود با فایل سالم را هرگز بازنویسی نکن */
 export async function ensureCategoryTemplate(slug: string, _force = false) {
   const key = String(slug || "")
     .trim()

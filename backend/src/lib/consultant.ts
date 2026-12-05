@@ -256,7 +256,6 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
   const data = await loadAll();
   const { categories, models, projects, modelCount, projectCount } = data;
 
-  // کل تاریخچه — محدود به یک کلمه/جمله ثابت نیست
   const fullContext = `${historyBlob(history)} ${userText}`;
   const fullNorm = expandText(fullContext);
   const hints = detectHints(fullContext);
@@ -375,7 +374,6 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
     );
   }
 
-  // هسته آزاد: هر متنی روی کاتالوگ جستجو می‌شود
   const scored = models
     .map((m) => ({ m, score: scoreModel(m, preferred, terms, colors) }))
     .filter((x) => x.score > 0)

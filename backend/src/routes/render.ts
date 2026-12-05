@@ -114,13 +114,11 @@ router.get("/stats", requireAdmin, async (_req, res) => {
     });
     const templateStyles = new Set(templateRows.map((t) => t.style.toLowerCase()));
 
-    // استایل‌هایی که برای مدل‌های پردازش‌شونده (دارف پارچه و بدون نصب) realاً تمپلت ندارند
     const missingTemplateStyles = new Set<string>();
     for (const m of models) {
       if (!m.image || m.installImage) continue;
       const style = resolveStyle(m).toLowerCase();
       const catSlug = (m.categorySlug || "").toLowerCase();
-      // resolveTemplateCandidates هر دو را جستجو می‌کند؛ اگر هیچ‌کدام وجود نداشته باشد، تمپلت مفقود است
       if (!templateStyles.has(style) && !templateStyles.has(catSlug)) {
         missingTemplateStyles.add(style);
       }
@@ -285,7 +283,6 @@ router.post("/template/all-categories", requireAdmin, async (_req: AuthedRequest
         }
       }
 
-      // همچنین تمپلیت با کلید مکانیزم ذخیره شود تا رندرینگ پیدا کند
       const mechExisting = await prisma.renderTemplate.findFirst({
         where: { style: mechanism },
         orderBy: { updatedAt: "desc" },

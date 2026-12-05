@@ -15,10 +15,6 @@ interface SavedCurtain {
   saved_date: string;
 }
 
-/**
- * useSavedCurtains — ذخیرۀ محلی ترکیب‌های موردعلاقه (مدل + رنگ)
- * برای مرور بعدی یا مشاوره نهایی.
- */
 export function useSavedCurtains() {
   const [saved, setSaved] = useState<SavedCurtain[]>([]);
 

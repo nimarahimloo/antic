@@ -26,7 +26,6 @@ interface CategoryTreeSelectorProps {
  * Searchable hierarchical tree selector for category parent picking.
  * Renders roots at level 0, children indented per level.
  * Excludes self and descendants to prevent cycles.
- * "بدون والد (ریشه)" option allows selecting no parent (root category).
  */
 export default function CategoryTreeSelector({
   value,

@@ -1,5 +1,3 @@
-// تولید لوکال نمونهٔ پارچه روی Canvas — رنگ، جنس و بافت از فیلدهای مدل گرفته می‌شود.
-// کاملاً در مرورگر اجرا می‌شود؛ بدون API و بدون اعتبار.
 
 interface FabricLike {
   material?: string | null;
@@ -48,7 +46,6 @@ function rgb(c: { r: number; g: number; b: number }, a = 1): string {
   return a < 1 ? `rgba(${c.r},${c.g},${c.b},${a})` : `rgb(${c.r},${c.g},${c.b})`;
 }
 
-// بافت شبکه‌ای (لانه زنبوری) برای پلیسه‌ها
 function drawMesh(ctx: CanvasRenderingContext2D, w: number, h: number, base: { r: number; g: number; b: number }) {
   const dark = shift(base, -28);
   ctx.strokeStyle = rgb(dark, 0.35);
@@ -68,7 +65,6 @@ function drawMesh(ctx: CanvasRenderingContext2D, w: number, h: number, base: { r
   }
 }
 
-// بافت پارچه‌بافی (تار و پود)
 function drawWeave(ctx: CanvasRenderingContext2D, w: number, h: number, base: { r: number; g: number; b: number }) {
   const light = shift(base, 22);
   const dark = shift(base, -22);
@@ -88,7 +84,6 @@ function drawWeave(ctx: CanvasRenderingContext2D, w: number, h: number, base: { 
   ctx.globalAlpha = 1;
 }
 
-// پرز نرم مخمل — تغییر نور عمودی
 function drawVelvetNap(ctx: CanvasRenderingContext2D, w: number, h: number) {
   for (let x = 0; x < w; x += 2) {
     const v = Math.sin(x * 0.05) * 0.06;
@@ -97,7 +92,6 @@ function drawVelvetNap(ctx: CanvasRenderingContext2D, w: number, h: number) {
   }
 }
 
-// درخشش حریر — خطوط نور مورب
 function drawSilkSheen(ctx: CanvasRenderingContext2D, w: number, h: number) {
   for (let i = 0; i < 5; i++) {
     const y = (i / 5) * h + 20;
@@ -110,7 +104,6 @@ function drawSilkSheen(ctx: CanvasRenderingContext2D, w: number, h: number) {
   }
 }
 
-// شفافیت تور — پس‌زمینه روشن از پشت
 function drawSheerVeil(ctx: CanvasRenderingContext2D, w: number, h: number) {
   ctx.fillStyle = "rgba(255,255,255,0.28)";
   ctx.fillRect(0, 0, w, h);
@@ -140,7 +133,6 @@ export function renderFabricCanvas(canvas: HTMLCanvasElement | null, fabric: Fab
     drawWeave(ctx, w, h, base);
   }
 
-  // نور و سایه برای عمق
   const grad = ctx.createLinearGradient(0, 0, w * 0.8, h * 0.8);
   grad.addColorStop(0, "rgba(255,255,255,0.12)");
   grad.addColorStop(0.6, "rgba(255,255,255,0)");
@@ -149,7 +141,6 @@ export function renderFabricCanvas(canvas: HTMLCanvasElement | null, fabric: Fab
   ctx.fillRect(0, 0, w, h);
 }
 
-// ساخت Canvas نمونه برای استفاده در شیدر WebGL
 export function makeSwatchCanvas(fabric: FabricLike | null | undefined, size = 256): HTMLCanvasElement {
   const c = document.createElement("canvas");
   c.width = c.height = size;

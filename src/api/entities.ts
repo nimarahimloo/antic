@@ -11,13 +11,13 @@ function normalizeList(data: unknown): unknown[] {
 
 export function createEntityApi<T = unknown>(name: string) {
   return {
-    async list(sortBy = "-created_date", limit = 500): Promise<T[]> {
+    async list(sortBy = "-created_date", limit = 500, signal?: AbortSignal): Promise<T[]> {
       const q = new URLSearchParams({ sort_by: String(sortBy), limit: String(limit) });
-      return normalizeList(await request(`/entities/${name}?${q}`)) as T[];
+      return normalizeList(await request(`/entities/${name}?${q}`, { signal })) as T[];
     },
 
     async filter(filter: Record<string, unknown> = {}, options: EntityFilterOptions = {}): Promise<T[]> {
-      const { sort, sort_by, limit = 500, search, q: searchQ } = options;
+      const { sort, sort_by, limit = 500, search, q: searchQ, signal } = options;
       const sortBy = String(sort || sort_by || "-created_date");
       const searchStr = String(search || searchQ || "");
       const clean: Record<string, unknown> = {};
@@ -29,7 +29,7 @@ export function createEntityApi<T = unknown>(name: string) {
       }
       const params = new URLSearchParams({ sort_by: String(sortBy), limit: String(limit), filter: JSON.stringify(clean) });
       if (searchStr) params.set("search", searchStr);
-      return normalizeList(await request(`/entities/${name}?${params}`)) as T[];
+      return normalizeList(await request(`/entities/${name}?${params}`, { signal })) as T[];
     },
 
     async get(id: string): Promise<T> {

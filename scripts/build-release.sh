@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------
-# ساخت بستهٔ انتشار (release bundle) بدون نیاز به git روی سرور
 #
 #   ./scripts/build-release.sh [output-dir]
 #
-# خروجی: antic-release-<timestamp>.tar.gz
-# شامل: فرانت standalone + بک‌اند کامپایل‌شده + اسکیما + اسکریپت راه‌اندازی
 # ---------------------------------------------------------------
 set -euo pipefail
 
@@ -81,13 +78,11 @@ cp -a backend/prisma/migrations "$WORK/api/prisma/"
 cp backend/prisma/seed.ts "$WORK/api/prisma/"
 cp backend/package.json "$WORK/api/"
 cp -a backend/node_modules "$WORK/api/node_modules"
-# دیتابیس هرگز نباید داخل بستهٔ انتشار برود
 mkdir -p "$WORK/api/uploads"
 
 echo "==> متادیتا"
 cat > "$WORK/deploy.sh" <<'EOS'
 #!/usr/bin/env bash
-# روی سرور اجرا می‌شود:
 #   tar -xzf antic-release-*.tar.gz -C /var/www/antic-release
 #   cd /var/www/antic-release && ./deploy.sh
 set -euo pipefail

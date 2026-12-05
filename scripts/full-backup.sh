@@ -1,7 +1,4 @@
 #!/usr/bin/env bash
-# بک‌آپ کامل قابل‌بازیابی پرده آنتیک
-# - همیشه روی دیسک: /var/backups/antic/full-...
-# - نسخه سبک (db+env+meta) به بله (اگر تنظیم شده باشد)
 set -euo pipefail
 
 ROOT="${ANTIC_ROOT:-/var/www/antic}"
@@ -42,7 +39,6 @@ mkdir -p \
   "$WORK/meta" \
   "$WORK/backend-config"
 
-# --- 1) دیتابیس ---
 if [[ -f "$ROOT/backend/.env" ]]; then
   set -a
   # shellcheck disable=SC1091
@@ -70,12 +66,10 @@ case "${DATABASE_URL:-}" in
     ;;
 esac
 
-# --- 2) env / اسرار ---
 [[ -f "$ROOT/backend/.env" ]] && cp -a "$ROOT/backend/.env" "$WORK/env/backend.env" || true
 [[ -f "$ROOT/.env" ]] && cp -a "$ROOT/.env" "$WORK/env/root.env" || true
 [[ -f /etc/antic-backup.env ]] && cp -a /etc/antic-backup.env "$WORK/env/antic-backup.env" || true
 
-# --- 3) uploads (حیاتی برای عکس‌ها) ---
 if [[ -d "$ROOT/backend/uploads" ]]; then
   rsync -a --delete "$ROOT/backend/uploads/" "$WORK/uploads/" 2>/dev/null \
     || cp -a "$ROOT/backend/uploads/." "$WORK/uploads/" 2>/dev/null \
@@ -100,7 +94,6 @@ fi
 # --- 6) cron ---
 crontab -l >"$WORK/cron/root.crontab" 2>/dev/null || echo "# empty" >"$WORK/cron/root.crontab"
 
-# --- 7) meta / نسخه کد ---
 (
   cd "$ROOT"
   {
@@ -118,12 +111,10 @@ crontab -l >"$WORK/cron/root.crontab" 2>/dev/null || echo "# empty" >"$WORK/cron
   } >"$WORK/meta/info.txt"
 ) || true
 
-# package locks برای بازسازی دقیق وابستگی‌ها
 [[ -f "$ROOT/package-lock.json" ]] && cp -a "$ROOT/package-lock.json" "$WORK/meta/" || true
 [[ -f "$ROOT/backend/package-lock.json" ]] && cp -a "$ROOT/backend/package-lock.json" "$WORK/meta/backend-package-lock.json" || true
 [[ -f "$ROOT/backend/prisma/schema.prisma" ]] && cp -a "$ROOT/backend/prisma/schema.prisma" "$WORK/backend-config/" || true
 
-# --- zip کامل ---
 if ! command -v zip >/dev/null 2>&1; then
   echo "ERROR: zip not installed (apt install -y zip)"
   exit 1
@@ -135,7 +126,6 @@ fi
 FULL_SIZE=$(stat -c%s "$FULL_ZIP" 2>/dev/null || echo 0)
 echo "full_zip=$FULL_ZIP size=$FULL_SIZE"
 
-# --- zip سبک فقط برای بله (db + env + meta + nginx + pm2 + cron) ---
 LIGHT_DIR="${BACKUP_DIR}/antic-light-${STAMP}"
 rm -rf "$LIGHT_DIR"
 mkdir -p "$LIGHT_DIR"
@@ -191,7 +181,6 @@ ${MSG}"
   fi
 fi
 
-# نگهداری
 find "$BACKUP_DIR" -name 'antic-full-*.zip' -type f -mtime +"$KEEP_DAYS" -delete 2>/dev/null || true
 find "$BACKUP_DIR" -name 'antic-light-*.zip' -type f -mtime +"$KEEP_DAYS" -delete 2>/dev/null || true
 echo "==== ${HUMAN} FULL BACKUP DONE ===="

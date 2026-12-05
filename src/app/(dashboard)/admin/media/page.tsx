@@ -23,6 +23,8 @@ export default function AdminMediaLibraryPage() {
   const [mimeFilter, setMimeFilter] = useState("");
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [updating, setUpdating] = useState<Record<string, boolean>>({});
+  const [updateStatus, setUpdateStatus] = useState<Record<string, "saved" | "error">>({});
   const [error, setError] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -146,12 +148,22 @@ export default function AdminMediaLibraryPage() {
   };
 
   const handleUpdate = async (media: Media, field: "alt" | "caption" | "title", value: string) => {
+    setUpdating((previous) => ({ ...previous, [media.id]: true }));
+    setUpdateStatus((previous) => {
+      const next = { ...previous };
+      delete next[media.id];
+      return next;
+    });
     try {
       await api.media.update(media.id, { [field]: value });
       setItems((prev) => prev.map((m) => (m.id === media.id ? { ...m, [field]: value } : m)));
+      setUpdateStatus((previous) => ({ ...previous, [media.id]: "saved" }));
       adminToasts.updated("رسانه", media.originalName || media.filename);
     } catch (e) {
+      setUpdateStatus((previous) => ({ ...previous, [media.id]: "error" }));
       adminToast("error", "به‌روزرسانی ناموفق", apiErrorMessage(e));
+    } finally {
+      setUpdating((previous) => ({ ...previous, [media.id]: false }));
     }
   };
 
@@ -258,16 +270,29 @@ export default function AdminMediaLibraryPage() {
                 </div>
                 <div className="p-3">
                   <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
-                    <input
-                      type="text"
-                      defaultValue={media.alt || ""}
-                      onBlur={(e) => {
-                        const value = e.currentTarget.value;
-                        if (value !== (media.alt || "")) void handleUpdate(media, "alt", value);
-                      }}
-                      placeholder="متن جایگزین (alt)"
-                      className="min-h-11 w-full min-w-0 flex-1 rounded border border-secondary/60 bg-background px-2 py-2 text-base text-foreground focus:border-primary focus:outline-none sm:text-xs"
-                    />
+                    <div className="min-w-0 flex-1">
+                      <input
+                        type="text"
+                        defaultValue={media.alt || ""}
+                        onBlur={(e) => {
+                          const value = e.currentTarget.value;
+                          if (value !== (media.alt || "") && !updating[media.id]) void handleUpdate(media, "alt", value);
+                        }}
+                        placeholder="متن جایگزین (alt)"
+                        className="min-h-11 w-full rounded border border-secondary/60 bg-background px-2 py-2 text-base text-foreground focus:border-primary focus:outline-none disabled:opacity-60 sm:text-xs"
+                        disabled={Boolean(updating[media.id])}
+                        aria-busy={Boolean(updating[media.id])}
+                      />
+                      {updating[media.id] ? (
+                        <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground" role="status">
+                          <Loader2 className="h-3 w-3 animate-spin" /> در حال ذخیره…
+                        </span>
+                      ) : updateStatus[media.id] === "saved" ? (
+                        <span className="mt-1 text-[11px] text-emerald-600" role="status">ذخیره شد</span>
+                      ) : updateStatus[media.id] === "error" ? (
+                        <span className="mt-1 text-[11px] text-destructive" role="status">ذخیره ناموفق بود</span>
+                      ) : null}
+                    </div>
                     <div className="flex shrink-0 gap-2">
                       <button
                         type="button"

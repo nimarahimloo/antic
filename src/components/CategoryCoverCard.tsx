@@ -3,9 +3,6 @@
 import Link from "next/link";
 import { OptimizedImage } from "@/components/ui/image";
 
-/**
- * کارت کاور دسته — برای کاتالوگ، نمونه‌های اجرا، و هر جای سایت اصلی
- */
 interface CategoryCoverCardProps {
   name?: string | null;
   image?: string | null;

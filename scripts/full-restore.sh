@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
-# بازیابی آسان از بک‌آپ کامل یا نسخه سبک بله
 #
-# مثال‌ها:
 #   ./scripts/full-restore.sh
-#       → آخرین antic-full روی سرور
 #   ./scripts/full-restore.sh /var/backups/antic/antic-full-....zip
 #   ./scripts/full-restore.sh ~/antic-light-....zip
-#       → فایلی که از بله دانلود کردی و روی سرور کپی کردی
 #   ./scripts/full-restore.sh --yes /path/to.zip
-#       → بدون سؤال تأیید
 #
 set -euo pipefail
 
@@ -110,7 +105,6 @@ unzip -q "$ZIP" -d "$WORKDIR"
 
 SRC="$(find "$WORKDIR" -maxdepth 2 -type d \( -name 'antic-full-*' -o -name 'antic-light-*' -o -name 'antic-backup-*' \) | head -1 || true)"
 if [[ -z "$SRC" ]]; then
-  # شاید محتویات مستقیم db/ env/ باشد
   if [[ -d "$WORKDIR/db" || -f "$WORKDIR/db/dev.db" ]]; then
     SRC="$WORKDIR"
   else
@@ -179,7 +173,6 @@ if [[ -n "${POSTGRES_DUMP:-}" ]]; then
   ANTIC_RESTORE_SUPPRESS_RESTART=1 "$ROOT/scripts/restore-postgres.sh" "$POSTGRES_DUMP" --confirm
 fi
 
-# nginx / cron اختیاری — فقط کپی گزارش، اعمال خودکار خطرناک است
 if [[ -d "$SRC/nginx" ]]; then
   echo "==> nginx در بک‌آپ هست → برای احتیاط فقط در $SAFETY/nginx کپی شد"
   mkdir -p "$SAFETY/nginx"

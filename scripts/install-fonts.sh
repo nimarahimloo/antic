@@ -1,5 +1,4 @@
 #!/usr/bin/env bash
-# نصب مرتب فونت‌ها از fonts.zip یا antic-fonts-organized.zip
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 DEST="$ROOT/public/fonts"
@@ -17,7 +16,6 @@ TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 unzip -q -o "$ZIP" -d "$TMP"
 
-# اگر از قبل مرتب شده باشد
 if [[ -d "$TMP/yekan-bakh" ]]; then
   cp -f "$TMP"/yekan-bakh/*.woff2 "$DEST/yekan-bakh/" 2>/dev/null || true
   cp -f "$TMP"/kalameh/*.woff2 "$DEST/kalameh/" 2>/dev/null || true
@@ -27,7 +25,6 @@ if [[ -d "$TMP/yekan-bakh" ]]; then
   exit 0
 fi
 
-# از پکیج خام fonts.zip
 find "$TMP" -name 'YekanBakhFaNum-Regular.woff2' -exec cp {} "$DEST/yekan-bakh/YekanBakh-Regular.woff2" \;
 find "$TMP" -name 'YekanBakhFaNum-SemiBold.woff2' -exec cp {} "$DEST/yekan-bakh/YekanBakh-SemiBold.woff2" \;
 find "$TMP" -name 'YekanBakhFaNum-Bold.woff2' -exec cp {} "$DEST/yekan-bakh/YekanBakh-Bold.woff2" \;

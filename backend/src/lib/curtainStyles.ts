@@ -1,6 +1,3 @@
-/**
- * ماتریس سبک‌های نصب — هم‌تراز فرانت curtainStyleResolve.js
- */
 
 export type CurtainStyleKey =
   | "drape"

@@ -1,7 +1,3 @@
-/**
- * اعمال ایمن زیر‌دسته‌های پلیسه — بدون حذف دادهٔ موجود
- * اجرا: cd /var/www/antic/backend && npx tsx ../scripts/apply-pleated-categories.ts
- */
 import { createRequire } from "module";
 import { resolve, dirname } from "path";
 import { fileURLToPath } from "url";

@@ -1,4 +1,3 @@
-// پروفایل‌های نوری پارچه. target = گستره سایه‌روشن در عکس نصب واقعی.
 
 interface FabricProfile {
   id: number;

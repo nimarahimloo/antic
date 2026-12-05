@@ -332,7 +332,6 @@ export default function AdminBulkUploadPage() {
           </p>
         </div>
 
-        {/* انتخاب دسته‌بندی مقصد */}
         <Card className="mb-6 p-4 sm:p-5">
           <p className="mb-3 font-display text-xs font-bold text-foreground">دسته‌بندی مقصد</p>
           <div className="flex flex-wrap gap-2">
@@ -377,7 +376,6 @@ export default function AdminBulkUploadPage() {
           )}
         </Card>
 
-        {/* ناحیه بارگذاری */}
         <Card className="mb-6 p-3 sm:p-5">
           <div
             onClick={() => fileRef.current?.click()}
@@ -447,7 +445,6 @@ export default function AdminBulkUploadPage() {
           </div>
         </Card>
 
-        {/* فهرست پارچه‌های آماده ثبت */}
         {items.length > 0 && (
           <Card className="mb-6 p-3 sm:p-5">
             <div className="mb-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

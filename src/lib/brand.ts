@@ -1,6 +1,3 @@
-/**
- * لحن و واژگان برند پرده آنتیک
- */
 export const BRAND = {
   nameFa: "پرده آنتیک",
   nameEn: "ANTIC CURTAIN",

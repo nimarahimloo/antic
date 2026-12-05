@@ -47,10 +47,6 @@ type ResolvedTemplate = {
   mode: "chroma";
 };
 
-/**
- * فقط RenderTemplate (قالب سبز آپلودشده توسط ادمین).
- * InstallReference دیگر در مسیر رندر دخالت نمی‌کند (تداخل / دوباره‌کاری).
- */
 async function resolveTemplateCandidates(opts: {
   categorySlug?: string | null;
   style: string;

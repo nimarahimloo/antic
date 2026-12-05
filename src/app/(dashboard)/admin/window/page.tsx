@@ -38,7 +38,6 @@ function emptySetting(): VirtualWindowSetting {
   };
 }
 
-/** رنگ‌های ص  پنجره (دیوار، فریم، ریل) */
 function WindowColorsPanel({
   setting,
   onUpdate,
@@ -100,7 +99,6 @@ function WindowColorsPanel({
   );
 }
 
-/** آپلود و مدیریت تصویر نمای (view) پنجره */
 function ViewImagePanel({
   viewImage,
   onUpdate,
@@ -393,13 +391,10 @@ export default function AdminWindowPage() {
           uploading={uploading}
         />
 
-        {/* قالب‌های رنگ سبز (chroma templates) */}
         <RenderTemplateManager />
 
-        {/* نمونه‌های نصب (install references) */}
         <InstallReferenceManager />
 
-        {/* بازبینی نصب (install review) */}
         <InstallReviewManager />
 
         {dialogState.open && dialogState.options && (

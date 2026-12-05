@@ -26,8 +26,6 @@ interface ConfirmationState {
  *
  *   const handleDelete = async () => {
  *     const confirmed = await confirm({
- *       title: "حذف محصول",
- *       description: "آیا مطمئن هستید که می‌خواهید این محصول را حذف کنید؟ این عمل بازگشت‌پذیر نیست.",
  *       variant: "destructive",
  *     });
  *     if (confirmed) {

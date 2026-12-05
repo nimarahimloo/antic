@@ -1,7 +1,3 @@
-/**
- * موزاییک فقط دسکتاپ (lg+) — موبایل یک‌ستونه / دوستونه ساده می‌ماند.
- * الگوی نامنظم هنری برای نمونه‌های اجرا.
- */
 export function mosaicItemClass(index: number): string {
   const patterns = [
     "lg:col-span-7 lg:row-span-2",

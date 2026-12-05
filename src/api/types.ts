@@ -51,6 +51,7 @@ export interface EntityFilterOptions {
   limit?: number;
   search?: string;
   q?: string;
+  signal?: AbortSignal;
 }
 
 export function isApiError(err: unknown): err is ApiError {

@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 
-// اسکرول نرم سینمایی برای حس گالری هنری — فقط دسکتاپ؛ روی موبایل اسکرول بومی روان است.
 export function useSmoothScroll() {
   useEffect(() => {
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -12,7 +11,6 @@ export function useSmoothScroll() {
     let target = current;
     let raf: number | null = null;
 
-    // اگر کرسر روی یک کانتینر اسکرول‌پذیر داخلی است، تداخل نکنیم
     function insideScrollable(el: EventTarget | null) {
       let element = el as HTMLElement | null;
       while (element && element !== document.body) {
@@ -45,15 +43,14 @@ export function useSmoothScroll() {
     }
 
     function onWheel(e: WheelEvent) {
-      if (e.ctrlKey) return; // زوم مرورگر
-      if (document.body.style.overflow === "hidden") return; // مودال/لایت‌باکس باز است
+      if (e.ctrlKey) return;
+      if (document.body.style.overflow === "hidden") return;
       if (insideScrollable(e.target)) return;
       e.preventDefault();
       target = Math.max(0, Math.min(maxScroll(), target + e.deltaY));
       start();
     }
 
-    // اسکرول با کیبورد/لنگرها را همگام نگه می‌داریم
     function onScroll() {
       if (!raf) {
         current = window.scrollY;

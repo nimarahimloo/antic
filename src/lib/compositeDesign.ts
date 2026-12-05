@@ -24,11 +24,6 @@ interface StyleConfig {
   panelCount?: number;
 }
 
-/**
- * compositeDesign — عکس پنجره + پرده را روی canvas ترکیب می‌کند و خروجی DataURL می‌دهد.
- * اگر fabricImage داده شود، بافت عکس پارچه با تایل‌بندی مناسب روی بدنه پرده اعمال می‌شود
- * و سایه‌های چین، نورپردازی و عمق روی آن می‌افتد.
- */
 export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Promise<string> {
   const {
     style = "drape",
@@ -53,7 +48,6 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
       const ctx = canvas.getContext("2d");
       if (!ctx) return reject(new Error("could not get canvas context"));
 
-      // ۱. عکس پس‌زمینه
       ctx.drawImage(img, 0, 0, W, H);
 
       const cfg = (STYLE_CFG[style] || STYLE_CFG.drape) as StyleConfig | undefined;
@@ -70,7 +64,6 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
         ctx.save();
         ctx.globalAlpha = opacity;
 
-        // میله
         if (cfg?.mount === "rod") {
           const grad = ctx.createLinearGradient(0, cy - 6, 0, cy);
           grad.addColorStop(0, "#E8C547");
@@ -79,20 +72,17 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
           ctx.fillRect(cx, cy - 6, cw, 4);
         }
 
-        // کاست
         if (cfg?.cassette) {
           ctx.fillStyle = shade(color, -0.4);
           ctx.fillRect(cx, cy - 3, cw, 5);
         }
 
-        // بدنه پرده — بافت پارچه یا رنگ ساده
         ctx.save();
         ctx.beginPath();
         ctx.rect(cx, cy, cw, ch);
         ctx.clip();
 
         if (fabricImg) {
-          // تایل‌بندی بافت پارچه با مقیاس مناسب
           const tilePct = parseFloat(cfg?.tile ?? "38") || 38;
           const tileW = (tilePct / 100) * cw;
           const tileH = (fabricImg.naturalHeight * tileW) / fabricImg.naturalWidth;
@@ -103,7 +93,6 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
               ctx.drawImage(fabricImg, cx + c * tileW, cy + r * tileH, tileW, tileH);
             }
           }
-          // تنظیم روشنایی و کنتراست بافت
           ctx.fillStyle = "rgba(0,0,0,0.03)";
           ctx.fillRect(cx, cy, cw, ch);
         } else {
@@ -112,7 +101,6 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
         }
         ctx.restore();
 
-        // سایه‌های چین
         ctx.save();
         ctx.beginPath();
         ctx.rect(cx, cy, cw, ch);
@@ -157,7 +145,6 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
           ctx.fillRect(cx, cy, cw, ch);
         }
 
-        // نورپردازی جانبی
         const lightGrad = ctx.createLinearGradient(cx, 0, cx + cw, 0);
         lightGrad.addColorStop(0, "rgba(0,0,0,0.18)");
         lightGrad.addColorStop(0.08, "rgba(0,0,0,0.04)");
@@ -168,7 +155,6 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
         ctx.fillStyle = lightGrad;
         ctx.fillRect(cx, cy, cw, ch);
 
-        // سایه بالا
         const topGrad = ctx.createLinearGradient(0, cy, 0, cy + ch * 0.16);
         topGrad.addColorStop(0, "rgba(0,0,0,0.25)");
         topGrad.addColorStop(0.5, "rgba(0,0,0,0.08)");
@@ -176,7 +162,6 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
         ctx.fillStyle = topGrad;
         ctx.fillRect(cx, cy, cw, ch * 0.16);
 
-        // سایه پایین
         const botGrad = ctx.createLinearGradient(0, cy + ch - ch * 0.12, 0, cy + ch);
         botGrad.addColorStop(0, "transparent");
         botGrad.addColorStop(1, "rgba(0,0,0,0.2)");
@@ -185,7 +170,6 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
 
         ctx.restore();
 
-        // پنل‌ها
         if (cfg?.panelCount && cfg.panelCount > 1) {
           for (let i = 1; i < cfg.panelCount; i++) {
             const px = cx + (cw * i) / cfg.panelCount;
@@ -196,7 +180,6 @@ export function compositeDesign(photoUrl: string, opts: CompositeOpts = {}): Pro
 
         ctx.restore();
 
-        // واترمارک
         ctx.save();
         ctx.globalAlpha = 0.5;
         ctx.fillStyle = "#000";

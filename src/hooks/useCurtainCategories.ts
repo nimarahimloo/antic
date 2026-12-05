@@ -77,7 +77,6 @@ export function normalizeCategory(row: Record<string, unknown>): Category | null
   };
 }
 
-/** فقط دسته‌هایی که تیک «کاتالوگ دارد» دارند */
 export function filterCatalogCategories(categories: Category[]): Category[] {
   if (!categories?.length) return [];
   return categories.filter((c) => c.inCatalog !== false);
@@ -240,7 +239,6 @@ export function pickSecondaryCategories(categories: Category[], limit = 8): Cate
   return categories.slice(Math.floor(categories.length / 2), Math.floor(categories.length / 2) + limit);
 }
 
-/** همهٔ دسته‌ها بدون فیلتر — برای سلکت ادمین */
 export function allCategorySelectOptions(
   categories: Category[],
 ): Array<{ value: string; label: string }> {

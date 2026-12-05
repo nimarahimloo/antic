@@ -19,10 +19,6 @@ interface ConfirmOptions {
  *
  *   const handleDelete = async () => {
  *     const confirmed = await confirm({
- *       title: "حذف سفارش",
- *       description: "آیا مطمئن هستید که می‌خواهید این سفارش حذف شود؟",
- *       confirmLabel: "حذف",
- *       cancelLabel: "انصراف",
  *     });
  *     if (confirmed) {
  *       await deleteOrder(id);

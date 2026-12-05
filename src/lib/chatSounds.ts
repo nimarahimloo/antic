@@ -1,7 +1,3 @@
-/**
- * صدای نوتیف چت — شبیه پیام‌رسان (ارسال کوتاه / دریافت دو‌نت)
- * Web Audio؛ بدون وابستگی به فایل (اختیاری /sounds/*.mp3)
- */
 
 let _unlocked = false;
 let audioCtx: AudioContext | null = null;

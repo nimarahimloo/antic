@@ -1,7 +1,3 @@
-/**
- * سلسله‌مراتب دسته: مادر در جدول CurtainCategory،
- * زیردسته فقط داخل فیلد JSON subcategories مادر — نه ردیف جدا.
- */
 
 interface Category {
   id: string;
@@ -35,7 +31,6 @@ const SPACE_ONLY = new Set([
   "manager",
 ]);
 
-/** اسلاگ‌های ترکیبی/تکراری که نباید به‌عنوان دسته مادر باشند */
 const JUNK_ROOTS = new Set([
   "shade-zebra",
   "pleated-roman",
@@ -131,7 +126,6 @@ export function rootSelectOptions(
   }));
 }
 
-/** همهٔ دسته‌ها بدون فیلتر — برای سلکت ادمین */
 export function allCategorySelectOptions(categories: Category[]): Array<{ value: string; label: string }> {
   return (Array.isArray(categories) ? categories : [])
     .filter((c) => c && c.slug)
@@ -144,7 +138,6 @@ export function allCategorySelectOptions(categories: Category[]): Array<{ value:
     .map((c) => ({ value: c.slug, label: c.name || c.slug }));
 }
 
-/** سازوکار نصب از مقادیر جدول دسته + کلیدهای استاندارد */
 export function mechanismSelectOptions(
   categories: Category[],
   labels: Record<string, string> = {}

@@ -6,7 +6,6 @@ import AdminEntityPage from "@/components/admin/AdminEntityPage";
 import { useCurtainCategories, allCategorySelectOptions } from "@/hooks/useCurtainCategories";
 import { api } from "@/api";
 
-/** نمونه‌های اجرا — گالری چندتصویری (تا ۲۰ تصویر) مثل کاور */
 export default function AdminProjectsPage() {
   const { categories } = useCurtainCategories();
   const [collectionOptions, setCollectionOptions] = useState<Array<{ value: string; label: string }>>([]);

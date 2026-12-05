@@ -1,6 +1,3 @@
-/**
- * تشخیص آزاد دستور ادمین — هر لحن، نه فقط چند الگوی ثابت.
- */
 
 export type EntityKind =
   | "model"
@@ -290,15 +287,12 @@ export function parseAdminCommand(
   if (!finalAction && target && (fields.color || fields.status || fields.name || fields.title)) {
     finalAction = "update";
   }
-  // جمع / لیست آزاد
   if (!finalAction && entity && (/ها\b|ها$|لیست|نشون|نشان|ببین|چی/.test(t) || t.length < 24)) {
     finalAction = "list";
   }
-  // فقط کد → جستجو/لیست
   if (!finalAction && target && /^[A-Za-z0-9_-]+$/.test(target) && t.length < 40) {
     finalAction = "search";
   }
-  // روی صفحه ادمین بدون فعل واضح → list همان موجودیت path
   if (!finalAction && opts?.path && opts.path.includes("/admin") && t.length > 0 && t.length < 48) {
     finalAction = "list";
   }

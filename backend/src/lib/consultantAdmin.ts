@@ -30,7 +30,6 @@ function lastTargetFromHistory(history: ChatMessage[]): string | null {
   return null;
 }
 
-/** موجودیت پیش‌فرض از مسیر صفحه ادمین */
 function entityFromPath(path: string): string | null {
   if (path.includes("/models")) return "مدل";
   if (path.includes("/categories") && !path.includes("portfolio")) return "دسته کاتالوگ";
@@ -60,7 +59,6 @@ function expandVariants(userText: string, history: ChatMessage[], path: string):
   const histTarget = lastTargetFromHistory(history);
   const pathEnt = entityFromPath(path);
 
-  // ضمیر / اشاره به مورد قبلی
   if (histTarget) {
     if (/پاک|حذف|دیلیت|بکش|ببر\s*دور|نداشته/.test(n)) variants.add(`حذف ${histTarget}`);
     if (/عوض|ویرایش|آپدیت|تغییر|درستش/.test(n)) variants.add(`ویرایش ${histTarget}`);
@@ -70,14 +68,12 @@ function expandVariants(userText: string, history: ChatMessage[], path: string):
     }
   }
 
-  // کد مدل تنها
   const aloneCode = t.match(/^\s*([A-Za-z]{1,10}-?\d{1,8})\s*$/);
   if (aloneCode) {
     variants.add(`جستجو مدل ${aloneCode[1]}`);
     variants.add(`لیست مدل ${aloneCode[1]}`);
   }
 
-  // لیست / نشون بده — هر لحن
   const wantsList =
     /لیست|فهرست|نشون|نشان|بیار|ببینم|چی\s*داریم|چیا|همه|نمایش|show|list|بده\s*ببینم|چی\s*هست/.test(n);
   if (wantsList || (/مدل.?ها|دسته.?ها|محصول.?ها|درخواست.?ها/.test(n) && !/حذف|ویرایش|افزودن|بساز/.test(n))) {
@@ -90,12 +86,10 @@ function expandVariants(userText: string, history: ChatMessage[], path: string):
     if (pathEnt && wantsList) variants.add(listPhraseForPath(path));
   }
 
-  // روی صفحه مربوطه بدون ذکر موجودیت
   if (pathEnt && (wantsList || /چی|چطور|وضعیت|ببین/.test(n)) && n.length < 40) {
     variants.add(listPhraseForPath(path));
   }
 
-  // تعداد
   if (/چند\s*تا|تعداد|count|چندتا/.test(n)) {
     if (/مدل/.test(n)) variants.add("تعداد مدل");
     else if (/درخواست/.test(n)) variants.add("تعداد درخواست");
@@ -161,7 +155,6 @@ export async function buildAdminAssistantReply(
     conversationId: options?.conversationId,
   };
 
-  // تایید / انصراف
   const bare = userText.trim();
   if (/^(تایید|تاید|تائید|انصراف|لغو|رد|confirm|cancel|آره|باشه|نه|yes|ok|اوکی)$/i.test(bare)) {
     const executed = await executeAdminCommand(bare, execOpts);
@@ -174,7 +167,6 @@ export async function buildAdminAssistantReply(
     }
   }
 
-  // واریانت‌های آزاد جمله
   const variants = expandVariants(userText, history, path);
   for (const variant of variants) {
     const executed = await executeAdminCommand(variant, execOpts);
@@ -187,7 +179,6 @@ export async function buildAdminAssistantReply(
     }
   }
 
-  // خود متن خام یک‌بار دیگر
   const direct = await executeAdminCommand(userText, execOpts);
   if (direct) {
     return {
@@ -197,7 +188,6 @@ export async function buildAdminAssistantReply(
     };
   }
 
-  // تصویر + اشاره به مدل قبلی → ویرایش
   if (options?.imageUrl) {
     const histTarget = lastTargetFromHistory(history);
     if (histTarget) {
@@ -224,13 +214,11 @@ export async function buildAdminAssistantReply(
     );
   }
 
-  // خلاصه / آمار
   if (/وضعیت|خلاصه|داشبورد|آمار|گزارش|چیکار|اوضاع/.test(t) || (path === "/admin" && t.length < 20)) {
     const snap = await statusSnapshot();
     return pack(snap.text, snap.blocks);
   }
 
-  // سلام — آزاد
   if (/^(سلام|درود|hi|hello|hey|سلام علیکم|صبح بخیر|عصر بخیر|شب بخیر|خوبی|چطوری)[\s!.؟?]*$/i.test(t)) {
     const snap = await statusSnapshot();
     return pack(
@@ -254,7 +242,6 @@ export async function buildAdminAssistantReply(
     );
   }
 
-  // جستجوی آزاد کد/نام در مدل‌ها
   const token =
     userText.match(/\b([A-Za-z]{1,10}-?\d{1,8})\b/)?.[1] ||
     userText.match(/[«"]([^»"]{2,40})[»"]/)?.[1] ||
@@ -286,7 +273,6 @@ export async function buildAdminAssistantReply(
     }
   }
 
-  // fallback هوشمند: لیست همان صفحه، نه پیام بن‌بست
   const fallbackList = listPhraseForPath(path);
   const listed = await executeAdminCommand(fallbackList, execOpts);
   if (listed) {

@@ -292,7 +292,6 @@ export async function renderInstallImage(input: RenderInput): Promise<RenderResu
   const srcH = fabMeta.height || 1024;
   const aspect = srcW / Math.max(1, srcH);
 
-  // بافر پارچه با رزولوشن بالاتر تا نخ و بافت از بین نرود
   const fabW = Math.max(1024, Math.min(2400, Math.max(srcW, Math.round(tpl.w * 1.6))));
   const fabH = Math.max(512, Math.min(2400, Math.round(fabW / aspect)));
 
@@ -306,7 +305,6 @@ export async function renderInstallImage(input: RenderInput): Promise<RenderResu
     .raw()
     .toBuffer({ resolveWithObject: true });
 
-  // تخمین جزئیات: واریانس محلی بالا = پارچه کلوزآپ با نخ/طرح ریز → تایل ریزتر
   let detailBoost = 1;
   {
     let sum = 0;
@@ -397,7 +395,6 @@ export async function renderInstallImage(input: RenderInput): Promise<RenderResu
       localX = Math.max(0, Math.min(gW, localX));
       localY = Math.max(0, Math.min(gH, localY));
 
-      // warp خیلی کم تا طرح و نخ پارچه روی چین‌ها کش نیاید
       const u = (localX / tileX) * fi.width + (flat ? 0 : gx * mat.warp * fi.width * 0.025);
       const v = (localY / Math.max(tileY, 1)) * fi.height + (flat ? 0 : gy * mat.warp * fi.height * 0.018);
 

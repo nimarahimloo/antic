@@ -1,7 +1,3 @@
-/**
- * اجرای CRUD ادمین با تشخیص آزاد جمله (adminNlu).
- * حذف/افزودن/ویرایش فقط بعد از پیش‌نمایش و تایید ادمین.
- */
 import { prisma } from "./prisma.js";
 import {
   parseAdminCommand,

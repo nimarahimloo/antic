@@ -18,7 +18,6 @@ interface ProductGalleryProps {
   productName: string;
 }
 
-/** گالری محصول: تصویر اصلی + بندانگشتی‌ها همیشه زیر آن (موبایل و دسکتاپ) */
 export default function ProductGallery({ images, focusUrl, productName }: ProductGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
@@ -35,7 +34,6 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
     }
   }, [focusUrl, images]);
 
-  // Escape، قفل اسکرول، تلهٔ فوکوس و بازگرداندن فوکوس توسط Dialog (Radix) انجام می‌شود.
   useEffect(() => {
     if (!lightbox) return;
     const onKey = (e: KeyboardEvent) => {
@@ -123,7 +121,6 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
           )}
         </div>
 
-        {/* گالری همیشه زیر تصویر اصلی — موبایل و دسکتاپ */}
         {images.length > 1 && (
           <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar sm:gap-3">
             {images.map((img, i) => (

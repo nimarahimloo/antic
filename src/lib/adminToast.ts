@@ -5,22 +5,12 @@ import { toast } from "sonner";
 const DURATION = 4200;
 
 export interface AdminToastOptions {
-  /** نام موجودیت (مثلاً «مدل»، «دسته»، «محصول») */
   entity?: string;
-  /** نام یا شناسه مورد (مثلاً کد محصول) */
   detail?: string;
-  /** متن سفارشی برای جایگزینی پیام پیش‌فرض */
   customMessage?: string;
-  /** مدت نمایش (میلی‌ثانیه) */
   duration?: number;
 }
 
-/**
- * پیام شناور متناسب با عملیات ادمین
- * @param action نوع عملیات: create, update, delete, error, info, warning, success
- * @param entityOrOptions نام موجودیت (string) یا شیء گزینه‌ها (AdminToastOptions)
- * @param detail نام مورد (فقط زمانی که entityOrOptions از نوع string است)
- */
 export function adminToast(
   action: "create" | "update" | "delete" | "error" | "info" | "warning" | "success",
   entityOrOptions?: string | AdminToastOptions,
@@ -70,50 +60,33 @@ export function adminToast(
   toast(customMessage || entity, { duration });
 }
 
-/**
- * توابع کمکی برای عملیات رایج
- */
 export const adminToasts = {
-  /** ثبت موفقیت‌آمیز */
   created: (entity: string, detail?: string) => adminToast("create", { entity, detail }),
 
-  /** به‌روزرسانی موفقیت‌آمیز */
   updated: (entity: string, detail?: string) => adminToast("update", { entity, detail }),
 
-  /** حذف موفقیت‌آمیز */
   deleted: (entity: string, detail?: string) => adminToast("delete", { entity, detail }),
 
-  /** خطا */
   error: (message: string) => adminToast("error", { customMessage: message }),
 
-  /** هشدار */
   warning: (message: string) => adminToast("warning", { customMessage: message }),
 
-  /** موفقیت عمومی */
   success: (message: string) => adminToast("success", { customMessage: message }),
 
-  /** اطلاعات */
   info: (message: string) => adminToast("info", { customMessage: message }),
 
-  /** ذخیره تنظیمات */
   settingsSaved: (detail?: string) => adminToast("success", { entity: "تنظیمات", detail, customMessage: "تنظیمات با موفقیت ذخیره شد." }),
 
-  /** تأیید */
   approved: (entity: string, detail?: string) => adminToast("success", { entity, detail, customMessage: `${entity || "مورد"}${detail ? ` «${detail}»` : ""} تأیید شد.` }),
 
-  /** رد */
   rejected: (entity: string, detail?: string) => adminToast("info", { entity, detail, customMessage: `${entity || "مورد"}${detail ? ` «${detail}»` : ""} رد شد.` }),
 
-  /** بازتولید/تولید مجدد */
   regenerated: (entity: string, detail?: string) => adminToast("success", { entity, detail, customMessage: `${entity || "مورد"}${detail ? ` «${detail}»` : ""} مجدداً تولید شد.` }),
 
-  /** آپلود */
   uploaded: (entity: string, detail?: string) => adminToast("create", { entity, detail, customMessage: `${entity || "فایل"}${detail ? ` «${detail}»` : ""} آپلود شد.` }),
 
-  /** کپی/تکرار */
   duplicated: (entity: string, detail?: string) => adminToast("create", { entity, detail, customMessage: `${entity || "مورد"}${detail ? ` «${detail}»` : ""} کپی شد.` }),
 
-  /** تغییر وضعیت */
   statusChanged: (entity: string, detail?: string, status?: string) =>
     adminToast("update", { entity, detail, customMessage: `وضعیت ${entity || "مورد"}${detail ? ` «${detail}»` : ""}${status ? ` به ${status}` : ""} تغییر کرد.` }),
 

@@ -1,14 +1,9 @@
 /**
- * compressImage — فشرده‌سازی و تغییر اندازهٔ عکس قبل از آپلود
- * عکس‌های دوربین موبایل معمولاً ۵-۱۰ مگابایت هستند و آپلود مستقیم آن‌ها ناموفق می‌شود.
- * این تابع عکس را به حداکثر maxDim پیکسل تغییر اندازه و به JPEG فشرده می‌کند.
  *
- * از createImageBitmap استفاده می‌کند؛ در نبود آن (مرورگرهای قدیمی) به Image + canvas برمی‌گردد.
  */
 export async function compressImage(file: File, opts: { maxDim?: number; quality?: number; maxBytes?: number } = {}) {
   const { maxDim = 1280, quality = 0.82, maxBytes = 4_000_000 } = opts;
 
-  // اگر فایل از قبل کوچک و JPEG است، بدون تغییر برگردان
   if (file.size <= maxBytes && file.type === "image/jpeg") return file;
 
   let drawSrc: ImageBitmap | HTMLImageElement | null = null;
@@ -16,7 +11,6 @@ export async function compressImage(file: File, opts: { maxDim?: number; quality
   let oh = 0;
   let objUrl: string | null = null;
 
-  // روش ۱: createImageBitmap (سریع و مدرن)
   if (typeof createImageBitmap !== "undefined") {
     try {
       const bitmap = await createImageBitmap(file);
@@ -28,7 +22,6 @@ export async function compressImage(file: File, opts: { maxDim?: number; quality
     }
   }
 
-  // روش ۲: fallback با Image element (مرورگرهای قدیمی یا فایل‌های خاص)
   if (!drawSrc) {
     objUrl = URL.createObjectURL(file);
     const loaded = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -64,11 +57,9 @@ export async function compressImage(file: File, opts: { maxDim?: number; quality
   if (!ctx) throw new Error("canvas-context-failed");
   ctx.drawImage(drawSrc, 0, 0, w, h);
 
-  // پاکسازی منابع
   if (drawSrc && "close" in drawSrc) drawSrc.close();
   if (objUrl) URL.revokeObjectURL(objUrl);
 
-  // فشرده‌سازی با toBlob (سریع‌تر و قابل اعتمادتر از toDataURL)
   let q = quality;
   let blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", q));
 
@@ -77,7 +68,6 @@ export async function compressImage(file: File, opts: { maxDim?: number; quality
     blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", q));
   }
 
-  // اگر به هر دلیل toBlob خروجی نداد، به dataURL برگرد
   if (!blob) {
     const dataUrl = canvas.toDataURL("image/jpeg", q);
     const arr = dataUrl.split(",");

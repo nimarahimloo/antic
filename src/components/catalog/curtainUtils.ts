@@ -1,9 +1,4 @@
-/**
- * curtainUtils — توابع مشترک موتور رندر پرده.
- * تصویر پارچۀ بارگذاری‌شده از پنل ادمین به‌عنوان «پوسته» روی فرم پرده اعمال می‌شود.
- */
 
-/** تیره/روشن کردن رنگ hex */
 export function shade(hex: string | null | undefined, amt: number): string {
   if (!hex || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return "#3b352c";
   let h = hex.slice(1);
@@ -19,7 +14,6 @@ export function shade(hex: string | null | undefined, amt: number): string {
   );
 }
 
-/** hex به rgba با شفافیت */
 export function hexToRgba(hex: string | null | undefined, a: number): string {
   if (!hex || !/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) return `rgba(201,162,39,${a})`;
   let h = hex.slice(1);
@@ -34,7 +28,6 @@ interface FabricLike {
   [key: string]: unknown;
 }
 
-/** ساخت پوستۀ پارچه — تصویر دقیق (کشش کامل روی پرده) یا رنگ */
 export function makeSkin(fabric: FabricLike | null | undefined, back: boolean) {
   const color = fabric?.color_code || "#C9A227";
   if (fabric?.image) {

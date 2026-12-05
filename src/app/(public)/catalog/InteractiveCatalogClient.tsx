@@ -73,7 +73,6 @@ export default function InteractiveCatalogClient({
     setSelectedModel(null);
   }, [initialCategory, initialSubcategory]);
 
-  // دسته‌های مادر + زیردسته‌ها به صورت لیست شسته (flat) تا هر دو در UI نمایش داده شوند
   const categories = useMemo(() => {
     const cats: Category[] =
       allCats.length > 0
@@ -276,7 +275,7 @@ export default function InteractiveCatalogClient({
   useEffect(() => {
     if (!selectedCategory) return;
 
-    let cancelled = false;
+    const controller = new AbortController();
 
     const params: Record<string, string> = {
       category_slug: selectedCategory,
@@ -285,9 +284,9 @@ export default function InteractiveCatalogClient({
       params.subcategory = selectedSubcategory;
     }
 
-    api.entities.CurtainModel.filter(params, { search: debouncedSearch, limit: 50 })
+    api.entities.CurtainModel.filter(params, { search: debouncedSearch, limit: 50, signal: controller.signal })
       .then((items: unknown[]) => {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           const typedItems = items as Record<string, unknown>[];
           const normalizedItems = typedItems.map((item) => ({
             ...item,
@@ -310,7 +309,7 @@ export default function InteractiveCatalogClient({
         }
       })
       .catch((err: Error) => {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           console.error("Failed to fetch models:", err);
           setModelsResult({
             queryKey: modelQueryKey,
@@ -321,7 +320,7 @@ export default function InteractiveCatalogClient({
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [debouncedSearch, modelFetchAttempt, modelQueryKey, selectedCategory, selectedSubcategory]);
 
@@ -330,15 +329,15 @@ export default function InteractiveCatalogClient({
   useEffect(() => {
     if (!selectedCategory) return;
 
-    let cancelled = false;
-    getCategoryProjects(selectedCategory, selectedSubcategory || undefined, 20)
+    const controller = new AbortController();
+    getCategoryProjects(selectedCategory, selectedSubcategory || undefined, 20, controller.signal)
       .then((projects) => {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setCategoryProjectsResult({ queryKey: categoryProjectsQueryKey, projects, error: null });
         }
       })
       .catch(() => {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           setCategoryProjectsResult({
             queryKey: categoryProjectsQueryKey,
             projects: [],
@@ -348,7 +347,7 @@ export default function InteractiveCatalogClient({
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [selectedCategory, selectedSubcategory, categoryProjectsAttempt, categoryProjectsQueryKey]);
 
@@ -362,21 +361,21 @@ export default function InteractiveCatalogClient({
   useEffect(() => {
     if (!selectedModelId) return;
 
-    let cancelled = false;
+    const controller = new AbortController();
 
-    getCurtainModelRelatedProjects(selectedModelId)
+    getCurtainModelRelatedProjects(selectedModelId, 6, controller.signal)
       .then((projects: RelatedProject[]) => {
-        if (!cancelled) setRelatedProjectsResult({ modelId: selectedModelId, projects });
+        if (!controller.signal.aborted) setRelatedProjectsResult({ modelId: selectedModelId, projects });
       })
       .catch((err: Error) => {
-        if (!cancelled) {
+        if (!controller.signal.aborted) {
           console.error("Failed to fetch related projects:", err);
           setRelatedProjectsResult({ modelId: selectedModelId, projects: [] });
         }
       });
 
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [selectedModelId]);
 

@@ -1,5 +1,3 @@
-// موتور تحلیل لوکال پارچه — رنگ غالب، جنس، بافت و طرح را از روی عکس استخراج می‌کند.
-// کاملاً در مرورگر با Canvas API — بدون API خارجی.
 
 const cache = new Map<string, Promise<FabricAnalysisResult | null>>();
 
@@ -45,7 +43,6 @@ const MATERIAL_FA: Record<string, string> = {
   sheer: "تور / حریر",
 };
 
-/** نام تقریبی رنگ فارسی از RGB — برای پارچه ساده؛ طرح‌دار معمولاً «چندرنگ» */
 export function persianColorName(r: number, g: number, b: number): string {
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
@@ -80,9 +77,6 @@ export function persianColorName(r: number, g: number, b: number): string {
   return "صورتی";
 }
 
-/**
- * تحلیل خودکار تصویر پارچه
- */
 export async function analyzeFabric(url: string | null | undefined): Promise<FabricAnalysisResult | null> {
   if (!url) return null;
   const cached = cache.get(url);
@@ -169,7 +163,6 @@ export async function analyzeFabric(url: string | null | undefined): Promise<Fab
       }
       const roughness = gradCount ? gradSum / gradCount : 0;
 
-      // تنوع رنگ (چند hue) → طرح‌دار
       let hueSpread = 0;
       if (hues.length > 20) {
         const buckets = new Array(12).fill(0);

@@ -1,7 +1,5 @@
 /**
- * windowStyles — سبک‌های اجرای «واقعی» هر مدل پرده (مسیر تعاملی WebGL)
  *
- * تشخیص سبک از @/lib/curtainStyleResolve — یک منبع با کاتالوگ عکس‌محور و بک‌اند.
  */
 
 export { resolveStyle } from "@/lib/curtainStyleResolve";
@@ -19,7 +17,6 @@ export function shade(hex: string | null | undefined, amt: number): string {
   );
 }
 
-/** پارچهٔ تور/شفاف؟ — روی شفافیت و نحوهٔ عبور نور اثر دارد */
 export function isSheer(fabric: { fabric?: string | null; name?: string | null; texture?: string | null; subcategory?: string | null; category_slug?: string | null; [key: string]: unknown } | null | undefined): boolean {
   const hay = [fabric?.fabric, fabric?.name, fabric?.texture, fabric?.subcategory]
     .map((v) => (v || "").toLowerCase())

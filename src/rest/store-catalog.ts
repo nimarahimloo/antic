@@ -143,8 +143,8 @@ function normalizeCategoryProject(project: CategoryProjectApiRow): RelatedProjec
   };
 }
 
-export async function getRelatedProjects(productId: string, limit = 6): Promise<RelatedProject[]> {
-  const res = await get<RelatedProjectsResponse>(`/catalog/products/${encodeURIComponent(productId)}/related-projects?limit=${limit}`);
+export async function getRelatedProjects(productId: string, limit = 6, signal?: AbortSignal): Promise<RelatedProject[]> {
+  const res = await get<RelatedProjectsResponse>(`/catalog/products/${encodeURIComponent(productId)}/related-projects?limit=${limit}`, signal);
   return res?.projects ?? [];
 }
 
@@ -177,8 +177,8 @@ export async function removeRelatedProject(productId: string, projectId: string)
 }
 
 // CurtainModel related projects
-export async function getCurtainModelRelatedProjects(modelId: string, limit = 6): Promise<RelatedProject[]> {
-  const res = await get<RelatedProjectsResponse>(`/entities/CurtainModel/${encodeURIComponent(modelId)}/related-projects?limit=${limit}`);
+export async function getCurtainModelRelatedProjects(modelId: string, limit = 6, signal?: AbortSignal): Promise<RelatedProject[]> {
+  const res = await get<RelatedProjectsResponse>(`/entities/CurtainModel/${encodeURIComponent(modelId)}/related-projects?limit=${limit}`, signal);
   return res?.projects ?? [];
 }
 
@@ -210,7 +210,7 @@ export async function removeCurtainModelRelatedProject(modelId: string, projectI
 }
 
 // Get projects for a category
-export async function getCategoryProjects(categorySlug: string, subcategory?: string, limit = 20): Promise<RelatedProject[]> {
+export async function getCategoryProjects(categorySlug: string, subcategory?: string, limit = 20, signal?: AbortSignal): Promise<RelatedProject[]> {
   // Guard: don't call API with empty category slug
   if (!categorySlug) {
     return [];
@@ -218,6 +218,6 @@ export async function getCategoryProjects(categorySlug: string, subcategory?: st
   const q = new URLSearchParams();
   q.set("limit", String(limit));
   if (subcategory) q.set("subcategory", subcategory);
-  const res = await get<{ projects?: CategoryProjectApiRow[] }>(`/entities/CurtainCategory/${encodeURIComponent(categorySlug)}/projects?${q}`);
+  const res = await get<{ projects?: CategoryProjectApiRow[] }>(`/entities/CurtainCategory/${encodeURIComponent(categorySlug)}/projects?${q}`, signal);
   return (res?.projects ?? []).map(normalizeCategoryProject);
 }

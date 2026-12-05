@@ -1,14 +1,10 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------
-# دیپلوی از راه دور روی سرور پرده آنتیک
 #
-#   ./scripts/deploy-remote.sh                      # سرور پیش‌فرض، شاخه dev
 #   ./scripts/deploy-remote.sh 62.60.166.93 prod
 #
-# اگر سرور با پسورد (نه کلید) دسترسی دارد:
 #   ANTIC_DEPLOY_PASSWORD='...' ./scripts/deploy-remote.sh 62.60.166.93 main
 #
-# نکته: اگر SSH روی پورت 22 به GitHub گیر می‌کند، روی سرور این را بزنید:
 #   git config --global url."ssh://git@ssh.github.com:443/".insteadOf "git@github.com:"
 # ---------------------------------------------------------------
 set -euo pipefail
@@ -26,7 +22,6 @@ REMOTE_CMD="cd '$ROOT' && git checkout '$BRANCH' && git pull --ff-only origin '$
 
 if [[ -n "$PASSWORD" ]]; then
   command -v sshpass >/dev/null 2>&1 || { echo "!! sshpass نصب نیست"; exit 1; }
-  # BatchMode=yes با پسورد سازگار نیست
   SSH_OPTS="${SSH_OPTS/-o BatchMode=yes/}"
   SSHPASS="$PASSWORD" sshpass -e ssh $SSH_OPTS "$USER@$HOST" "$REMOTE_CMD"
 else

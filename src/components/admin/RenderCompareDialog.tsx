@@ -65,7 +65,6 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
           /* ignore */
         }
       }
-      // یکتا بر اساس id
       const seen = new Set<string>();
       const unique: InstallReferenceRow[] = [];
       for (const r of all) {

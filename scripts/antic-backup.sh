@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# یک بک‌آپ واحد آنتیک
-# - روی سرور: /var/backups/antic/latest.zip  (+ آرشیو تاریخ‌دار)
-# - به بله: همان فایل (اگر از ۵۰MB کوچکتر باشد؛ وگرنه فقط db+env)
-# - شناسه فایل بله ذخیره می‌شود تا restore از سرور بدون لپ‌تاپ ممکن باشد
 set -euo pipefail
 
 ROOT="${ANTIC_ROOT:-/var/www/antic}"
@@ -33,7 +29,6 @@ command -v zip >/dev/null || { echo "ERROR: apt install -y zip"; exit 1; }
 rm -rf "$WORK"
 mkdir -p "$WORK/db" "$WORK/env" "$WORK/uploads" "$WORK/meta" "$WORK/pm2" "$WORK/cron"
 
-# دیتابیس
 if [[ -f "$ROOT/backend/.env" ]]; then
   set -a
   # shellcheck disable=SC1091
@@ -61,7 +56,6 @@ esac
 # env
 [[ -f "$ROOT/backend/.env" ]] && cp -a "$ROOT/backend/.env" "$WORK/env/backend.env" || true
 
-# uploads (همیشه داخل بک‌آپ سرور)
 if [[ -d "$ROOT/backend/uploads" ]]; then
   if command -v rsync >/dev/null 2>&1; then
     rsync -a "$ROOT/backend/uploads/" "$WORK/uploads/" 2>/dev/null || true
@@ -85,13 +79,10 @@ crontab -l >"$WORK/cron/root.crontab" 2>/dev/null || true
   cd "$BACKUP_DIR"
   zip -qr "$ARCHIVE" "work-${STAMP}"
 )
-# ساختار داخلی را به antic/ یکدست کنیم برای restore
-# zip شامل work-STAMP است — restore هر دو را می‌فهمد
 cp -f "$ARCHIVE" "$LATEST"
 SIZE=$(stat -c%s "$ARCHIVE")
 echo "archive=$ARCHIVE size=$SIZE"
 
-# اگر خیلی بزرگ است، نسخه بله = فقط db+env
 SEND_FILE="$ARCHIVE"
 if (( SIZE > MAX_SEND )); then
   LIGHT_WORK="${BACKUP_DIR}/light-${STAMP}"
@@ -128,7 +119,6 @@ ${HUMAN} (تهران)
 حجم ارسالی: $(( $(stat -c%s "$SEND_FILE") / 1024 )) KB
 کامل روی سرور: ${ARCHIVE}" 2>/dev/null || true)
   echo "bale_response=${RESP:0:300}"
-  # ذخیره file_id برای restore از بله
   if command -v python3 >/dev/null 2>&1; then
     python3 - "$RESP" "$LAST_META" "$ARCHIVE" "$SEND_FILE" "$HUMAN" <<'PY'
 import json,sys
