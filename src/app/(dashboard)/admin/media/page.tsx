@@ -19,6 +19,7 @@ export default function AdminMediaLibraryPage() {
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
   const [mimeFilter, setMimeFilter] = useState("");
   const [loading, setLoading] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
@@ -39,30 +40,38 @@ export default function AdminMediaLibraryPage() {
     "image/vnd.microsoft.icon",
   ];
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+
+  const load = useCallback(async (signal?: AbortSignal) => {
     setLoading(true);
     setError("");
     try {
       const res = await api.media.list({
         limit: PAGE_SIZE,
         offset,
-        search: search.trim() || undefined,
+        search: debouncedSearch || undefined,
         mimeType: mimeFilter || undefined,
         sort_by: "-createdAt",
+        signal,
       });
       setItems(res.items);
       setTotal(res.total);
     } catch (e) {
-      setError(apiErrorMessage(e));
+      if (!signal?.aborted) setError(apiErrorMessage(e));
     } finally {
-      setLoading(false);
+      if (!signal?.aborted) setLoading(false);
     }
-  }, [offset, search, mimeFilter]);
+  }, [offset, debouncedSearch, mimeFilter]);
 
   useEffect(() => {
+    const controller = new AbortController();
     (async () => {
-      await load();
+      await load(controller.signal);
     })();
+    return () => controller.abort();
   }, [load]);
 
   const handleSave = (media: Media | Media[]) => {
@@ -74,7 +83,7 @@ export default function AdminMediaLibraryPage() {
     setOffset(0);
     setSearch("");
     setMimeFilter("");
-    void load();
+    // The state changes above trigger one refresh through the effect.
   };
 
   const handleDelete = async (id: string) => {
@@ -251,8 +260,11 @@ export default function AdminMediaLibraryPage() {
                   <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between">
                     <input
                       type="text"
-                      value={media.alt || ""}
-                      onChange={(e) => void handleUpdate(media, "alt", e.target.value)}
+                      defaultValue={media.alt || ""}
+                      onBlur={(e) => {
+                        const value = e.currentTarget.value;
+                        if (value !== (media.alt || "")) void handleUpdate(media, "alt", value);
+                      }}
                       placeholder="متن جایگزین (alt)"
                       className="min-h-11 w-full min-w-0 flex-1 rounded border border-secondary/60 bg-background px-2 py-2 text-base text-foreground focus:border-primary focus:outline-none sm:text-xs"
                     />

@@ -23,13 +23,15 @@ type ProjectItem = {
 
 async function getCategoryAndProjects({ params }: PortfolioCategoryPageProps) {
   const { slug } = await params;
-  const category = await getCurtainCategory(slug);
+  const [category, rows] = await Promise.all([
+    getCurtainCategory(slug),
+    getProjects({ category_slug: slug }, 100),
+  ]);
 
   if (!category) {
     return null;
   }
 
-  const rows = await getProjects({ category_slug: slug }, 100);
   const projects = Array.isArray(rows) ? (rows as ProjectItem[]) : [];
 
   return { category, projects };

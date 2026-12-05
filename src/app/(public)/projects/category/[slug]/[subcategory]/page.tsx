@@ -20,7 +20,9 @@ export default async function ProjectSubcategoryPage({
   params: Promise<{ slug: string; subcategory: string }>;
 }) {
   const { slug, subcategory: subcategorySlug } = await params;
-  const category = await getCurtainCategory(slug);
+  const categoryPromise = getCurtainCategory(slug);
+  const projectsPromise = getProjects({ category_slug: slug }, 100);
+  const category = await categoryPromise;
 
   if (!category) {
     notFound();
@@ -31,7 +33,7 @@ export default async function ProjectSubcategoryPage({
     notFound();
   }
 
-  const rows = await getProjects({ category_slug: slug }, 100);
+  const rows = await projectsPromise;
   const targetValues = new Set([
     normalizeSubcategory(subcategory.slug),
     normalizeSubcategory(subcategory.name),

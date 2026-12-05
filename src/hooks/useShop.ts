@@ -86,6 +86,7 @@ export function useShop({
     loadingMore: false,
   });
   const initialProductsKey = useRef(hydratedProducts !== null ? initialPageKey : null);
+  const initialCategoriesLoaded = useRef(initialCategories !== undefined);
   const generation = useRef(0);
   const pendingMore = useRef<{ generation: number; key: string } | null>(null);
   const key = JSON.stringify([
@@ -99,6 +100,7 @@ export function useShop({
   currentKey.current = key;
 
   useEffect(() => {
+    if (initialCategoriesLoaded.current) return;
     let alive = true;
     deduplicateRequest(dedupeKey("shop-categories", { limit: 100 }), () =>
       queryCategories({ limit: 100 })
@@ -123,16 +125,17 @@ export function useShop({
     const id = ++generation.current;
     const generationSnapshot = generation.current;
     let alive = true;
+    const controller = new AbortController();
     pendingMore.current = null;
     const [limit, categoryId, selectedSort, search] = JSON.parse(key);
-    searchProducts({ limit, categoryId, sort: selectedSort, search })
+    searchProducts({ limit, categoryId, sort: selectedSort, search, signal: controller.signal })
       .then((res) => {
         if (alive && generation.current === id && currentKey.current === key) {
           setPage({ key, products: res.products, cursor: res.nextCursor ?? null, error: null, loadingMore: false });
         }
       })
       .catch((e) => {
-        if (alive && generation.current === id && currentKey.current === key) {
+        if (!controller.signal.aborted && alive && generation.current === id && currentKey.current === key) {
           setPage((previous) => ({
             key,
             products: previous.products ?? [],
@@ -144,6 +147,7 @@ export function useShop({
       });
     return () => {
       alive = false;
+      controller.abort();
       generation.current = generationSnapshot + 1;
     };
   }, [key]);

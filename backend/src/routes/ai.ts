@@ -150,13 +150,24 @@ router.post("/internal/jobs/process", async (req: AuthedRequest, res) => {
       return;
     }
 
-    await prisma.aIImageJob.update({
-      where: { id: job.id },
+    const claim = await prisma.aIImageJob.updateMany({
+      where: {
+        id: job.id,
+        OR: [
+          { status: "queued" },
+          { status: "processing", updatedAt: { lt: new Date(Date.now() - 5 * 60 * 1000) } },
+        ],
+      },
       data: { status: "processing", attempts: attempt, errorCode: null, errorMessage: null },
     });
+    if (claim.count !== 1) {
+      const current = await prisma.aIImageJob.findUnique({ where: { id: job.id }, select: { status: true } });
+      res.status(200).json({ ok: true, status: current?.status || "processing" });
+      return;
+    }
     try {
       const payload = JSON.parse(job.payloadJson) as Parameters<typeof generateWorkspaceImage>[0];
-      const result = await generateWorkspaceImage(payload);
+      const result = await generateWorkspaceImage({ ...payload, deadlineAt: Date.now() + 230_000 });
       await prisma.aIImageJob.update({
         where: { id: job.id },
         data: {
@@ -172,7 +183,7 @@ router.post("/internal/jobs/process", async (req: AuthedRequest, res) => {
       });
       res.status(200).json({ ok: true, status: "completed" });
     } catch (error) {
-      const permanent = error instanceof HttpError && [400, 401, 403, 404].includes(error.status);
+      const permanent = error instanceof HttpError && [400, 401, 403, 404, 504].includes(error.status);
       const exhausted = attempt >= 5;
       const failed = permanent || exhausted;
       const errorCode = error instanceof HttpError ? String(error.status) : "image_generation_failed";
@@ -980,7 +991,8 @@ router.post("/chat", async (req: AuthedRequest, res) => {
         outputLimit,
       );
 
-      // Reserve quota for this candidate. 429 → try next candidate.
+      // Application quota/auth/validation failures are terminal; they must not
+      // trigger a provider waterfall or mutate breaker state.
       let usage;
       try {
         usage = await reserveAIUsage({
@@ -991,6 +1003,9 @@ router.post("/chat", async (req: AuthedRequest, res) => {
           estimatedUnits: estimatedQuotaUnits,
         });
       } catch (error) {
+        if (error instanceof HttpError && [400, 401, 403, 404, 429].includes(error.status)) {
+          throw error;
+        }
         recordProviderFailure(providerId, modelId);
         lastError = error;
         continue;

@@ -55,10 +55,11 @@ interface SearchProductsOptions {
   curtainCategorySlug?: string;
   sort?: string;
   search?: string;
+  signal?: AbortSignal;
 }
 
-async function get<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}${path}`);
+async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${API}${path}`, { signal });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
     throw new Error(t || `Catalog error ${res.status}`);
@@ -73,6 +74,7 @@ export async function searchProducts({
   curtainCategorySlug,
   sort = "featured",
   search = "",
+  signal,
 }: SearchProductsOptions = {}): Promise<ProductsResponse> {
   const q = new URLSearchParams();
   q.set("limit", String(limit));
@@ -81,7 +83,7 @@ export async function searchProducts({
   if (curtainCategorySlug) q.set("curtainCategorySlug", curtainCategorySlug);
   if (sort) q.set("sort", sort);
   if (search) q.set("search", search);
-  return get(`/catalog/products?${q}`);
+  return get(`/catalog/products?${q}`, signal);
 }
 
 export function queryProducts(options: SearchProductsOptions = {}) {

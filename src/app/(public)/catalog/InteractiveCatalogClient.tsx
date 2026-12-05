@@ -177,19 +177,37 @@ export default function InteractiveCatalogClient({
   }, []);
 
   useEffect(() => {
-    if (!categories.length || paused) return;
-    const id = setInterval(() => {
-      const el = scrollerRef.current;
-      if (!el || dragRef.current.active) return;
-      const max = el.scrollWidth - el.clientWidth;
-      if (max <= 4) return;
-      if (el.scrollLeft >= max - 2) {
-        el.scrollLeft = 0;
-      } else {
-        el.scrollLeft += 0.75;
-      }
-    }, 24);
-    return () => clearInterval(id);
+    const element = scrollerRef.current;
+    if (!categories.length || !element) return;
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let isVisible = false;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    const syncAutoplay = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+      if (!isVisible || document.visibilityState !== "visible" || reducedMotion.matches || paused) return;
+      timer = setInterval(() => {
+        const el = scrollerRef.current;
+        if (!el || dragRef.current.active) return;
+        const max = el.scrollWidth - el.clientWidth;
+        if (max <= 4) return;
+        if (el.scrollLeft >= max - 2) el.scrollLeft = 0;
+        else el.scrollLeft += 0.75;
+      }, 24);
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      isVisible = Boolean(entry?.isIntersecting);
+      syncAutoplay();
+    }, { rootMargin: "96px 0px" });
+    observer.observe(element);
+    document.addEventListener("visibilitychange", syncAutoplay);
+    reducedMotion.addEventListener("change", syncAutoplay);
+    return () => {
+      if (timer) clearInterval(timer);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", syncAutoplay);
+      reducedMotion.removeEventListener("change", syncAutoplay);
+    };
   }, [categories.length, paused]);
 
   const onPointerDown = (e: React.PointerEvent) => {
@@ -205,6 +223,7 @@ export default function InteractiveCatalogClient({
       moved: false,
       pointerId: e.pointerId,
     };
+    pauseAuto();
     el.setPointerCapture(e.pointerId);
     _setIsDragging(true);
   };

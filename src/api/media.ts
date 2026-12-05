@@ -6,14 +6,14 @@ export type { Media, MediaListResponse } from "@/types/media";
 import type { Media, MediaListResponse } from "@/types/media";
 
 export const mediaApi = {
-  async list(opts?: { limit?: number; offset?: number; search?: string; mimeType?: string; sort_by?: string }): Promise<MediaListResponse> {
+  async list(opts?: { limit?: number; offset?: number; search?: string; mimeType?: string; sort_by?: string; signal?: AbortSignal }): Promise<MediaListResponse> {
     const q = new URLSearchParams();
     if (opts?.limit) q.set("limit", String(opts.limit));
     if (opts?.offset !== undefined) q.set("offset", String(opts.offset));
     if (opts?.search) q.set("search", opts.search);
     if (opts?.mimeType) q.set("mimeType", opts.mimeType);
     if (opts?.sort_by) q.set("sort_by", opts.sort_by);
-    return request(`/media?${q}`, { auth: false }) as Promise<MediaListResponse>;
+    return request(`/media?${q}`, { auth: false, signal: opts?.signal }) as Promise<MediaListResponse>;
   },
 
   async upload(file: File): Promise<Media> {
