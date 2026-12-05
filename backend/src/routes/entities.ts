@@ -301,7 +301,10 @@ router.get("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
     if (!canRead(meta, req.user)) throw new HttpError(403, "Forbidden");
 
     const sortBy = (req.query.sort_by as string) || (req.query.sort as string);
-    const limit = Math.min(Number(req.query.limit) || 100, 500);
+    const parsedLimit = Number(req.query.limit);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(Math.floor(parsedLimit), 500) : 100;
+    const parsedSkip = Number(req.query.skip);
+    const skip = Number.isFinite(parsedSkip) && parsedSkip >= 0 ? Math.min(Math.floor(parsedSkip), 100_000) : 0;
     let filter: Record<string, unknown> = {};
     if (typeof req.query.filter === "string") {
       try {
@@ -332,6 +335,7 @@ router.get("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
       where,
       orderBy,
       take: limit,
+      skip,
       include: meta.name === "Project" || meta.name === "CurtainCategory"
         ? { collections: { select: { collectionId: true } } }
         : undefined,
@@ -904,6 +908,7 @@ router.get("/Collection/:slug/products", async (req, res) => {
       where: { slug, active: true },
       include: {
         products: {
+          where: { product: { visible: true } },
           include: { product: true },
           orderBy: { createdAt: "desc" },
         },
@@ -924,6 +929,7 @@ router.get("/Collection/:slug/categories", async (req, res) => {
       where: { slug, active: true },
       include: {
         categories: {
+          where: { category: { inCatalog: true } },
           include: { category: true },
           orderBy: { createdAt: "desc" },
         },

@@ -200,7 +200,7 @@ export NEXT_PUBLIC_SITE_URL="${NEXT_PUBLIC_SITE_URL:-https://pardehantic.ir}"
 export NEXT_TELEMETRY_DISABLED=1
 [[ ! -e "$ROOT/$STAGING_DIST_DIR" ]] || fail "Staging directory already exists: $STAGING_DIST_DIR"
 [[ ! -e "$ROOT/$PREVIOUS_DIST_DIR" ]] || fail "Previous-build directory already exists: $PREVIOUS_DIST_DIR"
-bun install
+bun install --frozen-lockfile
 
 # Next.js 16 may rewrite these tracked files to reference the temporary distDir.
 # Snapshot the post-pull source versions and restore them on both success and failure.
@@ -221,7 +221,7 @@ git diff --quiet -- next-env.d.ts tsconfig.json ||
 
 echo "==> Install, generate Prisma client, validate and build backend"
 cd "$ROOT/backend"
-bun install
+bun install --frozen-lockfile
 bunx prisma validate --schema=prisma/schema.prisma
 bunx prisma generate --schema=prisma/schema.prisma
 # Apply reviewed, version-controlled migrations only. Production must already

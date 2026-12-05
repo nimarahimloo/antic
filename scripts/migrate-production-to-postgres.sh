@@ -103,7 +103,7 @@ PY
 
 echo "==> Preparing the PostgreSQL schema (no --accept-data-loss)"
 cd "$ROOT/backend"
-bun install
+bun install --frozen-lockfile
 bunx prisma validate --schema=prisma/schema.prisma
 bunx prisma generate --schema=prisma/schema.prisma
 # Adopt a schema previously created by db push only if Prisma confirms exact parity.

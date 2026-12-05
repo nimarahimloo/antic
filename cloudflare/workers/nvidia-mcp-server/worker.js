@@ -357,7 +357,10 @@ const worker = {
           signal: AbortSignal.timeout(240000)
         });
         if (response.ok) message.ack();
-        else {
+        else if (response.status >= 400 && response.status < 500 && response.status !== 429) {
+          console.error("[AI queue] permanent backend rejection", { jobId, status: response.status });
+          message.ack();
+        } else {
           console.error("[AI queue] backend rejected job", { jobId, status: response.status, attempt: message.attempts || 1 });
           message.retry({ delaySeconds: Math.min(60, Math.max(5, Number(message.attempts || 1) * 5)) });
         }

@@ -1,11 +1,9 @@
-import { TOKEN_KEY } from "./constants";
-
 /**
- * Browser-only access to the current application JWT stored in localStorage.
+ * Browser authentication is cookie-only. These functions remain as no-op
+ * compatibility shims for legacy callers and non-browser transports.
  */
 export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return window.localStorage.getItem(TOKEN_KEY);
+  return null;
 }
 
 /** Browser-only access to the current application JWT for non-JSON transports. */
@@ -14,9 +12,7 @@ export function getAccessToken(): string | null {
 }
 
 export function setToken(token: string | null) {
-  if (typeof window === "undefined") return;
-  if (token) window.localStorage.setItem(TOKEN_KEY, token);
-  else window.localStorage.removeItem(TOKEN_KEY);
+  void token;
 }
 
 export function clearToken() {

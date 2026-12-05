@@ -1,5 +1,5 @@
 import { navigateTo } from "./navigation";
-import { clearToken, getToken, setToken } from "./token";
+import { clearToken, setToken } from "./token";
 import { request } from "./core";
 
 export const authApi = {
@@ -20,7 +20,6 @@ export const authApi = {
       body,
       auth: false,
     });
-    if (res && typeof res === "object" && "token" in res) setToken((res as { token: string }).token);
     return res;
   },
   async loginViaEmailPassword(email: string, password: string) {
@@ -48,11 +47,10 @@ export const authApi = {
       body,
       auth: false,
     });
-    if (res && typeof res === "object" && "token" in res) setToken((res as { token: string }).token);
     return res;
   },
   async verifyOtp() {
-    return { access_token: getToken() };
+    return { access_token: null };
   },
   async resendOtp() {
     return { ok: true };

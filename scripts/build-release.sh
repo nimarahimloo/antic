@@ -64,7 +64,7 @@ cp "$ROOT/scripts/check-next-static-assets.mjs" "$WORK/check-next-static-assets.
 
 echo "==> build بک‌اند (خروجی staging، بدون حذف dist فعال)"
 cd "$ROOT/backend"
-bun install
+bun install --frozen-lockfile
 bunx prisma generate
 bunx tsc --project tsconfig.json --outDir "$API_DIST_DIR"
 [[ -s "$API_DIST_DIR/src/index.js" ]] || {

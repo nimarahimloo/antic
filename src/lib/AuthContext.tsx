@@ -5,28 +5,6 @@ import { flushSync } from "react-dom";
 import { api, AUTH_EVENT, clearToken, isApiError } from "@/api";
 
 const AuthContext = createContext<AuthContextType | null>(null);
-const TOKEN_KEY = "antic_access_token";
-
-function consumeAccessTokenFromUrl() {
-  if (typeof window === "undefined") return;
-  try {
-    const url = new URL(window.location.href);
-    const token = url.searchParams.get("access_token");
-    if (token) {
-      window.localStorage.setItem(TOKEN_KEY, token);
-      url.searchParams.delete("access_token");
-      window.history.replaceState({}, "", url.pathname + url.search + url.hash);
-    }
-  } catch {
-    /* ignore */
-  }
-}
-
-function hasStoredToken() {
-  if (typeof window === "undefined") return false;
-  return !!window.localStorage.getItem(TOKEN_KEY);
-}
-
 function isSameOriginUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
@@ -117,7 +95,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [isRegistering, setIsRegistering] = useState(false);
   const [showLoginModal, setShowLoginModal] = useState(false);
-  const authRetryRef = React.useRef(0);
   /** Tracks whether we had a session so AUTH_EVENT can distinguish guest vs expired session. */
   const wasAuthenticatedRef = React.useRef(false);
 
@@ -138,8 +115,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }, []);
 
   const initializeAuth = useCallback(async () => {
-    consumeAccessTokenFromUrl();
-
     setIsLoadingAuth(true);
     setIsLoadingPublicSettings(true);
     setAuthError(null);
@@ -180,21 +155,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           wasAuthenticatedRef.current = false;
           setIsLoadingAuth(false);
           setAuthChecked(true);
-        } else if (!hasStoredToken()) {
+        } else {
           setUser(null);
           setIsAuthenticated(false);
           wasAuthenticatedRef.current = false;
           setIsLoadingAuth(false);
           setAuthChecked(true);
-        } else {
-          setAuthError({
-            type: "network",
-            message: error instanceof Error ? error.message : "Network error during auth check",
-          });
-          setTimeout(() => {
-            authRetryRef.current += 1;
-            initializeAuthRef.current();
-          }, 2000);
         }
       }
     } catch (error) {

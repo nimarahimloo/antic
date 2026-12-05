@@ -1,5 +1,6 @@
 import { Router } from "express";
 import type { Response } from "express";
+import { randomBytes, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { prisma } from "../lib/prisma.js";
 import { hashPassword, verifyPassword, signToken } from "../lib/auth.js";
@@ -42,7 +43,7 @@ async function issueAuth(
   // Next.js-native session: httpOnly cookie so Middleware can guard routes
   // without relying on client React state / localStorage races.
   if (res) setAuthCookie(res, token);
-  return { user: toApi(user), token };
+  return { user: toApi(user) };
 }
 
 /** Registration rate limiter — applied before the handler */
@@ -230,14 +231,51 @@ function apiPublicBase(req: { protocol: string; get: (h: string) => string | und
   return `${proto}://${host}`;
 }
 
+const OAUTH_STATE_COOKIE = "antic_google_oauth_state";
+const OAUTH_STATE_MAX_AGE_SEC = 10 * 60;
+
+function safeReturnPath(value: unknown): string {
+  const candidate = typeof value === "string" && value.length <= 2048 ? value : "/";
+  if (!candidate.startsWith("/") || candidate.startsWith("//") || candidate.startsWith("/\\") || candidate.includes("\\")) {
+    return "/";
+  }
+  try {
+    const parsed = new URL(candidate, frontendBase());
+    return parsed.origin === new URL(frontendBase()).origin ? `${parsed.pathname}${parsed.search}${parsed.hash}` : "/";
+  } catch {
+    return "/";
+  }
+}
+
+function setOAuthStateCookie(res: Response, state: string, maxAge = OAUTH_STATE_MAX_AGE_SEC) {
+  const secure = process.env.NODE_ENV === "production" ? "; Secure" : "";
+  res.append(
+    "Set-Cookie",
+    `${OAUTH_STATE_COOKIE}=${encodeURIComponent(state)}; Path=/api/auth/google; SameSite=Lax; HttpOnly${secure}; Max-Age=${maxAge}`,
+  );
+}
+
+function readCookie(req: { headers: { cookie?: string } }, name: string): string | null {
+  for (const part of (req.headers.cookie || "").split(";")) {
+    const [key, ...rest] = part.trim().split("=");
+    if (key === name) return decodeURIComponent(rest.join("="));
+  }
+  return null;
+}
+
+function clearOAuthStateCookie(res: Response) {
+  setOAuthStateCookie(res, "", 0);
+}
+
 router.get("/google", (req, res) => {
   try {
     if (!googleConfigured()) {
       const dest = `${frontendBase()}/login?error=${encodeURIComponent("ورود با گوگل پیکربندی نشده است")}`;
       return res.redirect(dest);
     }
-    const returnTo = String(req.query.returnTo || "/");
-    const state = Buffer.from(JSON.stringify({ returnTo }), "utf8").toString("base64url");
+    const returnTo = safeReturnPath(req.query.returnTo);
+    const state = randomBytes(32).toString("base64url");
+    setOAuthStateCookie(res, `${state}.${Buffer.from(returnTo, "utf8").toString("base64url")}`);
     const redirectUri = `${apiPublicBase(req)}/api/auth/google/callback`;
     const params = new URLSearchParams({
       client_id: process.env.GOOGLE_CLIENT_ID!,
@@ -262,13 +300,15 @@ router.get("/google/callback", async (req, res) => {
     const code = String(req.query.code || "");
     if (!code) throw new HttpError(400, "کد گوگل دریافت نشد");
 
-    let returnTo = "/";
-    try {
-      const st = JSON.parse(Buffer.from(String(req.query.state || ""), "base64url").toString("utf8"));
-      if (typeof st.returnTo === "string") returnTo = st.returnTo;
-    } catch {
-      /* ignore */
+    const state = String(req.query.state || "");
+    const storedState = readCookie(req, OAUTH_STATE_COOKIE);
+    const [expectedState, encodedReturnTo] = (storedState || "").split(".");
+    if (!expectedState || !state || expectedState.length !== state.length || !timingSafeEqual(Buffer.from(expectedState), Buffer.from(state))) {
+      clearOAuthStateCookie(res);
+      throw new HttpError(400, "درخواست ورود گوگل نامعتبر یا منقضی شده است");
     }
+    const returnTo = safeReturnPath(Buffer.from(encodedReturnTo || "", "base64url").toString("utf8"));
+    clearOAuthStateCookie(res);
 
     const redirectUri = `${apiPublicBase(req)}/api/auth/google/callback`;
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
@@ -320,11 +360,9 @@ router.get("/google/callback", async (req, res) => {
       });
     }
 
-    const { token } = await issueAuth(user, res);
-    const destPath = user.role === "admin" ? "/admin" : returnTo.startsWith("/") ? returnTo : "/";
+    await issueAuth(user, res);
+    const destPath = user.role === "admin" ? "/admin" : returnTo;
     const url = new URL(destPath, frontendBase() + "/");
-    // Keep access_token query for transitional client hydrate; primary session is httpOnly cookie.
-    url.searchParams.set("access_token", token);
     res.redirect(url.toString());
   } catch (err) {
     const msg = err instanceof Error ? err.message : "خطای گوگل";

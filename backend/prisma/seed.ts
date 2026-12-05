@@ -263,7 +263,11 @@ async function seedVirtualWindow() {
 async function main() {
   console.log("Production seed — catalog and system initialization");
   await seedAdmin();
-  await seedTestUser();
+  if (process.env.NODE_ENV !== "production" && process.env.SEED_TEST_USER === "true") {
+    await seedTestUser();
+  } else {
+    console.log("Skipping test user seed outside explicit non-production opt-in.");
+  }
   await seedCurtainCategories();
   await seedModelsIfEmpty();
   await seedVirtualWindow();

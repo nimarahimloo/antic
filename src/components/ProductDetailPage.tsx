@@ -152,8 +152,9 @@ export default function ProductDetailPage({ product }: { product: Record<string,
               {d.product.plainDescription && (
                 <div
                   className="mt-7 font-body text-sm leading-8 text-muted-foreground"
-                  dangerouslySetInnerHTML={{ __html: d.product.plainDescription }}
-                />
+                >
+                  {d.product.plainDescription}
+                </div>
               )}
 
               <a
@@ -183,8 +184,9 @@ export default function ProductDetailPage({ product }: { product: Record<string,
               {d.product.plainDescription ? (
                 <div
                   className="font-body text-sm leading-8 text-muted-foreground"
-                  dangerouslySetInnerHTML={{ __html: d.product.plainDescription }}
-                />
+                >
+                  {d.product.plainDescription}
+                </div>
               ) : (
                 <p className="font-body text-sm text-muted-foreground">معرفی این محصول به‌زودی تکمیل می‌شود.</p>
               )}

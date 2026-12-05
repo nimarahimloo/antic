@@ -42,12 +42,7 @@ interface Collection {
 }
 
 function authHeaders() {
-  if (typeof window === "undefined") return { "Content-Type": "application/json" };
-  const t = localStorage.getItem("antic_access_token");
-  return {
-    "Content-Type": "application/json",
-    ...(t ? { Authorization: `Bearer ${t}` } : {}),
-  };
+  return { "Content-Type": "application/json" };
 }
 
 function extractGallery(p: Product): string[] {
@@ -464,17 +459,18 @@ export default function AdminProductsPage() {
             </div>
             <div className="space-y-5">
               <div>
-                <label className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-name" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   نام *
                 </label>
                 <input
+                  id="product-name"
                   className={inputCls}
                   value={String(form.name)}
                   onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 />
               </div>
               <div>
-                <label className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-cover-file" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   تصویر کاور
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
@@ -497,6 +493,7 @@ export default function AdminProductsPage() {
                       )}
                       {uploadingCover ? "آپلود…" : form.image ? "تعویض" : "انتخاب"}
                       <input
+                        id="product-cover-file"
                         type="file"
                         accept={ACCEPT}
                         className="hidden"
@@ -541,7 +538,7 @@ export default function AdminProductsPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-gallery-file" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   گالری (تا {GALLERY_MAX} تصویر)
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -581,6 +578,7 @@ export default function AdminProductsPage() {
                           </>
                         )}
                         <input
+                          id="product-gallery-file"
                           type="file"
                           accept={ACCEPT}
                           multiple
@@ -624,7 +622,7 @@ export default function AdminProductsPage() {
                 </p>
               </div>
               <div>
-                <label className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-collections" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   مجموعه‌ها
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -651,6 +649,7 @@ export default function AdminProductsPage() {
                   })}
                 </div>
                 <select
+                  id="product-collections"
                   value=""
                   onChange={(e) => {
                     const val = e.target.value;
@@ -675,10 +674,11 @@ export default function AdminProductsPage() {
                 </select>
               </div>
               <div>
-                <label className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-category" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   دسته
                 </label>
                 <select
+                  id="product-category"
                   className={inputCls}
                   value={String(form.categoryId)}
                   onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
@@ -695,10 +695,11 @@ export default function AdminProductsPage() {
                 </p>
               </div>
               <div>
-                <label className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-curtain-category" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   نمایش در کاتالوگ پرده (اختیاری)
                 </label>
                 <select
+                  id="product-curtain-category"
                   className={inputCls}
                   value={String(form.curtainCategoryId)}
                   onChange={(e) => setForm((f) => ({ ...f, curtainCategoryId: e.target.value }))}
@@ -715,10 +716,11 @@ export default function AdminProductsPage() {
                 </p>
               </div>
               <div>
-                <label className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-description" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   توضیح
                 </label>
                 <textarea
+                  id="product-description"
                   className={`${inputCls} resize-none`}
                   rows={2}
                   value={String(form.description)}
@@ -726,8 +728,9 @@ export default function AdminProductsPage() {
                 />
               </div>
               <div className="flex gap-4">
-                <label className="flex items-center gap-2 text-xs">
+                <label htmlFor="product-visible" className="flex items-center gap-2 text-xs">
                   <input
+                    id="product-visible"
                     type="checkbox"
                     checked={Boolean(form.visible)}
                     onChange={(e) => setForm((f) => ({ ...f, visible: e.target.checked }))}

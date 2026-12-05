@@ -21,6 +21,17 @@ interface ConsentInfo {
   tools?: ConsentTool[];
 }
 
+function safeRedirectUrl(value: unknown): string | null {
+  if (typeof value !== "string" || !value) return null;
+  try {
+    const url = new URL(value, window.location.origin);
+    if (url.origin !== window.location.origin || !/^https?:$/.test(url.protocol)) return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
 function OAuthConsentContent() {
   const searchParams = useSearchParams();
   const ctx = searchParams.get("ctx");
@@ -112,9 +123,10 @@ function OAuthConsentContent() {
         throw new Error("Could not complete authorization. Please try again.");
       }
       const data = (await res.json()) as { redirect_url?: string };
-      const redirectUrl = data.redirect_url || "";
-      window.location.href = redirectUrl;
-      if (!/^https?:/i.test(redirectUrl)) {
+      const redirectUrl = safeRedirectUrl(data.redirect_url);
+      if (redirectUrl) {
+        window.location.assign(redirectUrl);
+      } else {
         setDecided(action);
         setSubmitting(false);
       }

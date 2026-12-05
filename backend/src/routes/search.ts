@@ -129,17 +129,17 @@ router.get("/", async (req, res) => {
         orderBy: { updatedAt: "desc" },
       }).catch(() => []),
       prisma.curtainCategory.findMany({
-        where: { OR: buildOr(["name", "slug", "description", "mechanism"], terms) },
+        where: { inCatalog: true, OR: buildOr(["name", "slug", "description", "mechanism"], terms) },
         take: 40,
         orderBy: { order: "asc" },
       }).catch(() => []),
       prisma.product.findMany({
-        where: { OR: buildOr(["name", "slug", "description"], terms) },
+        where: { visible: true, OR: buildOr(["name", "slug", "description"], terms) },
         take: 40,
         orderBy: { sortOrder: "asc" },
       }).catch(() => []),
       prisma.shopCategory.findMany({
-        where: { OR: buildOr(["name", "slug", "description"], terms) },
+        where: { visible: true, OR: buildOr(["name", "slug", "description"], terms) },
         take: 20,
         orderBy: { order: "asc" },
       }).catch(() => []),

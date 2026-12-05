@@ -23,8 +23,8 @@ Shop is accessories only — not connected to \`CurtainCategory\`.
 
 ## Authentication
 
-JWT-based authentication. Tokens are stored in \`localStorage\` under key \`antic_access_token\`.
-Send the token in the Authorization header: \`Bearer {token}\`.
+Browser authentication uses the httpOnly \`antic_token\` session cookie; bearer tokens are not exposed to browser storage.
+API clients may send a bearer token in the Authorization header when explicitly provisioned.
 
 ### Rate Limiting
 Auth endpoints are rate-limited:
@@ -292,9 +292,9 @@ Auth endpoints are rate-limited:
             type: "object",
             properties: {
               user: { $ref: "#/components/schemas/User" },
-              token: { type: "string" },
+              token: { type: "string", deprecated: true, description: "Deprecated; browser clients receive an httpOnly cookie instead." },
             },
-            required: ["user", "token"],
+            required: ["user"],
           },
           ForgotPasswordRequest: {
             type: "object",

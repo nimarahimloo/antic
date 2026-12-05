@@ -1,5 +1,6 @@
 import "dotenv/config";
 import app from "./app.js";
+import { prisma } from "./lib/prisma.js";
 import { recordDiagnosticEvent, scrubDiagnosticText } from "./services/diagnosticEvents.js";
 
 const port = Number(process.env.PORT) || 3001;
@@ -28,6 +29,28 @@ function persistProcessError(error: unknown, kind: "unhandled_rejection" | "unca
 process.on("unhandledRejection", (reason) => {
   void persistProcessError(reason, "unhandled_rejection");
 });
+
+let shuttingDown = false;
+async function gracefulShutdown(signal: string) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  console.log(`Received ${signal}; shutting down gracefully.`);
+  const timeout = setTimeout(() => process.exit(1), 10_000);
+  timeout.unref();
+  server.close(async () => {
+    try {
+      await prisma.$disconnect();
+      clearTimeout(timeout);
+      process.exit(0);
+    } catch (error) {
+      console.error("Failed to close database connection", error);
+      process.exit(1);
+    }
+  });
+}
+
+process.on("SIGTERM", () => void gracefulShutdown("SIGTERM"));
+process.on("SIGINT", () => void gracefulShutdown("SIGINT"));
 
 let shuttingDownAfterUncaughtException = false;
 process.on("uncaughtException", (error) => {

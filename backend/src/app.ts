@@ -418,6 +418,18 @@ app.get("/api/health", (_req, res) => {
   res.json({ ok: true, service: "antic-backend" });
 });
 
+app.get("/api/ready", async (_req, res) => {
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(() => reject(new Error("readiness timeout")), 2_000),
+  );
+  try {
+    await Promise.race([prisma.$queryRaw`SELECT 1`, timeout]);
+    res.json({ ok: true, service: "antic-backend", dependencies: { database: true } });
+  } catch {
+    res.status(503).json({ ok: false, service: "antic-backend", dependencies: { database: false } });
+  }
+});
+
 const DEFAULT_HERO = [
   {
     space: "پذیرایی",

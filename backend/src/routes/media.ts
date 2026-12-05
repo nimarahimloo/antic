@@ -61,8 +61,10 @@ function mimeTypeAllowed(mime: string): mime is AllowedMimeType {
 /** GET /api/media — list media with pagination, search, mime filter. */
 router.get("/", requireAdmin, async (req, res) => {
   try {
-    const limit = Math.min(Number(req.query.limit) || 50, 200);
-    const offset = Number(req.query.offset) || 0;
+    const parsedLimit = Number(req.query.limit);
+    const limit = Number.isFinite(parsedLimit) && parsedLimit > 0 ? Math.min(Math.floor(parsedLimit), 200) : 50;
+    const parsedOffset = Number(req.query.offset);
+    const offset = Number.isFinite(parsedOffset) && parsedOffset >= 0 ? Math.min(Math.floor(parsedOffset), 100_000) : 0;
     const search = (req.query.search as string) || "";
     const mimeType = (req.query.mimeType as string) || "";
     const sortBy = (req.query.sort_by as string) || "-createdAt";
@@ -80,10 +82,12 @@ router.get("/", requireAdmin, async (req, res) => {
       where.mimeType = mimeType;
     }
 
-    const orderBy: Record<string, string> = {};
+    const allowedSortKeys = new Set(["createdAt", "updatedAt", "originalName", "filename", "size", "mimeType"]);
     const sortKey = sortBy.replace(/^-/, "");
     const sortDir = sortBy.startsWith("-") ? "desc" : "asc";
-    orderBy[sortKey] = sortDir;
+    const orderBy: Record<string, string> = {
+      [allowedSortKeys.has(sortKey) ? sortKey : "createdAt"]: sortDir,
+    };
 
     const [items, total] = await Promise.all([
       prisma.media.findMany({

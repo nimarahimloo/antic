@@ -4,7 +4,7 @@ compatibility_date = "2024-12-01"
 compatibility_flags = ["nodejs_compat"]
 
 [vars]
-MCP_PUBLIC_API_URL = "https://pardehantic.ir/api"
+MCP_PUBLIC_API_URL = "https://pardehantic.ir/api/entities"
 AI_QUEUE_BACKEND_URL = "https://pardehantic.ir/api/ai/internal/jobs/process"
 CLOUDFLARE_AI_GATEWAY_ID = "nvidia-m"
 
@@ -21,6 +21,8 @@ binding = "AI_JOBS_CONSUMER"
 queue = "pardehantic-ai-jobs"
 max_batch_size = 1
 max_batch_timeout = 1
+max_retries = 5
+dead_letter_queue = "pardehantic-ai-jobs-dlq"
 
 [[routes]]
 pattern = "mcp.pardehantic.ir/*"
