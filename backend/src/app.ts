@@ -287,6 +287,86 @@ declare global {
   }
 }
 
+/** ------------------------------------------------------------------ */
+/** Cloudflare Agent Tracing — W3C Trace Context                        */
+/** Propagates traceparent/tracestate headers between Cloudflare edge   */
+/** and this backend for end-to-end distributed tracing.                */
+/** Reference: https://developers.cloudflare.com/workers/observability/ */
+/** ------------------------------------------------------------------ */
+
+/**
+ * Extracts trace ID from a traceparent header (version 00).
+ * Format: 00-{trace_id}-{span_id}-{trace_flags}
+ */
+function extractTraceId(traceparent: string | undefined): string | undefined {
+  if (!traceparent) return undefined;
+  const parts = traceparent.split("-");
+  if (parts.length !== 4) return undefined;
+  return parts[1];
+}
+
+/**
+ * Trace context middleware:
+ * 1. Extracts traceparent/tracestate from incoming request (set by Cloudflare edge or frontend)
+ * 2. Generates a new trace ID if none exists
+ * 3. Sets trace context on response headers for downstream correlation
+ * 4. Logs request with trace ID for Cloudflare Dashboard correlation
+ */
+app.use((req, res, next) => {
+  const incomingTraceparent = req.headers["traceparent"] as string | undefined;
+  const incomingTracestate = req.headers["tracestate"] as string | undefined;
+
+  let traceId: string;
+  let spanId: string;
+  let traceFlags = "01";
+
+  if (incomingTraceparent) {
+    const parts = incomingTraceparent.split("-");
+    if (parts.length === 4 && parts[0] === "00") {
+      traceId = parts[1];
+      spanId = parts[2];
+      traceFlags = parts[3];
+    } else {
+      traceId = crypto.randomUUID().replace(/-/g, "").substring(0, 32);
+      spanId = crypto.randomUUID().replace(/-/g, "").substring(0, 16);
+    }
+  } else {
+    traceId = crypto.randomUUID().replace(/-/g, "").substring(0, 32);
+    spanId = crypto.randomUUID().replace(/-/g, "").substring(0, 16);
+  }
+
+  const outgoingTraceparent = `00-${traceId}-${spanId}-${traceFlags}`;
+
+  // Propagate trace context to response headers
+  res.setHeader("traceparent", outgoingTraceparent);
+  if (incomingTracestate) {
+    res.setHeader("tracestate", incomingTracestate);
+  }
+
+  // Attach trace ID to request for use in route handlers
+  (req as Express.Request & { traceId?: string }).traceId = traceId;
+
+  // Request logging with trace context
+  const start = Date.now();
+  res.on("finish", () => {
+    const duration = Date.now() - start;
+    console.log(
+      JSON.stringify({
+        level: "info",
+        message: `${req.method} ${req.path}`,
+        status: res.statusCode,
+        durationMs: duration,
+        traceId,
+        spanId,
+        traceparent: outgoingTraceparent,
+        timestamp: new Date().toISOString(),
+      })
+    );
+  });
+
+  next();
+});
+
 const origin = process.env.CORS_ORIGIN || "http://localhost:3000";
 app.use(
   cors({

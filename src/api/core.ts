@@ -3,6 +3,17 @@ import { clearToken, getToken } from "./token";
 import { ApiError, RequestOptions } from "./types";
 
 /**
+ * Generates a W3C Trace Context compatible traceparent header value.
+ * Format: 00-{trace_id}-{span_id}-{trace_flags}
+ * trace_id: 32 hex chars, span_id: 16 hex chars, trace_flags: 2 hex chars (01 = sampled)
+ */
+function generateTraceparent(): string {
+  const traceId = crypto.randomUUID().replace(/-/g, "").substring(0, 32);
+  const spanId = crypto.randomUUID().replace(/-/g, "").substring(0, 16);
+  return `00-${traceId}-${spanId}-01`;
+}
+
+/**
  * Perform a fetch request and normalise the result.
  */
 async function request<T>(
@@ -13,6 +24,9 @@ async function request<T>(
     "Content-Type": "application/json",
     ...options.headers,
   };
+
+  // Propagate W3C Trace Context to backend for distributed tracing
+  headers["traceparent"] = generateTraceparent();
 
   const shouldAuth = options.auth ?? true;
   if (shouldAuth) {
