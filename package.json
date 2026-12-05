@@ -17,7 +17,8 @@
     "test:e2e": "playwright test",
     "test:e2e:guest": "playwright test tests/e2e/guest.test.ts",
     "test:e2e:user": "playwright test tests/e2e/user.test.ts",
-    "test:e2e:admin": "playwright test tests/e2e/admin.test.ts"
+    "test:e2e:admin": "playwright test tests/e2e/admin.test.ts",
+    "pages:build": "npx @cloudflare/next-on-pages"
   },
   "packageManager": "bun@1.4.5",
   "dependencies": {
@@ -90,6 +91,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/next-on-pages": "^1.13.16",
     "@playwright/test": "1.65.1",
     "@types/bcryptjs": "^2.4.6",
     "@types/jsonwebtoken": "^9.0.9",
