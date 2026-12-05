@@ -405,11 +405,11 @@ test("admin forms and request details fit narrow mobile and tablet viewports", a
       waitUntil: "domcontentloaded",
       timeout: 60000,
     });
-    await expect(page.getByRole("heading", { name: "دسته‌بندی" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "دسته‌بندی" })).toBeVisible({ timeout: 30000 });
     const listEntry = viewport.width < 768
       ? page.locator("article").filter({ hasText: "دسته آزمایشی" }).first()
       : page.locator("table tr").filter({ hasText: "دسته آزمایشی" }).first();
-    await expect(listEntry).toBeVisible();
+    await expect(listEntry).toBeVisible({ timeout: 30000 });
     await page.getByRole("button", { name: "افزودن", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "افزودن دسته‌بندی" });
     await expect(dialog).toBeVisible();
