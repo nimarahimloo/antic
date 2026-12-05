@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
 import { Phone, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -15,6 +15,8 @@ interface ContactFormProps {
   phoneHref?: string;
 }
 
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
+
 export default function ContactForm({
   phoneDisplay = "۰۲۱-۹۱۰۰۰۰۰۰",
   phoneHref = "tel:02191000000",
@@ -23,6 +25,37 @@ export default function ContactForm({
     ContactActionState | undefined,
     FormData
   >(submitConsultationAction, undefined);
+
+  // Render Turnstile widget
+  useEffect(() => {
+    if (TURNSTILE_SITE_KEY && typeof window !== "undefined") {
+      // @ts-ignore - turnstile is loaded from Cloudflare script
+      if (window.turnstile) {
+        // @ts-ignore
+        window.turnstile.render("#cf-turnstile", {
+          sitekey: TURNSTILE_SITE_KEY,
+          theme: "light",
+        });
+      } else {
+        // Load Turnstile script if not already loaded
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+          // @ts-ignore
+          if (window.turnstile) {
+            // @ts-ignore
+            window.turnstile.render("#cf-turnstile", {
+              sitekey: TURNSTILE_SITE_KEY,
+              theme: "light",
+            });
+          }
+        };
+        document.head.appendChild(script);
+      }
+    }
+  }, []);
 
   if (state?.ok) {
     return (
@@ -100,6 +133,10 @@ export default function ContactForm({
           disabled={pending}
         />
       </div>
+
+      {/* Turnstile widget */}
+      <div id="cf-turnstile" className="hidden" />
+
       <Button type="submit" className="w-full" style={{ minHeight: 48 }} disabled={pending}>
         {pending ? "در حال ارسال…" : "ارسال درخواست"}
       </Button>

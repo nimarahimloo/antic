@@ -1,12 +1,14 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useEffect } from "react";
 import { Phone, Check } from "lucide-react";
 import { SITE_PHONE_HREF, SITE_PHONE_DISPLAY } from "@/lib/siteContact";
 import {
   submitConsultationAction,
   type ContactActionState,
 } from "@/actions/contact";
+
+const TURNSTILE_SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 
 /**
  * Home contact CTA — design-system form with a11y status.
@@ -17,6 +19,37 @@ export default function ContactCTA() {
     FormData
   >(submitConsultationAction, undefined);
   const [form, setForm] = useState({ name: "", phone: "", message: "" });
+
+  // Render Turnstile widget
+  useEffect(() => {
+    if (TURNSTILE_SITE_KEY && typeof window !== "undefined") {
+      // @ts-ignore - turnstile is loaded from Cloudflare script
+      if (window.turnstile) {
+        // @ts-ignore
+        window.turnstile.render("#cf-turnstile-cta", {
+          sitekey: TURNSTILE_SITE_KEY,
+          theme: "light",
+        });
+      } else {
+        // Load Turnstile script if not already loaded
+        const script = document.createElement("script");
+        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+        script.async = true;
+        script.defer = true;
+        script.onload = () => {
+          // @ts-ignore
+          if (window.turnstile) {
+            // @ts-ignore
+            window.turnstile.render("#cf-turnstile-cta", {
+              sitekey: TURNSTILE_SITE_KEY,
+              theme: "light",
+            });
+          }
+        };
+        document.head.appendChild(script);
+      }
+    }
+  }, []);
 
   return (
     <section
@@ -41,7 +74,7 @@ export default function ContactCTA() {
           {state?.ok ? (
             <div className="ds-card p-8 text-center" role="status" aria-live="polite">
               <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                <Check className="h-6 w-6" aria-hidden />
+                <Check className="h-6 w-6 aria-hidden" />
               </div>
               <p className="ds-title">درخواست شما ثبت شد</p>
               <p className="mt-2 ds-body text-muted-foreground">به‌زودی با شما تماس می‌گیریم.</p>
@@ -98,6 +131,10 @@ export default function ContactCTA() {
                   placeholder="ابعاد تقریبی، نوع فضا یا مدل مورد علاقه…"
                 />
               </label>
+
+              {/* Turnstile widget */}
+              <div id="cf-turnstile-cta" className="mb-4 hidden" />
+
               <button type="submit" className="btn-gold w-full justify-center" style={{ minHeight: 48 }} disabled={pending}>
                 {pending ? "در حال ارسال…" : "ارسال درخواست"}
               </button>
