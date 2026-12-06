@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, AlertCircle, CheckCircle2, Clock, Database, RefreshCw, Server, TriangleAlert } from "lucide-react";
+import { Activity, CheckCircle2, Clock, Database, RefreshCw, Server, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";

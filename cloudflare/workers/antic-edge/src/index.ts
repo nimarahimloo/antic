@@ -80,7 +80,7 @@ async function handleHealth(env: Env): Promise<Response> {
   });
 }
 
-export default {
+const handler = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
@@ -131,3 +131,5 @@ export default {
     return proxy(request, env);
   },
 };
+
+export default handler;
