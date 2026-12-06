@@ -93,10 +93,7 @@ function canCacheResponse(response: Response): boolean {
   const vary = (response.headers.get("vary") || "")
     .split(",")
     .map((value) => value.trim().toLowerCase());
-  return !vary.includes("*") &&
-    !vary.includes("cookie") &&
-    !vary.includes("authorization") &&
-    true;
+  return vary.every((value) => value === "" || value === "accept" || value === "origin");
 }
 
 async function proxy(request: Request, env: Env): Promise<Response> {
