@@ -8,7 +8,13 @@ export interface Env {
 }
 
 const CACHE_TTL_SECONDS = 60;
-const CACHE_PREFIX = "edge:v1:";
+const MAX_CACHEABLE_BODY_BYTES = 2 * 1024 * 1024;
+const CACHE_PREFIX = "edge:v2:";
+const PUBLIC_ENTITY_PATHS = new Set([
+  "/api/entities/CurtainCategory",
+  "/api/entities/CurtainModel",
+  "/api/entities/Project",
+]);
 
 function json(data: unknown, init: ResponseInit = {}) {
   const headers = new Headers(init.headers);
@@ -25,17 +31,72 @@ function backendUrl(env: Env, request: Request): URL | null {
 }
 
 function isPublicCacheable(request: Request): boolean {
-  const path = new URL(request.url).pathname;
-  return request.method === "GET" &&
-    request.headers.get("authorization") === null &&
-    request.headers.get("cookie") === null &&
-    (path === "/api/catalog" || path.startsWith("/api/catalog/") ||
-      path === "/api/search" || path.startsWith("/api/search/"));
+  if (
+    request.method !== "GET" ||
+    request.headers.has("authorization") ||
+    request.headers.has("cookie")
+  ) {
+    return false;
+  }
+
+  const url = new URL(request.url);
+  if (url.hostname === "pardehantic.ir") {
+    const origin = request.headers.get("origin");
+    return PUBLIC_ENTITY_PATHS.has(url.pathname) &&
+      (!origin || origin === "https://pardehantic.ir") &&
+      isJsonAccept(request);
+  }
+
+  return url.pathname === "/api/catalog" ||
+    url.pathname.startsWith("/api/catalog/") ||
+    url.pathname === "/api/search" ||
+    url.pathname.startsWith("/api/search/");
 }
 
-function cacheKey(request: Request): string {
+function isJsonAccept(request: Request): boolean {
+  const accept = (request.headers.get("accept") || "*/*").toLowerCase();
+  return !accept.includes("text/html") &&
+    !accept.includes("text/markdown") &&
+    (accept.includes("application/json") || accept.includes("*/*"));
+}
+
+function cacheKey(request: Request): string | null {
   const url = new URL(request.url);
-  return `${CACHE_PREFIX}${url.pathname}${url.search}`;
+  url.searchParams.sort();
+  const accept = request.headers.get("accept") || "*/*";
+  const origin = request.headers.get("origin") || "";
+  const key = `${CACHE_PREFIX}${url.pathname}?${url.searchParams.toString()}|accept:${accept}|origin:${origin}`;
+  return key.length <= 480 ? key : null;
+}
+
+async function readCache(env: Env, key: string): Promise<ArrayBuffer | null> {
+  try {
+    return await env.CACHE_KV.get(key, "arrayBuffer");
+  } catch {
+    // Cache is an optimization, never a dependency for API availability.
+    return null;
+  }
+}
+
+function canCacheResponse(response: Response): boolean {
+  if (
+    response.status !== 200 ||
+    response.headers.has("set-cookie") ||
+    !response.headers.get("content-type")?.toLowerCase().includes("application/json")
+  ) {
+    return false;
+  }
+
+  const cacheControl = response.headers.get("cache-control") || "";
+  if (/(private|no-store|no-cache)/i.test(cacheControl)) return false;
+
+  const vary = (response.headers.get("vary") || "")
+    .split(",")
+    .map((value) => value.trim().toLowerCase());
+  return !vary.includes("*") &&
+    !vary.includes("cookie") &&
+    !vary.includes("authorization") &&
+    !vary.includes("origin");
 }
 
 async function proxy(request: Request, env: Env): Promise<Response> {
@@ -85,6 +146,9 @@ const handler = {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
+      // Preserve the backend's explicit CORS policy on the production hostname.
+      if (url.hostname === "pardehantic.ir") return proxy(request, env);
+
       return new Response(null, {
         status: 204,
         headers: {
@@ -100,36 +164,42 @@ const handler = {
       return handleHealth(env);
     }
 
-    if (isPublicCacheable(request)) {
+    if (isPublicCacheable(request) && env.CACHE_KV) {
       const key = cacheKey(request);
-      const cached = await env.CACHE_KV.get(key, "arrayBuffer");
-      if (cached) {
-        return new Response(cached, {
-          headers: {
-            "content-type": "application/json; charset=utf-8",
-            "cache-control": `public, max-age=${CACHE_TTL_SECONDS}`,
-            "x-antic-cache": "HIT",
-          },
-        });
-      }
+      if (key) {
+        const cached = await readCache(env, key);
+        if (cached) {
+          return new Response(cached, {
+            headers: {
+              "content-type": "application/json; charset=utf-8",
+              "cache-control": `public, max-age=${CACHE_TTL_SECONDS}`,
+              "x-antic-cache": "HIT",
+              "x-antic-edge": "1",
+            },
+          });
+        }
 
-      const response = await proxy(request, env);
-      const responseCacheControl = response.headers.get("cache-control") ?? "";
-      if (
-        response.ok &&
-        response.headers.get("set-cookie") === null &&
-        !/private|no-store/i.test(responseCacheControl) &&
-        response.headers.get("content-type")?.includes("application/json")
-      ) {
-        const body = await response.clone().arrayBuffer();
-        ctx.waitUntil(env.CACHE_KV.put(key, body, { expirationTtl: CACHE_TTL_SECONDS }));
-        response.headers.set("x-antic-cache", "MISS");
+        const response = await proxy(request, env);
+        if (canCacheResponse(response)) {
+          const contentLength = Number(response.headers.get("content-length") || 0);
+          if (!contentLength || contentLength <= MAX_CACHEABLE_BODY_BYTES) {
+            const body = await response.clone().arrayBuffer();
+            if (body.byteLength <= MAX_CACHEABLE_BODY_BYTES) {
+              ctx.waitUntil(
+                env.CACHE_KV.put(key, body, { expirationTtl: CACHE_TTL_SECONDS })
+                  .catch(() => undefined),
+              );
+              response.headers.set("x-antic-cache", "MISS");
+            }
+          }
+        }
+        return response;
       }
-      return response;
     }
 
     return proxy(request, env);
   },
 };
 
+export { cacheKey, isPublicCacheable };
 export default handler;
