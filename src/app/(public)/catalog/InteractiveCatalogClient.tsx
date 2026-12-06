@@ -30,6 +30,7 @@ interface InteractiveCatalogClientProps {
 export default function InteractiveCatalogClient({
   initialCategories,
   initialCategory,
+  initialCategoryCounts,
   initialSubcategory,
 }: InteractiveCatalogClientProps) {
   const {
