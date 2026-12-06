@@ -41,7 +41,7 @@ function createEnv(CACHE_KV: KVNamespace) {
   return {
     BACKEND_ORIGIN: "https://api-origin.pardehantic.ir",
     CACHE_KV,
-  } as unknown as Env;
+  } as unknown as Parameters<typeof handler.fetch>[1];
 }
 
 describe("antic-edge public entity cache", () => {
