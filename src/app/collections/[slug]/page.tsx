@@ -5,7 +5,7 @@ import { CollectionPageContent } from "./CollectionPageContent";
 import { CollectionPageSkeleton } from "@/components/Skeletons";
 
 export const revalidate = 3600;
-export const runtime = 'edge';
+
 
 interface CollectionPageProps {
   params: Promise<{ slug: string }>;
