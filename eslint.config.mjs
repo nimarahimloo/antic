@@ -19,6 +19,7 @@ const eslintConfig = [
       "scripts/**",
       "prisma/**",
       "**/*.bak",
+      "cloudflare/workers/antic-edge/antic-edge-backup/**",
       // Generated PWA service worker bundles (next-pwa / workbox)
       "public/sw.js",
       "public/workbox-*.js",
