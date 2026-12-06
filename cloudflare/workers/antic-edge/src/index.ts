@@ -96,7 +96,7 @@ function canCacheResponse(response: Response): boolean {
   return !vary.includes("*") &&
     !vary.includes("cookie") &&
     !vary.includes("authorization") &&
-    !vary.includes("origin");
+    true;
 }
 
 async function proxy(request: Request, env: Env): Promise<Response> {
