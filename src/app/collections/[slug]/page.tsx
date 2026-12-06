@@ -5,6 +5,7 @@ import { CollectionPageContent } from "./CollectionPageContent";
 import { CollectionPageSkeleton } from "@/components/Skeletons";
 
 export const revalidate = 3600;
+export const runtime = 'edge';
 
 /** Prefer on-demand ISR; empty list if backend offline at build. */
 export async function generateStaticParams(): Promise<Array<{ slug: string }>> {

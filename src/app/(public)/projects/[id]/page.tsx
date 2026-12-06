@@ -4,6 +4,7 @@ import { ProjectDetailPageSkeleton } from "@/components/Skeletons";
 import { getProjects } from "@/lib/server-data";
 
 export const revalidate = 3600;
+export const runtime = 'edge';
 
 export async function generateStaticParams(): Promise<Array<{ id: string }>> {
   try {

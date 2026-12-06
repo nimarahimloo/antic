@@ -6,6 +6,7 @@ import { mosaicGridClass, mosaicItemClass } from "@/lib/mosaicLayout";
 import { getCurtainCategory, getProjects } from "@/lib/server-data";
 
 export const revalidate = 3600;
+export const runtime = 'edge';
 
 function normalizeSubcategory(value: unknown): string {
   return String(value ?? "")

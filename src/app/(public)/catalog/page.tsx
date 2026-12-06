@@ -5,6 +5,7 @@ import ServerCatalog from "./ServerCatalog";
 import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 
 export const revalidate = 3600;
+export const runtime = 'edge';
 
 export const metadata: Metadata = pageMetadata({
   title: "کاتالوگ پرده",

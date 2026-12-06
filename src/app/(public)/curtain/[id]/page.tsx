@@ -9,6 +9,7 @@ import CurtainDetailClient from "./CurtainDetailClient";
 import { CurtainDetailPageSkeleton } from "@/components/Skeletons";
 
 export const revalidate = 3600; // ISR: revalidate curtain model every hour
+export const runtime = 'edge';
 
 export async function generateStaticParams(): Promise<Array<{ id: string }>> {
   try {
