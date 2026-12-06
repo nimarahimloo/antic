@@ -24,9 +24,14 @@ function json(data: unknown, init: ResponseInit = {}) {
 }
 
 function backendUrl(env: Env, request: Request): URL | null {
+  const incoming = new URL(request.url);
+
+  // A Route Worker can fetch its own zone hostname to reach the configured
+  // origin server; same-zone subrequests do not target the Route Worker again.
+  if (incoming.hostname === "pardehantic.ir") return incoming;
+
   if (!env.BACKEND_ORIGIN) return null;
   const origin = env.BACKEND_ORIGIN.replace(/\/$/, "");
-  const incoming = new URL(request.url);
   return new URL(`${incoming.pathname}${incoming.search}`, `${origin}/`);
 }
 
