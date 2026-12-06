@@ -5,17 +5,7 @@ import { CollectionPageContent } from "./CollectionPageContent";
 import { CollectionPageSkeleton } from "@/components/Skeletons";
 
 export const revalidate = 3600;
-
-/** Prefer on-demand ISR; empty list if backend offline at build. */
-export async function generateStaticParams(): Promise<Array<{ slug: string }>> {
-  try {
-    const { getCollections } = await import("@/lib/server-data");
-    const list = await getCollections(true);
-    return (list || []).map((c) => ({ slug: c.slug })).filter((c) => c.slug);
-  } catch {
-    return [];
-  }
-}
+export const runtime = 'edge';
 
 interface CollectionPageProps {
   params: Promise<{ slug: string }>;

@@ -4,17 +4,7 @@ import { ProjectDetailPageSkeleton } from "@/components/Skeletons";
 import { getProjects } from "@/lib/server-data";
 
 export const revalidate = 3600;
-
-export async function generateStaticParams(): Promise<Array<{ id: string }>> {
-  try {
-    const projects = await getProjects({}, 50);
-    return (projects || [])
-      .map((p) => ({ id: String((p as { id?: string }).id || "") }))
-      .filter((p) => p.id);
-  } catch {
-    return [];
-  }
-}
+export const runtime = 'edge';
 
 export default async function ProjectDetailRoute({
   params,
