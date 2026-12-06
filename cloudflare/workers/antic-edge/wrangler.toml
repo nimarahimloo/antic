@@ -30,7 +30,9 @@ enabled = true
 name = "antic-edge"
 routes = [
   { pattern = "worker.pardehantic.ir/*", zone_name = "pardehantic.ir" },
-  { pattern = "pardehantic.ir/api/entities/*", zone_name = "pardehantic.ir" },
+  { pattern = "pardehantic.ir/api/entities/CurtainCategory*", zone_name = "pardehantic.ir" },
+  { pattern = "pardehantic.ir/api/entities/CurtainModel*", zone_name = "pardehantic.ir" },
+  { pattern = "pardehantic.ir/api/entities/Project*", zone_name = "pardehantic.ir" },
 ]
 # Configure the real origin with `wrangler secret put BACKEND_ORIGIN --env production`
 # before production deployment. Use `.dev.vars` for local development.
