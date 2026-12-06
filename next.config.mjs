@@ -37,7 +37,7 @@ const imageRemotePatterns = [
 ];
 
 const nextConfig = {
-  trailingSlash: false,
+  trailingSlash: true,
   reactStrictMode: true,
   poweredByHeader: false,
   distDir: buildDistDir,
@@ -69,7 +69,7 @@ const nextConfig = {
           { key: 'X-DNS-Prefetch-Control', value: 'on' },
           {
             key: 'Content-Security-Policy',
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pardehantic.ir/cdn-cgi/ https://static.cloudflareinsights.com/ https://challenges.cloudflare.com/; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; frame-ancestors 'none';",
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://pardehantic.ir/cdn-cgi/ https://static.cloudflareinsights.com/ https://challenges.cloudflare.com/; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; frame-src 'self' https://challenges.cloudflare.com; frame-ancestors 'none';",
           },
         ],
       },
