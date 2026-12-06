@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import ProjectDetailPage from "@/components/ProjectDetailPage";
 import { ProjectDetailPageSkeleton } from "@/components/Skeletons";
-import { getProjects } from "@/lib/server-data";
 
 export const revalidate = 3600;
 export const runtime = 'edge';
