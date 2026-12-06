@@ -221,6 +221,10 @@ git diff --quiet -- next-env.d.ts tsconfig.json ||
 
 [[ -s "$ROOT/$STAGING_DIST_DIR/standalone/server.js" ]] ||
   fail "Next.js build is missing standalone/server.js; live build was not replaced."
+[[ -s "$ROOT/$STAGING_DIST_DIR/standalone/.next/BUILD_ID" ]] ||
+  fail "Next.js standalone output is missing its BUILD_ID."
+[[ -d "$ROOT/$STAGING_DIST_DIR/static" ]] ||
+  fail "Next.js build is missing static assets."
 [[ -d "$ROOT/$STAGING_DIST_DIR/standalone/.next" ]] ||
   fail "Next.js standalone output is missing its .next directory."
 mkdir -p "$ROOT/$STAGING_DIST_DIR/standalone/.next/static" "$ROOT/$STAGING_DIST_DIR/standalone/public"

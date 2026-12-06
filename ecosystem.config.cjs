@@ -4,7 +4,7 @@ module.exports = {
       name: 'antic-web',
       script: '.next/standalone/server.js',
       cwd: '/var/www/antic',
-      interpreter: '/usr/bin/node',
+      interpreter: '/root/.nvm/versions/node/v22.23.4/bin/node',
       interpreter_args: '--max-old-space-size=384 --expose-gc',
       env: {
         NODE_ENV: 'production',
