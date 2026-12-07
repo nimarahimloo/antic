@@ -354,7 +354,12 @@ async function proxy(request: Request, env: Env, ctx: ExecutionContext): Promise
     );
     output.headers.set("x-antic-cache", "MISS");
     setCacheVary(output.headers);
-  } else if (isPublicApiPath(incoming.pathname)) {
+  } else if (
+    isPublicApiPath(incoming.pathname) ||
+    (incoming.hostname === CANONICAL_HOST && isEntityRoutePath(incoming.pathname))
+  ) {
+    // The Worker route patterns also catch entity-detail suffixes. Keep those
+    // uncached even if the origin accidentally labels them as publicly cacheable.
     output.headers.set("cache-control", "private, no-store");
   }
 
