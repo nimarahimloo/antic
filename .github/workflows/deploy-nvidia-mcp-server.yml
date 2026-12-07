@@ -25,16 +25,16 @@ concurrency:
 jobs:
   deploy:
     name: Build and deploy nvidia-mcp-server
-    if: \${{ inputs.confirm_production_deploy == 'yes' }}
+    if: ${{ inputs.confirm_production_deploy == 'yes' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: production
     steps:
       - name: Validate deployment inputs and credentials
         env:
-          SOURCE_SHA: \${{ inputs.source_sha }}
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
           if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
@@ -49,13 +49,13 @@ jobs:
       - name: Checkout the exact reviewed source commit
         uses: actions/checkout@v4
         with:
-          ref: \${{ inputs.source_sha }}
+          ref: ${{ inputs.source_sha }}
           fetch-depth: 0
           persist-credentials: false
 
       - name: Verify the commit is merged into main
         env:
-          SOURCE_SHA: \${{ inputs.source_sha }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
         run: |
           set -euo pipefail
           ACTUAL_SHA="$(git rev-parse HEAD)"
@@ -78,17 +78,17 @@ jobs:
       - name: Dry-run production bundle
         working-directory: cloudflare/workers/nvidia-mcp-server
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: bunx --bun wrangler@4.171.0 deploy --dry-run
 
       - name: Deploy nvidia-mcp-server
         working-directory: cloudflare/workers/nvidia-mcp-server
         env:
-          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          SOURCE_SHA: \${{ inputs.source_sha }}
-        run: bunx --bun wrangler@4.171.0 deploy --message "Manual nvidia-mcp-server production deploy from \${SOURCE_SHA}"
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SOURCE_SHA: ${{ inputs.source_sha }}
+        run: bunx --bun wrangler@4.171.0 deploy --message "Manual nvidia-mcp-server production deploy from ${SOURCE_SHA}"
 
       - name: Print rollback instructions
         if: success()
