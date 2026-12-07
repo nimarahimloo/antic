@@ -15,7 +15,7 @@ afterEach(() => {
   else runtime.caches = originalCaches;
 });
 
-function createKv(options: { failGet?: boolean; failPut?: boolean } = {}) {
+function createKv(failureOptions: { failGet?: boolean; failPut?: boolean } = {}) {
   const values = new Map<string, ArrayBuffer>();
   const calls = { get: 0, put: 0 };
   const optionsSeen: { cacheTtl?: number; expirationTtl?: number } = {};
@@ -23,21 +23,21 @@ function createKv(options: { failGet?: boolean; failPut?: boolean } = {}) {
   const kv = {
     calls,
     optionsSeen,
-    async get(key: string, _type?: string, options?: { cacheTtl?: number }) {
+    async get(key: string, _type?: string, readOptions?: { cacheTtl?: number }) {
       calls.get += 1;
-      optionsSeen.cacheTtl = options?.cacheTtl;
-      if (options?.cacheTtl !== undefined && options.cacheTtl < 60) {
+      optionsSeen.cacheTtl = readOptions?.cacheTtl;
+      if (readOptions?.cacheTtl !== undefined && readOptions.cacheTtl < 60) {
         throw new Error("KV cacheTtl must be at least 60 seconds");
       }
-      if (options.failGet) throw new Error("KV read unavailable");
+      if (failureOptions.failGet) throw new Error("KV read unavailable");
       const value = values.get(key);
       return value ? value.slice(0) : null;
     },
-    async put(key: string, value: ArrayBuffer, options?: { expirationTtl?: number }) {
+    async put(key: string, value: ArrayBuffer, writeOptions?: { expirationTtl?: number }) {
       calls.put += 1;
-      optionsSeen.expirationTtl = options?.expirationTtl;
-      if (options.failPut) throw new Error("KV write unavailable");
-      if (options?.expirationTtl !== undefined && options.expirationTtl < 60) {
+      optionsSeen.expirationTtl = writeOptions?.expirationTtl;
+      if (failureOptions.failPut) throw new Error("KV write unavailable");
+      if (writeOptions?.expirationTtl !== undefined && writeOptions.expirationTtl < 60) {
         throw new Error("KV expirationTtl must be at least 60 seconds");
       }
       values.set(key, value.slice(0));
@@ -140,6 +140,23 @@ describe("antic-edge public entity cache", () => {
     expect(received).toBe(request);
     expect(response.status).toBe(200);
     expect(response.headers.get("x-antic-edge")).toBe("1");
+    expect(response.headers.get("access-control-allow-origin")).toBe("*");
+  });
+
+  it("passes canonical-host preflight requests to the origin", async () => {
+    const request = new Request("https://pardehantic.ir/api/entities/Project", {
+      method: "OPTIONS",
+      headers: { origin: "https://pardehantic.ir" },
+    });
+    let received: Request | undefined;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      received = input as Request;
+      return new Response(null, { status: 204 });
+    }) as typeof fetch;
+
+    const response = await handler.fetch(request, createEnv(), createContext().ctx);
+    expect(received).toBe(request);
+    expect(response.status).toBe(204);
   });
 
   it("uses KV only for stable, bounded category-list variants", () => {
@@ -217,19 +234,25 @@ describe("antic-edge public entity cache", () => {
     expect(response.status).toBe(200);
   });
 
-  it("fails closed for entity paths on the edge subdomain to prevent a route loop", async () => {
+  it("fails closed for all entity-route prefixes on the edge subdomain to prevent route loops", async () => {
     let originCalls = 0;
     globalThis.fetch = (async () => {
       originCalls += 1;
       return Response.json([]);
     }) as typeof fetch;
 
-    const response = await handler.fetch(
-      new Request("https://worker.pardehantic.ir/api/entities/Project"),
-      createEnv(),
-      createContext().ctx,
-    );
-    expect(response.status).toBe(404);
+    for (const path of [
+      "/api/entities/Project",
+      "/api/entities/Project/123",
+      "/api/entities/CurtainCategory/slug/projects",
+    ]) {
+      const response = await handler.fetch(
+        new Request(`https://worker.pardehantic.ir${path}`),
+        createEnv(),
+        createContext().ctx,
+      );
+      expect(response.status).toBe(404);
+    }
     expect(originCalls).toBe(0);
   });
 
