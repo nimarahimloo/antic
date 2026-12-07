@@ -140,8 +140,10 @@ function shouldUseKvCache(request: Request): boolean {
   if (!isCategoryList) return false;
 
   const allowed = new Set(["limit", "sort_by", "catalog_only"]);
+  const seen = new Set<string>();
   for (const [key, value] of url.searchParams) {
-    if (!allowed.has(key)) return false;
+    if (!allowed.has(key) || seen.has(key)) return false;
+    seen.add(key);
     if (key === "sort_by" && value !== "order") return false;
     if (key === "catalog_only" && value !== "true" && value !== "false") return false;
     if (key === "limit" && !["100", "200", "500"].includes(value)) return false;
@@ -413,6 +415,12 @@ async function handleHealth(env: Env, request: Request): Promise<Response> {
 const handler = {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
+
+    if (url.hostname === EDGE_HOST && isEntityRoutePath(url.pathname)) {
+      return json({ error: "Use the canonical API hostname for this endpoint" }, request, {
+        status: 404,
+      });
+    }
 
     if (request.method === "OPTIONS") {
       if (url.hostname === CANONICAL_HOST && isEntityRoutePath(url.pathname)) {
