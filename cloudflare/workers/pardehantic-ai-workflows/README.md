@@ -13,7 +13,7 @@ This Cloudflare Workflow periodically refreshes the public catalog MCP read-thro
 
 ## Trigger and cache behavior
 
-A standard Workers Cron Trigger invokes the Worker `scheduled()` handler, which creates a new instance through the `CATALOG_REFRESH` Workflow binding. The MCP Worker owns cache writes and uses a 60-second TTL. Since the Workflow runs every 15 minutes, the previous cache entry has expired before it calls the list tools; the MCP Worker fetches fresh Backend data and repopulates its cache. No second KV copy or extra credential is required.
+A standard Workers Cron Trigger invokes the Worker `scheduled()` handler, which creates a new instance through the `CATALOG_REFRESH` Workflow binding. The MCP Worker owns cache writes. Category and project lists use a 20-minute KV TTL, while the Workflow refreshes both every 15 minutes. This keeps the cache warm across scheduled runs and leaves a five-minute expiry margin if a scheduled run is delayed. KV reads use the platform's 60-second minimum edge-cache TTL. No second KV copy or extra credential is required.
 
 The Workflow-native `schedules` feature is not used because Cloudflare rejected it for this account with `cron_requires_paid_plan`. Standard Workers Cron Triggers are supported by the Free plan.
 

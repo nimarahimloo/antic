@@ -99,7 +99,7 @@ export class CatalogRefreshWorkflow extends WorkflowEntrypoint {
       health,
       categories,
       projects,
-      cacheTtlSeconds: 60,
+      cacheTtlSeconds: 1200,
     };
   }
 }
