@@ -37,7 +37,7 @@ function isPublicApiPath(path: string): boolean {
     path.startsWith("/api/catalog/") ||
     path === "/api/search" ||
     path.startsWith("/api/search/") ||
-    (entityName !== null && PUBLIC_ENTITY_NAMES.has(entityName))
+    (entityName !== null && PUBLIC_READ_ENTITY_NAMES.has(entityName))
   ) && !path.includes("/admin");
 }
 
