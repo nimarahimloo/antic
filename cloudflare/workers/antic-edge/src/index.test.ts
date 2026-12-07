@@ -121,7 +121,7 @@ describe("antic-edge public entity cache", () => {
     const b = entityRequest("CurtainCategory", "sort_by=order&limit=500");
     const c = new Request(
       "https://pardehantic.ir/api/entities/CurtainCategory?sort_by=order&limit=500",
-      { headers: { accept: "application/json", "accept-encoding": "gzip" } },
+      { headers: { accept: "application/json", origin: "https://pardehantic.ir" } },
     );
     expect(cacheKey(a)).toBe(cacheKey(b));
     expect(cacheKey(a)).not.toBe(cacheKey(c));
@@ -272,7 +272,7 @@ describe("antic-edge public entity cache", () => {
     const cases = [
       { headers: { "content-type": "application/json", "cache-control": "private, no-store" } },
       { headers: { "content-type": "application/json", "cache-control": "no-cache" } },
-      { headers: { "content-type": "application/json", vary: "Origin" } },
+      { headers: { "content-type": "application/json", vary: "accept-language" } },
       { headers: { "content-type": "application/json", "set-cookie": "session=private" } },
     ];
     for (const init of cases) {
