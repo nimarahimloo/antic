@@ -210,7 +210,7 @@ cp -p -- "$ROOT/next-env.d.ts" "$NEXT_ENV_BACKUP"
 cp -p -- "$ROOT/tsconfig.json" "$TSCONFIG_BACKUP"
 BUILD_CONFIG_BACKUP_READY=1
 
-NEXT_BUILD_DIST_DIR="$STAGING_DIST_DIR" bun run build
+NEXT_BUILD_DIST_DIR="$STAGING_DIST_DIR" NEXT_OUTPUT_STANDALONE=true bun run build
 restore_build_config || fail "Could not restore Next.js-generated TypeScript configuration files."
 git diff --quiet -- next-env.d.ts tsconfig.json ||
   fail "Next.js build left tracked TypeScript configuration changes behind."
@@ -218,6 +218,18 @@ git diff --quiet -- next-env.d.ts tsconfig.json ||
   fail "Next.js build did not produce $STAGING_DIST_DIR/BUILD_ID; live build was not replaced."
 [[ -d "$ROOT/$STAGING_DIST_DIR/server" ]] ||
   fail "Next.js build is missing its server output; live build was not replaced."
+
+[[ -s "$ROOT/$STAGING_DIST_DIR/standalone/server.js" ]] ||
+  fail "Next.js build is missing standalone/server.js; live build was not replaced."
+[[ -s "$ROOT/$STAGING_DIST_DIR/standalone/.next/BUILD_ID" ]] ||
+  fail "Next.js standalone output is missing its BUILD_ID."
+[[ -d "$ROOT/$STAGING_DIST_DIR/static" ]] ||
+  fail "Next.js build is missing static assets."
+[[ -d "$ROOT/$STAGING_DIST_DIR/standalone/.next" ]] ||
+  fail "Next.js standalone output is missing its .next directory."
+mkdir -p "$ROOT/$STAGING_DIST_DIR/standalone/.next/static" "$ROOT/$STAGING_DIST_DIR/standalone/public"
+cp -a "$ROOT/$STAGING_DIST_DIR/static/." "$ROOT/$STAGING_DIST_DIR/standalone/.next/static/"
+cp -a "$ROOT/public/." "$ROOT/$STAGING_DIST_DIR/standalone/public/"
 
 echo "==> Install, generate Prisma client, validate and build backend"
 cd "$ROOT/backend"

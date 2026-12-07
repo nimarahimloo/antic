@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ShieldCheck, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 
-export const runtime = 'edge';
+
 
 interface ConsentTool {
   name: string;
