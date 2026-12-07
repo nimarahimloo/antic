@@ -114,7 +114,8 @@ function cacheKey(request: Request): string | null {
   const url = normalizedCacheUrl(request);
   const accept = request.headers.get("accept") || "*/*";
   const encoding = request.headers.get("accept-encoding") || "";
-  const key = `${CACHE_PREFIX}${url.hostname}${url.pathname}?${url.searchParams.toString()}|accept:${accept}|encoding:${encoding}`;
+  const origin = request.headers.get("origin") || "";
+  const key = `${CACHE_PREFIX}${url.hostname}${url.pathname}?${url.searchParams.toString()}|accept:${accept}|encoding:${encoding}|origin:${origin}`;
   return key.length <= 480 ? key : null;
 }
 
@@ -124,6 +125,8 @@ function cacheRequest(request: Request): Request {
   headers.set("accept", request.headers.get("accept") || "*/*");
   const encoding = request.headers.get("accept-encoding");
   if (encoding) headers.set("accept-encoding", encoding);
+  const origin = request.headers.get("origin");
+  if (origin) headers.set("origin", origin);
   return new Request(url.toString(), { method: "GET", headers });
 }
 
@@ -164,7 +167,7 @@ function isCacheableResponse(response: Response): boolean {
     .split(",")
     .map((value) => value.trim().toLowerCase())
     .filter(Boolean);
-  return vary.every((value) => value === "accept" || value === "accept-encoding");
+  return vary.every((value) => value === "accept" || value === "accept-encoding" || value === "origin");
 }
 
 function setCacheVary(headers: Headers): void {
@@ -175,6 +178,7 @@ function setCacheVary(headers: Headers): void {
   const normalized = new Set(values.map((value) => value.toLowerCase()));
   if (!normalized.has("accept")) values.push("Accept");
   if (!normalized.has("accept-encoding")) values.push("Accept-Encoding");
+  if (!normalized.has("origin")) values.push("Origin");
   headers.set("vary", values.join(", "));
 }
 
@@ -272,7 +276,7 @@ async function readCached(
     headers: {
       "content-type": "application/json; charset=utf-8",
       "cache-control": `public, max-age=0, s-maxage=${CACHE_TTL_SECONDS}`,
-      "vary": "Accept, Accept-Encoding",
+      "vary": "Accept, Accept-Encoding, Origin",
       "access-control-allow-origin": "*",
       "x-antic-cache": "HIT",
       "x-antic-edge": "1",
