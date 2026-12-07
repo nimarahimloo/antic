@@ -16,6 +16,10 @@ const PUBLIC_ENTITY_PATHS = new Set([
   "/api/entities/Project",
 ]);
 
+function isEntityRoutePath(path: string): boolean {
+  return [...PUBLIC_ENTITY_PATHS].some((base) => path.startsWith(base));
+}
+
 function isPublicApiPath(path: string): boolean {
   return (
     path === "/api/catalog" ||
@@ -48,7 +52,7 @@ function isJsonAccept(request: Request): boolean {
 }
 
 function isPublicCacheable(request: Request): boolean {
-  if (!isPublicRequest(request)) return false;
+  if (request.method !== "GET" || !isPublicRequest(request)) return false;
 
   const url = new URL(request.url);
   if (PUBLIC_ENTITY_PATHS.has(url.pathname)) {
@@ -203,6 +207,37 @@ function withCacheStatus(response: Response, request: Request, status: "HIT" | "
   });
 }
 
+async function readBodyWithinLimit(response: Response, maxBytes: number): Promise<ArrayBuffer | null> {
+  if (!response.body) return new ArrayBuffer(0);
+
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return null;
+  }
+
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return output.buffer;
+}
+
 async function readCached(
   request: Request,
   env: Env,
@@ -266,7 +301,7 @@ async function proxy(request: Request, env: Env, ctx: ExecutionContext): Promise
   } else {
     // Entity routes are attached to the canonical host. Refuse them on the
     // edge subdomain rather than proxying back into the same-zone route.
-    if (incoming.hostname === EDGE_HOST && PUBLIC_ENTITY_PATHS.has(incoming.pathname)) {
+    if (incoming.hostname === EDGE_HOST && isEntityRoutePath(incoming.pathname)) {
       return json({ error: "Use the canonical API hostname for this endpoint" }, request, {
         status: 404,
       });
@@ -323,10 +358,10 @@ async function proxy(request: Request, env: Env, ctx: ExecutionContext): Promise
     }
 
     const key = useKvCache ? cacheKey(request) : null;
-    if (kvSource && key) {
+    if (kvSource && key && (!contentLength || contentLength <= MAX_CACHEABLE_BODY_BYTES)) {
       tasks.push(
-        kvSource.arrayBuffer().then((body) => {
-          if (body.byteLength <= MAX_CACHEABLE_BODY_BYTES) {
+        readBodyWithinLimit(kvSource, MAX_CACHEABLE_BODY_BYTES).then((body) => {
+          if (body) {
             return env.CACHE_KV!.put(key, body, {
               expirationTtl: KV_EXPIRATION_TTL_SECONDS,
             });
@@ -363,7 +398,7 @@ const handler = {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
-      if (url.hostname === CANONICAL_HOST && PUBLIC_ENTITY_PATHS.has(url.pathname)) {
+      if (url.hostname === CANONICAL_HOST && isEntityRoutePath(url.pathname)) {
         return proxy(request, env, ctx);
       }
 
