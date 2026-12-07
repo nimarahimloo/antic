@@ -184,7 +184,8 @@ function setCacheVary(headers: Headers): void {
 
 function getEdgeCache(): Cache | null {
   try {
-    return globalThis.caches?.default ?? null;
+    const cacheStorage = globalThis.caches as unknown as { default?: Cache } | undefined;
+    return cacheStorage?.default ?? null;
   } catch {
     return null;
   }
@@ -264,7 +265,14 @@ async function readCached(
 
   let value: ArrayBuffer | null = null;
   try {
-    value = await env.CACHE_KV.get(key, "arrayBuffer", {
+    const kvReader = env.CACHE_KV as unknown as {
+      get(
+        key: string,
+        options: { type: "arrayBuffer"; cacheTtl: number },
+      ): Promise<ArrayBuffer | null>;
+    };
+    value = await kvReader.get(key, {
+      type: "arrayBuffer",
       cacheTtl: KV_EXPIRATION_TTL_SECONDS,
     });
   } catch {
