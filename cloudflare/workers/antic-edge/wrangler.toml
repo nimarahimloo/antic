@@ -25,9 +25,9 @@ redact_query_string = true
 name = "antic-edge"
 routes = [
   { pattern = "worker.pardehantic.ir/*", zone_name = "pardehantic.ir" },
-  { pattern = "pardehantic.ir/api/entities/CurtainCategory*", zone_name = "pardehantic.ir" },
-  { pattern = "pardehantic.ir/api/entities/CurtainModel*", zone_name = "pardehantic.ir" },
-  { pattern = "pardehantic.ir/api/entities/Project*", zone_name = "pardehantic.ir" },
+  # Route the generic entity API through the Worker. Cache policy remains
+  # entity-aware and excludes private entities and detail/action subroutes.
+  { pattern = "pardehantic.ir/api/entities/*", zone_name = "pardehantic.ir" },
 ]
 
 # BACKEND_ORIGIN remains a Worker secret (https://pardehantic.ir).
