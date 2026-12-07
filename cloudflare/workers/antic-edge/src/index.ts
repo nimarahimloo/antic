@@ -1,3 +1,5 @@
+import { PUBLIC_READ_ENTITY_NAMES } from "../../../../backend/src/lib/entity-policy";
+
 export interface Env {
   BACKEND_ORIGIN?: string;
   CACHE_KV?: KVNamespace;
@@ -9,21 +11,6 @@ const MAX_CACHEABLE_BODY_BYTES = 2 * 1024 * 1024;
 const CACHE_PREFIX = "edge:v3:";
 const CANONICAL_HOST = "pardehantic.ir";
 const EDGE_HOST = "worker.pardehantic.ir";
-
-// Mirrors the backend ENTITY_MAP entries with publicRead: true.
-// Private entities (User and ConsultationRequest) are intentionally excluded.
-const PUBLIC_ENTITY_NAMES = new Set([
-  "CurtainModel",
-  "CurtainCategory",
-  "PortfolioCategory",
-  "Project",
-  "Collection",
-  "RenderTemplate",
-  "InstallReference",
-  "SavedDesign",
-  "VirtualWindowSetting",
-  "SiteSetting",
-]);
 
 const ENTITY_API_PREFIX = "/api/entities/";
 
@@ -95,7 +82,7 @@ function isPublicCacheable(request: Request): boolean {
   const url = new URL(request.url);
   const entityName = entityCollectionName(url.pathname);
   if (entityName !== null) {
-    if (url.hostname !== CANONICAL_HOST || !PUBLIC_ENTITY_NAMES.has(entityName)) return false;
+    if (url.hostname !== CANONICAL_HOST || !PUBLIC_READ_ENTITY_NAMES.has(entityName)) return false;
     const origin = request.headers.get("origin");
     return (!origin || origin === `https://${CANONICAL_HOST}`) && isJsonAccept(request);
   }
