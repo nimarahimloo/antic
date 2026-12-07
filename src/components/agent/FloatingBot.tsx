@@ -68,6 +68,7 @@ interface FloatingBotProps {
   starters?: string[];
   accentClass?: string;
   allowImage?: boolean;
+  initialOpen?: boolean;
 }
 
 export default function FloatingBot({
@@ -80,8 +81,9 @@ export default function FloatingBot({
   starters = [],
   accentClass = "bg-primary text-primary-foreground",
   allowImage = false,
+  initialOpen = false,
 }: FloatingBotProps) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(initialOpen);
   const [expanded, setExpanded] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -176,6 +178,17 @@ export default function FloatingBot({
       document.body.style.overflow = prev;
     };
   }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => {
+      void ensureConversation().then(() => {
+        setTimeout(() => inputRef.current?.focus(), 200);
+        scrollToEnd(false);
+      });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [open, ensureConversation, scrollToEnd]);
 
   useEffect(() => {
     setChatSoundsMuted(muted);
@@ -338,10 +351,6 @@ export default function FloatingBot({
             unlockChatSounds();
             setUnread(0);
             setOpen(true);
-            ensureConversation().then(() => {
-              setTimeout(() => inputRef.current?.focus(), 200);
-              scrollToEnd(false);
-            });
           }}
           className={fabClass}
           aria-label={title}
