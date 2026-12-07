@@ -176,6 +176,19 @@ describe("antic-edge public entity cache", () => {
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
   });
 
+  it("does not grant public CORS or caching to private entity collections", async () => {
+    globalThis.fetch = (async () => Response.json({ error: "Forbidden" }, { status: 403 })) as typeof fetch;
+    const response = await handler.fetch(
+      new Request("https://pardehantic.ir/api/entities/ConsultationRequest"),
+      createEnv(),
+      createContext().ctx,
+    );
+    expect(response.status).toBe(403);
+    expect(response.headers.get("access-control-allow-origin")).toBeNull();
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-antic-cache")).toBeNull();
+  });
+
   it("forces entity-detail suffixes to private no-store", async () => {
     const request = new Request("https://pardehantic.ir/api/entities/Project/123");
     globalThis.fetch = (async () => Response.json([{ id: "detail" }], {
