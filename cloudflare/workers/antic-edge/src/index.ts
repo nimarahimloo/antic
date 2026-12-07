@@ -10,14 +10,31 @@ const CACHE_PREFIX = "edge:v3:";
 const CANONICAL_HOST = "pardehantic.ir";
 const EDGE_HOST = "worker.pardehantic.ir";
 
-const PUBLIC_ENTITY_PATHS = new Set([
-  "/api/entities/CurtainCategory",
-  "/api/entities/CurtainModel",
-  "/api/entities/Project",
+// Mirrors the backend ENTITY_MAP entries with publicRead: true.
+// Private entities (User and ConsultationRequest) are intentionally excluded.
+const PUBLIC_ENTITY_NAMES = new Set([
+  "CurtainModel",
+  "CurtainCategory",
+  "PortfolioCategory",
+  "Project",
+  "Collection",
+  "RenderTemplate",
+  "InstallReference",
+  "SavedDesign",
+  "VirtualWindowSetting",
+  "SiteSetting",
 ]);
 
+const ENTITY_API_PREFIX = "/api/entities/";
+
 function isEntityRoutePath(path: string): boolean {
-  return [...PUBLIC_ENTITY_PATHS].some((base) => path.startsWith(base));
+  return path.startsWith(ENTITY_API_PREFIX) && path.length > ENTITY_API_PREFIX.length;
+}
+
+function entityCollectionName(path: string): string | null {
+  if (!path.startsWith(ENTITY_API_PREFIX)) return null;
+  const name = path.slice(ENTITY_API_PREFIX.length);
+  return name && !name.includes("/") ? name : null;
 }
 
 function isPublicApiPath(path: string): boolean {
@@ -26,7 +43,7 @@ function isPublicApiPath(path: string): boolean {
     path.startsWith("/api/catalog/") ||
     path === "/api/search" ||
     path.startsWith("/api/search/") ||
-    PUBLIC_ENTITY_PATHS.has(path)
+    isEntityRoutePath(path)
   ) && !path.includes("/admin");
 }
 
@@ -54,9 +71,24 @@ function isJsonAccept(request: Request): boolean {
 function isPublicCacheable(request: Request): boolean {
   if (request.method !== "GET" || !isPublicRequest(request)) return false;
 
+  // Preserve explicit refresh, conditional and partial-request semantics.
+  if (
+    request.headers.has("range") ||
+    request.headers.has("if-range") ||
+    request.headers.has("if-none-match") ||
+    request.headers.has("if-modified-since") ||
+    /(?:^|[,\s])(no-cache|no-store|max-age=0)(?:$|[,\s=])/i.test(
+      request.headers.get("cache-control") || "",
+    ) ||
+    /no-cache/i.test(request.headers.get("pragma") || "")
+  ) {
+    return false;
+  }
+
   const url = new URL(request.url);
-  if (PUBLIC_ENTITY_PATHS.has(url.pathname)) {
-    if (url.hostname !== CANONICAL_HOST) return false;
+  const entityName = entityCollectionName(url.pathname);
+  if (entityName !== null) {
+    if (url.hostname !== CANONICAL_HOST || !PUBLIC_ENTITY_NAMES.has(entityName)) return false;
     const origin = request.headers.get("origin");
     return (!origin || origin === `https://${CANONICAL_HOST}`) && isJsonAccept(request);
   }
@@ -161,7 +193,7 @@ function isCacheableResponse(response: Response): boolean {
   }
 
   const directives = (response.headers.get("cache-control") || "").toLowerCase();
-  if (/(?:^|[,\s])(private|no-store|no-cache)(?:$|[,\s=])/.test(directives)) {
+  if (/(?:^|[,\s])(private|no-store|no-cache|must-revalidate|proxy-revalidate)(?:$|[,\s=])/.test(directives)) {
     return false;
   }
 
