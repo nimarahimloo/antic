@@ -47,7 +47,13 @@
     },
   },
   "trustedDependencies": [
+    "sharp",
+    "esbuild",
+    "@prisma/engines",
+    "@prisma/client",
+    "@scarf/scarf",
     "core-js-pure",
+    "prisma",
   ],
   "packages": {
     "@acemir/cssom": ["@acemir/cssom@0.9.33", "", {}, "sha512-52IMmrBsIsDZLp/KFM+KmaMLJ8GTj113K+iFGFCoOjstZSZbsAxMJE8KYtwao7bz1LsEG810ts1m5wvkVEqPlg=="],

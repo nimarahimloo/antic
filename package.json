@@ -109,6 +109,8 @@
     "typescript": "^5.8.2"
   },
   "trustedDependencies": [
-    "core-js"
+    "core-js",
+    "esbuild",
+    "workerd"
   ]
 }

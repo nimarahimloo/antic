@@ -8,7 +8,7 @@ import { mosaicGridClass, mosaicItemClass } from "@/lib/mosaicLayout";
 import { getCurtainCategory, getProjects } from "@/lib/server-data";
 
 export const revalidate = 3600;
-export const runtime = 'edge';
+
 
 interface PortfolioCategoryPageProps {
   params: Promise<{ slug: string }>;

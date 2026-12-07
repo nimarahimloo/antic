@@ -47,6 +47,10 @@ NEXT_BUILD_DIST_DIR="$WEB_DIST_DIR" NEXT_OUTPUT_STANDALONE=true NEXT_TELEMETRY_D
   echo "ERROR: Next.js standalone server.js is missing." >&2
   exit 1
 }
+[[ -s "$ROOT/$WEB_DIST_DIR/standalone/.next/BUILD_ID" ]] || {
+  echo "ERROR: Next.js standalone BUILD_ID is missing." >&2
+  exit 1
+}
 [[ -d "$ROOT/$WEB_DIST_DIR/static" ]] || {
   echo "ERROR: Next.js staging static assets are missing." >&2
   exit 1
@@ -91,7 +95,10 @@ TARGET="${ANTIC_ROOT:-/var/www/antic}"
 
 echo "==> کپی به $TARGET"
 mkdir -p "$TARGET"
-rsync -a --delete "$HERE/web/" "$TARGET/web/"
+mkdir -p "$TARGET/.next/standalone" "$TARGET/.next/server"
+rsync -a --delete "$HERE/web/" "$TARGET/.next/standalone/"
+cp "$TARGET/.next/standalone/.next/BUILD_ID" "$TARGET/.next/BUILD_ID"
+rsync -a --delete "$TARGET/.next/standalone/.next/server/" "$TARGET/.next/server/"
 rsync -a --delete "$HERE/api/dist/" "$TARGET/backend/dist/"
 cp "$HERE/api/prisma/schema.prisma" "$TARGET/backend/prisma/schema.prisma"
 rm -rf "$TARGET/backend/prisma/migrations"
@@ -129,8 +136,8 @@ fi
 
 echo "==> ری‌استارت pm2"
 command -v pm2 >/dev/null 2>&1 && {
-  pm2 restart antic-api --update-env || pm2 start "$TARGET/backend/ecosystem.config.cjs"
-  pm2 restart antic-web --update-env || pm2 start "$TARGET/ecosystem.config.cjs"
+  pm2 restart "$TARGET/backend/ecosystem.config.cjs" --only antic-api --update-env || pm2 start "$TARGET/backend/ecosystem.config.cjs"
+  pm2 restart "$TARGET/ecosystem.config.cjs" --only antic-web --update-env || pm2 start "$TARGET/ecosystem.config.cjs"
   pm2 save >/dev/null 2>&1 || true
 } || echo "!! pm2 نصب نیست — سرویس‌ها را دستی بالا بیاورید"
 

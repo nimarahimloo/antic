@@ -4,7 +4,7 @@ import AdminDashboardClient, {
 } from "./AdminDashboardClient";
 
 export const dynamic = "force-dynamic";
-export const runtime = 'edge';
+
 
 export default async function AdminDashboardPage() {
   let initialStats: DashboardStats | null = null;

@@ -5,7 +5,7 @@ import ProductDetailPage from "@/components/ProductDetailPage";
 import { ProductDetailPageSkeleton } from "@/components/Skeletons";
 
 export const revalidate = 3600; // On-demand ISR for product pages.
-export const runtime = 'edge';
+
 
 export default async function ProductDetailPageWrapper({
   params,

@@ -1,6 +1,6 @@
 "use client";
 
-export const runtime = 'edge';
+
 
 import { Suspense, useEffect } from "react";
 import { openAuthModal } from "@/components/auth/AuthModalHost";

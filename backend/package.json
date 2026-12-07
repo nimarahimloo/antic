@@ -81,6 +81,12 @@
   },
   "packageManager": "bun@1.4.5",
   "trustedDependencies": [
-    "core-js-pure"
+    "@prisma/client",
+    "@prisma/engines",
+    "@scarf/scarf",
+    "core-js-pure",
+    "esbuild",
+    "prisma",
+    "sharp"
   ]
 }
