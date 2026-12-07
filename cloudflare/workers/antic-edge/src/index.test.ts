@@ -95,7 +95,17 @@ function installLocalCache() {
 }
 
 function entityRequest(
-  entity: "CurtainCategory" | "CurtainModel" | "Project",
+  entity:
+    | "CurtainCategory"
+    | "CurtainModel"
+    | "PortfolioCategory"
+    | "Project"
+    | "Collection"
+    | "RenderTemplate"
+    | "InstallReference"
+    | "SavedDesign"
+    | "VirtualWindowSetting"
+    | "SiteSetting",
   query = "",
 ) {
   return new Request(
@@ -107,16 +117,35 @@ function entityRequest(
 describe("antic-edge public entity cache", () => {
   it("allows only anonymous GETs for the exact public entity collection paths", () => {
     const base = "https://pardehantic.ir/api/entities/CurtainCategory";
+    const publicEntities = [
+      "CurtainModel",
+      "CurtainCategory",
+      "PortfolioCategory",
+      "Project",
+      "Collection",
+      "RenderTemplate",
+      "InstallReference",
+      "SavedDesign",
+      "VirtualWindowSetting",
+      "SiteSetting",
+    ] as const;
+    for (const entity of publicEntities) {
+      expect(isPublicCacheable(new Request(`https://pardehantic.ir/api/entities/${entity}`))).toBe(true);
+    }
     expect(isPublicCacheable(new Request(base))).toBe(true);
-    expect(isPublicCacheable(new Request("https://pardehantic.ir/api/entities/CurtainModel"))).toBe(true);
-    expect(isPublicCacheable(new Request("https://pardehantic.ir/api/entities/Project"))).toBe(true);
     expect(isPublicCacheable(new Request("https://pardehantic.ir/api/entities/User"))).toBe(false);
+    expect(isPublicCacheable(new Request("https://pardehantic.ir/api/entities/ConsultationRequest"))).toBe(false);
+    expect(isPublicCacheable(new Request("https://pardehantic.ir/api/entities/UnknownEntity"))).toBe(false);
     expect(isPublicCacheable(new Request(`${base}/123`))).toBe(false);
     expect(isPublicCacheable(new Request(base, { method: "POST" }))).toBe(false);
     expect(isPublicCacheable(new Request(base, { method: "HEAD" }))).toBe(false);
     expect(isPublicCacheable(new Request(base, { headers: { authorization: "Bearer token" } }))).toBe(false);
     expect(isPublicCacheable(new Request(base, { headers: { cookie: "antic_token=session" } }))).toBe(false);
     expect(isPublicCacheable(new Request(base, { headers: { accept: "text/markdown" } }))).toBe(false);
+    expect(isPublicCacheable(new Request(base, { headers: { range: "bytes=0-100" } }))).toBe(false);
+    expect(isPublicCacheable(new Request(base, { headers: { "if-none-match": '"etag"' } }))).toBe(false);
+    expect(isPublicCacheable(new Request(base, { headers: { "cache-control": "no-cache" } }))).toBe(false);
+    expect(isPublicCacheable(new Request(base, { headers: { pragma: "no-cache" } }))).toBe(false);
     expect(isPublicCacheable(new Request("https://worker.pardehantic.ir/api/entities/Project"))).toBe(false);
   });
 
@@ -318,6 +347,7 @@ describe("antic-edge public entity cache", () => {
     const cases = [
       { headers: { "content-type": "application/json", "cache-control": "private, no-store" } },
       { headers: { "content-type": "application/json", "cache-control": "no-cache" } },
+      { headers: { "content-type": "application/json", "cache-control": "public, must-revalidate" } },
       { headers: { "content-type": "application/json", vary: "accept-language" } },
       { headers: { "content-type": "application/json", "set-cookie": "session=private" } },
     ];
