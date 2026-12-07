@@ -92,10 +92,13 @@ jobs:
         run: node --test cloudflare/workers/antic-api-origin/worker.test.mjs
       - name: Test MCP Worker
         run: node --test cloudflare/workers/nvidia-mcp-server/worker.test.mjs
+      - name: Validate MCP Worker production bundle without deploying
+        run: bunx wrangler@4.171.0 deploy --dry-run
+        working-directory: cloudflare/workers/nvidia-mcp-server
       - name: Test antic-edge Worker routing and cache behavior
         run: bun test cloudflare/workers/antic-edge/src/index.test.ts
       - name: Validate antic-edge production bundle without deploying
-        run: bunx wrangler@4 deploy --dry-run --env production
+        run: bunx wrangler@4.171.0 deploy --dry-run --env production
         working-directory: cloudflare/workers/antic-edge
 
   e2e:

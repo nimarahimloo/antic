@@ -7,7 +7,6 @@ on:
         description: "Exact 40-character commit SHA to deploy (must contain the antic-edge Worker source)"
         required: true
         type: string
-        default: "f05d3342a43eaa2b511e8166234d9902531fa8f3"
       confirm_production_deploy:
         description: "Explicitly authorize a production Worker deployment"
         required: true
@@ -51,6 +50,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ inputs.source_sha }}
+          fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Bun
@@ -65,7 +65,11 @@ jobs:
           set -euo pipefail
           ACTUAL_SHA="$(git rev-parse HEAD)"
           test "$ACTUAL_SHA" = "$SOURCE_SHA"
-          echo "Deploying reviewed source commit: $ACTUAL_SHA"
+          if ! git merge-base --is-ancestor "$SOURCE_SHA" origin/main; then
+            echo "::error::Refusing to deploy a commit that is not reachable from main."
+            exit 1
+          fi
+          echo "Deploying reviewed main commit: $ACTUAL_SHA"
 
       - name: Install pinned Wrangler
         working-directory: cloudflare/workers/antic-edge

@@ -1,6 +1,8 @@
 const PUBLIC_ENTITY_API = "https://pardehantic.ir/api/entities";
 const PROTOCOL_VERSION = "2025-06-18";
 const MAX_BODY_BYTES = 64 * 1024;
+const MCP_CATALOG_CACHE_TTL_SECONDS = 300;
+const MCP_CATALOG_CACHE_READ_TTL_SECONDS = 60;
 
 const JSON_HEADERS = {
   "content-type": "application/json; charset=utf-8",
@@ -209,7 +211,7 @@ async function callCatalogTool(name, args, env) {
 
   if (cacheKey) {
     try {
-      const cached = await currentEnv.MCP_CATALOG_CACHE.get(cacheKey, "json", { cacheTtl: 30 });
+      const cached = await currentEnv.MCP_CATALOG_CACHE.get(cacheKey, "json", { cacheTtl: MCP_CATALOG_CACHE_READ_TTL_SECONDS });
       if (isRecord(cached) && Object.prototype.hasOwnProperty.call(cached, "content")) {
         return { content: textContent(cached.content), isError: false };
       }
@@ -253,7 +255,7 @@ async function callCatalogTool(name, args, env) {
 
   if (cacheKey) {
     try {
-      await currentEnv.MCP_CATALOG_CACHE.put(cacheKey, JSON.stringify({ content }), { expirationTtl: 60 });
+      await currentEnv.MCP_CATALOG_CACHE.put(cacheKey, JSON.stringify({ content }), { expirationTtl: MCP_CATALOG_CACHE_TTL_SECONDS });
     } catch {
       // ignore
     }

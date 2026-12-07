@@ -245,13 +245,13 @@ test('tools/call uses the public API and returns only the model projection', asy
   });
 });
 
-test('public catalog list tools use KV cache with a short TTL', async () => {
+test('public catalog list tools use a five-minute KV TTL and 60-second read cache', async () => {
   const values = new Map();
   const kvOptions = [];
   const kv = {
     async get(key, type, options) {
       assert.equal(type, 'json');
-      assert.equal(options.cacheTtl, 30);
+      assert.equal(options.cacheTtl, 60);
       const value = values.get(key);
       return value === undefined ? null : JSON.parse(value);
     },
@@ -287,7 +287,7 @@ test('public catalog list tools use KV cache with a short TTL', async () => {
 
   assert.equal(upstreamCalls, 1, 'the second list call should be served from KV');
   assert.equal(kvOptions.length, 1);
-  assert.equal(kvOptions[0].expirationTtl, 60);
+  assert.equal(kvOptions[0].expirationTtl, 300);
 });
 
 

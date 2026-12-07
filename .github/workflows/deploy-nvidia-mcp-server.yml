@@ -1,0 +1,101 @@
+name: Deploy nvidia-mcp-server to Cloudflare Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: "Exact reviewed 40-character commit SHA already merged into main"
+        required: true
+        type: string
+      confirm_production_deploy:
+        description: "Explicitly authorize a production MCP Worker deployment"
+        required: true
+        type: choice
+        options:
+          - "no"
+          - "yes"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nvidia-mcp-server-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy nvidia-mcp-server
+    if: \${{ inputs.confirm_production_deploy == 'yes' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Validate deployment inputs and credentials
+        env:
+          SOURCE_SHA: \${{ inputs.source_sha }}
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$SOURCE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::source_sha must be an exact 40-character lowercase commit SHA."
+            exit 1
+          fi
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as repository or production-environment secrets."
+            exit 1
+          fi
+
+      - name: Checkout the exact reviewed source commit
+        uses: actions/checkout@v4
+        with:
+          ref: \${{ inputs.source_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify the commit is merged into main
+        env:
+          SOURCE_SHA: \${{ inputs.source_sha }}
+        run: |
+          set -euo pipefail
+          ACTUAL_SHA="$(git rev-parse HEAD)"
+          test "$ACTUAL_SHA" = "$SOURCE_SHA"
+          if ! git merge-base --is-ancestor "$SOURCE_SHA" origin/main; then
+            echo "::error::Refusing to deploy a commit that is not reachable from main."
+            exit 1
+          fi
+          echo "Deploying reviewed main commit: $ACTUAL_SHA"
+
+      - name: Set up Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - name: Validate pinned Wrangler
+        working-directory: cloudflare/workers/nvidia-mcp-server
+        run: bunx --bun wrangler@4.171.0 --version
+
+      - name: Dry-run production bundle
+        working-directory: cloudflare/workers/nvidia-mcp-server
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bunx --bun wrangler@4.171.0 deploy --dry-run
+
+      - name: Deploy nvidia-mcp-server
+        working-directory: cloudflare/workers/nvidia-mcp-server
+        env:
+          CLOUDFLARE_API_TOKEN: \${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: \${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SOURCE_SHA: \${{ inputs.source_sha }}
+        run: bunx --bun wrangler@4.171.0 deploy --message "Manual nvidia-mcp-server production deploy from \${SOURCE_SHA}"
+
+      - name: Print rollback instructions
+        if: success()
+        run: |
+          {
+            echo "### nvidia-mcp-server deployment completed"
+            echo
+            echo "Inspect versions with: bunx --bun wrangler@4.171.0 deployments list --name nvidia-mcp-server"
+            echo "Roll back with: bunx --bun wrangler@4.171.0 rollback PREVIOUS_VERSION_ID --name nvidia-mcp-server"
+          } >> "$GITHUB_STEP_SUMMARY"
