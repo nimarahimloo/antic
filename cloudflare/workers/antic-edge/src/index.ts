@@ -239,7 +239,7 @@ async function readBodyWithinLimit(response: Response, maxBytes: number): Promis
     output.set(chunk, offset);
     offset += chunk.byteLength;
   }
-  return output.buffer;
+  return output.buffer as ArrayBuffer;
 }
 
 async function readCached(
@@ -335,7 +335,6 @@ async function proxy(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   const cacheable = isPublicCacheable(request) && isCacheableResponse(response);
   const useKvCache = cacheable && shouldUseKvCache(request) && Boolean(env.CACHE_KV);
-  const kvSource = useKvCache ? response.clone() : null;
   const output = new Response(response.body, response);
 
   if (cacheable) {
@@ -354,29 +353,35 @@ async function proxy(request: Request, env: Env, ctx: ExecutionContext): Promise
 
   if (cacheable) {
     const contentLength = Number(response.headers.get("content-length") || 0);
-    const tasks: Promise<unknown>[] = [];
     const cache = getEdgeCache();
-
-    if (cache && (!contentLength || contentLength <= MAX_CACHEABLE_BODY_BYTES)) {
-      tasks.push(cache.put(cacheRequest(request), output.clone()).catch(() => undefined));
-    }
-
     const key = useKvCache ? cacheKey(request) : null;
-    if (kvSource && key && (!contentLength || contentLength <= MAX_CACHEABLE_BODY_BYTES)) {
-      tasks.push(
-        readBodyWithinLimit(kvSource, MAX_CACHEABLE_BODY_BYTES).then((body) => {
-          if (body) {
-            return env.CACHE_KV!.put(key, body, {
-              expirationTtl: KV_EXPIRATION_TTL_SECONDS,
-            });
-          }
-          return undefined;
-        }).catch(() => undefined),
-      );
-    }
+    const canStore = Boolean(cache || (env.CACHE_KV && key));
 
-    if (tasks.length) {
-      const pending = scheduleBackground(ctx, tasks);
+    if (canStore && (!contentLength || contentLength <= MAX_CACHEABLE_BODY_BYTES)) {
+      const storeTask = readBodyWithinLimit(output.clone(), MAX_CACHEABLE_BODY_BYTES).then(async (body) => {
+        if (body === null) return;
+
+        const storedResponse = new Response(body.slice(0), {
+          status: output.status,
+          statusText: output.statusText,
+          headers: output.headers,
+        });
+        const tasks: Promise<unknown>[] = [];
+
+        if (cache) {
+          tasks.push(cache.put(cacheRequest(request), storedResponse.clone()).catch(() => undefined));
+        }
+        if (env.CACHE_KV && key) {
+          tasks.push(
+            env.CACHE_KV.put(key, body, {
+              expirationTtl: KV_EXPIRATION_TTL_SECONDS,
+            }).catch(() => undefined),
+          );
+        }
+        await Promise.allSettled(tasks);
+      }).catch(() => undefined);
+
+      const pending = scheduleBackground(ctx, [storeTask]);
       if (pending) await pending;
     }
   }
