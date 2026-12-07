@@ -1,24 +1,52 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import handler, { cacheKey, isPublicCacheable } from "./index";
+import handler, {
+  cacheKey,
+  isPublicCacheable,
+  shouldUseKvCache,
+} from "./index";
 
 const originalFetch = globalThis.fetch;
+const runtime = globalThis as typeof globalThis & { caches?: CacheStorage };
+const originalCaches = runtime.caches;
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  if (originalCaches === undefined) delete runtime.caches;
+  else runtime.caches = originalCaches;
 });
 
 function createKv(options: { failGet?: boolean; failPut?: boolean } = {}) {
   const values = new Map<string, ArrayBuffer>();
-  return {
-    async get(key: string) {
+  const calls = { get: 0, put: 0 };
+  const optionsSeen: { cacheTtl?: number; expirationTtl?: number } = {};
+
+  const kv = {
+    calls,
+    optionsSeen,
+    async get(key: string, _type?: string, options?: { cacheTtl?: number }) {
+      calls.get += 1;
+      optionsSeen.cacheTtl = options?.cacheTtl;
+      if (options?.cacheTtl !== undefined && options.cacheTtl < 60) {
+        throw new Error("KV cacheTtl must be at least 60 seconds");
+      }
       if (options.failGet) throw new Error("KV read unavailable");
-      return values.get(key) ?? null;
+      const value = values.get(key);
+      return value ? value.slice(0) : null;
     },
-    async put(key: string, value: ArrayBuffer) {
+    async put(key: string, value: ArrayBuffer, options?: { expirationTtl?: number }) {
+      calls.put += 1;
+      optionsSeen.expirationTtl = options?.expirationTtl;
       if (options.failPut) throw new Error("KV write unavailable");
+      if (options?.expirationTtl !== undefined && options.expirationTtl < 60) {
+        throw new Error("KV expirationTtl must be at least 60 seconds");
+      }
       values.set(key, value.slice(0));
     },
-  } as unknown as KVNamespace;
+  };
+  return kv as unknown as KVNamespace & {
+    calls: typeof calls;
+    optionsSeen: typeof optionsSeen;
+  };
 }
 
 function createContext() {
@@ -37,107 +65,228 @@ function createContext() {
   };
 }
 
-function createEnv(CACHE_KV: KVNamespace) {
+function createEnv(CACHE_KV?: KVNamespace) {
   return {
-    BACKEND_ORIGIN: "https://api-origin.pardehantic.ir",
+    BACKEND_ORIGIN: "https://pardehantic.ir",
     CACHE_KV,
   } as unknown as Parameters<typeof handler.fetch>[1];
 }
 
+function installLocalCache() {
+  const values = new Map<string, Response>();
+  const calls = { match: 0, put: 0 };
+  const cache = {
+    async match(request: Request) {
+      calls.match += 1;
+      const response = values.get(request.url);
+      return response ? response.clone() : undefined;
+    },
+    async put(request: Request, response: Response) {
+      calls.put += 1;
+      values.set(request.url, response.clone());
+    },
+  };
+  runtime.caches = { default: cache } as unknown as CacheStorage;
+  return calls;
+}
+
+function entityRequest(
+  entity: "CurtainCategory" | "CurtainModel" | "Project",
+  query = "",
+) {
+  return new Request(
+    `https://pardehantic.ir/api/entities/${entity}${query ? `?${query}` : ""}`,
+    { headers: { accept: "application/json" } },
+  );
+}
+
 describe("antic-edge public entity cache", () => {
-  it("only allows anonymous GETs for the public entity allowlist", () => {
+  it("allows only anonymous GETs for the exact public entity collection paths", () => {
     const base = "https://pardehantic.ir/api/entities/CurtainCategory";
     expect(isPublicCacheable(new Request(base))).toBe(true);
     expect(isPublicCacheable(new Request("https://pardehantic.ir/api/entities/CurtainModel"))).toBe(true);
     expect(isPublicCacheable(new Request("https://pardehantic.ir/api/entities/Project"))).toBe(true);
     expect(isPublicCacheable(new Request("https://pardehantic.ir/api/entities/User"))).toBe(false);
+    expect(isPublicCacheable(new Request(`${base}/123`))).toBe(false);
     expect(isPublicCacheable(new Request(base, { method: "POST" }))).toBe(false);
+    expect(isPublicCacheable(new Request(base, { method: "HEAD" }))).toBe(false);
     expect(isPublicCacheable(new Request(base, { headers: { authorization: "Bearer token" } }))).toBe(false);
     expect(isPublicCacheable(new Request(base, { headers: { cookie: "antic_token=session" } }))).toBe(false);
     expect(isPublicCacheable(new Request(base, { headers: { accept: "text/markdown" } }))).toBe(false);
+    expect(isPublicCacheable(new Request("https://worker.pardehantic.ir/api/entities/Project"))).toBe(false);
   });
 
-  it("normalizes query parameter order without mixing Accept or Origin variants", () => {
-    const a = new Request("https://pardehantic.ir/api/entities/CurtainCategory?limit=200&sort_by=order", {
-      headers: { accept: "application/json" },
-    });
-    const b = new Request("https://pardehantic.ir/api/entities/CurtainCategory?sort_by=order&limit=200", {
-      headers: { accept: "application/json" },
-    });
-    const c = new Request("https://pardehantic.ir/api/entities/CurtainCategory?sort_by=order&limit=200", {
-      headers: { accept: "application/json", origin: "https://pardehantic.ir" },
-    });
+  it("normalizes query order and keeps representation variants separate", () => {
+    const a = entityRequest("CurtainCategory", "limit=500&sort_by=order");
+    const b = entityRequest("CurtainCategory", "sort_by=order&limit=500");
+    const c = new Request(
+      "https://pardehantic.ir/api/entities/CurtainCategory?sort_by=order&limit=500",
+      { headers: { accept: "application/json", "accept-encoding": "gzip" } },
+    );
     expect(cacheKey(a)).toBe(cacheKey(b));
     expect(cacheKey(a)).not.toBe(cacheKey(c));
+    expect(cacheKey(new Request(`https://pardehantic.ir/api/entities/Project?${"x".repeat(500)}`))).toBeNull();
   });
 
-  it("serves the second anonymous entity read from KV", async () => {
-    let originCalls = 0;
-    globalThis.fetch = (async () => {
-      originCalls += 1;
-      return new Response(JSON.stringify([{ id: "category-1" }]), {
-        status: 200,
-        headers: { "content-type": "application/json; charset=utf-8" },
-      });
+  it("uses the incoming Route Request to reach the origin without same-zone re-fetch", async () => {
+    const request = entityRequest("CurtainCategory");
+    let received: Request | undefined;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      received = input as Request;
+      return Response.json([{ id: "category-1" }]);
     }) as typeof fetch;
 
-    const env = createEnv(createKv());
-    const context = createContext();
-    const request = new Request("https://pardehantic.ir/api/entities/CurtainCategory?limit=200", {
-      headers: { accept: "application/json" },
-    });
+    const response = await handler.fetch(request, createEnv(), createContext().ctx);
+    expect(received).toBe(request);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-antic-edge")).toBe("1");
+  });
 
-    const first = await handler.fetch(request, env, context.ctx);
-    expect(first.status).toBe(200);
+  it("uses KV only for stable, bounded category-list variants", () => {
+    expect(shouldUseKvCache(entityRequest("CurtainCategory", "limit=500&sort_by=order"))).toBe(true);
+    expect(shouldUseKvCache(entityRequest("CurtainCategory", "limit=500&sort_by=order&catalog_only=true"))).toBe(true);
+    expect(shouldUseKvCache(entityRequest("CurtainCategory", "filter=%7B%22active%22%3Atrue%7D"))).toBe(false);
+    expect(shouldUseKvCache(entityRequest("CurtainModel", "limit=80"))).toBe(false);
+    expect(shouldUseKvCache(entityRequest("Project", "limit=24"))).toBe(false);
+  });
+
+  it("serves stable CurtainCategory reads from KV after the first origin response", async () => {
+    const kv = createKv();
+    const context = createContext();
+    let originCalls = 0;
+    let firstInput: Request | undefined;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      originCalls += 1;
+      firstInput = input as Request;
+      return Response.json([{ id: "category-1" }]);
+    }) as typeof fetch;
+
+    const firstRequest = entityRequest("CurtainCategory", "limit=500&sort_by=order");
+    const first = await handler.fetch(firstRequest, createEnv(kv), context.ctx);
+    expect(firstInput).toBe(firstRequest);
     expect(first.headers.get("x-antic-cache")).toBe("MISS");
     await context.flush();
 
-    const second = await handler.fetch(request, env, context.ctx);
-    expect(second.status).toBe(200);
+    const second = await handler.fetch(
+      entityRequest("CurtainCategory", "sort_by=order&limit=500"),
+      createEnv(kv),
+      context.ctx,
+    );
     expect(second.headers.get("x-antic-cache")).toBe("HIT");
     expect(await second.json()).toEqual([{ id: "category-1" }]);
     expect(originCalls).toBe(1);
+    expect(kv.calls).toEqual({ get: 1, put: 1 });
+    expect(kv.optionsSeen).toEqual({ cacheTtl: 60, expirationTtl: 60 });
+  });
+
+  it("uses the Workers Cache API, not KV, for dynamic CurtainModel and Project reads", async () => {
+    const kv = createKv();
+    const cacheCalls = installLocalCache();
+    const context = createContext();
+    let originCalls = 0;
+    globalThis.fetch = (async () => {
+      originCalls += 1;
+      return Response.json([{ id: "dynamic-entity" }]);
+    }) as typeof fetch;
+
+    for (const entity of ["CurtainModel", "Project"] as const) {
+      const first = await handler.fetch(entityRequest(entity, "limit=24"), createEnv(kv), context.ctx);
+      expect(first.headers.get("x-antic-cache")).toBe("MISS");
+      await context.flush();
+
+      const second = await handler.fetch(entityRequest(entity, "limit=24"), createEnv(kv), context.ctx);
+      expect(second.headers.get("x-antic-cache")).toBe("HIT");
+    }
+
+    expect(originCalls).toBe(2);
+    expect(kv.calls).toEqual({ get: 0, put: 0 });
+    expect(cacheCalls.put).toBe(2);
+  });
+
+  it("keeps the existing worker-subdomain catalog proxy path working", async () => {
+    let target: Request | undefined;
+    globalThis.fetch = (async (input: RequestInfo | URL) => {
+      target = input as Request;
+      return Response.json({ categories: [] });
+    }) as typeof fetch;
+
+    const request = new Request("https://worker.pardehantic.ir/api/catalog/categories?limit=100");
+    const response = await handler.fetch(request, createEnv(), createContext().ctx);
+    expect(target?.url).toBe("https://pardehantic.ir/api/catalog/categories?limit=100");
+    expect(target?.headers.get("x-antic-edge")).toBe("1");
+    expect(response.status).toBe(200);
+  });
+
+  it("fails closed for entity paths on the edge subdomain to prevent a route loop", async () => {
+    let originCalls = 0;
+    globalThis.fetch = (async () => {
+      originCalls += 1;
+      return Response.json([]);
+    }) as typeof fetch;
+
+    const response = await handler.fetch(
+      new Request("https://worker.pardehantic.ir/api/entities/Project"),
+      createEnv(),
+      createContext().ctx,
+    );
+    expect(response.status).toBe(404);
+    expect(originCalls).toBe(0);
   });
 
   it("fails open when KV is unavailable", async () => {
-    globalThis.fetch = (async () => new Response(JSON.stringify([{ id: "category-1" }]), {
-      status: 200,
-      headers: { "content-type": "application/json" },
-    })) as typeof fetch;
-
-    const env = createEnv(createKv({ failGet: true, failPut: true }));
+    globalThis.fetch = (async () => Response.json([{ id: "category-1" }])) as typeof fetch;
     const context = createContext();
     const response = await handler.fetch(
-      new Request("https://pardehantic.ir/api/entities/CurtainCategory"),
-      env,
+      entityRequest("CurtainCategory"),
+      createEnv(createKv({ failGet: true, failPut: true })),
       context.ctx,
     );
-
     expect(response.status).toBe(200);
     await context.flush();
   });
 
-  it("does not cache private or no-store origin responses", async () => {
+  it("does not cache private, no-store, no-cache, cookie, or unsupported Vary responses", async () => {
+    const cases = [
+      { headers: { "content-type": "application/json", "cache-control": "private, no-store" } },
+      { headers: { "content-type": "application/json", "cache-control": "no-cache" } },
+      { headers: { "content-type": "application/json", vary: "Origin" } },
+      { headers: { "content-type": "application/json", "set-cookie": "session=private" } },
+    ];
+    for (const init of cases) {
+      let originCalls = 0;
+      globalThis.fetch = (async () => {
+        originCalls += 1;
+        return new Response(JSON.stringify([{ id: "not-cacheable" }]), init);
+      }) as typeof fetch;
+      const kv = createKv();
+      const context = createContext();
+      const request = entityRequest("CurtainCategory");
+      const first = await handler.fetch(request, createEnv(kv), context.ctx);
+      const second = await handler.fetch(request, createEnv(kv), context.ctx);
+      expect(first.headers.get("x-antic-cache")).toBeNull();
+      expect(second.headers.get("x-antic-cache")).toBeNull();
+      expect(originCalls).toBe(2);
+      expect(kv.calls.put).toBe(0);
+    }
+  });
+
+  it("does not share cached responses for requests carrying credentials", async () => {
     let originCalls = 0;
     globalThis.fetch = (async () => {
       originCalls += 1;
-      return new Response(JSON.stringify([{ id: "private" }]), {
-        status: 200,
-        headers: {
-          "content-type": "application/json",
-          "cache-control": "private, no-store",
-        },
-      });
+      return Response.json([{ id: "private" }]);
     }) as typeof fetch;
 
-    const env = createEnv(createKv());
+    const kv = createKv();
     const context = createContext();
-    const request = new Request("https://pardehantic.ir/api/entities/CurtainCategory");
-
-    const first = await handler.fetch(request, env, context.ctx);
-    const second = await handler.fetch(request, env, context.ctx);
+    const request = new Request("https://pardehantic.ir/api/entities/CurtainCategory", {
+      headers: { cookie: "antic_token=private" },
+    });
+    const first = await handler.fetch(request, createEnv(kv), context.ctx);
+    const second = await handler.fetch(request, createEnv(kv), context.ctx);
     expect(first.headers.get("x-antic-cache")).toBeNull();
     expect(second.headers.get("x-antic-cache")).toBeNull();
     expect(originCalls).toBe(2);
+    expect(kv.calls).toEqual({ get: 0, put: 0 });
   });
 });
