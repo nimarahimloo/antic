@@ -30,6 +30,8 @@ jobs:
         run: bun test tests/functional
       - name: Build production frontend
         run: bun run build
+      - name: Typecheck Cloudflare Edge Worker
+        run: bunx tsc --noEmit --project cloudflare/workers/antic-edge/tsconfig.json
 
   backend:
     name: Bun backend checks
