@@ -88,6 +88,8 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      - name: Test API origin compatibility Worker
+        run: node --test cloudflare/workers/antic-api-origin/worker.test.mjs
       - name: Test MCP Worker
         run: node --test cloudflare/workers/nvidia-mcp-server/worker.test.mjs
       - name: Test antic-edge Worker routing and cache behavior

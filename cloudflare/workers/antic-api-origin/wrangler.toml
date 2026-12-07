@@ -1,0 +1,25 @@
+name = "antic-api-origin"
+main = "worker.js"
+compatibility_date = "2026-12-06"
+workers_dev = false
+
+[vars]
+ORIGIN_URL = "https://pardehantic.ir"
+
+[placement]
+mode = "smart"
+
+[observability]
+enabled = true
+
+[env.production]
+name = "antic-api-origin"
+
+[env.production.placement]
+mode = "smart"
+
+[env.production.vars]
+ORIGIN_URL = "https://pardehantic.ir"
+
+[env.production.observability]
+enabled = true

@@ -3,6 +3,22 @@
  */
 
 const API = process.env.NEXT_PUBLIC_API_BASE || "/api";
+const EDGE_API = (process.env.NEXT_PUBLIC_EDGE_API_BASE || "https://worker.pardehantic.ir/api").replace(/\/+$/, "");
+
+/** Only anonymous public catalog reads use the edge subdomain. Entity API reads
+ * stay on the canonical host so the shared publicRead policy and Route Worker
+ * in the current architecture remain authoritative. */
+function shouldUseEdgeApi(path: string): boolean {
+  if (typeof window === "undefined") return false;
+  const pathname = path.split("?", 1)[0];
+  if (pathname.startsWith("/catalog/admin/")) return false;
+  return (
+    pathname === "/catalog/categories" ||
+    pathname.startsWith("/catalog/categories/") ||
+    pathname === "/catalog/products" ||
+    pathname.startsWith("/catalog/products/")
+  );
+}
 
 export const CATALOG_SORTS = {
   featured: { label: "پیش‌فرض" },
@@ -59,7 +75,12 @@ interface SearchProductsOptions {
 }
 
 async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const res = await fetch(`${API}${path}`, { signal });
+  const useEdge = shouldUseEdgeApi(path);
+  const base = useEdge ? EDGE_API : API;
+  const res = await fetch(`${base}${path}`, {
+    signal,
+    credentials: useEdge ? "omit" : "same-origin",
+  });
   if (!res.ok) {
     const t = await res.text().catch(() => "");
     throw new Error(t || `Catalog error ${res.status}`);
