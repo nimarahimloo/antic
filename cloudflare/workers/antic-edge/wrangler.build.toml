@@ -1,0 +1,8 @@
+# CI-only packaging configuration for the antic-edge Worker source.
+# This file is used only with `wrangler deploy --dry-run` by Workers Builds.
+# It intentionally contains no production routes, secrets, or resource bindings.
+name = "antic"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = false
