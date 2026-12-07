@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import handler, {
   cacheKey,
   isPublicCacheable,
@@ -8,6 +8,10 @@ import handler, {
 const originalFetch = globalThis.fetch;
 const runtime = globalThis as typeof globalThis & { caches?: CacheStorage };
 const originalCaches = runtime.caches;
+
+beforeEach(() => {
+  delete runtime.caches;
+});
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
@@ -254,6 +258,26 @@ describe("antic-edge public entity cache", () => {
       expect(response.status).toBe(404);
     }
     expect(originCalls).toBe(0);
+  });
+
+  it("does not store entity responses larger than the configured body limit", async () => {
+    const kv = createKv();
+    const cacheCalls = installLocalCache();
+    const context = createContext();
+    const oversizedBody = new Uint8Array(2 * 1024 * 1024 + 1);
+    globalThis.fetch = (async () => new Response(oversizedBody, {
+      headers: { "content-type": "application/json" },
+    })) as typeof fetch;
+
+    const response = await handler.fetch(
+      entityRequest("CurtainCategory"),
+      createEnv(kv),
+      context.ctx,
+    );
+    expect(response.status).toBe(200);
+    await context.flush();
+    expect(cacheCalls.put).toBe(0);
+    expect(kv.calls.put).toBe(0);
   });
 
   it("fails open when KV is unavailable", async () => {
