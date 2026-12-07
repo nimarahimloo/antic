@@ -31,6 +31,12 @@ function isEntityRoutePath(path: string): boolean {
   return path.startsWith(ENTITY_API_PREFIX) && path.length > ENTITY_API_PREFIX.length;
 }
 
+function entityRouteName(path: string): string | null {
+  if (!path.startsWith(ENTITY_API_PREFIX)) return null;
+  const name = path.slice(ENTITY_API_PREFIX.length).split("/", 1)[0];
+  return name || null;
+}
+
 function entityCollectionName(path: string): string | null {
   if (!path.startsWith(ENTITY_API_PREFIX)) return null;
   const name = path.slice(ENTITY_API_PREFIX.length);
@@ -38,12 +44,13 @@ function entityCollectionName(path: string): string | null {
 }
 
 function isPublicApiPath(path: string): boolean {
+  const entityName = entityRouteName(path);
   return (
     path === "/api/catalog" ||
     path.startsWith("/api/catalog/") ||
     path === "/api/search" ||
     path.startsWith("/api/search/") ||
-    isEntityRoutePath(path)
+    (entityName !== null && PUBLIC_ENTITY_NAMES.has(entityName))
   ) && !path.includes("/admin");
 }
 
