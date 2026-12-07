@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { PUBLIC_READ_ENTITY_NAMES } from "../../../../backend/src/lib/entity-policy";
 import handler, {
   cacheKey,
   isPublicCacheable,
@@ -117,19 +118,19 @@ function entityRequest(
 describe("antic-edge public entity cache", () => {
   it("allows only anonymous GETs for the exact public entity collection paths", () => {
     const base = "https://pardehantic.ir/api/entities/CurtainCategory";
-    const publicEntities = [
-      "CurtainModel",
+    expect([...PUBLIC_READ_ENTITY_NAMES].sort()).toEqual([
+      "Collection",
       "CurtainCategory",
+      "CurtainModel",
+      "InstallReference",
       "PortfolioCategory",
       "Project",
-      "Collection",
       "RenderTemplate",
-      "InstallReference",
       "SavedDesign",
-      "VirtualWindowSetting",
       "SiteSetting",
-    ] as const;
-    for (const entity of publicEntities) {
+      "VirtualWindowSetting",
+    ]);
+    for (const entity of PUBLIC_READ_ENTITY_NAMES) {
       expect(isPublicCacheable(new Request(`https://pardehantic.ir/api/entities/${entity}`))).toBe(true);
     }
     expect(isPublicCacheable(new Request(base))).toBe(true);
