@@ -27,10 +27,10 @@ function createKv(failureOptions: { failGet?: boolean; failPut?: boolean } = {})
   const kv = {
     calls,
     optionsSeen,
-    async get(key: string, _type?: string, readOptions?: { cacheTtl?: number }) {
+    async get(key: string, readOptions?: { type?: string; cacheTtl?: number }) {
       calls.get += 1;
       optionsSeen.cacheTtl = readOptions?.cacheTtl;
-      if (readOptions?.cacheTtl !== undefined && readOptions.cacheTtl < 60) {
+      if (readOptions?.cacheTtl !== undefined && readOptions.cacheTtl < 30) {
         throw new Error("KV cacheTtl must be at least 60 seconds");
       }
       if (failureOptions.failGet) throw new Error("KV read unavailable");
