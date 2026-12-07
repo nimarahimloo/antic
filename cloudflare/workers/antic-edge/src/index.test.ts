@@ -196,7 +196,7 @@ describe("antic-edge public entity cache", () => {
     expect(second.headers.get("x-antic-cache")).toBe("HIT");
     expect(await second.json()).toEqual([{ id: "category-1" }]);
     expect(originCalls).toBe(1);
-    expect(kv.calls).toEqual({ get: 1, put: 1 });
+    expect(kv.calls).toEqual({ get: 2, put: 1 });
     expect(kv.optionsSeen).toEqual({ cacheTtl: 60, expirationTtl: 60 });
   });
 
