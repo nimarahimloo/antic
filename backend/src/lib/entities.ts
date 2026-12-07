@@ -1,67 +1,59 @@
 import { prisma } from "./prisma.js";
+import { ENTITY_ACCESS_POLICY } from "./entity-policy.js";
 
 export const ENTITY_MAP = {
   CurtainModel: {
     model: prisma.curtainModel,
-    publicRead: true,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.CurtainModel,
   },
   CurtainCategory: {
     model: prisma.curtainCategory,
-    publicRead: true,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.CurtainCategory,
   },
   PortfolioCategory: {
     model: prisma.portfolioCategory,
-    publicRead: true,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.PortfolioCategory,
   },
   Project: {
     model: prisma.project,
-    publicRead: true,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.Project,
   },
   Collection: {
     model: prisma.collection,
-    publicRead: true,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.Collection,
   },
   ConsultationRequest: {
     model: prisma.consultationRequest,
-    publicRead: false,
-    publicCreate: true,
+    ...ENTITY_ACCESS_POLICY.ConsultationRequest,
   },
   RenderTemplate: {
     model: prisma.renderTemplate,
-    publicRead: true,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.RenderTemplate,
   },
   InstallReference: {
     model: prisma.installReference,
-    publicRead: true,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.InstallReference,
   },
   SavedDesign: {
     model: prisma.savedDesign,
-    publicRead: true,
-    publicCreate: true,
+    ...ENTITY_ACCESS_POLICY.SavedDesign,
   },
   VirtualWindowSetting: {
     model: prisma.virtualWindowSetting,
-    publicRead: true,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.VirtualWindowSetting,
   },
   SiteSetting: {
     model: prisma.siteSetting,
-    publicRead: true,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.SiteSetting,
   },
   User: {
     model: prisma.user,
-    publicRead: false,
-    publicCreate: false,
+    ...ENTITY_ACCESS_POLICY.User,
   },
-} as const;
+} as const satisfies Record<
+  keyof typeof ENTITY_ACCESS_POLICY,
+  { model: unknown; publicRead: boolean; publicCreate: boolean }
+>;
 
 export type EntityName = keyof typeof ENTITY_MAP;
 
