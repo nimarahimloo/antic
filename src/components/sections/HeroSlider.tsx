@@ -34,24 +34,28 @@ const FALLBACK_SLIDES = [
   },
 ];
 
-export default function HeroSlider() {
+type HeroSlide = { space: string; title: string; subtitle: string; image: string };
+
+export default function HeroSlider({ initialSlides = [] }: { initialSlides?: HeroSlide[] }) {
   const { appPublicSettings } = useAuth();
   const reduceMotion = useReducedMotion();
   const slides = useMemo(() => {
-    const raw = appPublicSettings?.public_settings?.hero_slides || appPublicSettings?.public_settings?.heroSlides;
-    if (Array.isArray(raw) && raw.length) {
-      const normalized = raw
+    const configured = appPublicSettings?.public_settings?.hero_slides || appPublicSettings?.public_settings?.heroSlides;
+    const source = Array.isArray(configured) && configured.length ? configured : initialSlides;
+
+    if (source.length) {
+      const normalized = source
         .map((s) => ({
           space: String(s.space || s.title || ""),
           title: String(s.title || s.space || ""),
           subtitle: String(s.subtitle || ""),
-          image: String(s.image || ""),
+          image: String(s.image || "").trim(),
         }))
         .filter((s) => s.image);
       if (normalized.length) return normalized;
     }
     return FALLBACK_SLIDES;
-  }, [appPublicSettings]);
+  }, [appPublicSettings, initialSlides]);
 
   const [selection, setSelection] = useState({ slideCount: slides.length, index: 0 });
   const [direction, setDirection] = useState(1);
@@ -121,7 +125,7 @@ export default function HeroSlider() {
           transition={{ duration: reduceMotion ? 0 : 1.2, ease: [0.16, 1, 0.3, 1] }}
           className="absolute inset-0"
         >
-          <HeroImage src={slide.image} alt={`پرده برای ${slide.title}`} priority />
+          <HeroImage src={slide.image} alt={`پرده برای ${slide.title}`} priority quality={80} />
           <div className="absolute inset-0 bg-gradient-to-t from-background via-background/45 to-background/20" />
           <div className="absolute inset-0 bg-gradient-to-r from-background/60 via-transparent to-background/60" />
         </motion.div>
