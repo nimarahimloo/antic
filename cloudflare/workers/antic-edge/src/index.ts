@@ -1,89 +1,148 @@
 export interface Env {
   BACKEND_ORIGIN?: string;
-  DB: D1Database;
-  SESSION_KV: KVNamespace;
-  CACHE_KV: KVNamespace;
-  AI_KV: KVNamespace;
-  AI: Ai;
+  CACHE_KV?: KVNamespace;
 }
 
 const CACHE_TTL_SECONDS = 60;
+const KV_EXPIRATION_TTL_SECONDS = 60;
 const MAX_CACHEABLE_BODY_BYTES = 2 * 1024 * 1024;
-const CACHE_PREFIX = "edge:v2:";
+const CACHE_PREFIX = "edge:v3:";
+const CANONICAL_HOST = "pardehantic.ir";
+const EDGE_HOST = "worker.pardehantic.ir";
+
 const PUBLIC_ENTITY_PATHS = new Set([
   "/api/entities/CurtainCategory",
   "/api/entities/CurtainModel",
   "/api/entities/Project",
 ]);
 
-function json(data: unknown, init: ResponseInit = {}) {
-  const headers = new Headers(init.headers);
-  headers.set("content-type", "application/json; charset=utf-8");
-  headers.set("cache-control", "no-store");
-  return new Response(JSON.stringify(data), { ...init, headers });
+function isPublicApiPath(path: string): boolean {
+  return (
+    path === "/api/catalog" ||
+    path.startsWith("/api/catalog/") ||
+    path === "/api/search" ||
+    path.startsWith("/api/search/") ||
+    PUBLIC_ENTITY_PATHS.has(path)
+  ) && !path.includes("/admin");
 }
 
-function backendUrl(env: Env, request: Request): URL | null {
-  const incoming = new URL(request.url);
-
-  // A Route Worker can fetch its own zone hostname to reach the configured
-  // origin server; same-zone subrequests do not target the Route Worker again.
-  if (incoming.hostname === "pardehantic.ir") return incoming;
-
-  if (!env.BACKEND_ORIGIN) return null;
-  const origin = env.BACKEND_ORIGIN.replace(/\/$/, "");
-  return new URL(`${incoming.pathname}${incoming.search}`, `${origin}/`);
+function isAnonymous(request: Request): boolean {
+  return !request.headers.has("authorization") && !request.headers.has("cookie");
 }
 
-function isPublicCacheable(request: Request): boolean {
-  if (
-    request.method !== "GET" ||
-    request.headers.has("authorization") ||
-    request.headers.has("cookie")
-  ) {
-    return false;
-  }
-
-  const url = new URL(request.url);
-  if (url.hostname === "pardehantic.ir") {
-    const origin = request.headers.get("origin");
-    return PUBLIC_ENTITY_PATHS.has(url.pathname) &&
-      (!origin || origin === "https://pardehantic.ir") &&
-      isJsonAccept(request);
-  }
-
-  return url.pathname === "/api/catalog" ||
-    url.pathname.startsWith("/api/catalog/") ||
-    url.pathname === "/api/search" ||
-    url.pathname.startsWith("/api/search/");
+function isPublicRequest(request: Request): boolean {
+  return (
+    (request.method === "GET" || request.method === "HEAD") &&
+    isAnonymous(request) &&
+    isPublicApiPath(new URL(request.url).pathname)
+  );
 }
 
 function isJsonAccept(request: Request): boolean {
   const accept = (request.headers.get("accept") || "*/*").toLowerCase();
-  return !accept.includes("text/html") &&
+  return (
+    !accept.includes("text/html") &&
     !accept.includes("text/markdown") &&
-    (accept.includes("application/json") || accept.includes("*/*"));
+    (accept.includes("application/json") || accept.includes("*/*"))
+  );
 }
 
-function cacheKey(request: Request): string | null {
+function isPublicCacheable(request: Request): boolean {
+  if (!isPublicRequest(request)) return false;
+
   const url = new URL(request.url);
-  url.searchParams.sort();
-  const accept = request.headers.get("accept") || "*/*";
-  const origin = request.headers.get("origin") || "";
-  const key = `${CACHE_PREFIX}${url.pathname}?${url.searchParams.toString()}|accept:${accept}|origin:${origin}`;
-  return key.length <= 480 ? key : null;
+  if (PUBLIC_ENTITY_PATHS.has(url.pathname)) {
+    if (url.hostname !== CANONICAL_HOST) return false;
+    const origin = request.headers.get("origin");
+    return (!origin || origin === `https://${CANONICAL_HOST}`) && isJsonAccept(request);
+  }
+
+  return url.hostname === EDGE_HOST;
 }
 
-async function readCache(env: Env, key: string): Promise<ArrayBuffer | null> {
+function corsHeaders(request: Request): Headers {
+  const headers = new Headers();
+  if (isPublicRequest(request)) {
+    headers.set("access-control-allow-origin", "*");
+  }
+  return headers;
+}
+
+function json(data: unknown, request: Request, init: ResponseInit = {}): Response {
+  const headers = new Headers(init.headers);
+  headers.set("content-type", "application/json; charset=utf-8");
+  headers.set("cache-control", "no-store");
+  for (const [name, value] of corsHeaders(request)) headers.set(name, value);
+  return new Response(JSON.stringify(data), { ...init, headers });
+}
+
+function backendUrl(env: Env, request: Request): URL | null {
+  if (!env.BACKEND_ORIGIN) return null;
+
   try {
-    return await env.CACHE_KV.get(key, "arrayBuffer");
+    const incoming = new URL(request.url);
+    const origin = new URL(env.BACKEND_ORIGIN);
+
+    if (
+      origin.protocol !== "https:" ||
+      origin.hostname !== CANONICAL_HOST ||
+      origin.username ||
+      origin.password ||
+      origin.port ||
+      origin.hostname === incoming.hostname
+    ) {
+      return null;
+    }
+
+    return new URL(`${incoming.pathname}${incoming.search}`, origin);
   } catch {
-    // Cache is an optimization, never a dependency for API availability.
     return null;
   }
 }
 
-function canCacheResponse(response: Response): boolean {
+function normalizedCacheUrl(request: Request): URL {
+  const url = new URL(request.url);
+  url.searchParams.sort();
+  return url;
+}
+
+function cacheKey(request: Request): string | null {
+  const url = normalizedCacheUrl(request);
+  const accept = request.headers.get("accept") || "*/*";
+  const encoding = request.headers.get("accept-encoding") || "";
+  const key = `${CACHE_PREFIX}${url.hostname}${url.pathname}?${url.searchParams.toString()}|accept:${accept}|encoding:${encoding}`;
+  return key.length <= 480 ? key : null;
+}
+
+function cacheRequest(request: Request): Request {
+  const url = normalizedCacheUrl(request);
+  const headers = new Headers();
+  headers.set("accept", request.headers.get("accept") || "*/*");
+  const encoding = request.headers.get("accept-encoding");
+  if (encoding) headers.set("accept-encoding", encoding);
+  return new Request(url.toString(), { method: "GET", headers });
+}
+
+// KV is reserved for stable, low-cardinality category lists. Dynamic model,
+// project, and search filters use the Workers Cache API only.
+function shouldUseKvCache(request: Request): boolean {
+  const url = new URL(request.url);
+  const isCategoryList =
+    url.pathname === "/api/catalog/categories" ||
+    (url.hostname === CANONICAL_HOST && url.pathname === "/api/entities/CurtainCategory");
+  if (!isCategoryList) return false;
+
+  const allowed = new Set(["limit", "sort_by", "catalog_only"]);
+  for (const [key, value] of url.searchParams) {
+    if (!allowed.has(key)) return false;
+    if (key === "sort_by" && value !== "order") return false;
+    if (key === "catalog_only" && value !== "true" && value !== "false") return false;
+    if (key === "limit" && !["100", "200", "500"].includes(value)) return false;
+  }
+  return url.searchParams.size <= 3;
+}
+
+function isCacheableResponse(response: Response): boolean {
   if (
     response.status !== 200 ||
     response.headers.has("set-cookie") ||
@@ -92,55 +151,211 @@ function canCacheResponse(response: Response): boolean {
     return false;
   }
 
-  const cacheControl = response.headers.get("cache-control") || "";
-  if (/(private|no-store|no-cache)/i.test(cacheControl)) return false;
+  const directives = (response.headers.get("cache-control") || "").toLowerCase();
+  if (/(?:^|[,\s])(private|no-store|no-cache)(?:$|[,\s=])/.test(directives)) {
+    return false;
+  }
 
   const vary = (response.headers.get("vary") || "")
     .split(",")
-    .map((value) => value.trim().toLowerCase());
-  return vary.every((value) => value === "" || value === "accept" || value === "origin");
+    .map((value) => value.trim().toLowerCase())
+    .filter(Boolean);
+  return vary.every((value) => value === "accept" || value === "accept-encoding");
 }
 
-async function proxy(request: Request, env: Env): Promise<Response> {
-  const target = backendUrl(env, request);
-  if (!target) {
-    return json({ error: "Edge backend is not configured" }, { status: 503 });
+function setCacheVary(headers: Headers): void {
+  const values = (headers.get("vary") || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  const normalized = new Set(values.map((value) => value.toLowerCase()));
+  if (!normalized.has("accept")) values.push("Accept");
+  if (!normalized.has("accept-encoding")) values.push("Accept-Encoding");
+  headers.set("vary", values.join(", "));
+}
+
+function getEdgeCache(): Cache | null {
+  try {
+    return globalThis.caches?.default ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function scheduleBackground(ctx: ExecutionContext, tasks: Promise<unknown>[]): Promise<unknown> | undefined {
+  const pending = Promise.allSettled(tasks);
+  if (ctx && typeof ctx.waitUntil === "function") {
+    ctx.waitUntil(pending);
+    return undefined;
+  }
+  return pending;
+}
+
+function withCacheStatus(response: Response, request: Request, status: "HIT" | "MISS"): Response {
+  const headers = new Headers(response.headers);
+  headers.set("x-antic-cache", status);
+  headers.set("x-antic-edge", "1");
+  for (const [name, value] of corsHeaders(request)) headers.set(name, value);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+}
+
+async function readCached(
+  request: Request,
+  env: Env,
+  ctx: ExecutionContext,
+): Promise<Response | null> {
+  const cache = getEdgeCache();
+  const requestKey = cacheRequest(request);
+
+  if (cache) {
+    try {
+      const hit = await cache.match(requestKey);
+      if (hit) return withCacheStatus(hit, request, "HIT");
+    } catch {
+      // Local edge cache is optional; continue to the shared cache/origin.
+    }
   }
 
-  const headers = new Headers(request.headers);
-  headers.set("x-antic-edge", "1");
-  headers.delete("host");
+  const key = shouldUseKvCache(request) ? cacheKey(request) : null;
+  if (!env.CACHE_KV || !key) return null;
 
-  const proxied = new Request(target, {
-    method: request.method,
-    headers,
-    body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
-    redirect: "manual",
+  let value: ArrayBuffer | null = null;
+  try {
+    value = await env.CACHE_KV.get(key, "arrayBuffer", {
+      cacheTtl: KV_EXPIRATION_TTL_SECONDS,
+    });
+  } catch {
+    return null;
+  }
+  if (!value) return null;
+
+  const response = new Response(value, {
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": `public, max-age=0, s-maxage=${CACHE_TTL_SECONDS}`,
+      "vary": "Accept, Accept-Encoding",
+      "access-control-allow-origin": "*",
+      "x-antic-cache": "HIT",
+      "x-antic-edge": "1",
+    },
   });
 
-  const response = await fetch(proxied);
+  if (cache) {
+    const copy = response.clone();
+    const pending = scheduleBackground(ctx, [
+      cache.put(requestKey, copy).catch(() => undefined),
+    ]);
+    if (pending) await pending;
+  }
+  return response;
+}
+
+async function proxy(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+  const incoming = new URL(request.url);
+  let response: Response;
+
+  if (incoming.hostname === CANONICAL_HOST) {
+    // For a Route Worker, fetch(request) is the documented origin pass-through.
+    // Do not construct a second same-zone URL: it can re-enter a Worker route
+    // and fail with Cloudflare error 1042.
+    response = await fetch(request);
+  } else {
+    // Entity routes are attached to the canonical host. Refuse them on the
+    // edge subdomain rather than proxying back into the same-zone route.
+    if (incoming.hostname === EDGE_HOST && PUBLIC_ENTITY_PATHS.has(incoming.pathname)) {
+      return json({ error: "Use the canonical API hostname for this endpoint" }, request, {
+        status: 404,
+      });
+    }
+
+    const target = backendUrl(env, request);
+    if (!target) {
+      return json(
+        { error: "Edge backend is not configured or would create a proxy loop" },
+        request,
+        { status: 503 },
+      );
+    }
+
+    const headers = new Headers(request.headers);
+    headers.set("x-antic-edge", "1");
+    headers.delete("host");
+
+    const proxied = new Request(target, {
+      method: request.method,
+      headers,
+      body: request.method === "GET" || request.method === "HEAD" ? undefined : request.body,
+      redirect: "manual",
+    });
+    response = await fetch(proxied);
+  }
+
+  const cacheable = isPublicCacheable(request) && isCacheableResponse(response);
+  const useKvCache = cacheable && shouldUseKvCache(request) && Boolean(env.CACHE_KV);
+  const kvSource = useKvCache ? response.clone() : null;
   const output = new Response(response.body, response);
+
+  if (cacheable) {
+    output.headers.set(
+      "cache-control",
+      `public, max-age=0, s-maxage=${CACHE_TTL_SECONDS}`,
+    );
+    output.headers.set("x-antic-cache", "MISS");
+    setCacheVary(output.headers);
+  } else if (isPublicApiPath(incoming.pathname)) {
+    output.headers.set("cache-control", "private, no-store");
+  }
+
   output.headers.set("x-antic-edge", "1");
+  for (const [name, value] of corsHeaders(request)) output.headers.set(name, value);
+
+  if (cacheable) {
+    const contentLength = Number(response.headers.get("content-length") || 0);
+    const tasks: Promise<unknown>[] = [];
+    const cache = getEdgeCache();
+
+    if (cache && (!contentLength || contentLength <= MAX_CACHEABLE_BODY_BYTES)) {
+      tasks.push(cache.put(cacheRequest(request), output.clone()).catch(() => undefined));
+    }
+
+    const key = useKvCache ? cacheKey(request) : null;
+    if (kvSource && key) {
+      tasks.push(
+        kvSource.arrayBuffer().then((body) => {
+          if (body.byteLength <= MAX_CACHEABLE_BODY_BYTES) {
+            return env.CACHE_KV!.put(key, body, {
+              expirationTtl: KV_EXPIRATION_TTL_SECONDS,
+            });
+          }
+          return undefined;
+        }).catch(() => undefined),
+      );
+    }
+
+    if (tasks.length) {
+      const pending = scheduleBackground(ctx, tasks);
+      if (pending) await pending;
+    }
+  }
+
   return output;
 }
 
-async function handleHealth(env: Env): Promise<Response> {
-  let database = "unverified";
-  try {
-    await env.DB.prepare("SELECT 1").first();
-    database = "reachable";
-  } catch {
-    database = "unavailable";
-  }
-
-  return json({
-    ok: true,
-    service: "antic-edge",
-    database,
-    sessionKvConfigured: Boolean(env.SESSION_KV),
-    cacheKvConfigured: Boolean(env.CACHE_KV),
-    workersAiConfigured: Boolean(env.AI),
-  });
+async function handleHealth(env: Env, request: Request): Promise<Response> {
+  return json(
+    {
+      ok: true,
+      service: "antic-edge",
+      backendConfigured: Boolean(env.BACKEND_ORIGIN),
+      cacheKvConfigured: Boolean(env.CACHE_KV),
+      localCacheAvailable: Boolean(getEdgeCache()),
+    },
+    request,
+  );
 }
 
 const handler = {
@@ -148,60 +363,44 @@ const handler = {
     const url = new URL(request.url);
 
     if (request.method === "OPTIONS") {
-      // Preserve the backend's explicit CORS policy on the production hostname.
-      if (url.hostname === "pardehantic.ir") return proxy(request, env);
+      if (url.hostname === CANONICAL_HOST && PUBLIC_ENTITY_PATHS.has(url.pathname)) {
+        return proxy(request, env, ctx);
+      }
 
-      return new Response(null, {
-        status: 204,
-        headers: {
-          "access-control-allow-headers": "content-type, authorization, cookie",
-          "access-control-allow-methods": "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS",
-          "access-control-allow-origin": "*",
-          "access-control-max-age": "86400",
-        },
-      });
+      const headers = corsHeaders(request);
+      if (isPublicApiPath(url.pathname) && isAnonymous(request)) {
+        headers.set("access-control-allow-origin", "*");
+        headers.set("access-control-allow-headers", "content-type");
+        headers.set("access-control-allow-methods", "GET,HEAD,OPTIONS");
+        headers.set("access-control-max-age", "86400");
+      }
+      headers.set("cache-control", "no-store");
+      return new Response(null, { status: 204, headers });
     }
 
     if (url.pathname === "/health" || url.pathname === "/api/health") {
-      return handleHealth(env);
+      return handleHealth(env, request);
     }
 
-    if (isPublicCacheable(request) && env.CACHE_KV) {
-      const key = cacheKey(request);
-      if (key) {
-        const cached = await readCache(env, key);
-        if (cached) {
-          return new Response(cached, {
-            headers: {
-              "content-type": "application/json; charset=utf-8",
-              "cache-control": `public, max-age=${CACHE_TTL_SECONDS}`,
-              "x-antic-cache": "HIT",
-              "x-antic-edge": "1",
-            },
-          });
-        }
-
-        const response = await proxy(request, env);
-        if (canCacheResponse(response)) {
-          const contentLength = Number(response.headers.get("content-length") || 0);
-          if (!contentLength || contentLength <= MAX_CACHEABLE_BODY_BYTES) {
-            const body = await response.clone().arrayBuffer();
-            if (body.byteLength <= MAX_CACHEABLE_BODY_BYTES) {
-              ctx.waitUntil(
-                env.CACHE_KV.put(key, body, { expirationTtl: CACHE_TTL_SECONDS })
-                  .catch(() => undefined),
-              );
-              response.headers.set("x-antic-cache", "MISS");
-            }
-          }
-        }
-        return response;
-      }
+    if (!["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE"].includes(request.method)) {
+      return json(
+        { error: "Method not allowed" },
+        request,
+        {
+          status: 405,
+          headers: { allow: "GET,HEAD,POST,PUT,PATCH,DELETE,OPTIONS" },
+        },
+      );
     }
 
-    return proxy(request, env);
+    if (isPublicCacheable(request)) {
+      const cached = await readCached(request, env, ctx);
+      if (cached) return cached;
+    }
+
+    return proxy(request, env, ctx);
   },
 };
 
-export { cacheKey, isPublicCacheable };
+export { cacheKey, isPublicCacheable, shouldUseKvCache };
 export default handler;
