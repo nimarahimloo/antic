@@ -147,6 +147,18 @@ describe("antic-edge public entity cache", () => {
     expect(response.headers.get("access-control-allow-origin")).toBe("*");
   });
 
+  it("forces entity-detail suffixes to private no-store", async () => {
+    const request = new Request("https://pardehantic.ir/api/entities/Project/123");
+    globalThis.fetch = (async () => Response.json([{ id: "detail" }], {
+      headers: { "cache-control": "public, max-age=600" },
+    })) as typeof fetch;
+
+    const response = await handler.fetch(request, createEnv(), createContext().ctx);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+    expect(response.headers.get("x-antic-cache")).toBeNull();
+  });
+
   it("passes canonical-host preflight requests to the origin", async () => {
     const request = new Request("https://pardehantic.ir/api/entities/Project", {
       method: "OPTIONS",
