@@ -2,51 +2,51 @@ name = "antic-edge"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 compatibility_flags = ["nodejs_compat"]
-
-[[d1_databases]]
-binding = "DB"
-database_name = "antic-db"
-database_id = "c77783b7-5cc0-4d07-ac5d-858159c8c7b3"
-
-[[kv_namespaces]]
-binding = "SESSION_KV"
-id = "093c447f4e674228a23bc945569fd5c9"
+workers_dev = false
 
 [[kv_namespaces]]
 binding = "CACHE_KV"
 id = "5307a241bc2449448099e284ea402c3a"
 
-[[kv_namespaces]]
-binding = "AI_KV"
-id = "4bed4ba2478d47f6b35a25851f967262"
-
-[ai]
-binding = "AI"
+[placement]
+mode = "smart"
 
 [observability]
 enabled = true
+head_sampling_rate = 0.1
+
+[observability.logs]
+enabled = true
+invocation_logs = true
+head_sampling_rate = 0.1
+redact_query_string = true
 
 [env.production]
 name = "antic-edge"
-# Configure the real origin with `wrangler secret put BACKEND_ORIGIN --env production`
-# before production deployment. Use `.dev.vars` for local development.
+routes = [
+  { pattern = "worker.pardehantic.ir/*", zone_name = "pardehantic.ir" },
+  # Route the generic entity API through the Worker. Cache policy remains
+  # entity-aware and excludes private entities and detail/action subroutes.
+  { pattern = "pardehantic.ir/api/entities/*", zone_name = "pardehantic.ir" },
+]
 
-[[env.production.d1_databases]]
-binding = "DB"
-database_name = "antic-db"
-database_id = "c77783b7-5cc0-4d07-ac5d-858159c8c7b3"
-
-[[env.production.kv_namespaces]]
-binding = "SESSION_KV"
-id = "093c447f4e674228a23bc945569fd5c9"
+# BACKEND_ORIGIN remains a Worker secret (https://pardehantic.ir).
+# Route requests on pardehantic.ir use fetch(request) to pass through to the
+# zone origin; explicit same-zone URL fetches can re-enter a Worker route.
 
 [[env.production.kv_namespaces]]
 binding = "CACHE_KV"
 id = "5307a241bc2449448099e284ea402c3a"
 
-[[env.production.kv_namespaces]]
-binding = "AI_KV"
-id = "4bed4ba2478d47f6b35a25851f967262"
+[env.production.placement]
+mode = "smart"
 
-[env.production.ai]
-binding = "AI"
+[env.production.observability]
+enabled = true
+head_sampling_rate = 0.1
+
+[env.production.observability.logs]
+enabled = true
+invocation_logs = true
+head_sampling_rate = 0.1
+redact_query_string = true

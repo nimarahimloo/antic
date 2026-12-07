@@ -30,6 +30,8 @@ jobs:
         run: bun test tests/functional
       - name: Build production frontend
         run: bun run build
+      - name: Typecheck Cloudflare Edge Worker
+        run: bunx tsc --noEmit --project cloudflare/workers/antic-edge/tsconfig.json
 
   backend:
     name: Bun backend checks
@@ -83,7 +85,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test cloudflare/workers/nvidia-mcp-server/worker.test.mjs
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Test MCP Worker
+        run: node --test cloudflare/workers/nvidia-mcp-server/worker.test.mjs
+      - name: Test antic-edge Worker routing and cache behavior
+        run: bun test cloudflare/workers/antic-edge/src/index.test.ts
+      - name: Validate antic-edge production bundle without deploying
+        run: bunx wrangler@4 deploy --dry-run --env production
+        working-directory: cloudflare/workers/antic-edge
 
   e2e:
     name: Chromium end-to-end tests
