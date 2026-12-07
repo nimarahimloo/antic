@@ -6,7 +6,7 @@ import handler, {
 } from "./index";
 
 const originalFetch = globalThis.fetch;
-const runtime = globalThis as typeof globalThis & { caches?: CacheStorage };
+const runtime = globalThis as unknown as { caches?: CacheStorage };
 const originalCaches = runtime.caches;
 
 beforeEach(() => {
