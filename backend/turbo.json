@@ -9,8 +9,7 @@
     },
     "typecheck": {
       "tags": ["ci"],
-      "cache": true,
-      "dependsOn": ["^typecheck", "db:generate"]
+      "cache": true
     },
     "lint": {
       "command": ["echo", "skipping lint for backend"],
