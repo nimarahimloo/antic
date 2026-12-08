@@ -80,6 +80,12 @@ const nextConfig = {
         ],
       },
       {
+        source: '/_next/image/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
+        ],
+      },
+      {
         source: '/',
         headers: [
           { key: 'Link', value: '</.well-known/api-catalog>; rel="api-catalog"' },
