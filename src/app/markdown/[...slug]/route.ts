@@ -2,12 +2,10 @@ import { NextResponse } from "next/server";
 import { htmlToMarkdown } from "@/lib/markdown";
 
 /**
- * Markdown for Agents route handler.
+ * Markdown for Agents route handler (required catch-all).
  *
+ * Handles /markdown/contact, /markdown/about, etc.
  * Middleware rewrites requests with `Accept: text/markdown` to this route.
- * This handler fetches the HTML version of the original path (without the
- * markdown Accept header to avoid a loop), converts it to Markdown, and
- * returns it with `Content-Type: text/markdown`.
  */
 
 export const dynamic = "force-dynamic";
@@ -15,15 +13,14 @@ export const revalidate = 0;
 
 export async function GET(
   request: Request,
-  { params }: { params: { slug: string[] } },
+  { params }: { params: Promise<{ slug: string[] }> },
 ): Promise<Response> {
-  const slug = params.slug.join("/");
-  const originalPath = `/${slug}`.replace(/\/$/, "") || "/";
-
-  // Derive the base URL from the incoming request so this works in any
-  // environment (local, staging, production) without hardcoding a domain.
+  const { slug } = await params;
   const requestUrl = new URL(request.url);
   const baseUrl = `${requestUrl.protocol}//${requestUrl.host}`;
+
+  // Derive the original path from the slug
+  const originalPath = `/${slug.join("/")}`.replace(/\/$/, "") || "/";
 
   // Fetch the HTML version of the page. We must NOT include
   // Accept: text/markdown here, otherwise middleware would rewrite

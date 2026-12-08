@@ -5,7 +5,7 @@ import type { NextRequest } from "next/server";
  * Markdown for Agents content negotiation middleware.
  *
  * When a request includes `Accept: text/markdown`, the request is rewritten
- * to `/_markdown<path>` which renders a markdown representation of the page.
+ * to `/markdown<path>` which renders a markdown representation of the page.
  * HTML remains the default for all other requests.
  *
  * Note: Next.js 16 deprecates the middleware.ts file convention in favor of
@@ -15,12 +15,12 @@ import type { NextRequest } from "next/server";
  */
 
 const MARKDOWN_ACCEPT = "text/markdown";
-const MARKDOWN_ROUTE_PREFIX = "/_markdown";
+const MARKDOWN_ROUTE_PREFIX = "/markdown";
 
 // Paths that should never be rewritten to markdown.
 const EXCLUDED_PREFIXES = [
   "/_next",
-  "/_markdown",
+  "/markdown",
   "/api",
   "/favicon.ico",
   "/manifest.json",
@@ -53,10 +53,10 @@ export const config = {
      * Match all request paths except:
      * - _next/static (static files)
      * - _next/image (image optimization files)
-     * - _markdown (markdown route itself)
+     * - markdown (markdown route itself)
      * - api (API routes)
      * - favicon.ico, manifest.json, robots.txt, sitemap.xml
      */
-    "/((?!_next|_markdown|api|favicon.ico|manifest.json|robots.txt|sitemap.xml).*)",
+    "/((?!_next|markdown|api|favicon.ico|manifest.json|robots.txt|sitemap.xml).*)",
   ],
 };
