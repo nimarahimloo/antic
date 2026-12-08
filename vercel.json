@@ -3,7 +3,7 @@
   "framework": "nextjs",
   "buildCommand": "turbo run build",
   "devCommand": "turbo run dev",
-  "installCommand": "bun install",
+  "installCommand": "bun install && cd backend && bunx prisma generate",
   "github": {
     "enabledGithubChecks": ["vercel-ci"]
   }
