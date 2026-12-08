@@ -69,6 +69,11 @@ export default function RootLayout({
     <html lang="fa" dir="rtl" className={`${vazirmatn.variable} scroll-smooth`} data-scroll-behavior="smooth">
       <head>
         <link rel="manifest" href="/manifest.json" />
+        <script
+          src="https://challenges.cloudflare.com/turnstile/v0/api.js"
+          async
+          defer
+        ></script>
       </head>
       <body className="bg-background text-foreground font-body antialiased min-h-dvh">
         <Providers>{children}</Providers>

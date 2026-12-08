@@ -72,8 +72,8 @@ interface AuthContextType {
   authError: AuthError;
   appPublicSettings: PublicSettings | null;
   authChecked: boolean;
-  login: (email: string, password: string) => Promise<unknown>;
-  register: (email: string, password: string, fullName: string) => Promise<unknown>;
+  login: (email: string, password: string, turnstileToken?: string) => Promise<unknown>;
+  register: (email: string, password: string, fullName: string, turnstileToken?: string) => Promise<unknown>;
   logout: (shouldRedirect?: boolean) => Promise<void>;
   navigateToLogin: (returnUrl?: string) => void;
   initializeAuth: () => Promise<void>;
@@ -217,11 +217,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [navigateToLogin]);
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (email: string, password: string, turnstileToken?: string) => {
     setIsLoggingIn(true);
     setAuthError(null);
     try {
-      const res = await api.auth.login(email, password);
+      const res = await api.auth.login(email, password, turnstileToken);
       const userData = res && typeof res === "object" && "user" in res ? (res as { user: unknown }).user : res;
       const nextUser = normalizeUser(userData);
       if (!nextUser) throw new Error("Invalid user data from server");
@@ -242,11 +242,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  const register = useCallback(async (email: string, password: string, fullName: string) => {
+  const register = useCallback(async (email: string, password: string, fullName: string, turnstileToken?: string) => {
     setIsRegistering(true);
     setAuthError(null);
     try {
-      const res = await api.auth.register(email, password, fullName);
+      const res = await api.auth.register(email, password, fullName, turnstileToken);
       const userData = res && typeof res === "object" && "user" in res ? (res as { user: unknown }).user : res;
       const nextUser = normalizeUser(userData);
       if (!nextUser) throw new Error("Invalid user data from server");

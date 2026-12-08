@@ -170,10 +170,12 @@ export function HeroImage({
   src,
   alt,
   priority = true,
+  quality = 75,
   className,
   ...props
 }: Omit<ImageProps, "fill" | "width" | "height" | "sizes"> & {
   priority?: boolean;
+  quality?: number;
   className?: string;
 }) {
   return (
@@ -182,8 +184,10 @@ export function HeroImage({
       alt={alt}
       fill
       priority={priority}
+      quality={quality}
+      placeholder="empty"
       className={cn("object-cover", className)}
-      sizes="100vw"
+      sizes="(max-width: 1200px) 100vw, 1200px"
       {...props}
     />
   );

@@ -29,6 +29,9 @@ export interface AuthModalProps {
   softClose?: boolean;
 }
 
+// Turnstile widget ID for explicit rendering and reset
+const TURNSTILE_SITEKEY = process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY;
+
 function passwordStrength(pw: string): { score: number; label: string } {
   let score = 0;
   if (pw.length >= 6) score += 1;
@@ -95,6 +98,10 @@ export function AuthModal({
   const [error, setError] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
   const firstFieldRef = useRef<HTMLInputElement>(null);
+  const loginTurnstileRef = useRef<HTMLDivElement>(null);
+  const registerTurnstileRef = useRef<HTMLDivElement>(null);
+  const loginWidgetId = useRef<number | null>(null);
+  const registerWidgetId = useRef<number | null>(null);
   const errorId = `${formId}-error`;
 
   useEffect(() => {
@@ -102,6 +109,32 @@ export function AuthModal({
     const t = setTimeout(() => firstFieldRef.current?.focus(), 50);
     return () => clearTimeout(t);
   }, [open, mode]);
+
+  // Render Turnstile widgets explicitly so we can get widget IDs for reset
+  useEffect(() => {
+    if (!TURNSTILE_SITEKEY || typeof window === "undefined" || !window.turnstile) return;
+
+    if (mode === "login" && loginTurnstileRef.current && !loginWidgetId.current) {
+      loginWidgetId.current = window.turnstile.render(loginTurnstileRef.current, {
+        sitekey: TURNSTILE_SITEKEY,
+        action: "login",
+      });
+    }
+    if (mode === "register" && registerTurnstileRef.current && !registerWidgetId.current) {
+      registerWidgetId.current = window.turnstile.render(registerTurnstileRef.current, {
+        sitekey: TURNSTILE_SITEKEY,
+        action: "register",
+      });
+    }
+  }, [mode, open]);
+
+  // Clean up widget IDs when modal closes
+  useEffect(() => {
+    if (!open) {
+      loginWidgetId.current = null;
+      registerWidgetId.current = null;
+    }
+  }, [open]);
 
   const strength = passwordStrength(password);
   const passwordsMatch = passwordConfirm.length === 0 || password === passwordConfirm;
@@ -132,15 +165,28 @@ export function AuthModal({
     window.location.assign(dest);
   };
 
+  const getTurnstileToken = (widgetId: number | null): string | undefined => {
+    if (!widgetId || typeof window === "undefined" || !window.turnstile) return undefined;
+    return window.turnstile.getResponse(widgetId);
+  };
+
+  const resetTurnstile = (widgetId: number | null) => {
+    if (!widgetId || typeof window === "undefined" || !window.turnstile) return;
+    window.turnstile.reset(widgetId);
+  };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError("");
     try {
-      const res = await login(identifier.trim(), password);
+      const turnstileToken = getTurnstileToken(loginWidgetId.current);
+      const res = await login(identifier.trim(), password, turnstileToken);
       afterAuth((res as { user?: { role?: string } })?.user?.role);
     } catch (err) {
       setError(err instanceof Error ? err.message : apiErrorMessage(err) || "ورود ناموفق بود");
+      // Reset Turnstile on failure so user can retry
+      resetTurnstile(loginWidgetId.current);
     } finally {
       setLoading(false);
     }
@@ -159,10 +205,13 @@ export function AuthModal({
     setLoading(true);
     setError("");
     try {
-      await register(identifier.trim(), password, fullName.trim());
+      const turnstileToken = getTurnstileToken(registerWidgetId.current);
+      await register(identifier.trim(), password, fullName.trim(), turnstileToken);
       afterAuth();
     } catch (err) {
       setError(err instanceof Error ? err.message : apiErrorMessage(err) || "ثبت‌نام ناموفق بود");
+      // Reset Turnstile on failure so user can retry
+      resetTurnstile(registerWidgetId.current);
     } finally {
       setLoading(false);
     }
@@ -283,6 +332,9 @@ export function AuthModal({
                   رمز عبور را فراموش کرده‌اید؟
                 </button>
               </div>
+              {TURNSTILE_SITEKEY && (
+                <div ref={loginTurnstileRef} />
+              )}
               <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>
                 {loading ? (
                   <>
@@ -384,6 +436,9 @@ export function AuthModal({
                   className="h-11 ps-10"
                 />
               </Field>
+              {TURNSTILE_SITEKEY && (
+                <div ref={registerTurnstileRef} />
+              )}
               <Button type="submit" className="h-11 w-full font-semibold" disabled={loading || !passwordsMatch}>
                 {loading ? (
                   <>

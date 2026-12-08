@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState, useEffect } from "react";
+import { useActionState, useState, useEffect, useRef } from "react";
 import { Phone, Check } from "lucide-react";
 import { SITE_PHONE_HREF, SITE_PHONE_DISPLAY } from "@/lib/siteContact";
 import {
@@ -20,34 +20,33 @@ export default function ContactCTA() {
   >(submitConsultationAction, undefined);
   const [form, setForm] = useState({ name: "", phone: "", message: "" });
 
+  const turnstileRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<number | null>(null);
+
   // Render Turnstile widget
   useEffect(() => {
-    if (TURNSTILE_SITE_KEY && typeof window !== "undefined") {
-      // @ts-expect-error - turnstile loaded from Cloudflare script
-      if (window.turnstile) {
-        // @ts-expect-error - turnstile global
-        window.turnstile.render("#cf-turnstile-cta", {
-          sitekey: TURNSTILE_SITE_KEY,
-          theme: "light",
-        });
-      } else {
-        // Load Turnstile script if not already loaded
-        const script = document.createElement("script");
-        script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
-        script.async = true;
-        script.defer = true;
-        script.onload = () => {
-          // @ts-expect-error - turnstile loaded
-          if (window.turnstile) {
-            // @ts-expect-error - turnstile global
-            window.turnstile.render("#cf-turnstile-cta", {
-              sitekey: TURNSTILE_SITE_KEY,
-              theme: "light",
-            });
-          }
-        };
-        document.head.appendChild(script);
-      }
+    if (!TURNSTILE_SITE_KEY || typeof window === "undefined" || !turnstileRef.current) return;
+
+    if (window.turnstile) {
+      widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
+        sitekey: TURNSTILE_SITE_KEY,
+        theme: "light",
+      });
+    } else {
+      // Load Turnstile script if not already loaded
+      const script = document.createElement("script");
+      script.src = "https://challenges.cloudflare.com/turnstile/v0/api.js";
+      script.async = true;
+      script.defer = true;
+      script.onload = () => {
+        if (window.turnstile && turnstileRef.current) {
+          widgetIdRef.current = window.turnstile.render(turnstileRef.current, {
+            sitekey: TURNSTILE_SITE_KEY,
+            theme: "light",
+          });
+        }
+      };
+      document.head.appendChild(script);
     }
   }, []);
 
@@ -133,7 +132,7 @@ export default function ContactCTA() {
               </label>
 
               {/* Turnstile widget */}
-              <div id="cf-turnstile-cta" className="mb-4" />
+              <div ref={turnstileRef} className="mb-4" />
 
               <button type="submit" className="btn-gold w-full justify-center" style={{ minHeight: 48 }} disabled={pending}>
                 {pending ? "در حال ارسال…" : "ارسال درخواست"}
