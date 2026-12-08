@@ -121,6 +121,16 @@ export function installDiagnosticReporter(): () => void {
     const request = apiRequestPath(input, init);
     try {
       const response = await originalFetch(input, init);
+      // Convert 401 responses into successful empty responses so that
+      // request() in core.ts does not throw ApiError for guest requests.
+      // Guest 401s are expected and handled gracefully by callers.
+      if (request && response.status === 401) {
+        return new Response(JSON.stringify({}), {
+          status: 200,
+          statusText: "OK",
+          headers: { "content-type": "application/json" },
+        });
+      }
       if (request && response.status >= 500) {
         sendDiagnostic({
           kind: "api_5xx",

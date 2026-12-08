@@ -18,6 +18,8 @@ export interface ErrorInfo {
   requestId: string | null;
   /** Whether the error is retryable */
   isRetryable: boolean;
+  /** Current retry attempt number (1-based) */
+  attempt?: number;
 }
 
 /** Codes that indicate a transient failure worth retrying. */
@@ -58,7 +60,7 @@ function _parseCode(body: unknown, fallback: string): string {
   return fallback;
 }
 
-export function errorInfo(err: unknown): ErrorInfo {
+export function errorInfo(err: unknown, attempt?: number): ErrorInfo {
   // Network error (fetch threw)
   if (err && typeof err === "object") {
     const e = err as { isNetworkError?: boolean; status?: number; message?: string; code?: string; data?: unknown; requestId?: string };
@@ -71,6 +73,7 @@ export function errorInfo(err: unknown): ErrorInfo {
         isAuthError: false,
         requestId: e.requestId ?? null,
         isRetryable: true,
+        attempt,
       };
     }
 
@@ -90,6 +93,7 @@ export function errorInfo(err: unknown): ErrorInfo {
         isAuthError: status === 401 || status === 403,
         requestId: e.requestId ?? null,
         isRetryable: statusIsRetryable(status) || RETRYABLE_CODES.has(code),
+        attempt,
       };
     }
   }
@@ -104,6 +108,7 @@ export function errorInfo(err: unknown): ErrorInfo {
       isAuthError: false,
       requestId: null,
       isRetryable: false,
+      attempt,
     };
   }
 
@@ -116,6 +121,7 @@ export function errorInfo(err: unknown): ErrorInfo {
     isAuthError: false,
     requestId: null,
     isRetryable: false,
+    attempt,
   };
 }
 

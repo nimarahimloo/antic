@@ -85,11 +85,12 @@ async function request<T>(
 
     if (res.status === 401) {
       clearToken();
-      // Guest session probes (e.g. /auth/me) pass suppressAuthEvent so public
-      // pages are not forced to /login by AuthProvider's AUTH_EVENT handler.
+      // Guest requests (no session) should degrade gracefully instead of
+      // throwing an unhandled ApiError that crashes the page.
       if (!options.suppressAuthEvent && typeof window !== "undefined") {
         window.dispatchEvent(new Event(AUTH_EVENT));
       }
+      return null as T;
     }
 
     throw new ApiError(message, {

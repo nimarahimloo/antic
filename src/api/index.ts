@@ -8,6 +8,7 @@
 export { request } from "./core";
 export { deduplicateRequest, dedupeKey } from "./dedupe";
 export { navigateTo } from "./navigation";
+export { createRetryRequest, createApiError } from "./retry";
 
 // Token
 export { getToken, setToken, clearToken, getAccessToken } from "./token";

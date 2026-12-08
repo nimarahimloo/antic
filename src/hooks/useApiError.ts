@@ -5,54 +5,79 @@ import { toast as sonnerToast } from "sonner";
 import { errorInfo, type ErrorInfo } from "@/lib/apiError";
 import { api } from "@/api";
 
+interface UseApiErrorOptions {
+  /** Callback when auth error occurs (login redirect is skipped if provided) */
+  onAuthError?: () => void;
+  /** Show toast notification (default: true) */
+  showToast?: boolean;
+  /** Auto-retry count for network errors (default: 0 - no retry) */
+  maxRetries?: number;
+  /** Called before retry attempt */
+  onRetryAttempt?: (attempt: number) => void;
+}
+
 /**
- * Hook for handling API errors consistently across the frontend.
- * - Shows a sonner toast with the Persian error message
- * - On 401/403 auth errors: calls `onAuthError` (if provided) and does NOT
- *   redirect — the caller (e.g. admin layout with login modal) handles the
- *   redirect/modal logic. If `onAuthError` is not provided, redirects to login.
- * - Returns a structured ErrorInfo for inline display
+ * Enhanced hook for handling API errors consistently across the frontend.
+ *
+ * Features:
+ * - Persian error messages via errorInfo()
+ * - Sonner toast notifications with optional retry action
+ * - Auth error handling (401/403) with optional custom callback
+ * - Retry support for transient network errors
+ * - Returns structured ErrorInfo for inline display
  */
-export function useApiError(opts?: { onAuthError?: () => void; showToast?: boolean }) {
-  const showToast = opts?.showToast ?? true;
+export function useApiError(opts?: UseApiErrorOptions) {
+  const { onAuthError, showToast = true, maxRetries = 0, onRetryAttempt } = opts ?? {};
 
   const handle = useCallback(
     (err: unknown): ErrorInfo => {
       const info = errorInfo(err);
 
+      // Show toast notification
       if (showToast) {
         try {
-          sonnerToast(info.isAuthError ? "خطای احراز هویت" : "خطا", {
-            description: info.message,
-            ...(info.isAuthError
+          const action: { label: string; onClick: () => void } | undefined =
+            info.isRetryable && maxRetries > 0
               ? {
-                  action: {
+                  label: "تلاش مجدد",
+                  onClick: () => {
+                    if (onRetryAttempt) onRetryAttempt(info.attempt ?? 1);
+                    window.dispatchEvent(new CustomEvent("api:retry", { detail: err }));
+                  },
+                }
+              : info.isAuthError
+                ? {
                     label: "ورود دوباره",
                     onClick: () => {
-                      opts?.onAuthError?.();
-                      if (!opts?.onAuthError) {
+                      onAuthError?.();
+                      if (!onAuthError) {
                         api.auth.redirectToLogin(window.location.href);
                       }
                     },
-                  },
-                }
-              : {}),
+                  }
+                : undefined;
+
+          sonnerToast(info.isAuthError ? "خطای احراز هویت" : "خطا", {
+            description: info.message,
+            action,
+            duration: info.isAuthError ? 8000 : 6000,
           });
         } catch {
           /* sonner may not be available in SSR; ignore */
         }
       }
 
+      // Handle auth errors
       if (info.isAuthError) {
-        opts?.onAuthError?.();
-        if (!opts?.onAuthError) {
+        onAuthError?.();
+        if (!onAuthError) {
           api.auth.redirectToLogin(window.location.href);
         }
       }
 
       return info;
     },
-    [showToast, opts],
+    [showToast, maxRetries, onAuthError, onRetryAttempt],
   );
 
   return { handle, errorInfo };

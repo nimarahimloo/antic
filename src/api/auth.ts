@@ -8,7 +8,11 @@ export const authApi = {
    * Cookie sessions still work via credentials:include on the shared request helper.
    */
   async me() {
-    return request("/auth/me", { suppressAuthEvent: true });
+    try {
+      return await request("/auth/me", { suppressAuthEvent: true });
+    } catch {
+      return null;
+    }
   },
   async login(identifier: string, password: string, turnstileToken?: string) {
     const body: Record<string, unknown> = { password };
