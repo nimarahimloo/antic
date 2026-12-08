@@ -3,7 +3,7 @@
   "extends": ["//"],
   "tasks": {
     "db:generate": {
-      "command": ["bunx", "prisma", "generate"],
+      "command": ["bun", "run", "db:generate"],
       "cache": true
     },
     "typecheck": {
