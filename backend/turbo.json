@@ -3,8 +3,9 @@
   "extends": ["//"],
   "tasks": {
     "db:generate": {
-      "command": ["bun", "run", "db:generate"],
-      "cache": true
+      "command": ["sh", "-c", "if [ -n \"$DATABASE_URL\" ]; then bun run db:generate; else echo \"DATABASE_URL not set, skipping prisma generate\"; fi"],
+      "cache": true,
+      "env": ["DATABASE_URL"]
     },
     "typecheck": {
       "tags": ["ci"],
