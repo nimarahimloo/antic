@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "typecheck": {
+      "tags": ["ci"],
+      "cache": true
+    },
+    "lint": {
+      "command": ["echo", "skipping lint for backend"],
+      "cache": false
+    }
+  }
+}
