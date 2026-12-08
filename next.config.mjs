@@ -92,6 +92,7 @@ const nextConfig = {
           { key: 'Link', value: '</.well-known/oauth-protected-resource>; rel="service-desc"' },
           { key: 'Link', value: '</.well-known/oauth-authorization-server>; rel="service-doc"' },
           { key: 'Link', value: '</.well-known/openid-configuration>; rel="describedby"' },
+          { key: 'Cache-Control', value: 'public, max-age=300, stale-while-revalidate=3600' },
         ],
       },
       {
