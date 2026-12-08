@@ -7,6 +7,11 @@ import type { NextRequest } from "next/server";
  * When a request includes `Accept: text/markdown`, the request is rewritten
  * to `/_markdown<path>` which renders a markdown representation of the page.
  * HTML remains the default for all other requests.
+ *
+ * Note: Next.js 16 deprecates the middleware.ts file convention in favor of
+ * inline config, but inline config cannot import from `next/server` at config
+ * load time. This file convention still works correctly and will be migrated
+ * when Next.js provides a compatible alternative for header-based rewrites.
  */
 
 const MARKDOWN_ACCEPT = "text/markdown";
