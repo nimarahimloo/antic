@@ -2,9 +2,14 @@
   "$schema": "https://turbo.build/schema.json",
   "extends": ["//"],
   "tasks": {
+    "db:generate": {
+      "command": ["bunx", "prisma", "generate"],
+      "cache": true
+    },
     "typecheck": {
       "tags": ["ci"],
-      "cache": true
+      "cache": true,
+      "dependsOn": ["^typecheck", "db:generate"]
     },
     "lint": {
       "command": ["echo", "skipping lint for backend"],
