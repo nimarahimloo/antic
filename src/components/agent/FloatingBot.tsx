@@ -374,7 +374,7 @@ export default function FloatingBot({
             </div>
             <div className="min-w-0 flex-1 text-right">
               <p className="truncate font-display text-sm font-black text-foreground">{title}</p>
-              <p className={`truncate font-body text-[11px] ${sending ? "text-primary" : "text-emerald-600"}`}>
+              <p className={`truncate font-body text-[11px] ${sending ? "text-primary" : "text-primary"}`}>
                 {statusLabel}
               </p>
             </div>

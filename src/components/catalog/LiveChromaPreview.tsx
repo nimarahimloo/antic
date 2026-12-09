@@ -133,7 +133,7 @@ export default function LiveChromaPreview({ model }: { model: ModelLike }) {
 
   if (state === "fallback" || state === "error") {
     return (
-      <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-[#e8e3da] sm:aspect-[4/5]">
+      <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-card sm:aspect-[4/5]">
         {fallbackSrc ? (
           <OptimizedImage
             src={fallbackSrc}
@@ -146,23 +146,23 @@ export default function LiveChromaPreview({ model }: { model: ModelLike }) {
           <div className="flex h-full items-center justify-center px-6 text-center text-xs text-muted-foreground">{message}</div>
         )}
         {message && fallbackSrc && (
-          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-black/65 px-3 py-2 text-center text-[11px] leading-5 text-white">{message}</div>
+          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-[hsl(var(--background))/0.65] px-3 py-2 text-center text-[11px] leading-5 text-white">{message}</div>
         )}
       </div>
     );
   }
 
   return (
-    <div className="relative aspect-[3/4] overflow-hidden rounded-2xl bg-[#e8e3da] sm:aspect-[4/5]">
+    <div className="relative aspect-[3/4] overflow-hidden rounded-lg bg-card sm:aspect-[4/5]">
       <canvas ref={canvasRef} className="h-full w-full object-contain" aria-label="پیش‌نمایش زنده پارچه روی قالب پرده" />
       {state === "loading" && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-[#e8e3da]/90 text-xs text-muted-foreground">
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-card/90 text-xs text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin text-primary" />
           <span>در حال نشاندن طبیعی پارچه روی قالب…</span>
         </div>
       )}
       {state === "ready" && (
-        <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-black/55 px-3 py-1.5 text-[11px] text-white backdrop-blur-sm">
+        <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[hsl(var(--background))/0.55] px-3 py-1.5 text-[11px] text-white backdrop-blur-sm">
           <Sparkles className="h-3 w-3 text-primary" /> رندر زنده
         </div>
       )}

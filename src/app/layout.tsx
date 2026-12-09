@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Providers } from "@/lib/providers";
+import { ThemeTokens } from "@/components/ThemeTokens";
 import { vazirmatn } from "@/lib/fonts";
 import "@/app/globals.css";
 import "@/app/motion.css";
@@ -76,6 +77,7 @@ export default function RootLayout({
         ></script>
       </head>
       <body className="bg-background text-foreground font-body antialiased min-h-dvh">
+        <ThemeTokens />
         <Providers>{children}</Providers>
       </body>
     </html>

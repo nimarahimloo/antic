@@ -31,9 +31,9 @@ interface VirtualWindowSetting {
 function emptySetting(): VirtualWindowSetting {
   return {
     id: "",
-    wallColor: "#75634f",
-    frameColor: "#3b352c",
-    railColor: "#C9A227",
+    wallColor: "hsl(var(--muted))",
+    frameColor: "hsl(var(--card))",
+    railColor: "hsl(var(--primary))",
     viewImage: "",
   };
 }
@@ -49,9 +49,9 @@ function WindowColorsPanel({
 }) {
   void saving;
   const fields = [
-    { key: "wallColor" as keyof VirtualWindowSetting, label: "رنگ دیواره", defaultValue: "#75634f" },
-    { key: "frameColor" as keyof VirtualWindowSetting, label: "رنگ فریم", defaultValue: "#3b352c" },
-    { key: "railColor" as keyof VirtualWindowSetting, label: "رنگ ریل", defaultValue: "#C9A227" },
+    { key: "wallColor" as keyof VirtualWindowSetting, label: "رنگ دیواره", defaultValue: "hsl(var(--muted))" },
+    { key: "frameColor" as keyof VirtualWindowSetting, label: "رنگ فریم", defaultValue: "hsl(var(--card))" },
+    { key: "railColor" as keyof VirtualWindowSetting, label: "رنگ ریل", defaultValue: "hsl(var(--primary))" },
   ];
 
   return (

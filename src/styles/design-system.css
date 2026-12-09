@@ -1,6 +1,6 @@
 /**
- * پرده آنتیک — Design System
- * برند: لوکس معاصر | مشکی عمیق + طلایی گرم
+ * پرده آنتیک — Design System (OLED Dark + طلایی)
+ * برند: لوکس معاصر | مشکی عمیق (OLED) + طلایی گرم
  * لحن: رسمی، کوتاه، معمارانه — بدون شعارهای فروشگاهی ارزان
  */
 
@@ -23,9 +23,9 @@
   --ds-section-y: clamp(3.5rem, 8vw, 6.5rem);
 
   --ds-tracking-tight: -0.02em;
-  --ds-tracking-wide: 0.12em;
+  --ds-tracking-wide: 0.1em;
   --ds-leading-display: 1.15;
-  --ds-leading-body: 1.75;
+  --ds-leading-body: 1.6;
 
   --ds-shadow-soft: 0 12px 40px -16px rgba(0, 0, 0, 0.55);
   --ds-shadow-gold: 0 10px 36px -12px rgba(201, 162, 39, 0.45);

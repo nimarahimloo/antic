@@ -5,7 +5,7 @@ import { OptimizedImage } from "@/components/ui/image";
 import { mediaUrl } from "@/lib/mediaUrl";
 
 function RoomShell({ children }: { children: React.ReactNode }) {
-  return <div className="relative overflow-hidden rounded-2xl border border-secondary/60 bg-[#e8e3da] shadow-[0_12px_40px_rgba(0,0,0,0.12)]">{children}</div>;
+  return <div className="relative overflow-hidden rounded-lg border border-border bg-card shadow-[var(--ds-shadow-soft)]">{children}</div>;
 }
 
 interface Fabric {

@@ -65,10 +65,10 @@ export function ErrorDisplay({
           <div className="flex items-start gap-3 text-sm">
             <div className="flex-shrink-0 mt-0.5">
               {info.isNetworkError && (
-                <span className="text-orange-500" aria-label="خطای شبکه">📴</span>
+                <span className="text-destructive" aria-label="خطای شبکه">📴</span>
               )}
               {info.isAuthError && (
-                <span className="text-red-500" aria-label="خطای احراز هویت">🔒</span>
+                <span className="text-destructive" aria-label="خطای احراز هویت">🔒</span>
               )}
               {!info.isNetworkError && !info.isAuthError && (
                 <span className="text-muted-foreground">⚠</span>
@@ -82,7 +82,7 @@ export function ErrorDisplay({
                 </p>
               )}
               {info.isRetryable && (
-                <p className="text-xs text-orange-500 mt-1">
+                <p className="text-xs text-destructive mt-1">
                   این خطا قابل تلاش مجدد است.
                 </p>
               )}

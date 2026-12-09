@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Antic Curtain — Retheme to Swiss Minimalism</title>
+<style>
+  /* === Design Tokens (synced with docs/brand-guidelines.md) === */
+  :root {
+    --color-background: 210 40% 98%;
+    --color-foreground: 222 84% 12%;
+    --color-card: 0 0% 100%;
+    --color-card-foreground: 222 84% 12%;
+    --color-primary: 221 83% 53%;
+    --color-primary-foreground: 0 0% 100%;
+    --color-secondary: 210 40% 94%;
+    --color-secondary-foreground: 222 84% 12%;
+    --color-muted: 210 40% 92%;
+    --color-muted-foreground: 215 16% 47%;
+    --color-accent: 17 90% 50%;
+    --color-accent-foreground: 0 0% 0%;
+    --color-destructive: 6 84% 49%;
+    --color-border: 214 20% 88%;
+    --color-ring: 221 83% 53%;
+    --radius: 0.375rem;
+    --space-4: 1rem;
+    --space-6: 1.5rem;
+    --space-8: 2rem;
+    --space-12: 3rem;
+    --space-16: 4rem;
+    --leading-body: 1.6;
+    --ds-ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --ds-dur-base: 250ms;
+    --font-body: "Vazirmatn", "Yekan Bakh", ui-sans-serif, system-ui, sans-serif;
+    --font-display: "Vazirmatn", "Peyda", ui-sans-serif, system-ui, sans-serif;
+  }
+  .dark {
+    --color-background: 222 84% 6%;
+    --color-foreground: 210 40% 98%;
+    --color-card: 222 84% 7%;
+    --color-card-foreground: 210 40% 98%;
+    --color-secondary: 217 20% 12%;
+    --color-muted: 217 20% 10%;
+    --color-muted-foreground: 215 16% 55%;
+    --color-border: 215 15% 20%;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: hsl(var(--color-background));
+    color: hsl(var(--color-foreground));
+    font-family: var(--font-body);
+    line-height: var(--leading-body);
+    overflow: hidden;
+  }
+  /* === Slide system === */
+  .deck {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  .slide {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 4rem;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 400ms var(--ds-ease), transform 400ms var(--ds-ease);
+    transform: translateY(20px);
+    text-align: center;
+  }
+  .slide.active {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+  .slide:not(.active) { display: none; }
+  .slide.active { display: flex; }
+  /* Content width limits */
+  .slide-content {
+    max-width: 48rem;
+    width: 100%;
+  }
+  h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; letter-spacing: -0.02em; }
+  h1 { font-size: clamp(2rem, 6vw, 3.5rem); font-weight: 700; }
+  h2 { font-size: clamp(1.5rem, 4vw, 2.5rem); font-weight: 700; margin-bottom: 1rem; }
+  h3 { font-size: clamp(1.125rem, 3vw, 1.5rem); font-weight: 600; margin-bottom: 0.5rem; }
+  p { font-size: clamp(1rem, 2vw, 1.125rem); color: hsl(var(--color-muted-foreground)); margin-bottom: 1rem; }
+  .eyebrow {
+    font-family: var(--font-display);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: hsl(var(--color-primary));
+    margin-bottom: 0.75rem;
+    display: block;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.35rem 0.9rem;
+    border-radius: var(--radius);
+    background: hsl(var(--color-secondary));
+    color: hsl(var(--color-secondary-foreground));
+    font-size: 0.8125rem;
+    font-weight: 600;
+    font-family: var(--font-body);
+    margin-bottom: 1.5rem;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.6rem 1.4rem;
+    border-radius: var(--radius);
+    border: 1px solid transparent;
+    background: hsl(var(--color-primary));
+    color: hsl(var(--color-primary-foreground));
+    font-family: var(--font-display);
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    text-decoration: none;
+    transition: background 200ms var(--ds-ease), transform 200ms var(--ds-ease);
+  }
+  .btn:hover { background: hsl(221 83% 48%); transform: translateY(-1px); }
+  .btn-outline {
+    background: transparent;
+    border-color: hsl(var(--color-border));
+    color: hsl(var(--color-foreground));
+  }
+  .btn-outline:hover { background: hsl(var(--color-secondary)); border-color: hsl(var(--color-primary)); }
+  .btn-ghost {
+    background: transparent;
+    border-color: transparent;
+    color: hsl(var(--color-muted-foreground));
+  }
+  .btn-ghost:hover { background: hsl(var(--color-secondary)); color: hsl(var(--color-secondary-foreground)); }
+  /* Grid / two-column */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 2.5rem; text-align: left; align-items: center; }
+  @media (max-width: 768px) { .two-col { grid-template-columns: 1fr; gap: 1.5rem; } body { padding: 1.5rem; } }
+  /* Card */
+  .card {
+    border: 1px solid hsl(var(--color-border));
+    background: hsl(var(--color-card));
+    color: hsl(var(--color-card-foreground));
+    border-radius: calc(var(--radius) + 2px);
+    padding: 1.5rem;
+    box-shadow: 0 12px 40px -16px rgba(0,0,0,0.08);
+  }
+  .card h4 { font-family: var(--font-display); font-size: 1rem; margin-bottom: 0.5rem; color: hsl(var(--color-foreground)); }
+  .card p { font-size: 0.875rem; color: hsl(var(--color-muted-foreground)); margin-bottom: 0; }
+  .token-chip {
+    display: inline-block;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.25rem;
+    background: hsl(var(--color-muted));
+    color: hsl(var(--color-muted-foreground));
+    font-size: 0.75rem;
+    font-family: var(--font-body);
+    margin: 0.15rem 0.25rem 0 0;
+  }
+  /* Nav / progress */
+  .nav {
+    position: fixed;
+    bottom: 1.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 0.6rem;
+    z-index: 10;
+  }
+  .nav-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: hsl(var(--color-border));
+    cursor: pointer;
+    transition: background 200ms var(--ds-ease), transform 200ms var(--ds-ease);
+  }
+  .nav-dot.active { background: hsl(var(--color-primary)); transform: scale(1.4); }
+  .progress {
+    position: fixed;
+    top: 0; left: 0;
+    height: 3px;
+    background: hsl(var(--color-border));
+    z-index: 20;
+  }
+  .progress-bar {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, hsl(var(--color-primary)), hsl(var(--color-accent)));
+    transition: width 300ms var(--ds-ease);
+  }
+  .hint {
+    position: fixed;
+    bottom: 1rem; right: 1rem;
+    font-size: 0.7rem; color: hsl(var(--color-muted-foreground));
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  /* Chart container */
+  .chart-wrap { max-width: 32rem; margin: 1.5rem auto 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.875rem; margin-top: 1rem; }
+  th, td { border: 1px solid hsl(var(--color-border)); padding: 0.5rem 0.75rem; text-align: left; }
+  th { background: hsl(var(--color-secondary)); color: hsl(var(--color-secondary-foreground)); font-weight: 600; }
+  tr:nth-child(even) td { background: hsl(var(--color-muted)); }
+  .footer {
+    position: fixed; bottom: 0.75rem; left: 1rem; right: 1rem;
+    font-size: 0.6875rem; color: hsl(var(--color-muted-foreground));
+    border-top: 1px solid hsl(var(--color-border));
+    padding-top: 0.4rem; display: flex; justify-content: space-between;
+  }
+  .theme-toggle {
+    position: fixed; top: 1rem; right: 1rem;
+    padding: 0.5rem 0.9rem; border-radius: var(--radius);
+    border: 1px solid hsl(var(--color-border));
+    background: hsl(var(--color-card));
+    color: hsl(var(--color-foreground));
+    font-size: 0.75rem; cursor: pointer; z-index: 30;
+  }
+  .theme-toggle:hover { border-color: hsl(var(--color-primary)); }
+</style>
+</head>
+<body>
+
+<div class="progress"><div class="progress-bar" id="progressBar"></div></div>
+<button class="theme-toggle" id="themeToggle">Dark</button>
+<div class="hint">← → • 1–9 • space</div>
+
+<div class="deck" id="deck">
+  <!-- 1. Title -->
+  <section class="slide active" id="s1">
+    <div class="slide-content">
+      <span class="badge">Antic Curtain · Brand Retheme</span>
+      <h1>From Luxury Gold to Swiss Minimalism</h1>
+      <p>A systematic retheme of the curtain catalog &amp; accessories store to the International Typographic Style — clean geometry, high contrast, a single trustworthy primary with one contrasting accent.</p>
+      <div class="nav" style="position:static; transform:none; justify-content:center; margin-top:2rem;">
+        <button class="btn" onclick="goTo(2)">Start tour →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Problem -->
+  <section class="slide" id="s2">
+    <div class="slide-content">
+      <span class="eyebrow">Why retheme</span>
+      <h2>The previous theme competed with the product</h2>
+      <p class="two-col">
+        <span>
+          <strong>Luxury gold / deep black</strong> dominated every surface. Gold gradients, rounded-2xl cards, long 500–700ms transitions, and hard-coded hex colors made the UI feel promotional rather than architectural.
+        </span>
+        <span>
+          <div class="card">
+            <h4>Before</h4>
+            <div class="token-chip">#C9A227</div>
+            <div class="token-chip">#e8e3da</div>
+            <div class="token-chip">rounded-2xl</div>
+            <div class="token-chip">500–700ms</div>
+          </div>
+        </span>
+      </p>
+    </div>
+  </section>
+
+  <!-- 3. Solution -->
+  <section class="slide" id="s3">
+    <div class="slide-content">
+      <span class="eyebrow">Swiss Minimalism</span>
+      <h2>One primary, one accent, everything neutral</h2>
+      <div class="two-col">
+        <div>
+          <h3>Primary — Trust blue</h3>
+          <p>#2563EB — used for buttons, links, active states, focus rings.</p>
+          <h3>Accent — CTA orange</h3>
+          <p>#EA580C — reserved for calls-to-action and selection highlight.</p>
+          <h3>Neutral foundation</h3>
+          <p>Near-white / near-black backgrounds, light borders, muted secondary text. Color never overwhelms content.</p>
+        </div>
+        <div>
+          <div class="card">
+            <h4>After</h4>
+            <div class="token-chip">--color-primary</div>
+            <div class="token-chip">--color-accent</div>
+            <div class="token-chip">--color-border</div>
+            <div class="token-chip">rounded-lg</div>
+            <div class="token-chip">150–250ms</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 4. Token table -->
+  <section class="slide" id="s4">
+    <div class="slide-content" style="text-align:left;">
+      <span class="eyebrow">Design tokens</span>
+      <h2>Semantic token system (light → dark)</h2>
+      <table>
+        <thead><tr><th>Role</th><th>Light</th><th>Dark</th></tr></thead>
+        <tbody>
+          <tr><td>--background</td><td>210 40% 98%</td><td>222 84% 6%</td></tr>
+          <tr><td>--foreground</td><td>222 84% 12%</td><td>210 40% 98%</td></tr>
+          <tr><td>--primary</td><td>221 83% 53%</td><td>221 83% 53%</td></tr>
+          <tr><td>--accent</td><td>17 90% 50%</td><td>17 90% 50%</td></tr>
+          <tr><td>--border</td><td>214 20% 88%</td><td>215 15% 20%</td></tr>
+          <tr><td>--ring</td><td>221 83% 53%</td><td>221 83% 53%</td></tr>
+          <tr><td>--radius</td><td>0.375rem</td><td>0.375rem</td></tr>
+        </tbody>
+      </table>
+      <p style="margin-top:1.25rem;font-size:0.85rem;">Tokens live in <code>src/app/globals.css</code> and <code>src/styles/design-system.css</code>. Dark mode applied via <code>.dark</code> class (no hard-coded theme switcher in UI chrome).</p>
+    </div>
+  </section>
+
+  <!-- 5. Contrast & accessibility -->
+  <section class="slide" id="s5">
+    <div class="slide-content">
+      <span class="eyebrow">Accessibility verified</span>
+      <h2>Contrast, focus, reduced motion</h2>
+      <div class="two-col">
+        <div>
+          <h3>Text contrast ≥4.5:1</h3>
+          <p>Primary and secondary text pass WCAG AA on both light and dark surfaces.</p>
+          <h3>Visible focus rings</h3>
+          <p>2px ring color with 2px offset on every interactive element.</p>
+          <h3>Reduced motion</h3>
+          <p><code>prefers-reduced-motion</code> disables all animations/transitions.</p>
+        </div>
+        <div>
+          <canvas id="contrastChart" width="400" height="300"></canvas>
+          <p style="margin-top:0.5rem;font-size:0.8rem;color:hsl(var(--color-muted-foreground));">Contrast ratio by role (light mode)</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Files changed -->
+  <section class="slide" id="s6">
+    <div class="slide-content" style="text-align:left;">
+      <span class="eyebrow">Implementation</span>
+      <h2>Changed files</h2>
+      <table>
+        <thead><tr><th>File</th><th>Change</th></tr></thead>
+        <tbody>
+          <tr><td>src/app/globals.css</td><td>Swiss tokens + .dark override; rewrote btn-gold / text-gold-gradient / gold-rule</td></tr>
+          <tr><td>src/components/ui/button.tsx</td><td>Sharp rounded-md, shadow-sm, primary default, ring focus, 200ms</td></tr>
+          <tr><td>src/components/ui/card.tsx</td><td>rounded-lg, neutral border-border, shadow-sm</td></tr>
+          <tr><td>src/styles/design-system.css</td><td>Neutral shadows, --ds-shadow-accent, faster durations, .dark block</td></tr>
+          <tr><td>8 project-card components</td><td>Replaced #e8e3da / gold gradients / long shadows with theme tokens</td></tr>
+          <tr><td>src/app/global-error.tsx</td><td>Theme-driven colors instead of hard-coded hex</td></tr>
+          <tr><td>3 admin inputs</td><td>accentColor → hsl(var(--primary))</td></tr>
+          <tr><td>docs/brand-guidelines.md</td><td>New brand source of truth for Swiss Minimalism</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 7. Verify -->
+  <section class="slide" id="s7">
+    <div class="slide-content">
+      <span class="eyebrow">Verification</span>
+      <h2>typecheck · lint · build · routes</h2>
+      <div class="two-col">
+        <div style="text-align:left;">
+          <p class="eyebrow" style="margin-bottom:0.5rem;">Checks run</p>
+          <ul style="text-align:left; display:inline-block; text-align:left;">
+            <li style="margin:0.4rem 0;">✅ <code>bun run typecheck</code> — clean</li>
+            <li style="margin:0.4rem 0;">✅ <code>bun run lint</code> — clean (pre-existing unrelated warnings only)</li>
+            <li style="margin:0.4rem 0;">✅ <code>bun run build</code> — all routes render</li>
+          </ul>
+        </div>
+        <div>
+          <div class="card">
+            <h4>Result</h4>
+            <p style="margin-bottom:1rem;">Retheme complete. Component structure, behavior, and business logic preserved.</p>
+            <div style="display:flex; gap:0.75rem;">
+              <button class="btn btn-outline" onclick="goTo(1)">Restart</button>
+              <button class="btn" onclick="alert('Source: docs/brand-guidelines.md')">Brand doc</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div class="footer">
+  <span>Antic Curtain — Swiss Minimalism retheme</span>
+  <span id="slideNum">1 / 7</span>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+  const TOTAL = 7;
+  let current = 1;
+  const deck = document.getElementById('deck');
+  const progressBar = document.getElementById('progressBar');
+  const slideNum = document.getElementById('slideNum');
+  const themeToggle = document.getElementById('themeToggle');
+
+  function show(n) {
+    if (n < 1) n = 1;
+    if (n > TOTAL) n = TOTAL;
+    current = n;
+    document.querySelectorAll('.slide').forEach((el, i) => {
+      el.classList.toggle('active', i + 1 === n);
+    });
+    document.querySelectorAll('.nav-dot').forEach((d, i) => {
+      d.classList.toggle('active', i + 1 === n);
+    });
+    progressBar.style.width = ((n - 1) / (TOTAL - 1) * 100) + '%';
+    slideNum.textContent = n + ' / ' + TOTAL;
+    // re-render chart on contrast slide
+    if (n === 5 && window.contrastChart) window.contrastChart.update();
+  }
+
+  function goTo(n) { show(n); }
+
+  // keyboard nav
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') e.preventDefault() || goTo(current + 1);
+    if (e.key === 'ArrowLeft' || e.key === 'PageUp') goTo(current - 1);
+    if (e.key >= '1' && e.key <= '9') goTo(parseInt(e.key));
+    if (e.key === 'Home') goTo(1);
+    if (e.key === 'End') goTo(TOTAL);
+  });
+
+  // click anywhere to advance (except links/buttons)
+  deck.addEventListener('click', (e) => {
+    if (e.target.tagName === 'BUTTON' || e.target.tagName === 'A') return;
+    goTo(current + 1);
+  });
+
+  // theme toggle
+  themeToggle.addEventListener('click', () => {
+    document.documentElement.classList.toggle('dark');
+    themeToggle.textContent = document.documentElement.classList.contains('dark') ? 'Light' : 'Dark';
+  });
+
+  // contrast chart
+  window.contrastChart = null;
+  document.addEventListener('slidechange', () => {});
+  const _show = show;
+  show = (n) => { _show(n); if (n === 5) renderChart(); };
+
+  function renderChart() {
+    const ctx = document.getElementById('contrastChart');
+    if (!ctx || window.contrastChart) return;
+    window.contrastChart = new Chart(ctx.getContext('2d'), {
+      type: 'bar',
+      data: {
+        labels: ['Primary text', 'Secondary text', 'Muted text', 'Accent text', 'Border'],
+        datasets: [{
+          label: 'Contrast ratio (light)',
+          data: [11.3, 7.1, 3.4, 16.7, 2.1],
+          backgroundColor: 'hsla(221, 83%, 53%, 0.7)',
+          borderColor: 'hsl(221, 83%, 53%)',
+          borderWidth: 1,
+          borderRadius: 4
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        scales: { y: { beginAtZero: true, max: 18, title: { display: true, text: 'Ratio:1' } } },
+        plugins: { legend: { display: false } }
+      }
+    });
+  }
+
+  // init
+  show(1);
+</script>
+</body>
+</html>

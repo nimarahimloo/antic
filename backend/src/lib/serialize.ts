@@ -40,6 +40,8 @@ const JSON_FIELDS = new Set([
   "hero_slides",
   "pageHeroes",
   "page_heroes",
+  "designTokens",
+  "design_tokens",
 ]);
 
 const ALLOWED: Record<string, Set<string>> = {
@@ -212,6 +214,7 @@ const ALLOWED: Record<string, Set<string>> = {
     "logoUrl",
     "heroSlides",
     "pageHeroes",
+    "designTokens",
     "seoTitle",
     "seoDescription",
     "seoKeywords",

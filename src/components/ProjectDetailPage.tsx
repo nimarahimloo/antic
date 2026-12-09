@@ -221,7 +221,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
                         rel="noopener noreferrer"
                         className="group block"
                       >
-                        <div className="relative aspect-[4/3] overflow-hidden rounded-xl border border-secondary/50 bg-card shadow-[0_8px_40px_-20px_rgba(0,0,0,0.35)] transition-all duration-500 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_20px_50px_-24px_rgba(201,162,39,0.35)]">
+                        <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-card shadow-[var(--ds-shadow-soft)] transition-all duration-250 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[var(--ds-shadow-gold)]">
                           <div className="absolute inset-0">
                             <OptimizedImage
                               src={img}
@@ -288,7 +288,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
                       href={projectDetailHref(rp.id)}
                       className="group block"
                     >
-                      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-secondary/50 bg-card shadow-[0_8px_40px_-20px_rgba(0,0,0,0.35)] transition-all duration-500 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_20px_50px_-24px_rgba(201,162,39,0.35)]">
+                      <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-card shadow-[var(--ds-shadow-soft)] transition-all duration-250 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[var(--ds-shadow-gold)]">
                         <div className="absolute inset-0">
                           {rp.cover_image ? (
                             <OptimizedImage
@@ -299,7 +299,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
                               className="h-full w-full transition-transform duration-700 group-hover:scale-105"
                             />
                           ) : (
-                            <div className="h-full w-full bg-gradient-to-br from-[#d9cfc0] via-[#b5a48c] to-[#8f7d64]" />
+                            <div className="h-full w-full bg-muted border border-border" />
                           )}
                           <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
                         </div>

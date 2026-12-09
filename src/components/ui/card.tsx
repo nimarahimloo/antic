@@ -9,7 +9,7 @@ const Card = ({
   return (
     <div
       className={cn(
-        "rounded-2xl border border-secondary/60 bg-card shadow-sm",
+        "rounded-lg border border-border bg-card shadow-sm",
         className
       )}
       {...props}

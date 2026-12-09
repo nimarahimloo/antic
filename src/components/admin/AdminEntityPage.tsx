@@ -282,7 +282,7 @@ export default function AdminEntityPage({
             checked={!!form[f.key]}
             onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.checked }))}
             className="h-4 w-4"
-            style={{ accentColor: "#C9A227" }}
+            style={{ accentColor: "hsl(var(--primary))" }}
             {...fieldAccessibility}
           />
           <span className="font-body text-xs text-foreground">

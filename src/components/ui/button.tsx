@@ -4,29 +4,27 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-display text-sm font-bold transition-all duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex items-center justify-center gap-2 whitespace-nowrap font-display text-sm font-bold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer",
   {
     variants: {
       variant: {
         default:
-          "rounded-full bg-primary text-primary-foreground shadow-none hover:bg-accent hover:shadow-[var(--ds-shadow-gold)] hover:-translate-y-px",
-        gold:
-          "rounded-full bg-primary text-primary-foreground shadow-none hover:bg-accent hover:shadow-[var(--ds-shadow-gold)] hover:-translate-y-px",
+          "rounded-md bg-primary text-primary-foreground shadow-sm hover:bg-primary/90 hover:-translate-y-[1px]",
         destructive:
-          "rounded-full bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
+          "rounded-md bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "rounded-full border border-primary/55 bg-transparent text-primary hover:border-accent hover:bg-primary/10",
+          "rounded-md border border-border bg-transparent text-foreground hover:border-primary hover:bg-primary/5",
         secondary:
-          "rounded-full border border-secondary bg-secondary text-secondary-foreground hover:bg-secondary/80",
+          "rounded-md border border-secondary bg-secondary text-secondary-foreground hover:bg-secondary/80",
         ghost:
-          "rounded-full text-foreground/85 hover:bg-secondary/60 hover:text-primary",
+          "rounded-md text-foreground/85 hover:bg-secondary/60 hover:text-primary",
         link: "rounded-none text-primary underline-offset-4 hover:underline font-body font-semibold",
       },
       size: {
-        default: "h-11 px-7 py-2.5",
-        sm: "h-9 rounded-full px-4 text-xs",
-        lg: "h-12 rounded-full px-9 text-base",
-        icon: "h-10 w-10 rounded-full",
+        default: "h-10 px-4 py-2",
+        sm: "h-8 rounded-md px-3 text-xs",
+        lg: "h-11 rounded-md px-6 text-base",
+        icon: "h-9 w-9 rounded-md",
       },
     },
     defaultVariants: {

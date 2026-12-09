@@ -4,8 +4,8 @@
 
 @layer base {
   :root {
-    /* لوکس — مشکی و طلایی */
-    --background: 0 0% 4.3%;
+    /* Antic Curtain — OLED Dark Mode + Original Brand Gold */
+    --background: 0 0% 0%;
     --foreground: 38 36% 96%;
     --card: 0 0% 8.6%;
     --card-foreground: 38 36% 96%;
@@ -32,10 +32,12 @@
     --font-kalameh: "Kalameh", "Peyda", "Yekan Bakh", Tahoma, ui-sans-serif, system-ui, sans-serif;
     --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
-    --gold: #C9A227;
-    --gold-light: #E8C547;
-    --gold-dark: #A67C00;
-    --bone: #F8F5F0;
+    /* طلایی برند — اصیل */
+    --gold: 46 67% 47%;
+    --gold-light: 47 78% 59%;
+    --gold-dark: 43 80% 30%;
+    --bone: 38 36% 96%;
+
     --sidebar-background: 0 0% 6%;
     --sidebar-foreground: 38 36% 96%;
     --sidebar-primary: 46 67% 47%;
@@ -104,8 +106,8 @@
   }
 
   ::selection {
-    background: var(--gold);
-    color: #0b0b0b;
+    background: hsl(var(--accent));
+    color: hsl(var(--accent-foreground));
   }
 }
 
@@ -250,41 +252,34 @@
 
 @layer components {
   .text-gold-gradient {
-    background: linear-gradient(135deg, #e8c547 0%, #c9a227 45%, #a67c00 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    -webkit-text-fill-color: transparent;
+    @apply font-display font-bold text-primary;
   }
 
   .gold-rule {
-    height: 1px;
-    background: linear-gradient(90deg, transparent, #c9a227, transparent);
+    @apply h-[1px] bg-border w-full;
   }
 
   .btn-gold {
-    @apply inline-flex items-center justify-center gap-2 rounded-full bg-primary px-7 py-3 font-display text-sm font-bold text-primary-foreground transition-all duration-300;
-    box-shadow: 0 0 0 0 rgba(201, 162, 39, 0);
+    @apply inline-flex items-center justify-center gap-2 rounded-md bg-primary px-4 py-2 font-display text-sm font-bold text-primary-foreground shadow-sm transition-all duration-200 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50;
+    cursor: pointer;
   }
   .btn-gold:hover {
-    background: #e8c547;
-    box-shadow: 0 8px 30px -8px rgba(201, 162, 39, 0.6);
+    @apply bg-primary/90;
     transform: translateY(-1px);
   }
   .btn-gold:focus-visible {
-    outline: 2px solid #f8f5f0;
     outline-offset: 2px;
   }
 
   .btn-ghost-gold {
-    @apply inline-flex items-center justify-center gap-2 rounded-full border border-primary/60 px-7 py-3 font-display text-sm font-bold text-primary transition-all duration-300;
+    @apply inline-flex items-center justify-center gap-2 rounded-md border border-primary/60 px-4 py-2 font-display text-sm font-bold text-primary transition-all duration-200 focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 disabled:pointer-events-none disabled:opacity-50;
     background: transparent;
+    cursor: pointer;
   }
   .btn-ghost-gold:hover {
-    background: rgba(201, 162, 39, 0.12);
-    border-color: #e8c547;
+    @apply bg-primary/10 border-primary;
   }
   .btn-ghost-gold:focus-visible {
-    outline: 2px solid #f8f5f0;
     outline-offset: 2px;
   }
 

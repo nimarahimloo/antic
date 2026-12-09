@@ -68,7 +68,7 @@ export function OptimizedImage({
   // Generate blur data URL if not provided
   const blurUrl = blurDataURL || `data:image/svg+xml;base64,${btoa(`
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">
-      <rect fill="#e5e5e5" width="10" height="10"/>
+      <rect fill="hsl(var(--muted))" width="10" height="10"/>
     </svg>
   `)}`;
 

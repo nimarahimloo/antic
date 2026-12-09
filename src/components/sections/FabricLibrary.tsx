@@ -10,38 +10,38 @@ const FALLBACK_META: Record<string, { name: string; blurb: string; tone: string 
   cotton: {
     name: "کتان",
     blurb: "بافت طبیعی و مات؛ مناسب فضای روزمره و روشن.",
-    tone: "from-[#c4b59a]/90 via-[#a8926e]/40 to-transparent",
+    tone: "from-[hsl(var(--gold-light))]/90 via-[hsl(var(--gold))]/40 to-transparent",
   },
   silk: {
     name: "حریر",
     blurb: "درخشش نرم و لطیف؛ برای پذیرایی و فضاهای رسمی.",
-    tone: "from-[#d4c4a8]/90 via-[#b89b6a]/35 to-transparent",
+    tone: "from-[hsl(var(--gold-light))]/90 via-[hsl(var(--gold))]/35 to-transparent",
   },
   sheer: {
     name: "تور",
     blurb: "عبور نور و حفظ حریم؛ لایهٔ اول کنار پنجره.",
-    tone: "from-[#e8e4dc]/90 via-[#cfc8bc]/30 to-transparent",
+    tone: "from-[hsl(var(--bone))]/90 via-[hsl(var(--muted))]/30 to-transparent",
   },
   velvet: {
     name: "مخمل",
     blurb: "عمق رنگ و حس لوکس؛ برای تاریک‌کردن و جلوهٔ سنگین.",
-    tone: "from-[#3b352c]/95 via-[#2a241c]/50 to-transparent",
+    tone: "from-[hsl(var(--gold-dark))]/95 via-[hsl(var(--gold))]/50 to-transparent",
   },
 };
 
 const PREFERRED_FABRIC_SLUGS = ["cotton", "silk", "sheer", "velvet"] as const;
-const DEFAULT_TONE = "from-black/70 via-black/20 to-transparent";
+const DEFAULT_TONE = "from-[hsl(var(--background))]/70 via-[hsl(var(--muted))]/20 to-transparent";
 
 function defaultGradient(slug: string): string {
   switch (slug) {
     case "velvet":
-      return "from-[#4a4035] via-[#2f2922] to-[#1a1612]";
+      return "from-[hsl(var(--gold-dark))] via-[hsl(var(--gold))] to-[hsl(var(--background))]";
     case "sheer":
-      return "from-[#f5f2eb] via-[#e8e2d6] to-[#d4cdc0]";
+      return "from-[hsl(var(--bone))] via-[hsl(var(--muted))] to-[hsl(var(--card))]";
     case "silk":
-      return "from-[#e6d9bf] via-[#c9b48a] to-[#a89068]";
+      return "from-[hsl(var(--gold-light))] via-[hsl(var(--gold))] to-[hsl(var(--gold-dark))]";
     default:
-      return "from-[#d9cfc0] via-[#b5a48c] to-[#8f7d64]";
+      return "from-[hsl(var(--gold))] via-[hsl(var(--gold-dark))] to-[hsl(var(--muted))]";
   }
 }
 
@@ -122,7 +122,7 @@ export default function FabricLibrary({
             <Link
               key={item.slug}
               href={item.href}
-              className="group relative flex aspect-[3/4] flex-col overflow-hidden rounded-3xl border border-secondary/50 bg-card shadow-[0_8px_40px_-20px_rgba(0,0,0,0.35)] transition-all duration-500 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[0_20px_50px_-24px_rgba(201,162,39,0.35)]"
+              className="group relative flex aspect-[3/4] flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[var(--ds-shadow-soft)] transition-all duration-250 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[var(--ds-shadow-gold)]"
             >
               <div className="absolute inset-0">
                 {item.backgroundImage ? (

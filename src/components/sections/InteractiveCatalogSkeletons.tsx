@@ -10,7 +10,7 @@ export function CatalogCardSkeleton() {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="group relative flex flex-col overflow-hidden rounded-xl border border-secondary/50 bg-card shadow-[0_8px_40px_-20px_rgba(0,0,0,0.35)]"
+      className="group relative flex flex-col overflow-hidden rounded-xl border border-secondary/50 bg-card shadow-[var(--ds-shadow-soft)]"
     >
       <div className="relative aspect-[4/5] overflow-hidden bg-secondary/30 animate-pulse">
         <div className="absolute inset-0 bg-gradient-to-r from-secondary/20 via-secondary/40 to-secondary/20 animate-[shimmer_1.5s_infinite]" />

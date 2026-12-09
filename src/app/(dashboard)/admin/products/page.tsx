@@ -735,7 +735,7 @@ export default function AdminProductsPage() {
                     checked={Boolean(form.visible)}
                     onChange={(e) => setForm((f) => ({ ...f, visible: e.target.checked }))}
                     className="h-4 w-4"
-                    style={{ accentColor: "#C9A227" }}
+                    style={{ accentColor: "hsl(var(--primary))" }}
                   />
                   نمایش در کاتالوگ
                 </label>

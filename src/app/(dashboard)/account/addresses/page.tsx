@@ -239,7 +239,7 @@ export default function AccountAddressesPage() {
             </div>
           </div>
           <label className="flex items-center gap-2 text-xs">
-            <input type="checkbox" checked={form.is_default} onChange={(e) => setForm((f) => ({ ...f, is_default: e.target.checked }))} style={{ accentColor: "#C9A227" }} />
+            <input type="checkbox" checked={form.is_default} onChange={(e) => setForm((f) => ({ ...f, is_default: e.target.checked }))} style={{ accentColor: "hsl(var(--primary))" }} />
             آدرس پیش‌فرض
           </label>
           <div className="flex gap-2">

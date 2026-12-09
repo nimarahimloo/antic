@@ -41,7 +41,7 @@ export default function CollectionsSection({
             <Link
               key={collection.slug}
               href={`/collections/${collection.slug}`}
-              className="ds-card group block overflow-hidden transition-shadow duration-300 hover:shadow-[var(--ds-shadow-gold)]"
+              className="ds-card group block overflow-hidden transition-shadow duration-250 hover:shadow-[var(--ds-shadow-gold)]"
             >
               <div className="relative aspect-[4/3] overflow-hidden">
                 {collection.coverImage ? (
@@ -53,7 +53,7 @@ export default function CollectionsSection({
                     className="object-cover transition-transform duration-500 group-hover:scale-[1.04]"
                   />
                 ) : (
-                  <div className="h-full w-full bg-gradient-to-br from-[#d9cfc0] via-[#b5a48c] to-[#8f7d64]" />
+                  <div className="h-full w-full bg-muted border border-border" />
                 )}
                 <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/25 to-transparent" />
               </div>

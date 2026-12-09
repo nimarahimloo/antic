@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { Key, Globe, Sparkles, AlertCircle, Upload, Loader2, Plus, Trash2, Image as ImageIcon, Image as LibImage } from "lucide-react";
+import { Key, Globe, Sparkles, AlertCircle, Upload, Loader2, Plus, Trash2, Palette, Info, Image as ImageIcon, Image as LibImage } from "lucide-react";
 import { api } from "@/api";
 import { request } from "@/api/core";
 import { compressImage } from "@/lib/compressImage";
@@ -19,6 +19,11 @@ import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
 import { buildLogoPrompt, buildPageHeroPrompt } from "@/lib/adminImagePrompts";
+import {
+  DEFAULT_TOKENS,
+  publishTokensChanged,
+  TOKEN_GROUPS,
+} from "@/lib/theme-tokens";
 
 const inputCls =
   "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
@@ -46,6 +51,8 @@ interface SiteSetting {
   heroSlides?: Array<{ space?: string; title?: string; subtitle?: string; image?: string }>;
   page_heroes?: Record<string, unknown>;
   pageHeroes?: Record<string, unknown>;
+  design_tokens?: Record<string, string>;
+  designTokens?: Record<string, string>;
   // SEO fields
   seoTitle?: string;
   seoDescription?: string;
@@ -116,6 +123,7 @@ export default function AdminSettingsPage() {
   const [sitemapEnabled, setSitemapEnabled] = useState(true);
   const [verificationGoogle, setVerificationGoogle] = useState("");
   const [verificationBing, setVerificationBing] = useState("");
+  const [designTokens, setDesignTokens] = useState<Record<string, string>>({});
 
   // Confirmation for save
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
@@ -167,6 +175,7 @@ export default function AdminSettingsPage() {
           setSitemapEnabled(Boolean(main.sitemapEnabled !== false));
           setVerificationGoogle(String(main.verificationGoogle || ""));
           setVerificationBing(String(main.verificationBing || ""));
+          setDesignTokens(main.designTokens || main.design_tokens || {});
           const hs = main.hero_slides || main.heroSlides;
           if (Array.isArray(hs) && hs.length) {
             setSlides(
@@ -242,6 +251,10 @@ export default function AdminSettingsPage() {
     setSlides((prev) => prev.map((s, i) => (i === idx ? { ...s, [key]: value } : s)));
   }
 
+  function updateToken(key: string, value: string) {
+    setDesignTokens((prev) => ({ ...prev, [key]: value }));
+  }
+
   function addSlide() {
     setSlides((prev) => [...prev, emptySlide()]);
   }
@@ -291,6 +304,7 @@ export default function AdminSettingsPage() {
       organizationName: organizationName || undefined,
       organizationLogo: organizationLogo || undefined,
       sitemapEnabled: sitemapEnabled,
+      design_tokens: designTokens,
       verificationGoogle: verificationGoogle || undefined,
       verificationBing: verificationBing || undefined,
     }
@@ -303,6 +317,7 @@ export default function AdminSettingsPage() {
       }
       setHint("ذخیره شد. تغییرات در سایت اعمال می‌شود.");
       adminToasts.settingsSaved("تنظیمات ظاهری");
+      publishTokensChanged(designTokens);
       if (typeof initializeAuth === "function") {
         await initializeAuth();
       }
@@ -463,6 +478,72 @@ export default function AdminSettingsPage() {
         </div>
 
         <AdminPageHeroes value={pageHeroes} onChange={setPageHeroes} loading={loading} />
+
+        <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/50 text-primary">
+              <Palette className="h-5 w-5" />
+            </span>
+            <div>
+              <h2 className="font-display text-sm font-black text-foreground">طراحی و رنگ‌ها (تنظیمات پویا)</h2>
+              <p className="font-body text-xs text-muted-foreground">
+                رنگ‌های سایت را بدون авиа editing کد تغییر دهید؛ مقادیر به قالب HSL (مثلاً
+                <code className="font-mono text-[10px]">221 83% 53%</code>) وارد شوند و بلافاصله اعمال می‌شوند.
+              </p>
+            </div>
+          </div>
+          <div className="mt-4 space-y-3">
+            {TOKEN_GROUPS.map((group) => (
+              <div key={group.label}>
+                <h3 className="font-body text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+                  {group.label}
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6">
+                  {group.tokens.map((t) => {
+                    const value = designTokens[t.key] || DEFAULT_TOKENS[t.key] || "";
+                    return (
+                      <div key={t.key} className="flex flex-col items-center gap-1">
+                        <label className="font-body text-[10px] text-muted-foreground leading-none text-center">
+                          {t.label}
+                        </label>
+                        <div className="relative w-full h-8">
+                          <input
+                            type="text"
+                            value={value}
+                            onChange={(e) => updateToken(t.key, e.target.value)}
+                            className="w-full h-8 rounded-xl border border-secondary/60 bg-background px-2 py-1.5 font-mono text-[10px] text-foreground outline-none transition-colors focus:border-primary text-center"
+                            placeholder={String(DEFAULT_TOKENS[t.key] || "")}
+                            title={t.label}
+                          />
+                          <div
+                            className="absolute inset-0 rounded-xl border border-white/60 shadow-[0_0_0_1px_rgba(0,0,0,0.08)]"
+                            style={{ background: `hsl(${value})`, opacity: value ? 1 : 0.15 }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+            <div className="mt-3 flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setDesignTokens({})}
+                className="rounded-lg border border-secondary/70 px-3 py-1.5 font-body text-xs text-muted-foreground hover:border-primary/60 disabled:opacity-50"
+                disabled={Object.keys(designTokens).length === 0}
+              >
+                بازنشانی به پیش‌فرض
+              </button>
+              <span className="flex h-5 w-5 items-center justify-center rounded-full border border-primary/50 text-primary">
+                <Info className="h-3 w-3" />
+              </span>
+              <span className="font-body text-xs text-muted-foreground">
+                تغییرات با دکمهٔ «ذخیره تنظیمات ظاهری» اعمال می‌شوند.
+              </span>
+            </div>
+          </div>
+        </div>
 
         {(loadError || error) && (
           <div className="space-y-2" role="alert">
