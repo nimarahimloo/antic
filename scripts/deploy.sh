@@ -77,7 +77,7 @@ for required_command in bun pm2 pg_dump pg_isready curl git node df awk find; do
 done
 
 
-pg_isready --dbname="$DATABASE_URL" --quiet ||
+pg_isready --dbname="${DATABASE_URL%%?*}" --quiet ||
   fail "PostgreSQL is not accepting connections; no deployment changes were made."
 pm2 ping >/dev/null 2>&1 || fail "PM2 daemon is not responding."
 
