@@ -1,6 +1,13 @@
 # Production deployment contract
 
-The VPS runs the Next.js application with the Node.js standalone server. Cloudflare Workers remain the public edge/gateway layer and forward cache misses and dynamic requests directly to the configured origin; they are not replaced by a Pages deployment.
+The VPS runs the Next.js application with the Node.js standalone server behind nginx. The apex (`pardehantic.ir`, `www.pardehantic.ir`) is served directly by nginx with a Let's Encrypt certificate and DNS-only records, so visitors avoid an extra edge hop. Cloudflare Workers remain the public edge/gateway for `worker.pardehantic.ir` (catalog API) and `mcp.pardehantic.ir`; they forward cache misses and dynamic requests directly to the same origin. They are not replaced by a Pages deployment.
+
+## TLS, DNS, and firewall
+
+- nginx terminates TLS for the apex with the Let's Encrypt certificate at `/etc/letsencrypt/live/pardehantic.ir/`. Certbot renews it through the webroot `.well-known/acme-challenge/` path on port 80 and reloads nginx via its installer hook.
+- `pardehantic.ir` and `www.pardehantic.ir` must stay DNS-only (grey cloud) so traffic reaches nginx directly. Re-enabling the orange cloud reintroduces the extra hop and its cache layer, which this contract no longer depends on.
+- The firewall must allow inbound `80/tcp` and `443/tcp` from all visitors. `3000` (web) and `3001` (API) stay loopback-only; never expose them.
+- nginx serves HTTP/2 with HTTP/1.1 fallback. Do not advertise HTTP/3: Chrome probes a cached `Alt-Svc` entry before falling back to TCP, which added ~6 seconds to first load on networks where UDP 443 is filtered.
 
 ## Frontend artifact
 
@@ -20,7 +27,7 @@ The API process is defined only in `backend/ecosystem.config.cjs`. It runs as on
 
 ## Cache and request boundaries
 
-Cloudflare Workers own edge routing and public-response caching. Public immutable Next.js assets may use a one-year cache lifetime. Authenticated, cookie-bearing, personalized, and dynamic responses must remain outside shared public caches. Cache misses and dynamic requests use the direct Worker-to-origin path; they should not chain through another Worker unless an explicit routing requirement justifies that extra hop.
+nginx owns caching for the directly served apex: public HTML for 5 minutes, public read-only API responses for 5 minutes, optimized images for 24 hours, immutable `/_next/static/*` for one year, and `/uploads/*` for 30 days. Authenticated, cookie-bearing, personalized, and dynamic responses must remain outside shared public caches. `worker.pardehantic.ir` keeps its 60-second Workers Cache for eligible anonymous public API responses. Workers should not chain through another Worker unless an explicit routing requirement justifies that extra hop.
 
 ## Edge cache lifetimes
 
