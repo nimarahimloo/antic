@@ -72,6 +72,24 @@ export default function AdminModelsPage() {
       fields={fields}
       columns={columns}
       autoAnalyzeFabric
+      serverPagination
+      pageSize={24}
+      filters={[
+        {
+          key: "category_slug",
+          label: "دسته",
+          options: allCategorySelectOptions(categories),
+        },
+        {
+          key: "install_status",
+          label: "وضعیت نمای نصب",
+          options: [
+            { value: "approved", label: "تأییدشده" },
+            { value: "pending", label: "در انتظار بازبینی" },
+            { value: "rejected", label: "ردشده" },
+          ],
+        },
+      ]}
       options={{
         category_slug: allCategorySelectOptions(categories),
       }}

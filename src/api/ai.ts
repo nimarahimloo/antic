@@ -5,6 +5,7 @@ import type {
   AIWorkspaceConversation,
   AIWorkspaceFile,
   AIWorkspaceProvider,
+  AIProviderLiveModels,
   AIProviderId,
   AIWorkspaceUsage,
   AIWorkspaceMemory,
@@ -14,6 +15,40 @@ import type {
 export const aiApi = {
   async providers(): Promise<{ providers: AIWorkspaceProvider[] }> {
     return request("/ai/providers") as Promise<{ providers: AIWorkspaceProvider[] }>;
+  },
+  async saveProviderCredential(
+    providerId: AIProviderId,
+    body: { apiKey: string; accountId?: string; enabled?: boolean },
+  ): Promise<{ provider: AIWorkspaceProvider; keyHint: string }> {
+    return request(`/ai/providers/${encodeURIComponent(providerId)}/credential`, {
+      method: "PUT",
+      body,
+    }) as Promise<{ provider: AIWorkspaceProvider; keyHint: string }>;
+  },
+  async setProviderEnabled(
+    providerId: AIProviderId,
+    enabled: boolean,
+  ): Promise<{ provider: AIWorkspaceProvider }> {
+    return request(`/ai/providers/${encodeURIComponent(providerId)}/credential`, {
+      method: "PATCH",
+      body: { enabled },
+    }) as Promise<{ provider: AIWorkspaceProvider }>;
+  },
+  async deleteProviderCredential(
+    providerId: AIProviderId,
+  ): Promise<{ provider: AIWorkspaceProvider }> {
+    return request(`/ai/providers/${encodeURIComponent(providerId)}/credential`, {
+      method: "DELETE",
+    }) as Promise<{ provider: AIWorkspaceProvider }>;
+  },
+  async fetchProviderLiveModels(
+    providerId: AIProviderId,
+    body: { apiKey?: string; accountId?: string } = {},
+  ): Promise<AIProviderLiveModels> {
+    return request(`/ai/providers/${encodeURIComponent(providerId)}/fetch-models`, {
+      method: "POST",
+      body,
+    }) as Promise<AIProviderLiveModels>;
   },
   async conversations(): Promise<{ conversations: AIWorkspaceConversation[] }> {
     return request("/ai/conversations") as Promise<{

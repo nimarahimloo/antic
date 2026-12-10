@@ -260,17 +260,18 @@ function canWrite(meta: ReturnType<typeof getMeta>, user?: { role: string }, isC
 function searchWhere(entity: string, search: string): Record<string, unknown> | null {
   const q = search.trim();
   if (!q || entity !== "CurtainModel") return null;
+  const contains = { contains: q, mode: "insensitive" as const };
   return {
     OR: [
-      { code: { contains: q } },
-      { name: { contains: q } },
-      { fabric: { contains: q } },
-      { color: { contains: q } },
-      { material: { contains: q } },
-      { texture: { contains: q } },
-      { description: { contains: q } },
-      { categorySlug: { contains: q } },
-      { subcategory: { contains: q } },
+      { code: contains },
+      { name: contains },
+      { fabric: contains },
+      { color: contains },
+      { material: contains },
+      { texture: contains },
+      { description: contains },
+      { categorySlug: contains },
+      { subcategory: contains },
     ],
   };
 }

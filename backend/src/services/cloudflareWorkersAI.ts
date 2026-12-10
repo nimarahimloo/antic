@@ -1,6 +1,10 @@
 import { createAI, CloudflareAIError } from "agents/models/ai-sdk";
 import { embedMany, rerank, transcribe } from "ai";
 import { HttpError } from "../lib/errors.js";
+import {
+  resolveCloudflareCredentials,
+  resolveProviderEnabled,
+} from "./providerCredentials.js";
 
 export const WORKERS_AI_MODELS = {
   chat: [
@@ -25,12 +29,10 @@ function envFlag(name: string, defaultValue = false): boolean {
 }
 
 export function isWorkersAIEnabled(): boolean {
+  const { accountId, apiToken } = resolveCloudflareCredentials();
   return (
-    envFlag("AI_ENABLE_CLOUDFLARE") &&
-    Boolean(
-      process.env.CLOUDFLARE_ACCOUNT_ID?.trim() &&
-        process.env.CLOUDFLARE_API_TOKEN?.trim(),
-    )
+    resolveProviderEnabled("cloudflare", envFlag("AI_ENABLE_CLOUDFLARE")) &&
+    Boolean(accountId && apiToken)
   );
 }
 
@@ -96,15 +98,14 @@ export function getWorkersAICapabilities() {
 }
 
 function getWorkersAIProvider(): WorkersAIProvider {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
+  const { accountId, apiToken } = resolveCloudflareCredentials();
   const gateway = process.env.CLOUDFLARE_AI_GATEWAY_ID?.trim() || "nvidia-m";
 
-  if (!envFlag("AI_ENABLE_CLOUDFLARE")) {
-    throw new HttpError(503, "Workers AI با AI_ENABLE_CLOUDFLARE غیرفعال است.");
+  if (!resolveProviderEnabled("cloudflare", envFlag("AI_ENABLE_CLOUDFLARE"))) {
+    throw new HttpError(503, "Workers AI غیرفعال است؛ از صفحهٔ «اتصال مدل‌های AI» فعالش کنید.");
   }
   if (!accountId || !apiToken) {
-    throw new HttpError(503, "CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN تنظیم نشده‌اند.");
+    throw new HttpError(503, "توکن و Account ID کلودفلر تنظیم نشده‌اند؛ از صفحهٔ «اتصال مدل‌های AI» وارد کنید.");
   }
 
   const fingerprint = [accountId, apiToken, gateway].join(":");

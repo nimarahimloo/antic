@@ -541,6 +541,19 @@ model AIMemory {
   @@index([conversationId])
 }
 
+/// Admin-entered AI provider credentials (encrypted at rest, AES-256-GCM).
+/// Managed from /admin/model-connections. An env-var key remains the fallback
+/// when no panel row exists for a provider.
+model AIProviderCredential {
+  id               String   @id @default(cuid())
+  providerId       String   @unique // cloudflare | google | nvidia | openrouter | groq | vercel
+  apiKeyEncrypted  String
+  accountId        String? // Cloudflare only
+  enabled          Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
 /// Central media library — one canonical record per uploaded image.
 /// Every image field across entities can reference Media via MediaUsage.
 model Media {

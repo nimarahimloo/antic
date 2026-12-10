@@ -10,6 +10,7 @@ import {
   FolderOpen,
   FileText,
   Sparkles,
+  KeyRound,
   UploadCloud,
   Image as ImageIcon,
   ArrowLeft,
@@ -32,6 +33,7 @@ const QUICK_LINKS = [
   { href: "/admin/models", label: "پارچه‌های کاتالوگ", desc: "مدیریت پارچه‌ها", icon: Package },
   { href: "/admin/products", label: "محصولات فروشگاه", desc: "اکسسوری و ملزومات", icon: ShoppingBag },
   { href: "/admin/workspace", label: "فضای کاری AI", desc: "تولید و ویرایش محتوا", icon: Sparkles },
+  { href: "/admin/model-connections", label: "اتصال مدل‌های AI", desc: "کلید API و مدل‌های زنده", icon: KeyRound },
   { href: "/admin/bulk-upload", label: "بارگذاری گروهی", desc: "ورود سریع داده", icon: UploadCloud },
   { href: "/admin/media", label: "کتابخانه رسانه", desc: "تصاویر و فایل‌ها", icon: ImageIcon },
 ];

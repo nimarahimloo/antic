@@ -77,6 +77,9 @@ export const ErrorCode = {
   // Generation errors with actionable Persian messages that must reach the
   // client verbatim (not in PERSIAN_MESSAGES, so the custom message is used).
   RENDER_ERROR: "RENDER_ERROR",
+  // AI provider connection errors (invalid key, missing account, upstream
+  // catalog failure) — messages are written for the admin and shown verbatim.
+  PROVIDER_ERROR: "PROVIDER_ERROR",
 } as const;
 
 /** Human-readable Persian messages for stable codes. */

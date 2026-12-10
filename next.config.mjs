@@ -79,7 +79,16 @@ const nextConfig = {
       {
         source: '/_next/static/:path*',
         headers: [
-          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+          // Never cache dev chunks: Turbopack dev keeps the same chunk URL
+          // while editing modules, so an immutable header makes browsers run
+          // stale code even after a normal reload.
+          {
+            key: 'Cache-Control',
+            value:
+              process.env.NODE_ENV === 'production'
+                ? 'public, max-age=31536000, immutable'
+                : 'no-store',
+          },
         ],
       },
       {

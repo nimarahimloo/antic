@@ -18,6 +18,8 @@ interface AdminEntityRecordListProps {
   tableError: string;
   onEdit: (record: Record<string, unknown>) => void;
   onDelete: (record: Record<string, unknown>) => void;
+  /** Override the empty-state copy (server search can have zero rows on page 1). */
+  emptyMessage?: string;
 }
 
 export function AdminEntityRecordList({
@@ -29,7 +31,10 @@ export function AdminEntityRecordList({
   tableError,
   onEdit,
   onDelete,
+  emptyMessage,
 }: AdminEntityRecordListProps) {
+  const emptyText =
+    emptyMessage || (records.length === 0 ? "هنوز موردی ثبت نشده است." : "نتیجه‌ای برای این جستجو پیدا نشد.");
   return (
     <>
       <div className="hidden overflow-hidden rounded-2xl border border-secondary/60 bg-card md:block">
@@ -61,7 +66,7 @@ export function AdminEntityRecordList({
               ) : filteredRecords.length === 0 ? (
                 <tr>
                   <td colSpan={columns.length + 1} className="px-4 py-16 text-center font-body text-sm text-muted-foreground">
-                    {records.length === 0 ? "هنوز موردی ثبت نشده است." : "نتیجه‌ای برای این جستجو پیدا نشد."}
+                    {emptyText}
                   </td>
                 </tr>
               ) : (
@@ -103,7 +108,7 @@ export function AdminEntityRecordList({
       <div className="space-y-3 md:hidden" aria-label={`فهرست ${title}`}>
         {!loading && !tableError && filteredRecords.length === 0 && (
           <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center font-body text-sm text-muted-foreground">
-            {records.length === 0 ? "هنوز موردی ثبت نشده است." : "نتیجه‌ای برای این جستجو پیدا نشد."}
+            {emptyText}
           </div>
         )}
         {loading && (

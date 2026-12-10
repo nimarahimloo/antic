@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   DefaultChatTransport,
   type UIMessage,
@@ -638,72 +639,6 @@ export default function AIWorkspacePage() {
         </div>
       </header>
 
-      <section
-        dir="rtl"
-        aria-labelledby="ai-provider-status-title"
-        className="rounded-2xl border border-secondary/50 bg-card p-4 sm:p-5"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 id="ai-provider-status-title" className="font-display font-bold text-foreground">
-              وضعیت اتصال مدل‌ها
-            </h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              کلیدها فقط در backend می‌مانند. «آماده» به معنی فعال بودن route است، نه تضمین سهمیه یا رایگان‌بودن مصرف خارج از شرایط ثبت‌شده.
-            </p>
-          </div>
-          <span className="rounded-full border border-secondary/60 px-2.5 py-1 text-xs text-muted-foreground">
-            {configuredProviders.length.toLocaleString("fa-IR")} از {providers.length.toLocaleString("fa-IR")} آماده
-          </span>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-          {providers.map((provider) => (
-            <article key={provider.id} className="min-w-0 rounded-xl border border-secondary/50 bg-background/40 p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{provider.label}</h3>
-                <span className="rounded-full border border-secondary/60 px-2 py-0.5 text-xs text-muted-foreground">
-                  {provider.kind === "gateway" ? "Gateway" : "Inference"}
-                </span>
-                <span
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-xs font-semibold",
-                    provider.configured
-                      ? "bg-emerald-500/10 text-emerald-700"
-                      : "bg-secondary/60 text-muted-foreground",
-                  )}
-                >
-                  {provider.configured ? "آماده" : "تنظیم نشده"}
-                </span>
-              </div>
-              <p className="mt-2 break-words text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">
-                {provider.configurationMessage}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {provider.models.map((model) => (
-                  <span
-                    key={model.id}
-                    className="rounded-md border border-secondary/50 bg-card px-2 py-1 text-xs text-foreground"
-                    title={model.id}
-                  >
-                    {model.label}
-                    {model.freeTier ? (
-                      <span className="mr-1 text-muted-foreground">
-                        · {model.freeTier === "zero-rated" ? "نرخ توکن صفر" : "سهمیهٔ محدود"}
-                      </span>
-                    ) : null}
-                  </span>
-                ))}
-              </div>
-              <details className="mt-3 border-t border-secondary/40 pt-2">
-                <summary className="cursor-pointer text-xs font-medium text-primary">
-                  جزئیات سهمیه و هزینه
-                </summary>
-                <p className="mt-2 break-words text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">{provider.pricingNote}</p>
-              </details>
-            </article>
-          ))}
-        </div>
-      </section>
 
       {workspaceError ? (
         <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
@@ -723,8 +658,13 @@ export default function AIWorkspacePage() {
       {!configuredProviders.length ? (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm leading-7 text-amber-200">
           <strong className="block font-display text-base">اتصال ارائه‌دهنده لازم است.</strong>
-          {providers.find((provider) => provider.id === "cloudflare")?.configurationMessage ||
-            "CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN را در backend/.env تنظیم کنید."}
+          <p>
+            {providers.find((provider) => provider.id === "cloudflare")?.configurationMessage ||
+              "هنوز هیچ ارائه‌دهنده‌ای متصل نیست."}{" "}
+            <Link href="/admin/model-connections" className="font-bold underline underline-offset-4 hover:text-amber-100">
+              مدیریت اتصال مدل‌ها و کلیدهای API
+            </Link>
+          </p>
         </div>
       ) : null}
 

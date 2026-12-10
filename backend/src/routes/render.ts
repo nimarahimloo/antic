@@ -1,10 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { optionalAuth, requireAdmin, type AuthedRequest } from "../middleware/auth.js";
 import { HttpError, sendError } from "../lib/errors.js";
 import { getQueueState, renderOneModel, runBatch, listCategoryTemplateCoverage } from "../services/renderQueue.js";
 import { prisma } from "../lib/prisma.js";
 import { installImageForViewer } from "../lib/installAccess.js";
+import { toApi } from "../lib/serialize.js";
 import { routeParam } from "../lib/routeParams.js";
 import { ALL_STYLE_KEYS, STYLE_META, resolveStyle, guessMaterial, type CurtainStyleKey } from "../lib/curtainStyles.js";
 import { generateChromaTemplate } from "../services/templateGenerator.js";
@@ -45,16 +47,126 @@ router.get("/styles", (_req, res) => {
   });
 });
 
+/**
+ * Admin fabric picker: server-side search/pagination for a catalog that can
+ * grow to thousands of fabrics. Only rows with a fabric image are selectable
+ * for rendering.
+ */
+router.get("/fabrics", requireAdmin, async (req: AuthedRequest, res) => {
+  try {
+    const query = z
+      .object({
+        search: z.string().trim().max(120).optional(),
+        category_slug: z.string().trim().max(120).optional(),
+        status: z
+          .enum(["all", "approved", "pending", "rejected", "missing_render", "has_render"])
+          .optional(),
+        ids: z.string().trim().max(20000).optional(),
+        limit: z.coerce.number().int().min(1).max(100).optional(),
+        skip: z.coerce.number().int().min(0).max(100_000).optional(),
+      })
+      .parse(req.query || {});
+
+    const selectedIds = query.ids
+      ? [...new Set(query.ids.split(",").map((id) => id.trim()).filter(Boolean))].slice(0, 500)
+      : [];
+    const limit = selectedIds.length ? selectedIds.length : query.limit ?? 24;
+    const skip = selectedIds.length ? 0 : query.skip ?? 0;
+
+    const where: Prisma.CurtainModelWhereInput = { image: { not: null } };
+    if (selectedIds.length) where.id = { in: selectedIds };
+    if (query.category_slug) where.categorySlug = query.category_slug;
+
+    if (query.search) {
+      const contains = { contains: query.search, mode: "insensitive" as const };
+      where.OR = [
+        { code: contains },
+        { name: contains },
+        { fabric: contains },
+        { color: contains },
+        { colorCode: contains },
+        { material: contains },
+        { texture: contains },
+        { description: contains },
+      ];
+    }
+
+    switch (query.status) {
+      case "approved":
+        where.installStatus = "approved";
+        break;
+      case "rejected":
+        where.installStatus = "rejected";
+        break;
+      case "pending":
+        where.installImage = { not: null };
+        where.AND = [
+          {
+            OR: [
+              { installStatus: null },
+              { installStatus: { notIn: ["approved", "rejected"] } },
+            ],
+          },
+        ];
+        break;
+      case "missing_render":
+        where.installImage = null;
+        break;
+      case "has_render":
+        where.installImage = { not: null };
+        break;
+      default:
+        break;
+    }
+
+    const [rows, total] = await Promise.all([
+      prisma.curtainModel.findMany({
+        where,
+        orderBy: { updatedAt: "desc" },
+        skip,
+        take: limit,
+        select: {
+          id: true,
+          code: true,
+          name: true,
+          categorySlug: true,
+          subcategory: true,
+          image: true,
+          installImage: true,
+          installStatus: true,
+          installScore: true,
+          updatedAt: true,
+        },
+      }),
+      prisma.curtainModel.count({ where }),
+    ]);
+
+    res.json({
+      items: rows.map((row) => toApi(row)),
+      total,
+      limit,
+      skip,
+    });
+  } catch (err) {
+    sendError(res, err instanceof z.ZodError ? new HttpError(400, err.message) : err);
+  }
+});
+
 router.post("/batch", requireAdmin, async (req: AuthedRequest, res) => {
   try {
     const body = z
       .object({
         regenerate: z.boolean().optional(),
         limit: z.number().int().positive().max(2000).optional(),
+        model_ids: z.array(z.string().min(1)).max(500).optional(),
       })
       .parse(req.body || {});
 
-    const result = await runBatch(body);
+    const result = await runBatch({
+      regenerate: body.regenerate,
+      limit: body.limit,
+      modelIds: body.model_ids,
+    });
     res.json({ ok: true, ...result, state: getQueueState() });
   } catch (err) {
     if (err instanceof Error && /در حال اجرا/.test(err.message)) {

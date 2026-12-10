@@ -36,11 +36,15 @@ export async function listCurtainCategories(): Promise<CatalogToolResult> {
 export async function searchCurtainModels(input: {
   query?: string;
   category_slug?: string;
+  color?: string;
+  fabric?: string;
   limit?: number;
 }): Promise<CatalogToolResult> {
   const limit = Math.min(Math.max(Number(input.limit) || 20, 1), 50);
   const query = String(input.query || "").trim().toLocaleLowerCase("fa");
   const category = String(input.category_slug || "").trim();
+  const color = String(input.color || "").trim().toLocaleLowerCase("fa");
+  const fabric = String(input.fabric || "").trim().toLocaleLowerCase("fa");
 
   const rows = await prisma.curtainModel.findMany({
     where: category ? { categorySlug: category } : undefined,
@@ -48,22 +52,23 @@ export async function searchCurtainModels(input: {
     orderBy: { updatedAt: "desc" },
   });
 
-  const filtered = query
-    ? rows.filter((model) =>
-        [
-          model.name,
-          model.code,
-          model.categorySlug,
-          model.subcategory || "",
-          model.fabric || "",
-          model.color || "",
-          model.description || "",
-        ]
-          .join(" ")
-          .toLocaleLowerCase("fa")
-          .includes(query),
-      )
-    : rows;
+  const filtered = rows.filter((model) => {
+    const haystack = [
+      model.name,
+      model.code,
+      model.categorySlug,
+      model.subcategory || "",
+      model.fabric || "",
+      model.color || "",
+      model.description || "",
+    ]
+      .join(" ")
+      .toLocaleLowerCase("fa");
+    if (query && !haystack.includes(query)) return false;
+    if (color && String(model.color || "").toLocaleLowerCase("fa") !== color) return false;
+    if (fabric && String(model.fabric || "").toLocaleLowerCase("fa") !== fabric) return false;
+    return true;
+  });
 
   return {
     content: filtered.slice(0, limit).map((model) => ({
@@ -77,6 +82,45 @@ export async function searchCurtainModels(input: {
       description: model.description,
       image: model.image,
       url: `/curtain/${model.id}`,
+    })),
+  };
+}
+
+export async function listCurtainProjects(input: {
+  search?: string;
+  limit?: number;
+}): Promise<CatalogToolResult> {
+  const limit = Math.min(Math.max(Number(input.limit) || 20, 1), 50);
+  const search = String(input.search || "").trim().toLocaleLowerCase("fa");
+
+  const rows = await prisma.project.findMany({
+    take: 500,
+    orderBy: { updatedAt: "desc" },
+  });
+
+  const filtered = search
+    ? rows.filter((project) =>
+        [
+          project.title,
+          project.categorySlug,
+          project.subcategory || "",
+          project.description || "",
+        ]
+          .join(" ")
+          .toLocaleLowerCase("fa")
+          .includes(search),
+      )
+    : rows;
+
+  return {
+    content: filtered.slice(0, limit).map((project) => ({
+      id: project.id,
+      title: project.title,
+      category_slug: project.categorySlug,
+      subcategory: project.subcategory,
+      description: project.description,
+      cover_image: project.coverImage,
+      images: project.images,
     })),
   };
 }
@@ -108,22 +152,4 @@ export async function getCurtainModel(input: { id: string }): Promise<CatalogToo
   };
 }
 
-export async function listCurtainProjects(input: { limit?: number }): Promise<CatalogToolResult> {
-  const limit = Math.min(Math.max(Number(input.limit) || 20, 1), 50);
-  const rows = await prisma.project.findMany({
-    take: limit,
-    orderBy: { updatedAt: "desc" },
-  });
 
-  return {
-    content: rows.map((project) => ({
-      id: project.id,
-      title: project.title,
-      category_slug: project.categorySlug,
-      subcategory: project.subcategory,
-      description: project.description,
-      cover_image: project.coverImage,
-      images: project.images,
-    })),
-  };
-}

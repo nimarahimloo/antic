@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Package, ShoppingBag, FileText, Settings, LogOut, Menu, X, Sparkles, UploadCloud, Palette, FolderOpen, Image, Activity } from "lucide-react";
+import { LayoutDashboard, Package, ShoppingBag, FileText, Settings, LogOut, Menu, X, Sparkles, UploadCloud, Palette, FolderOpen, Image, Activity, KeyRound } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
@@ -12,6 +12,7 @@ import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 const ADMIN_NAV = [
   { label: "داشبورد", href: "/admin", icon: LayoutDashboard },
   { label: "فضای کاری هوش مصنوعی", href: "/admin/workspace", icon: Sparkles },
+  { label: "اتصال مدل‌های AI", href: "/admin/model-connections", icon: KeyRound },
   { label: "درخواست‌ها", href: "/admin/requests", icon: FileText },
   { label: "مجموعه‌ها", href: "/admin/collections", icon: FolderOpen },
   { label: "پارچه‌های کاتالوگ", href: "/admin/models", icon: Package },

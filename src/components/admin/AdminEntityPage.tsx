@@ -24,6 +24,10 @@ const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
 const WIDE_TYPES = ["textarea", "list", "sublist", "image", "gallery", "multiselect"];
 const GALLERY_MAX = 20;
 
+function faNumber(value: number): string {
+  return Number.isFinite(value) ? value.toLocaleString("fa-IR") : "۰";
+}
+
 function parseEntityListResponse(response: unknown): Record<string, unknown>[] | null {
   const rows = Array.isArray(response)
     ? response
@@ -63,6 +67,12 @@ interface FieldConfig {
   descendantSlugs?: Set<string>;
 }
 
+export interface AdminEntityPageFilter {
+  key: string;
+  label: string;
+  options: Array<{ value: string; label: string }>;
+}
+
 interface AdminEntityPageProps {
   title: string;
   entity: string;
@@ -73,6 +83,10 @@ interface AdminEntityPageProps {
   descendantSlugs?: Record<string, Set<string>>;
   sortBy?: string;
   autoAnalyzeFabric?: boolean;
+  /** Fetch pages and apply search/filters in the database instead of loading 500 rows. */
+  serverPagination?: boolean;
+  pageSize?: number;
+  filters?: AdminEntityPageFilter[];
 }
 
 export default function AdminEntityPage({
@@ -84,10 +98,19 @@ export default function AdminEntityPage({
   descendantSlugs = {},
   sortBy = "-created_date",
   autoAnalyzeFabric = false,
+  serverPagination = false,
+  pageSize = 50,
+  filters = [],
 }: AdminEntityPageProps) {
   const [records, setRecords] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [serverPage, setServerPage] = useState(0);
+  const [total, setTotal] = useState(0);
+  const [filterValues, setFilterValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(filters.map((filter) => [filter.key, ""])),
+  );
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [form, setForm] = useState<Record<string, unknown>>({});
   const [saving, setSaving] = useState(false);
@@ -110,19 +133,59 @@ export default function AdminEntityPage({
   const load = useCallback(() => {
     setLoading(true);
     setTableError("");
-    const params = new URLSearchParams({ sort_by: String(sortBy), limit: "500" });
-    request<unknown>(`/entities/${encodeURIComponent(entity)}?${params}`)
-      .then((response) => {
+    const listParams = new URLSearchParams({ sort_by: String(sortBy) });
+    if (serverPagination) {
+      listParams.set("limit", String(pageSize));
+      listParams.set("skip", String(serverPage * pageSize));
+      if (debouncedSearch) listParams.set("search", debouncedSearch);
+      for (const [key, value] of Object.entries(filterValues)) {
+        if (value) listParams.set(key, value);
+      }
+    } else {
+      listParams.set("limit", "500");
+    }
+
+    const countParams = new URLSearchParams();
+    if (serverPagination) {
+      if (debouncedSearch) countParams.set("search", debouncedSearch);
+      for (const [key, value] of Object.entries(filterValues)) {
+        if (value) countParams.set(key, value);
+      }
+    }
+
+    const listRequest = request<unknown>(`/entities/${encodeURIComponent(entity)}?${listParams}`);
+    const countRequest = serverPagination
+      ? request<unknown>(`/entities/${encodeURIComponent(entity)}/count?${countParams}`)
+      : Promise.resolve(null);
+
+    Promise.all([listRequest, countRequest])
+      .then(([response, countResponse]) => {
         const rows = parseEntityListResponse(response);
         if (!rows) throw new Error("پاسخ فهرست معتبر نیست؛ برای جلوگیری از ثبت تکراری، دوباره تلاش کنید.");
         setRecords(rows);
+        if (serverPagination) {
+          const count =
+            typeof countResponse === "number"
+              ? countResponse
+              : Number((countResponse as { count?: unknown } | null)?.count) || 0;
+          setTotal(count);
+        } else {
+          setTotal(rows.length);
+        }
       })
       .catch((err) => {
         setRecords([]);
+        setTotal(0);
         setTableError(apiErrorMessage(err));
       })
       .finally(() => setLoading(false));
-  }, [entity, sortBy]);
+  }, [entity, sortBy, serverPagination, pageSize, serverPage, debouncedSearch, filterValues]);
+
+  useEffect(() => {
+    if (!serverPagination) return;
+    const timer = setTimeout(() => setDebouncedSearch(search.trim()), 300);
+    return () => clearTimeout(timer);
+  }, [search, serverPagination]);
 
   useEffect(() => {
     (async () => {
@@ -750,9 +813,16 @@ export default function AdminEntityPage({
     }
   }
 
-  const filtered = records.filter(
-    (r) => !search.trim() || JSON.stringify(r).includes(search.trim())
-  );
+  const filtered = serverPagination
+    ? records
+    : records.filter((r) => !search.trim() || JSON.stringify(r).includes(search.trim()));
+  const pageCount = Math.max(1, Math.ceil(total / pageSize));
+  const rangeFrom = total === 0 ? 0 : serverPage * pageSize + 1;
+  const rangeTo = Math.min(total, (serverPage + 1) * pageSize);
+  const hasActiveFilter = Boolean(search.trim() || Object.values(filterValues).some(Boolean));
+  const emptyMessage = hasActiveFilter
+    ? "نتیجه‌ای برای این جستجو یا فیلتر پیدا نشد."
+    : "هنوز موردی ثبت نشده است.";
 
   return (
     <Dialog.Root
@@ -762,36 +832,89 @@ export default function AdminEntityPage({
       }}
     >
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-display text-xl font-black text-foreground">{title}</h1>
-          <p className="mt-1 font-body text-xs text-muted-foreground">
-            {loading ? "…" : `${records.length} مورد ثبت‌شده`}
-          </p>
-          {!loading && !tableError && (
-            <p className="mt-1 font-body text-xs text-muted-foreground" role="note">
-              حداکثر ۵۰۰ مورد بارگذاری می‌شود؛ جستجو فقط در میان همین موارد است.
+      <div className="mb-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-display text-xl font-black text-foreground">{title}</h1>
+            <p className="mt-1 font-body text-xs text-muted-foreground">
+              {loading ? "…" : `${faNumber(serverPagination ? total : records.length)} مورد ثبت‌شده`}
             </p>
-          )}
+            {!loading && !tableError && !serverPagination && (
+              <p className="mt-1 font-body text-xs text-muted-foreground" role="note">
+                حداکثر ۵۰۰ مورد بارگذاری می‌شود؛ جستجو فقط در میان همین موارد است.
+              </p>
+            )}
+          </div>
+          <div className="flex w-full min-w-0 gap-2 sm:w-auto sm:gap-3">
+            <input
+              type="search"
+              aria-label={`جستجو در ${title}`}
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                if (serverPagination) setServerPage(0);
+              }}
+              placeholder="جستجو…"
+              className={`${inputCls} min-w-0 flex-1 sm:w-56 sm:flex-none`}
+            />
+            <button
+              type="button"
+              onClick={openNew}
+              disabled={loading || Boolean(tableError)}
+              className="btn-gold shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="h-4 w-4" /> افزودن
+            </button>
+          </div>
         </div>
-        <div className="flex w-full min-w-0 gap-2 sm:w-auto sm:gap-3">
-          <input
-            type="search"
-            aria-label={`جستجو در ${title}`}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="جستجو…"
-            className={`${inputCls} min-w-0 flex-1 sm:w-56 sm:flex-none`}
-          />
-          <button
-            type="button"
-            onClick={openNew}
-            disabled={loading || Boolean(tableError)}
-            className="btn-gold shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" /> افزودن
-          </button>
-        </div>
+
+        {serverPagination && filters.length > 0 ? (
+          <div className="flex flex-wrap items-end gap-2">
+            {filters.map((filter) => (
+              <label key={filter.key} className="min-w-36 flex-1 sm:flex-none">
+                <span className="mb-1 block font-body text-xs text-muted-foreground">
+                  {filter.label}
+                </span>
+                <select
+                  value={filterValues[filter.key] || ""}
+                  onChange={(e) => {
+                    setFilterValues((prev) => ({ ...prev, [filter.key]: e.target.value }));
+                    setServerPage(0);
+                  }}
+                  className={inputCls}
+                >
+                  <option value="">همه</option>
+                  {filter.options.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {hasActiveFilter ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setDebouncedSearch("");
+                  setFilterValues(Object.fromEntries(filters.map((filter) => [filter.key, ""])));
+                  setServerPage(0);
+                }}
+                className="min-h-11 rounded-xl border border-secondary/70 px-3 font-body text-xs text-muted-foreground hover:border-destructive/60 hover:text-destructive"
+              >
+                پاک کردن فیلترها
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        {serverPagination && !loading && !tableError ? (
+          <p className="font-body text-xs text-muted-foreground" role="status" aria-live="polite">
+            نمایش {faNumber(rangeFrom)} تا {faNumber(rangeTo)} از {faNumber(total)} مورد —
+            جستجو و فیلترها روی همهٔ رکوردها اعمال می‌شود.
+          </p>
+        ) : null}
       </div>
 
       {tableError && (
@@ -812,7 +935,35 @@ export default function AdminEntityPage({
         tableError={tableError}
         onEdit={openEdit}
         onDelete={remove}
+        emptyMessage={emptyMessage}
       />
+
+      {serverPagination && total > pageSize ? (
+        <nav
+          className="mt-4 flex flex-wrap items-center justify-center gap-3"
+          aria-label="صفحه‌بندی فهرست"
+        >
+          <button
+            type="button"
+            onClick={() => setServerPage((page) => Math.max(0, page - 1))}
+            disabled={serverPage === 0 || loading}
+            className="min-h-11 rounded-xl border border-secondary/70 px-4 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            قبلی
+          </button>
+          <span className="font-body text-xs text-muted-foreground">
+            صفحهٔ {faNumber(serverPage + 1)} از {faNumber(pageCount)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setServerPage((page) => Math.min(pageCount - 1, page + 1))}
+            disabled={serverPage + 1 >= pageCount || loading}
+            className="min-h-11 rounded-xl border border-secondary/70 px-4 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            بعدی
+          </button>
+        </nav>
+      ) : null}
 
       {editing !== null && (
         <Dialog.Portal>

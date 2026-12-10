@@ -3,6 +3,14 @@ import { createGoogle } from "@ai-sdk/google";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { HttpError } from "../lib/errors.js";
 import { getWorkersAIChatModel } from "./cloudflareWorkersAI.js";
+import {
+  getStoredCredential,
+  maskKeyHint,
+  resolveCloudflareCredentials,
+  resolveProviderApiKey,
+  resolveProviderEnabled,
+  storedAccountId,
+} from "./providerCredentials.js";
 
 export type AIProviderId = "cloudflare" | "google" | "nvidia" | "openrouter" | "groq" | "vercel";
 export type AIProviderKind = "inference" | "gateway";
@@ -34,6 +42,14 @@ export type AIProviderInfo = {
   pricingNote: string;
   models: AIModelInfo[];
   imageModels: AIImageModelInfo[];
+  /** Where the effective key comes from. Only populated for admin callers. */
+  credentialSource?: "panel" | "env" | "none";
+  /** Masked hint (last 4 chars) of the effective key. Admin callers only. */
+  keyHint?: string | null;
+  /** Effective enablement (panel toggle wins over the AI_ENABLE_* env flag). */
+  enabled?: boolean;
+  /** Cloudflare only; not a secret. Admin callers only. */
+  accountId?: string | null;
 };
 
 const CLOUDFLARE_MODELS: AIModelInfo[] = [
@@ -196,57 +212,81 @@ function enabled(name: string, defaultValue = false) {
 }
 
 function cloudflareCredentials() {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
-  return { accountId, apiToken };
+  return resolveCloudflareCredentials();
 }
 
 function googleApiKey() {
-  return process.env.GOOGLE_GENERATIVE_AI_API_KEY?.trim();
+  return resolveProviderApiKey("google");
 }
 
 function openRouterApiKey() {
-  return process.env.OPENROUTER_API_KEY?.trim();
+  return resolveProviderApiKey("openrouter");
 }
 
 function nvidiaApiKey() {
-  return process.env.NVIDIA_API_KEY?.trim();
+  return resolveProviderApiKey("nvidia");
 }
 
 function groqApiKey() {
-  return process.env.GROQ_API_KEY?.trim();
+  return resolveProviderApiKey("groq");
 }
 
 function vercelGatewayApiKey() {
-  return process.env.VERCEL_AI_GATEWAY_API_KEY?.trim();
+  return resolveProviderApiKey("vercel");
 }
 
 export function isCloudflareConfigured() {
   const { accountId, apiToken } = cloudflareCredentials();
-  return enabled("AI_ENABLE_CLOUDFLARE") && Boolean(accountId && apiToken);
+  return (
+    resolveProviderEnabled("cloudflare", enabled("AI_ENABLE_CLOUDFLARE")) &&
+    Boolean(accountId && apiToken)
+  );
 }
 
 export function isGoogleConfigured() {
-  return enabled("AI_ENABLE_GOOGLE") && Boolean(googleApiKey());
+  return resolveProviderEnabled("google", enabled("AI_ENABLE_GOOGLE")) && Boolean(googleApiKey());
 }
 
 export function isNVIDIAConfigured() {
-  return enabled("AI_ENABLE_NVIDIA") && Boolean(nvidiaApiKey());
+  return resolveProviderEnabled("nvidia", enabled("AI_ENABLE_NVIDIA")) && Boolean(nvidiaApiKey());
 }
 
 export function isOpenRouterConfigured() {
-  return enabled("AI_ENABLE_OPENROUTER") && Boolean(openRouterApiKey());
+  return (
+    resolveProviderEnabled("openrouter", enabled("AI_ENABLE_OPENROUTER")) &&
+    Boolean(openRouterApiKey())
+  );
 }
 
 export function isGroqConfigured() {
-  return enabled("AI_ENABLE_GROQ") && Boolean(groqApiKey());
+  return resolveProviderEnabled("groq", enabled("AI_ENABLE_GROQ")) && Boolean(groqApiKey());
 }
 
 export function isVercelConfigured() {
-  return enabled("AI_ENABLE_VERCEL_AI_GATEWAY") && Boolean(vercelGatewayApiKey());
+  return (
+    resolveProviderEnabled("vercel", enabled("AI_ENABLE_VERCEL_AI_GATEWAY")) &&
+    Boolean(vercelGatewayApiKey())
+  );
 }
 
-export function listAIProviders(): AIProviderInfo[] {
+function credentialDetails(
+  id: AIProviderId,
+  envEnabled: boolean,
+  key: string | undefined,
+  includeDetails: boolean,
+): Pick<AIProviderInfo, "credentialSource" | "keyHint" | "enabled" | "accountId"> {
+  const enabledNow = resolveProviderEnabled(id, envEnabled);
+  if (!includeDetails) return { enabled: enabledNow };
+  const stored = getStoredCredential(id);
+  return {
+    credentialSource: stored ? "panel" : key ? "env" : "none",
+    keyHint: key ? maskKeyHint(key) : null,
+    enabled: enabledNow,
+    accountId: storedAccountId(id),
+  };
+}
+
+export function listAIProviders(includeCredentialDetails = false): AIProviderInfo[] {
   const { accountId, apiToken } = cloudflareCredentials();
   const cloudflareReady = isCloudflareConfigured();
   const googleReady = isGoogleConfigured();
@@ -254,6 +294,9 @@ export function listAIProviders(): AIProviderInfo[] {
   const openRouterReady = isOpenRouterConfigured();
   const groqReady = isGroqConfigured();
   const vercelReady = isVercelConfigured();
+
+  const missingKeyHint = "کلیدی ثبت نشده است؛ از صفحهٔ «اتصال مدل‌های AI» کلید را وارد کنید.";
+  const disabledHint = "کلید ثبت شده ولی این ارائه‌دهنده غیرفعال است؛ از صفحهٔ «اتصال مدل‌های AI» فعالش کنید.";
 
   return [
     {
@@ -264,12 +307,13 @@ export function listAIProviders(): AIProviderInfo[] {
       configurationMessage: cloudflareReady
         ? "متصل — سهمیهٔ روزانهٔ Workers AI فعال است."
         : !accountId || !apiToken
-          ? "برای فعال‌سازی CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN را در backend تنظیم کنید."
-          : "Cloudflare با AI_ENABLE_CLOUDFLARE=false غیرفعال شده است.",
+          ? "برای فعال‌سازی، در صفحهٔ «اتصال مدل‌های AI» توکن و Account ID را وارد کنید (یا CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN در backend)."
+          : disabledHint,
       pricingNote:
         "سهمیهٔ Workers Free محدود است؛ مصرف مازاد در Workers Paid صورتحساب دارد. حساب Gateway متصل postpaid است، بنابراین فعال‌سازی به‌تنهایی سقف صورتحساب ایجاد نمی‌کند.",
       models: CLOUDFLARE_MODELS,
       imageModels: cloudflareReady ? CLOUDFLARE_IMAGE_MODELS : [],
+      ...credentialDetails("cloudflare", enabled("AI_ENABLE_CLOUDFLARE"), apiToken, includeCredentialDetails),
     },
     {
       id: "google",
@@ -279,12 +323,13 @@ export function listAIProviders(): AIProviderInfo[] {
       configurationMessage: googleReady
         ? "متصل — فقط مدل‌های Free مجاز هستند."
         : !googleApiKey()
-          ? "GOOGLE_GENERATIVE_AI_API_KEY تنظیم نشده است."
-          : "برای فعال‌سازی AI_ENABLE_GOOGLE=true را تنظیم کنید.",
+          ? `${missingKeyHint} (GOOGLE_GENERATIVE_AI_API_KEY)`
+          : disabledHint,
       pricingNote:
         "Free Tier فقط برای مدل‌ها/سهمیه‌های واجدشرایط است؛ سهمیهٔ پروژه و مناطق پشتیبانی‌شده را در AI Studio بررسی کنید. در Free Tier ممکن است داده برای بهبود محصولات استفاده شود.",
       models: GOOGLE_MODELS,
       imageModels: [],
+      ...credentialDetails("google", enabled("AI_ENABLE_GOOGLE"), googleApiKey(), includeCredentialDetails),
     },
     {
       id: "nvidia",
@@ -294,12 +339,13 @@ export function listAIProviders(): AIProviderInfo[] {
       configurationMessage: nvidiaReady
         ? "متصل — سهمیهٔ رایگان NVIDIA NIM فعال است (بدون کارت بانکی)."
         : !nvidiaApiKey()
-          ? "NVIDIA_API_KEY تنظیم نشده است. کلید را از build.nvidia.com/settings دریافت کنید."
-          : "NVIDIA با AI_ENABLE_NVIDIA=false غیرفعال شده است.",
+          ? `${missingKeyHint} کلید را از build.nvidia.com/settings دریافت کنید.`
+          : disabledHint,
       pricingNote:
         "دسترسی و محدودیت endpointهای Free به حساب و ظرفیت جاری NVIDIA وابسته است؛ quota را در داشبورد بررسی کنید.",
       models: NVIDIA_MODELS,
       imageModels: nvidiaReady ? NVIDIA_IMAGE_MODELS : [],
+      ...credentialDetails("nvidia", enabled("AI_ENABLE_NVIDIA"), nvidiaApiKey(), includeCredentialDetails),
     },
     {
       id: "openrouter",
@@ -309,12 +355,13 @@ export function listAIProviders(): AIProviderInfo[] {
       configurationMessage: openRouterReady
         ? "متصل — فقط مدل‌های :free مجاز هستند."
         : !openRouterApiKey()
-          ? "OPENROUTER_API_KEY تنظیم نشده است."
-          : "برای فعال‌سازی AI_ENABLE_OPENROUTER=true را تنظیم کنید.",
+          ? `${missingKeyHint} (OPENROUTER_API_KEY)`
+          : disabledHint,
       pricingNote:
         "فقط variantهای :free در allowlist هستند؛ درخواست رایگان محدودیت روزانه دارد و فهرست/ظرفیت می‌تواند تغییر کند. اپ هیچ fallback به مدل پولی تعریف نمی‌کند.",
       models: OPENROUTER_MODELS,
       imageModels: [],
+      ...credentialDetails("openrouter", enabled("AI_ENABLE_OPENROUTER"), openRouterApiKey(), includeCredentialDetails),
     },
     {
       id: "groq",
@@ -324,12 +371,13 @@ export function listAIProviders(): AIProviderInfo[] {
       configurationMessage: groqReady
         ? "متصل — فقط GPT-OSS 120B با سهمیهٔ Free Plan مجاز است."
         : !groqApiKey()
-          ? "GROQ_API_KEY تنظیم نشده است."
-          : "برای فعال‌سازی AI_ENABLE_GROQ=true را تنظیم کنید.",
+          ? `${missingKeyHint} (GROQ_API_KEY)`
+          : disabledHint,
       pricingNote:
         "Free Plan برای این مدل سقف‌های سازمانی دارد؛ در عبور از حد درخواست 429 می‌گیرد. قیمت‌های Developer Plan جدا هستند؛ طرح پولی را فعال نکنید مگر با پذیرش هزینه.",
       models: GROQ_MODELS,
       imageModels: [],
+      ...credentialDetails("groq", enabled("AI_ENABLE_GROQ"), groqApiKey(), includeCredentialDetails),
     },
     {
       id: "vercel",
@@ -339,12 +387,13 @@ export function listAIProviders(): AIProviderInfo[] {
       configurationMessage: vercelReady
         ? "متصل — فقط Nemotron مدل نرخ‌صفر با tool use مجاز است؛ eligibility حساب خود را تأیید کنید."
         : !vercelGatewayApiKey()
-          ? "VERCEL_AI_GATEWAY_API_KEY تنظیم نشده است."
-          : "برای فعال‌سازی AI_ENABLE_VERCEL_AI_GATEWAY=true را تنظیم کنید.",
+          ? `${missingKeyHint} (VERCEL_AI_GATEWAY_API_KEY)`
+          : disabledHint,
       pricingNote:
         "مدل allowlist‌شده در کاتالوگ نرخ Free دارد. استفاده از اعتبار Free Gateway نیازمند روش پرداخت معتبر تیم است؛ خرید اعتبار، BYOK یا add-onها می‌توانند هزینه ایجاد کنند. از مدل‌های دیگر و fallback در تنظیمات Gateway استفاده نکنید.",
       models: VERCEL_MODELS,
       imageModels: [],
+      ...credentialDetails("vercel", enabled("AI_ENABLE_VERCEL_AI_GATEWAY"), vercelGatewayApiKey(), includeCredentialDetails),
     },
   ];
 }

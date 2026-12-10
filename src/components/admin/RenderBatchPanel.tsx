@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Sparkles } from "lucide-react";
-import { api } from "@/api";
+import { Images, Loader2, Sparkles, X } from "lucide-react";
+import { renderApi, type RenderFabric } from "@/api/render";
+import { FabricPicker } from "@/components/admin/FabricPicker";
 import { apiErrorMessage } from "@/lib/apiError";
 import { adminToasts } from "@/lib/adminToast";
 import { cn } from "@/lib/utils";
@@ -35,15 +36,18 @@ export default function RenderBatchPanel() {
   const [status, setStatus] = useState<BatchState | null>(null);
   const [regenerate, setRegenerate] = useState(false);
   const [limit, setLimit] = useState(200);
+  const [mode, setMode] = useState<"queue" | "selected">("queue");
+  const [selectedFabrics, setSelectedFabrics] = useState<RenderFabric[]>([]);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState("");
   const wasRunningRef = useRef(false);
 
   const fetchStatus = useCallback(async () => {
     // Guard against stale bundles where the method may be missing.
-    if (typeof api.render.batchStatus !== "function") return null;
+    if (typeof renderApi.batchStatus !== "function") return null;
     try {
-      const next = (await api.render.batchStatus()) as BatchState;
+      const next = (await renderApi.batchStatus()) as BatchState;
       setStatus(next);
       return next;
     } catch {
@@ -53,8 +57,8 @@ export default function RenderBatchPanel() {
 
   useEffect(() => {
     let alive = true;
-    if (typeof api.render.batchStatus !== "function") return;
-    api.render
+    if (typeof renderApi.batchStatus !== "function") return;
+    renderApi
       .batchStatus()
       .then((next) => {
         if (alive) setStatus(next as BatchState);
@@ -90,22 +94,34 @@ export default function RenderBatchPanel() {
 
   const handleStart = async () => {
     setError("");
-    if (typeof api.render.startBatch !== "function") {
+    if (mode === "selected" && selectedFabrics.length === 0) {
+      setError("برای تولید، حداقل یک پارچه انتخاب کنید.");
+      return;
+    }
+    if (typeof renderApi.startBatch !== "function") {
       setError("نسخه برنامه قدیمی است؛ صفحه را تازه‌سازی کنید یا سرور توسعه را یک‌بار ری‌استارت کنید.");
       return;
     }
     setStarting(true);
     try {
-      const res = (await api.render.startBatch({ regenerate, limit })) as {
+      const res = (await renderApi.startBatch(
+        mode === "selected"
+          ? { regenerate, model_ids: selectedFabrics.map((fabric) => fabric.id) }
+          : { regenerate, limit },
+      )) as {
         queued?: number;
         state?: BatchState;
       };
       if (res?.state) setStatus(res.state);
       else await fetchStatus();
       if (!res?.queued) {
-        adminToasts.info("مدلی برای تولید یافت نشد؛ همه مدل‌ها نمای نصب دارند.");
+        adminToasts.info(
+          mode === "selected"
+            ? "پارچه‌های انتخاب‌شده قابل تولید نبودند؛ تصویر پارچه و قالب سبز را بررسی کنید."
+            : "مدلی برای تولید یافت نشد؛ همه مدل‌ها نمای نصب دارند.",
+        );
       } else {
-        adminToasts.success(`صف تولید با ${faNumber(res.queued)} مدل شروع شد`);
+        adminToasts.success(`صف تولید با ${faNumber(res.queued)} پارچه شروع شد`);
       }
     } catch (err) {
       setError(apiErrorMessage(err));
@@ -122,14 +138,95 @@ export default function RenderBatchPanel() {
     <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
       <span className="eyebrow mb-2 block">تولید گروهی نماهای نصب</span>
       <p className="mb-4 text-xs leading-6 text-muted-foreground">
-        همه مدل‌های کاتالوگ که نمای نصب ندارند، رد شده‌اند یا در انتظار بازبینی‌اند، با قالب سبز
-        دسته‌شان ترکیب می‌شوند؛ خروجی‌ها در صف «بازبینی هوشمند» پایین همین صفحه قرار می‌گیرند.
+        رندر از <strong>تصویر پارچهٔ هر مدل</strong> روی قالب سبز دستهٔ خودش ساخته می‌شود. می‌توانید
+        صف خودکار مدل‌های بدون نما را اجرا کنید یا خودتان پارچه‌ها را از کتابخانه انتخاب کنید.
+        خروجی‌ها در صف «بازبینی» پایین همین صفحه قرار می‌گیرند و فقط پس از تأیید به مشتری نمایش
+        داده می‌شوند.
       </p>
 
       {error ? (
         <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive" role="alert">
           {error}
         </p>
+      ) : null}
+
+      <div
+        className="mb-4 inline-flex rounded-xl border border-secondary/70 bg-background p-1"
+        role="tablist"
+        aria-label="منبع تولید نمای نصب"
+      >
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "queue"}
+          onClick={() => setMode("queue")}
+          disabled={running || starting}
+          className={cn(
+            "min-h-10 rounded-lg px-3 font-body text-xs transition-colors disabled:opacity-50",
+            mode === "queue" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          صف خودکار
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={mode === "selected"}
+          onClick={() => setMode("selected")}
+          disabled={running || starting}
+          className={cn(
+            "min-h-10 rounded-lg px-3 font-body text-xs transition-colors disabled:opacity-50",
+            mode === "selected" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground",
+          )}
+        >
+          انتخاب از پارچه‌ها
+        </button>
+      </div>
+
+      {mode === "selected" ? (
+        <div className="mb-4 rounded-xl border border-secondary/60 bg-background p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setPickerOpen(true)}
+              disabled={running || starting}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 font-body text-xs font-bold text-primary disabled:opacity-50"
+            >
+              <Images className="h-4 w-4" aria-hidden />
+              {selectedFabrics.length ? "تغییر پارچه‌های انتخاب‌شده" : "انتخاب پارچه از کتابخانه"}
+            </button>
+            <span className="font-body text-xs text-muted-foreground" role="status" aria-live="polite">
+              {selectedFabrics.length > 0
+                ? `${faNumber(selectedFabrics.length)} پارچه انتخاب شده است.`
+                : "هنوز پارچه‌ای انتخاب نشده است."}
+            </span>
+          </div>
+          {selectedFabrics.length > 0 ? (
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {selectedFabrics.map((fabric) => (
+                <span
+                  key={fabric.id}
+                  className="inline-flex max-w-full items-center gap-1 rounded-lg border border-secondary/70 bg-card px-2 py-1 font-body text-xs text-foreground"
+                >
+                  <span className="truncate" dir="ltr">
+                    {fabric.code}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedFabrics((prev) => prev.filter((item) => item.id !== fabric.id))
+                    }
+                    disabled={running || starting}
+                    aria-label={`حذف پارچهٔ ${fabric.code} از انتخاب`}
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                  >
+                    <X className="h-3 w-3" aria-hidden />
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
       ) : null}
 
       <div className="flex flex-wrap items-end gap-3">
@@ -142,30 +239,32 @@ export default function RenderBatchPanel() {
             className="h-5 w-5 shrink-0"
             style={{ accentColor: "hsl(var(--primary))" }}
           />
-          بازتولید همه (حتی تأییدشده‌ها)
+          {mode === "selected" ? "بازتولید حتی نماهای تأییدشده" : "بازتولید همه (حتی تأییدشده‌ها)"}
         </label>
-        <div>
-          <label htmlFor="render-batch-limit" className="mb-1 block font-body text-xs text-muted-foreground">
-            حداکثر مدل
-          </label>
-          <select
-            id="render-batch-limit"
-            value={limit}
-            onChange={(e) => setLimit(Number(e.target.value))}
-            disabled={running || starting}
-            className="min-h-11 rounded-xl border border-secondary bg-background px-3 py-2 font-body text-sm text-foreground"
-          >
-            {LIMIT_OPTIONS.map((n) => (
-              <option key={n} value={n}>
-                {faNumber(n)} مدل
-              </option>
-            ))}
-          </select>
-        </div>
+        {mode === "queue" ? (
+          <div>
+            <label htmlFor="render-batch-limit" className="mb-1 block font-body text-xs text-muted-foreground">
+              حداکثر مدل
+            </label>
+            <select
+              id="render-batch-limit"
+              value={limit}
+              onChange={(e) => setLimit(Number(e.target.value))}
+              disabled={running || starting}
+              className="min-h-11 rounded-xl border border-secondary bg-background px-3 py-2 font-body text-sm text-foreground"
+            >
+              {LIMIT_OPTIONS.map((n) => (
+                <option key={n} value={n}>
+                  {faNumber(n)} مدل
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : null}
         <button
           type="button"
           onClick={handleStart}
-          disabled={running || starting}
+          disabled={running || starting || (mode === "selected" && selectedFabrics.length === 0)}
           className="btn-gold inline-flex items-center gap-2 disabled:opacity-50"
         >
           {running || starting ? (
@@ -173,7 +272,11 @@ export default function RenderBatchPanel() {
           ) : (
             <Sparkles className="h-4 w-4" aria-hidden />
           )}
-          {running ? "در حال تولید…" : "شروع تولید گروهی"}
+          {running
+            ? "در حال تولید…"
+            : mode === "selected"
+              ? `تولید برای ${faNumber(selectedFabrics.length)} پارچه`
+              : "شروع تولید گروهی"}
         </button>
       </div>
 
@@ -224,11 +327,21 @@ export default function RenderBatchPanel() {
           ) : null}
           {!running ? (
             <p className="font-body text-xs text-muted-foreground">
-              خروجی‌های جدید در صف «بازبینی هوشمند نماهای واقعی» پایین صفحه قرار گرفته‌اند.
+              خروجی‌های جدید در صف «بازبینی نماهای تولیدشده» پایین صفحه قرار گرفته‌اند.
             </p>
           ) : null}
         </div>
       ) : null}
+
+      <FabricPicker
+        open={pickerOpen}
+        onOpenChange={setPickerOpen}
+        selected={selectedFabrics}
+        onConfirm={(items) => {
+          setSelectedFabrics(items);
+          setPickerOpen(false);
+        }}
+      />
     </div>
   );
 }

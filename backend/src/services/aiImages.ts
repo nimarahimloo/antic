@@ -11,14 +11,14 @@ import {
 } from "./aiFiles.js";
 import { classifyProviderError, recordProviderFailure, recordProviderSuccess } from "./aiRouting.js";
 import { completeAIUsage, reserveAIUsage } from "./aiUsage.js";
+import { resolveCloudflareCredentials } from "./providerCredentials.js";
 
 const CLOUDFLARE_AI_ROOT = "https://api.cloudflare.com/client/v4";
 const IMAGE_JOB_DEADLINE_MS = 230_000;
 
 function cloudflareCredentials() {
-  const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
-  const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
-  if (!accountId || !apiToken) throw new HttpError(503, "CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN تنظیم نشده‌اند.");
+  const { accountId, apiToken } = resolveCloudflareCredentials();
+  if (!accountId || !apiToken) throw new HttpError(503, "توکن و Account ID کلودفلر تنظیم نشده‌اند؛ از صفحهٔ «اتصال مدل‌های AI» وارد کنید.");
   return { accountId, apiToken };
 }
 function nvidiaCredentials() {

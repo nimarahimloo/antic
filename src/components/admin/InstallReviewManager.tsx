@@ -1,9 +1,10 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Loader2, RefreshCw, X } from "lucide-react";
+import { Check, Columns2, Loader2, RefreshCw, X } from "lucide-react";
 import RenderCompareDialog from "@/components/admin/RenderCompareDialog";
 import { OptimizedImage } from "@/components/ui/image";
+import { ImageLightbox, type LightboxImage } from "@/components/ui/ImageLightbox";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
 import { adminToasts } from "@/lib/adminToast";
@@ -34,6 +35,7 @@ export function InstallReviewManager() {
   const [rows, setRows] = useState<CurtainModelRow[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [compare, setCompare] = useState<CurtainModelRow | null>(null);
+  const [preview, setPreview] = useState<LightboxImage | null>(null);
   const [error, setError] = useState("");
 
   // Confirmation dialogs for approve/reject/regenerate
@@ -174,10 +176,11 @@ export function InstallReviewManager() {
   if (!rows.length) {
     return (
       <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
-        <span className="eyebrow mb-2 block">بازبینی هوشمند نماهای واقعی</span>
+        <span className="eyebrow mb-2 block">بازبینی نماهای تولیدشده</span>
         <p className="mb-4 text-xs leading-6 text-muted-foreground">
-          هر نما قبل از نمایش با پارچهٔ اصلی و نمونه‌های اجراشدهٔ شما مقایسه می‌شود.
-          فقط نماهای تأییدشده به مشتری نشان داده می‌شوند؛ تصمیم نهایی با شماست.
+          هر نما از <strong>تصویر پارچهٔ همان مدل</strong> روی قالب سبز دسته ساخته می‌شود و اینجا
+          با پارچهٔ اصلی مقایسه می‌شود؛ فقط نماهای تأییدشده
+          به مشتری نشان داده می‌شوند؛ تصمیم نهایی با شماست.
         </p>
         <p className="text-xs text-muted-foreground">هنوز نمایی ساخته نشده است.</p>
       </div>
@@ -186,10 +189,11 @@ export function InstallReviewManager() {
 
   return (
     <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
-      <span className="eyebrow mb-2 block">بازبینی هوشمند نماهای واقعی</span>
+      <span className="eyebrow mb-2 block">بازبینی نماهای تولیدشده</span>
       <p className="mb-4 text-xs leading-6 text-muted-foreground">
-        هر نما قبل از نمایش با پارچهٔ اصلی و نمونه‌های اجراشدهٔ شما مقایسه می‌شود (تطابق فرم، یراق‌آلات، تطابق پارچه، هم‌راستایی طرح، واقع‌گرایی).
-        فقط نماهای تأییدشده به مشتری نشان داده می‌شوند؛ تصمیم نهایی با شماست.
+        هر نما از <strong>تصویر پارچهٔ همان مدل</strong> روی قالب سبز دسته ساخته می‌شود و اینجا با
+        پارچهٔ اصلی مقایسه می‌شود (تطابق طرح، رنگ، بافت و واقع‌گرایی). فقط نماهای تأییدشده به
+        مشتری نشان داده می‌شوند؛ تصمیم نهایی با شماست.
       </p>
       {error && <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">{error}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -198,25 +202,62 @@ export function InstallReviewManager() {
             "بازبینی‌نشده",
             "border-secondary text-muted-foreground",
           ];
+          const installImage = m.install_image;
+          const fabricImage = m.image;
           return (
             <div key={m.id} className="rounded-xl border border-secondary/60 bg-background p-2">
-              <button
-                type="button"
-                onClick={() => setCompare(m)}
-                className="flex w-full gap-2 text-right"
-                title="مقایسه در کنار هم"
-              >
-                {m.install_image ? (
-                  <OptimizedImage src={m.install_image} alt={m.code} width={400} height={300} className="aspect-[4/3] w-2/3 rounded-lg object-cover" />
+              <div className="flex w-full gap-2">
+                {installImage ? (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreview({
+                        src: installImage,
+                        alt: `رندر ${m.code}`,
+                        caption: `نمای تولیدشده · ${m.code}`,
+                      })
+                    }
+                    className="w-2/3 cursor-zoom-in overflow-hidden rounded-lg"
+                    title="بزرگ‌نمایی نمای تولیدشده"
+                    aria-label={`بزرگ‌نمایی نمای تولیدشده ${m.code}`}
+                  >
+                    <OptimizedImage
+                      src={installImage}
+                      alt={m.code}
+                      width={400}
+                      height={300}
+                      className="aspect-[4/3] w-full rounded-lg object-cover transition-transform duration-300 hover:scale-[1.03]"
+                    />
+                  </button>
                 ) : (
-                  <div className="aspect-[4/3] w-2/3 rounded-lg bg-secondary/20 flex items-center justify-center">
+                  <div className="flex aspect-[4/3] w-2/3 items-center justify-center rounded-lg bg-secondary/20">
                     <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                   </div>
                 )}
-                {m.image && (
-                  <OptimizedImage src={m.image} alt="پارچهٔ اصلی" width={200} height={200} className="aspect-square w-1/3 self-start rounded-lg object-cover" />
+                {fabricImage && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPreview({
+                        src: fabricImage,
+                        alt: "پارچهٔ اصلی",
+                        caption: `پارچهٔ اصلی · ${m.code}`,
+                      })
+                    }
+                    className="w-1/3 cursor-zoom-in self-start overflow-hidden rounded-lg"
+                    title="بزرگ‌نمایی پارچهٔ اصلی"
+                    aria-label={`بزرگ‌نمایی پارچهٔ اصلی ${m.code}`}
+                  >
+                    <OptimizedImage
+                      src={fabricImage}
+                      alt="پارچهٔ اصلی"
+                      width={200}
+                      height={200}
+                      className="aspect-square w-full rounded-lg object-cover transition-transform duration-300 hover:scale-[1.03]"
+                    />
+                  </button>
                 )}
-              </button>
+              </div>
               <div className="mt-2 flex items-center justify-between text-xs">
                 <span className="font-bold text-foreground">{m.code}</span>
                 <span className={`rounded-full border px-2 py-0.5 text-xs ${cls}`}>
@@ -251,6 +292,15 @@ export function InstallReviewManager() {
                       className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-secondary/70 py-1.5 text-xs text-muted-foreground"
                     >
                       <RefreshCw className="h-3 w-3" /> ساخت دوباره
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCompare(m)}
+                      title="مقایسه در کنار هم"
+                      aria-label={`مقایسهٔ ${m.code}`}
+                      className="flex items-center justify-center rounded-lg border border-secondary/70 px-2 py-1.5 text-muted-foreground hover:border-primary hover:text-primary"
+                    >
+                      <Columns2 className="h-3.5 w-3.5" />
                     </button>
                   </>
                 )}
@@ -302,6 +352,7 @@ export function InstallReviewManager() {
         />
       )}
 
+      <ImageLightbox image={preview} onClose={() => setPreview(null)} />
       <RenderCompareDialog model={compare} onClose={() => setCompare(null)} />
     </div>
   );

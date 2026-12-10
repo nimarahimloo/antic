@@ -20,6 +20,9 @@ dist-ssr/
 *.local
 release/
 
+# Backend runtime data (server-only) — local dev DB, never commit
+backend/data/postgres/**/
+
 # Next.js
 .next/
 .next-staging-*/

@@ -38,6 +38,7 @@ router.post("/:name", requireAdmin, async (req: AuthedRequest, res) => {
       const result = await runBatch({
         regenerate: !!body.regenerate,
         limit: body.limit ? Number(body.limit) : 200,
+        modelIds: Array.isArray(body.model_ids) ? body.model_ids.map(String) : undefined,
       });
       return res.json({ data: { ...result, state: getQueueState() } });
     }

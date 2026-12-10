@@ -2,10 +2,24 @@ import "dotenv/config";
 import app from "./app.js";
 import { prisma } from "./lib/prisma.js";
 import { recordDiagnosticEvent, scrubDiagnosticText } from "./services/diagnosticEvents.js";
+import { initProviderCredentials } from "./services/providerCredentials.js";
 
 const port = Number(process.env.PORT) || 3001;
 // PM2 production config binds to loopback; container deployments can set HOST=0.0.0.0.
 const host = process.env.HOST || "0.0.0.0";
+
+// Panel-entered AI provider keys (encrypted in DB) must be in the in-memory
+// cache before the first provider-list/chat request. Failures fall back to
+// env-var keys only.
+try {
+  const loaded = await initProviderCredentials();
+  if (loaded > 0) console.log(`[ai-credentials] loaded ${loaded} panel credential(s)`);
+} catch (error) {
+  console.error(
+    "[ai-credentials] failed to load panel credentials; falling back to env keys:",
+    error instanceof Error ? error.message : error,
+  );
+}
 
 const server = app.listen(port, host, () => {
   console.log(`antic-backend listening on http://${host}:${port}`);
