@@ -9,16 +9,18 @@ import {
   useState,
 } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
-import { motion } from "framer-motion";
+import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
+import { motion, useReducedMotion, type Variants } from "framer-motion";
 import { useCurtainCategories, type Category } from "@/hooks/useCurtainCategories";
 import { getRootCategories, parseSubs } from "@/lib/categoryTree";
-import { scrollRailBy } from "@/lib/rtl-scroll";
+import { autoplayRailStep, scrollRailBy } from "@/lib/rtl-scroll";
 
 const AUTO_PLAY_INTERVAL_MS = 3000;
+const CARD_GAP_PX = 16;
 
-/** RTL-first category rail under the hero. Auto-plays with a gentle card
- *  entrance animation; pauses on hover and keeps full manual control. */
+/** RTL-first category rail under the hero. Auto-plays every three seconds
+ *  with a gentle entrance animation; pauses on hover, focus, drag, or when
+ *  the visitor explicitly stops it. Manual scroll and arrows always work. */
 export default function CategoryCarousel({
   initialCategories,
 }: {
@@ -70,9 +72,11 @@ export default function CategoryCarousel({
   });
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
-  const scrollerId = "category-rail-scroller";
+  const [isFocused, setIsFocused] = useState(false);
+  const [isAutoPlayPaused, setIsAutoPlayPaused] = useState(false);
   const [scrollState, setScrollState] = useState({ prev: false, next: true });
-  const autoplayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const prefersReducedMotion = useReducedMotion();
+  const scrollerId = "category-rail-scroller";
 
   const updateScrollState = useCallback(() => {
     const el = scrollerRef.current;
@@ -88,67 +92,60 @@ export default function CategoryCarousel({
     return () => window.removeEventListener("resize", updateScrollState);
   }, [updateScrollState, categories.length]);
 
-  // Auto-play: advance every 3 seconds when not hovering / dragging.
+  const shouldAutoPlay =
+    !prefersReducedMotion &&
+    !isAutoPlayPaused &&
+    !isHovered &&
+    !isFocused &&
+    !isDragging &&
+    categories.length > 0;
+
+  // Auto-play: advance one card every three seconds while the rail is idle.
   useEffect(() => {
-    if (isHovered || isDragging || categories.length === 0) return;
+    if (!shouldAutoPlay) return;
     const el = scrollerRef.current;
     if (!el) return;
 
-    autoplayTimer.current = setTimeout(() => {
-      const max = el.scrollWidth - el.clientWidth;
-      const before = Math.abs(el.scrollLeft);
-
-      // Document dir is RTL: decrease scrollLeft (toward reading order end),
-      // wrap to max at start.
-      const next = before - 160;
-      if (next <= 0) {
-        el.scrollTo({ left: max, behavior: "smooth" });
-      } else {
-        el.scrollTo({ left: next, behavior: "smooth" });
-      }
-
-      autoplayTimer.current = null;
+    const timer = window.setInterval(() => {
+      const card = el.querySelector<HTMLElement>("[data-card]");
+      const step = (card?.offsetWidth ?? 176) + CARD_GAP_PX;
+      autoplayRailStep(el, step);
     }, AUTO_PLAY_INTERVAL_MS);
 
-    return () => {
-      if (autoplayTimer.current) {
-        clearTimeout(autoplayTimer.current);
-        autoplayTimer.current = null;
-      }
-    };
-  }, [isHovered, isDragging, categories.length]);
+    return () => window.clearInterval(timer);
+  }, [shouldAutoPlay, categories.length]);
 
   const scrollByDir = (dir: 1 | -1) => {
     const el = scrollerRef.current;
     if (!el) return;
-    const card = el.querySelector("[data-card]") as HTMLElement | null;
-    const step = (card?.offsetWidth || 160) + 16;
+    const card = el.querySelector<HTMLElement>("[data-card]");
+    const step = (card?.offsetWidth ?? 176) + CARD_GAP_PX;
     scrollRailBy(el, dir, step, true);
   };
 
-  const onPointerDown = (e: React.PointerEvent) => {
+  const onPointerDown = (event: React.PointerEvent) => {
     const el = scrollerRef.current;
     if (!el) return;
-    if (e.pointerType === "mouse" && e.button !== 0) return;
+    if (event.pointerType === "mouse" && event.button !== 0) return;
     dragRef.current = {
       active: true,
-      startX: e.clientX,
+      startX: event.clientX,
       scrollLeft: el.scrollLeft,
       moved: false,
-      pointerId: e.pointerId,
+      pointerId: event.pointerId,
     };
     setIsDragging(true);
     try {
-      el.setPointerCapture(e.pointerId);
+      el.setPointerCapture(event.pointerId);
     } catch {
       /* ignore */
     }
   };
 
-  const onPointerMove = (e: React.PointerEvent) => {
+  const onPointerMove = (event: React.PointerEvent) => {
     const el = scrollerRef.current;
     if (!el || !dragRef.current.active) return;
-    const dx = e.clientX - dragRef.current.startX;
+    const dx = event.clientX - dragRef.current.startX;
     if (Math.abs(dx) > 4) dragRef.current.moved = true;
     el.scrollLeft = dragRef.current.scrollLeft - dx;
   };
@@ -167,32 +164,42 @@ export default function CategoryCarousel({
     }
   };
 
-  const onClickCapture = (e: React.MouseEvent) => {
+  const onClickCapture = (event: React.MouseEvent) => {
     if (dragRef.current.moved) {
-      e.preventDefault();
-      e.stopPropagation();
+      event.preventDefault();
+      event.stopPropagation();
       dragRef.current.moved = false;
     }
   };
 
-  const cardVariants = {
-    hidden: { opacity: 0, y: 10 },
-    visible: {
+  const cardVariants: Variants = {
+    hidden: { opacity: 0, y: prefersReducedMotion ? 0 : 12 },
+    visible: (index: number) => ({
       opacity: 1,
       y: 0,
-      transition: { type: "spring", damping: 22, stiffness: 300 },
+      transition: prefersReducedMotion
+        ? { duration: 0 }
+        : {
+            type: "spring",
+            damping: 22,
+            stiffness: 300,
+            delay: Math.min(index, 8) * 0.05,
+          },
+    }),
+    hover: {
+      scale: 1.02,
+      transition: { type: "spring", stiffness: 320, damping: 24 },
     },
-    hover: { scale: 1.02 },
   };
 
   if (loading && !categories.length) {
     return (
       <section className="ds-section ds-section--tight" aria-busy="true">
         <div className="ds-container flex gap-4 overflow-hidden">
-          {Array.from({ length: 6 }).map((_, i) => (
+          {Array.from({ length: 6 }).map((_, index) => (
             <div
-              key={i}
-              className="h-52 w-40 shrink-0 animate-pulse rounded-2xl bg-secondary/40 sm:h-60 sm:w-48"
+              key={index}
+              className="h-[15rem] w-[11.25rem] shrink-0 animate-pulse rounded-2xl bg-secondary/40 sm:h-64 sm:w-[13rem] md:h-72 md:w-[14rem]"
             />
           ))}
         </div>
@@ -212,9 +219,17 @@ export default function CategoryCarousel({
             دسته‌بندی پرده‌ها
           </h2>
           <div className="ds-empty mt-6" role="alert">
-            <p className="font-display text-base font-bold text-foreground">بارگذاری دسته‌بندی‌ها انجام نشد.</p>
-            <p className="ds-body text-muted-foreground">اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.</p>
-            <button type="button" onClick={() => reload(true)} className="ds-btn ds-btn--outline ds-btn--sm mt-1">
+            <p className="font-display text-base font-bold text-foreground">
+              بارگذاری دسته‌بندی‌ها انجام نشد.
+            </p>
+            <p className="ds-body text-muted-foreground">
+              اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.
+            </p>
+            <button
+              type="button"
+              onClick={() => reload(true)}
+              className="ds-btn ds-btn--outline ds-btn--sm mt-1"
+            >
               دوباره تلاش کنید
             </button>
           </div>
@@ -243,6 +258,25 @@ export default function CategoryCarousel({
               همه دسته‌ها
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             </Link>
+            {!prefersReducedMotion ? (
+              <button
+                type="button"
+                onClick={() => setIsAutoPlayPaused((paused) => !paused)}
+                aria-label={
+                  isAutoPlayPaused
+                    ? "پخش حرکت خودکار دسته‌بندی‌ها"
+                    : "توقف حرکت خودکار دسته‌بندی‌ها"
+                }
+                aria-pressed={isAutoPlayPaused}
+                className="ds-icon-btn"
+              >
+                {isAutoPlayPaused ? (
+                  <Play className="h-4 w-4" aria-hidden />
+                ) : (
+                  <Pause className="h-4 w-4" aria-hidden />
+                )}
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => scrollByDir(-1)}
@@ -269,77 +303,84 @@ export default function CategoryCarousel({
 
       <div className="relative">
         <div
-          className="flex gap-3.5 overflow-x-auto no-scrollbar scroll-smooth px-[var(--ds-gutter)] pb-4 sm:gap-4"
-          style={{ touchAction: "pan-x" }}
-          onPointerEnter={() => setIsHovered(true)}
-          onPointerLeave={() => setIsHovered(false)}
           ref={scrollerRef}
           id={scrollerId}
           dir="rtl"
           tabIndex={0}
           role="region"
+          aria-roledescription="carousel"
           aria-label="فهرست دسته‌بندی پرده‌ها"
           onScroll={updateScrollState}
+          className="flex gap-3.5 overflow-x-auto no-scrollbar px-[var(--ds-gutter)] pb-5 pt-1 outline-none focus-visible:ring-2 focus-visible:ring-primary/40 sm:gap-4"
+          style={{ touchAction: "pan-y" }}
+          onPointerEnter={() => setIsHovered(true)}
+          onPointerLeave={() => {
+            setIsHovered(false);
+            endDrag();
+          }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
           onClickCapture={onClickCapture}
+          onFocus={() => setIsFocused(true)}
+          onBlur={() => setIsFocused(false)}
         >
-          {categories.map((cat, index) => (
+          {categories.map((category, index) => (
             <motion.div
-              key={`${cat.parentSlug || "root"}-${cat.slug}`}
+              key={`${category.parentSlug || "root"}-${category.slug}`}
+              data-card
+              custom={index}
               initial="hidden"
               animate="visible"
               variants={cardVariants}
-              whileHover="hover"
-              className="shrink-0 snap-start overflow-hidden rounded-2xl border border-border/60 transition-colors duration-300 group hover:border-primary/50"
+              whileHover={prefersReducedMotion ? undefined : "hover"}
+              className={`group relative h-[15rem] w-[11.25rem] shrink-0 snap-start overflow-hidden rounded-2xl border bg-card shadow-sm transition-colors duration-300 hover:border-primary/50 sm:h-64 sm:w-[13rem] md:h-72 md:w-[14rem] lg:h-72 lg:w-[15rem] ${
+                category.isSub ? "border-border/45" : "border-border/70"
+              }`}
             >
               <Link
-                href={`/catalog?category=${cat.slug}`}
-                className="block group-hover:border-primary/55"
-                aria-label={`مشاهده دسته ${cat.name}`}
+                href={`/catalog?category=${category.slug}`}
+                draggable={false}
+                aria-label={`مشاهده دسته ${category.name}`}
+                className="relative block h-full w-full"
               >
-                <div className="aspect-[3/4] sm:aspect-[1] md:aspect-[4/5]">
-                  {cat.image ? (
-                    <>
-                      <OptimizedImage
-                        src={cat.image}
-                        alt=""
-                        fill
-                        sizes="(max-width: 640px) 156px, (max-width: 1024px) 184px, 220px"
-                        className="pointer-events-none h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
-                      />
-                      <div className="ds-scrim" />
-                    </>
-                  ) : (
-                    <div className="absolute inset-0 bg-gradient-to-br from-secondary via-card to-background" />
-                  )}
+                <div className="absolute inset-0 overflow-hidden bg-gradient-to-br from-secondary via-card to-background">
+                  {category.image ? (
+                    <OptimizedImage
+                      src={category.image}
+                      alt=""
+                      fill
+                      sizes="(max-width: 640px) 180px, (max-width: 768px) 208px, (max-width: 1024px) 224px, 240px"
+                      className="pointer-events-none object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
+                    />
+                  ) : null}
+                  <div className="ds-scrim" />
                 </div>
 
                 <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
                   <span className="ds-num rounded-full border border-foreground/15 bg-background/55 px-2 py-1 text-xs text-foreground/80 backdrop-blur">
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  {cat.isSub ? (
+                  {category.isSub ? (
                     <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/65 backdrop-blur">
                       زیردسته
                     </span>
-                  ) : cat.subCount ? (
+                  ) : category.subCount ? (
                     <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/65 backdrop-blur">
-                      {cat.subCount.toLocaleString("fa-IR")} زیردسته
+                      {category.subCount.toLocaleString("fa-IR")} زیردسته
                     </span>
                   ) : null}
                 </div>
 
                 <div className="absolute inset-x-0 bottom-0 p-3.5">
                   <h3 className="font-display text-sm font-bold leading-6 text-foreground sm:text-[0.95rem] md:text-base">
-                    {cat.name}
+                    {category.name}
                   </h3>
                   <span className="mt-1 inline-flex min-h-7 items-center gap-1 font-body text-xs text-primary">
                     مشاهده مدل‌ها
                     <ChevronLeft
-                      className="h-3 w-3 transition-transform duration-300 group-hover:-translate-x-0.5"
+                      className="h-3 w-3 transition-transform duration-300 group-hover:-translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none"
                       aria-hidden
                     />
                   </span>
@@ -348,8 +389,19 @@ export default function CategoryCarousel({
             </motion.div>
           ))}
         </div>
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-background to-transparent" />
+
+        <div
+          aria-hidden
+          className={`pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent transition-opacity duration-300 ${
+            scrollState.prev ? "opacity-100" : "opacity-0"
+          }`}
+        />
+        <div
+          aria-hidden
+          className={`pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-background to-transparent transition-opacity duration-300 ${
+            scrollState.next ? "opacity-100" : "opacity-0"
+          }`}
+        />
       </div>
     </section>
   );
