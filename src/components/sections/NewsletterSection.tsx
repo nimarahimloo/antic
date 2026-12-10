@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Mail } from "lucide-react";
 import { SITE_EMAIL } from "@/lib/siteContact";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,15 @@ export default function NewsletterSection() {
   const [emailError, setEmailError] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "success" | "error">("idle");
   const emailErrorId = "newsletter-email-error";
+
+  // Password-manager extensions inject styles/buttons into SSR-ed email
+  // inputs before hydration, which breaks React's hydration match. Render
+  // a same-box placeholder on the server/first paint and swap in the real
+  // input only after mount (post-hydration mutations are harmless).
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true); // eslint-disable-line react-hooks/set-state-in-effect
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -108,22 +117,32 @@ export default function NewsletterSection() {
               >
                 <div className="flex-1 min-w-0 text-start">
                   <Label htmlFor="newsletter-email">آدرس ایمیل</Label>
-                  <Input
-                    id="newsletter-email"
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (emailError) setEmailError("");
-                    }}
-                    placeholder="name@example.com"
-                    required
-                    disabled={status === "sending"}
-                    className="h-12"
-                    aria-invalid={emailError ? true : undefined}
-                    aria-describedby={describedBy(emailError ? emailErrorId : undefined)}
-                  />
+                  {mounted ? (
+                    <Input
+                      id="newsletter-email"
+                      type="email"
+                      autoComplete="email"
+                      data-1p-ignore="true"
+                      data-lpignore="true"
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (emailError) setEmailError("");
+                      }}
+                      placeholder="name@example.com"
+                      required
+                      disabled={status === "sending"}
+                      className="h-12"
+                      aria-invalid={emailError ? true : undefined}
+                      aria-describedby={describedBy(emailError ? emailErrorId : undefined)}
+                    />
+                  ) : (
+                    <div
+                      id="newsletter-email"
+                      aria-hidden="true"
+                      className="flex h-12 w-full rounded-md border border-border bg-background/60"
+                    />
+                  )}
                   {emailError ? <FieldError id={emailErrorId}>{emailError}</FieldError> : null}
                 </div>
                 <Button
