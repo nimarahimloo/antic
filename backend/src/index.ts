@@ -3,6 +3,7 @@ import app from "./app.js";
 import { prisma } from "./lib/prisma.js";
 import { recordDiagnosticEvent, scrubDiagnosticText } from "./services/diagnosticEvents.js";
 import { initProviderCredentials } from "./services/providerCredentials.js";
+import { startInstagramStoriesScheduler } from "./services/instagramStories.js";
 
 const port = Number(process.env.PORT) || 3001;
 // PM2 production config binds to loopback; container deployments can set HOST=0.0.0.0.
@@ -24,6 +25,10 @@ try {
 const server = app.listen(port, host, () => {
   console.log(`antic-backend listening on http://${host}:${port}`);
 });
+
+// Mirror the brand Instagram stories into the Story table every hour
+// (no-op with a log line when the Graph API credentials are not set).
+startInstagramStoriesScheduler();
 
 function persistProcessError(error: unknown, kind: "unhandled_rejection" | "uncaught_exception") {
   const normalized = error instanceof Error ? error : new Error(String(error));

@@ -138,6 +138,14 @@ export const searchRateLimiter = createRateLimiter({
   code: "RATE_LIMIT_SEARCH",
 });
 
+/** Public stories feed is polled by page chrome on many routes; keep a generous but bounded limit. */
+export const storiesRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 300,
+  message: "تعداد درخواست‌های استوری بیش از حد مجاز است. لطفاً کمی بعد تلاش کنید.",
+  code: "RATE_LIMIT_STORIES",
+});
+
 /** Public browser telemetry is bounded to prevent abuse and storage exhaustion. */
 export const diagnosticIngestRateLimiter = createRateLimiter({
   windowMs: 5 * 60 * 1000,

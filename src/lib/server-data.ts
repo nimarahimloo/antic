@@ -1,4 +1,5 @@
 import { cache } from "react";
+import type { StoryItem } from "@/lib/stories";
 import { SITE_PHONE, SITE_PHONE_DISPLAY } from "@/lib/siteContact";
 
 /**
@@ -455,6 +456,16 @@ export const getCollectionCategories = cache(async (collectionSlug: string) => {
 // ---------------------------------------------------------------------------
 // Public settings & contact
 // ---------------------------------------------------------------------------
+
+/** Instagram-mirrored stories for the homepage rail (backend syncs hourly). */
+export const getStories = cache(async (): Promise<StoryItem[]> => {
+  try {
+    const data = await fetchJson<{ stories?: StoryItem[] }>(`/api/stories`, ["stories"], 300);
+    return Array.isArray(data.stories) ? data.stories : [];
+  } catch {
+    return [];
+  }
+});
 
 export const getPublicSettings = cache(async () => {
   try {

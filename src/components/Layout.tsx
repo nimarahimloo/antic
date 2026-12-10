@@ -4,6 +4,7 @@ import { type ReactNode } from "react";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import BottomTabBar from "@/components/BottomTabBar";
+import StoriesBar from "@/components/stories/StoriesBar";
 import dynamic from "next/dynamic";
 
 const CustomerAssistant = dynamic(() => import("@/components/agent/CustomerAssistant"), { ssr: false });
@@ -27,6 +28,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </main>
       <Footer />
       <BottomTabBar />
+      <StoriesBar />
       <CustomerAssistant />
     </div>
   );

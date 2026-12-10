@@ -236,6 +236,29 @@ model SavedDesign {
   updatedAt        DateTime @updatedAt
 }
 
+/// Instagram-style story shown on the public site. Rows with source
+/// "instagram" are synced hourly from the Instagram Graph API; rows with
+/// source "manual" are managed through the admin API and never touched by sync.
+model Story {
+  id           String    @id @default(cuid())
+  source       String    @default("instagram")
+  externalId   String?   @unique
+  mediaType    String
+  mediaUrl     String
+  thumbnailUrl String?
+  permalink    String?
+  caption      String?
+  username     String?
+  avatarUrl    String?
+  publishedAt  DateTime?
+  expiresAt    DateTime?
+  syncedAt     DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([source, expiresAt])
+}
+
 /// Collection (مجموعه) — first-class entity for grouping products, categories, and projects
 model Collection {
   id          String   @id @default(cuid())

@@ -15,6 +15,7 @@ import agentRoutes from "./routes/agents.js";
 import mcpRoutes from "./routes/mcp.js";
 import renderRoutes from "./routes/render.js";
 import searchRoutes from "./routes/search.js";
+import storyRoutes from "./routes/stories.js";
 import accountRoutes from "./routes/account.js";
 import aiRoutes from "./routes/ai.js";
 import diagnosticRoutes from "./routes/diagnostic.js";
@@ -530,6 +531,7 @@ app.use("/api/agents", agentRoutes);
 app.use("/api/mcp", mcpRoutes);
 app.use("/api/render", renderRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api/stories", storyRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/diagnostic", diagnosticRoutes);
 

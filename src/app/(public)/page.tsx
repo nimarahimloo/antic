@@ -4,6 +4,7 @@ import CategoryCarousel from "@/components/sections/CategoryCarousel";
 import FabricLibrary from "@/components/sections/FabricLibrary";
 import ProductSlider from "@/components/sections/ProductSlider";
 import ContactCTA from "@/components/sections/ContactCTA";
+import { StoriesRail } from "@/components/stories/StoriesRail";
 import CollectionsSection from "@/components/sections/CollectionsSection";
 
 import ShowroomSection from "@/components/sections/ShowroomSection";
@@ -19,6 +20,7 @@ import {
   getCollections,
   getCurtainCategories,
   getPublicSettings,
+  getStories,
   withTimeout,
 } from "@/lib/server-data";
 
@@ -50,13 +52,15 @@ export default async function HomePage() {
   let collections: Awaited<ReturnType<typeof getCollections>> = [];
   let categories: Awaited<ReturnType<typeof getCurtainCategories>> = [];
   let initialHeroSlides: HeroSlide[] = [];
+  let initialStories: Awaited<ReturnType<typeof getStories>> = [];
 
   // Fetch the first hero slide alongside the page's existing ISR data. This
   // lets Next.js emit the real LCP image in the initial HTML instead of
   // preloading a fallback and replacing it after AuthProvider hydrates.
-  const [catalogResult, settingsResult] = await Promise.allSettled([
+  const [catalogResult, settingsResult, storiesResult] = await Promise.allSettled([
     withTimeout(Promise.all([getCollections(true), getCurtainCategories(true)])),
     withTimeout(getPublicSettings(), { timeoutMs: 1000 }),
+    withTimeout(getStories(), { timeoutMs: 3000 }),
   ]);
 
   if (catalogResult.status === "fulfilled") {
@@ -67,8 +71,13 @@ export default async function HomePage() {
     initialHeroSlides = normalizeHeroSlides(settingsResult.value);
   }
 
+  if (storiesResult.status === "fulfilled") {
+    initialStories = storiesResult.value;
+  }
+
   return (
     <div className="bg-background" dir="rtl">
+      <StoriesRail initialStories={initialStories} />
       <Suspense fallback={<HeroSliderSkeleton />}>
         <HeroSlider initialSlides={initialHeroSlides} />
       </Suspense>
