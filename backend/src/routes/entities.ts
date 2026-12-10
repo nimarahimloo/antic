@@ -191,6 +191,34 @@ async function validateCollectionsExist(tx: any, collectionIds: string[]): Promi
   }
 }
 
+async function getProjectCurtainModelIds(projectId: string): Promise<string[]> {
+  const row = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { relatedCurtainModels: { select: { id: true } } },
+  });
+  return row?.relatedCurtainModels.map((m) => m.id) ?? [];
+}
+
+async function validateCurtainModelsExist(tx: any, modelIds: string[]): Promise<void> {
+  const unique = [...new Set(modelIds)];
+  if (!unique.length) return;
+  const existing = await tx.curtainModel.findMany({
+    where: { id: { in: unique } },
+    select: { id: true },
+  });
+  if (existing.length !== unique.length) {
+    throw new HttpError(400, "One or more curtain model IDs do not exist");
+  }
+}
+
+async function writeProjectCurtainModelRelations(tx: any, projectId: string, modelIds: string[]): Promise<void> {
+  const unique = [...new Set(modelIds)];
+  await tx.project.update({
+    where: { id: projectId },
+    data: { relatedCurtainModels: { set: unique.map((id) => ({ id })) } },
+  });
+}
+
 async function writeCollectionRelations(
   tx: any,
   entityName: string,
@@ -336,14 +364,25 @@ router.get("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
       orderBy,
       take: limit,
       skip,
-      include: meta.name === "Project" || meta.name === "CurtainCategory"
-        ? { collections: { select: { collectionId: true } } }
-        : undefined,
+      include:
+        meta.name === "Project"
+          ? {
+              collections: { select: { collectionId: true } },
+              relatedCurtainModels: { select: { id: true } },
+            }
+          : meta.name === "CurtainCategory"
+            ? { collections: { select: { collectionId: true } } }
+            : undefined,
     });
     const list = rows.map((row: any) => {
-      const { collections: _cols, ...rest } = row;
+      const { collections: _cols, relatedCurtainModels: _rcms, ...rest } = row;
       const collectionIds = _cols ? _cols.map((c: { collectionId: string }) => c.collectionId) : [];
-      return { ...toApiForViewer(rest, meta.name, req.user?.role), collectionIds };
+      const relatedCurtainModelIds = _rcms ? _rcms.map((m: { id: string }) => m.id) : [];
+      return {
+        ...toApiForViewer(rest, meta.name, req.user?.role),
+        collectionIds,
+        ...(meta.name === "Project" ? { relatedCurtainModelIds } : {}),
+      };
     });
     res.json(list);
   } catch (err) {
@@ -355,17 +394,28 @@ router.get("/:Entity/:id", optionalAuth, async (req: AuthedRequest, res) => {
   try {
     const meta = getMeta(routeParam(req, "Entity"));
     if (!canRead(meta, req.user)) throw new HttpError(403, "Forbidden");
-    const include = meta.name === "Project" || meta.name === "CurtainCategory"
-      ? { collections: { select: { collectionId: true } } }
-      : undefined;
+    const include =
+      meta.name === "Project"
+        ? {
+            collections: { select: { collectionId: true } },
+            relatedCurtainModels: { select: { id: true } },
+          }
+        : meta.name === "CurtainCategory"
+          ? { collections: { select: { collectionId: true } } }
+          : undefined;
     const dynamicModel = meta.model as any;
     const row = meta.name === "Collection" && req.user?.role !== "admin"
       ? await dynamicModel.findFirst({ where: { id: req.params.id, active: true }, include })
       : await dynamicModel.findUnique({ where: { id: req.params.id }, include });
     if (!row) throw new HttpError(404, "Not found");
-    const { collections: _cols, ...rest } = row as any;
+    const { collections: _cols, relatedCurtainModels: _rcms, ...rest } = row as any;
     const collectionIds = _cols ? _cols.map((c: { collectionId: string }) => c.collectionId) : [];
-    res.json({ ...toApiForViewer(rest, meta.name, req.user?.role), collectionIds });
+    const relatedCurtainModelIds = _rcms ? _rcms.map((m: { id: string }) => m.id) : [];
+    res.json({
+      ...toApiForViewer(rest, meta.name, req.user?.role),
+      collectionIds,
+      ...(meta.name === "Project" ? { relatedCurtainModelIds } : {}),
+    });
   } catch (err) {
     sendError(res, err);
   }
@@ -387,6 +437,10 @@ router.post(
     if (!canWrite(meta, req.user, true)) throw new HttpError(403, "Forbidden");
     const body = req.body || {};
     const collectionIds = Array.isArray(body.collectionIds) ? body.collectionIds : [];
+    const relatedCurtainModelIds =
+      meta.name === "Project" && Array.isArray(body.relatedCurtainModelIds)
+        ? (body.relatedCurtainModelIds as string[])
+        : null;
 
     if ((meta.name === "Project" || meta.name === "CurtainCategory") && collectionIds.length === 0) {
       throw new HttpError(400, "حداقل یک مجموعه برای این مورد الزامی است");
@@ -399,7 +453,7 @@ router.post(
     if (Object.keys(data).length === 0) throw new HttpError(400, "Empty payload");
 
     // Strip virtual/relation fields before Prisma create
-    const { collectionIds: _cid, parentSlug: _ps, ...createData } = data;
+    const { collectionIds: _cid, relatedCurtainModelIds: _rcm, parentSlug: _ps, ...createData } = data;
 
     let row: any;
     if (meta.name === "Project" || meta.name === "CurtainCategory") {
@@ -437,6 +491,10 @@ router.post(
 
         await validateCollectionsExist(tx, collectionIds);
         await writeCollectionRelations(tx, meta.name, created.id, collectionIds);
+        if (meta.name === "Project" && relatedCurtainModelIds) {
+          await validateCurtainModelsExist(tx, relatedCurtainModelIds);
+          await writeProjectCurtainModelRelations(tx, created.id, relatedCurtainModelIds);
+        }
 
         return created;
       });
@@ -496,7 +554,12 @@ router.post(
     const ids = meta.name === "Project" || meta.name === "CurtainCategory"
       ? await getEntityCollectionIds(meta.name, row.id)
       : [];
-    res.status(201).json({ ...toApi(row), collectionIds: ids });
+    const relatedIds = meta.name === "Project" ? await getProjectCurtainModelIds(row.id) : [];
+    res.status(201).json({
+      ...toApi(row),
+      collectionIds: ids,
+      ...(meta.name === "Project" ? { relatedCurtainModelIds: relatedIds } : {}),
+    });
   } catch (err) {
     sendError(res, err);
   }
@@ -509,6 +572,11 @@ router.put("/:Entity/:id", requireAdmin, async (req: AuthedRequest, res) => {
     const body = req.body || {};
     const hasCollectionIds = "collectionIds" in body;
     const collectionIds = hasCollectionIds && Array.isArray(body.collectionIds) ? body.collectionIds : null;
+    const hasRelatedCurtainModelIds = meta.name === "Project" && "relatedCurtainModelIds" in body;
+    const relatedCurtainModelIds =
+      hasRelatedCurtainModelIds && Array.isArray(body.relatedCurtainModelIds)
+        ? (body.relatedCurtainModelIds as string[])
+        : null;
 
     if ((meta.name === "Project" || meta.name === "CurtainCategory") && hasCollectionIds && collectionIds!.length === 0) {
       throw new HttpError(400, "حداقل یک مجموعه برای این مورد الزامی است");
@@ -522,7 +590,7 @@ router.put("/:Entity/:id", requireAdmin, async (req: AuthedRequest, res) => {
     if (Object.keys(data).length === 0) throw new HttpError(400, "Empty payload");
 
     // Strip virtual/relation fields before Prisma update
-    const { collectionIds: _cid, parentSlug: _ps, ...updateData } = data;
+    const { collectionIds: _cid, relatedCurtainModelIds: _rcm, parentSlug: _ps, ...updateData } = data;
 
     let row: any;
     if (meta.name === "Project" || meta.name === "CurtainCategory") {
@@ -552,6 +620,13 @@ router.put("/:Entity/:id", requireAdmin, async (req: AuthedRequest, res) => {
         }
         // If collectionIds was not in the body, preserve existing assignments (no-op)
 
+        // Only touch curtain-model relations when the caller explicitly sent them
+        if (meta.name === "Project" && hasRelatedCurtainModelIds) {
+          const idsToSet = relatedCurtainModelIds ?? [];
+          await validateCurtainModelsExist(tx, idsToSet);
+          await writeProjectCurtainModelRelations(tx, updated.id, idsToSet);
+        }
+
         return updated;
       });
     } else {
@@ -579,7 +654,12 @@ router.put("/:Entity/:id", requireAdmin, async (req: AuthedRequest, res) => {
     const ids = meta.name === "Project" || meta.name === "CurtainCategory"
       ? await getEntityCollectionIds(meta.name, row.id)
       : [];
-    res.json({ ...toApi(row), collectionIds: ids });
+    const relatedIds = meta.name === "Project" ? await getProjectCurtainModelIds(row.id) : [];
+    res.json({
+      ...toApi(row),
+      collectionIds: ids,
+      ...(meta.name === "Project" ? { relatedCurtainModelIds: relatedIds } : {}),
+    });
   } catch (err) {
     sendError(res, err);
   }

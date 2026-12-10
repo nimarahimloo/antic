@@ -355,7 +355,7 @@ export default function AdminBulkUploadPage() {
           </div>
           {category?.subcategories?.length && category.subcategories.length > 0 && (
             <div className="mt-4">
-              <p className="mb-2 font-body text-[11px] text-muted-foreground">زیردسته (اختیاری)</p>
+              <p className="mb-2 font-body text-xs text-muted-foreground">زیردسته (اختیاری)</p>
               <div className="flex flex-wrap gap-2">
                 {category.subcategories.map((sub) => (
                   <button
@@ -394,7 +394,7 @@ export default function AdminBulkUploadPage() {
             <p className="mt-3 font-display text-sm font-bold text-foreground">
               {uploading ? "در حال بارگذاری…" : "تصاویر پارچه را اینجا بکشید یا کلیک کنید"}
             </p>
-            <p className="mt-1 font-body text-[11px] text-muted-foreground">
+            <p className="mt-1 font-body text-xs text-muted-foreground">
               می‌توانید چندین تصویر را همزمان انتخاب کنید
             </p>
             <input
@@ -453,7 +453,7 @@ export default function AdminBulkUploadPage() {
                   {items.length} پارچه آماده ثبت
                 </span>
                 {(createdCount > 0 || failedCount > 0) && (
-                  <span className="font-body text-[11px] text-muted-foreground" aria-live="polite">
+                  <span className="font-body text-xs text-muted-foreground" aria-live="polite">
                     {createdCount} موفق · {failedCount} ناموفق
                   </span>
                 )}
@@ -462,14 +462,14 @@ export default function AdminBulkUploadPage() {
                 <button
                   onClick={autoNumber}
                   disabled={creating}
-                  className="min-h-11 rounded-lg border border-secondary/60 px-3 py-2 font-body text-[11px] text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary"
+                  className="min-h-11 rounded-lg border border-secondary/60 px-3 py-2 font-body text-xs text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary"
                 >
                   شماره‌گذاری خودکار
                 </button>
                 <button
                   onClick={() => setItems([])}
                   disabled={creating}
-                  className="min-h-11 rounded-lg border border-secondary/60 px-3 py-2 font-body text-[11px] text-muted-foreground transition-colors hover:border-destructive/60 hover:text-destructive"
+                  className="min-h-11 rounded-lg border border-secondary/60 px-3 py-2 font-body text-xs text-muted-foreground transition-colors hover:border-destructive/60 hover:text-destructive"
                 >
                   پاک کردن همه
                 </button>
@@ -500,7 +500,7 @@ export default function AdminBulkUploadPage() {
                   <div
                     role="status"
                     aria-live="polite"
-                    className={`mb-2 rounded-lg px-2.5 py-2 font-body text-[11px] ${
+                    className={`mb-2 rounded-lg px-2.5 py-2 font-body text-xs ${
                       it.status === "created"
                         ? "bg-primary/10 text-primary"
                         : it.status === "failed"
@@ -574,7 +574,7 @@ export default function AdminBulkUploadPage() {
                 <><Package className="h-4 w-4" /> {failedCount ? "تلاش مجدد / ثبت باقی‌مانده" : "ثبت گروهی"} {remainingCount} پارچه</>
               )}
             </button>
-            <p className="mt-3 max-w-3xl font-body text-[11px] leading-6 text-muted-foreground">
+            <p className="mt-3 max-w-3xl font-body text-xs leading-6 text-muted-foreground">
               نتیجهٔ هر تصویر جداگانه نمایش داده می‌شود؛ پس از خطای جزئی، موارد موفق دوباره ارسال نمی‌شوند. API فعلی کلید idempotency یا قید یکتای سمت سرور برای کد مدل ندارد؛ پیش و پس از درخواست، نتیجه با کد و دسته بررسی می‌شود. این بررسی از retry معمول جلوگیری می‌کند، اما جای قید یکتا را در دو ارسال همزمان از مرورگرهای مختلف نمی‌گیرد.
             </p>
           </Card>

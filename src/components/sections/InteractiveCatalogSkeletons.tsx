@@ -199,7 +199,7 @@ export function InteractiveCatalogSkeleton() {
               <motion.h2 className="animate-pulse font-display text-sm font-bold">
                 <span className="block h-5 w-24 animate-pulse rounded bg-secondary/40" />
               </motion.h2>
-              <motion.div className="animate-pulse font-body text-[11px]">
+              <motion.div className="animate-pulse font-body text-xs">
                 <div className="h-4 w-20 animate-pulse rounded bg-secondary/30" />
               </motion.div>
             </motion.div>

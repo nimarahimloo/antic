@@ -170,7 +170,7 @@ export default function AccountAddressesPage() {
                     {String(a.title || "آدرس")}
                     {(a.is_default || a.isDefault) && <Star className="h-3 w-3 text-primary fill-primary" />}
                   </p>
-                  <p className="mt-1 font-body text-[11px] text-muted-foreground leading-6">
+                  <p className="mt-1 font-body text-xs text-muted-foreground leading-6">
                     {[String(a.province || ""), String(a.city || "")].filter(Boolean).join(" · ")}
                     <br />
                     {String(a.address || "")}
@@ -186,7 +186,7 @@ export default function AccountAddressesPage() {
                   <button
                     type="button"
                     onClick={() => startEdit(a)}
-                    className="rounded-lg border border-secondary/70 px-2 py-1 text-[11px] text-muted-foreground hover:text-primary"
+                    className="rounded-lg border border-secondary/70 px-2 py-1 text-xs text-muted-foreground hover:text-primary"
                   >
                     ویرایش
                   </button>

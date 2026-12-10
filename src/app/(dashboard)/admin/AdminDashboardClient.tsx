@@ -14,7 +14,6 @@ import {
   Image as ImageIcon,
   ArrowLeft,
 } from "lucide-react";
-import PageHero from "@/components/PageHero";
 
 export interface DashboardStats {
   totalUsers: number;
@@ -83,13 +82,20 @@ export default function AdminDashboardClient({
   ];
 
   return (
-    <div className="space-y-8">
-      <PageHero
-        pageKey="admin"
-        eyebrow="پنل مدیریت"
-        title="داشبورد"
-        description="نمای کلی آمار و میانبرهای سریع مدیریت پرده آنتیک."
-      />
+    <div className="space-y-7">
+      <header className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card/50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div>
+          <p className="ds-eyebrow">پنل مدیریت</p>
+          <h1 className="ds-display mt-2 text-3xl">داشبورد</h1>
+          <p className="mt-2 max-w-xl font-body text-sm leading-7 text-muted-foreground">
+            نمای کلی آمار و میانبرهای سریع مدیریت پرده آنتیک.
+          </p>
+        </div>
+        <Link href="/" className="ds-btn ds-btn--outline ds-btn--sm shrink-0">
+          مشاهده سایت
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+        </Link>
+      </header>
 
       {loadError && (
         <div className="rounded-2xl border border-destructive/40 bg-destructive/10 px-4 py-3 font-body text-sm text-destructive">
@@ -114,7 +120,7 @@ export default function AdminDashboardClient({
           return (
             <div
               key={card.title}
-              className="rounded-2xl border border-secondary/60 bg-card p-5 shadow-sm"
+              className="ds-card p-5"
             >
               <div className="mb-3 flex items-center justify-between">
                 <span className="font-body text-xs text-muted-foreground">{card.title}</span>
@@ -135,7 +141,7 @@ export default function AdminDashboardClient({
               <Link
                 key={item.href}
                 href={item.href}
-                className="group flex items-start gap-3 rounded-2xl border border-secondary/60 bg-card p-4 transition-colors hover:border-primary/40"
+                className="group flex items-start gap-3 rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-primary/40"
               >
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                   <Icon className="h-5 w-5" />

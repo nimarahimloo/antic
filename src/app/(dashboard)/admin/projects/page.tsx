@@ -3,6 +3,7 @@
 import { OptimizedImage } from "@/components/ui/image";
 import { useEffect, useState } from "react";
 import AdminEntityPage from "@/components/admin/AdminEntityPage";
+import ProjectInstallGenerator from "@/components/admin/ProjectInstallGenerator";
 import { useCurtainCategories, allCategorySelectOptions } from "@/hooks/useCurtainCategories";
 import { api } from "@/api";
 
@@ -71,15 +72,18 @@ export default function AdminProjectsPage() {
   ];
 
   return (
-    <AdminEntityPage
-      title="نمونه‌های اجرا"
-      entity="Project"
-      fields={fields}
-      columns={columns}
-      options={{ 
-        category_slug: allCategorySelectOptions(categories),
-        collectionIds: collectionOptions,
-      }}
-    />
+    <>
+      <ProjectInstallGenerator />
+      <AdminEntityPage
+        title="نمونه‌های اجرا"
+        entity="Project"
+        fields={fields}
+        columns={columns}
+        options={{ 
+          category_slug: allCategorySelectOptions(categories),
+          collectionIds: collectionOptions,
+        }}
+      />
+    </>
   );
 }

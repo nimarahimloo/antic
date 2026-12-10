@@ -98,7 +98,7 @@ export function ConfirmationDialog({
         >
           <div className="flex items-start justify-between gap-4">
             <div>
-              <p aria-hidden="true" className="mb-1 font-body text-[11px] font-bold text-muted-foreground">
+              <p aria-hidden="true" className="mb-1 font-body text-xs font-bold text-muted-foreground">
                 {variantLabels[variant]}
               </p>
               <AlertDialog.Title className="font-display text-lg font-black text-foreground">
@@ -109,7 +109,7 @@ export function ConfirmationDialog({
               type="button"
               onClick={handleCancel}
               disabled={isConfirming}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50"
               aria-label="بستن پنجرهٔ تأیید"
             >
               <X className="h-4 w-4" aria-hidden="true" />

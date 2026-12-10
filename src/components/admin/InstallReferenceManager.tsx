@@ -131,14 +131,14 @@ export function InstallReferenceManager() {
           <p className="font-body text-xs text-muted-foreground">
             برای مستندسازی نصب واقعی، عکس واقعی بارگذاری کنید. عکس‌های این فهرست در حال حاضر ورودی صف رندر سرور نیستند؛ رندر از قالب سبز جداگانهٔ هر دسته استفاده می‌کند.
           </p>
-          <p className="mt-1 text-[11px] text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             دسته‌های فضایی مثل پذیرایی / هتل اینجا نیستند — آن‌ها فقط برای نمونه‌کار پروژه‌اند.
             پوشش: <strong>{withRef}/{installCats.length}</strong> دسته دارای عکس مرجع.
           </p>
         </div>
       </div>
 
-      {error && <p className="mb-3 text-[11px] text-destructive">{error}</p>}
+      {error && <p className="mb-3 text-xs text-destructive">{error}</p>}
 
       {!installCats.length ? (
         <p className="rounded-xl border border-dashed border-secondary/70 p-6 text-center text-xs text-muted-foreground">
@@ -156,14 +156,14 @@ export function InstallReferenceManager() {
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <div>
                     <p className="text-xs font-bold text-foreground">{cat.name}</p>
-                    <p className="font-mono text-[11px] text-muted-foreground" dir="ltr">
+                    <p className="font-mono text-xs text-muted-foreground" dir="ltr">
                       {slug}
                     </p>
                   </div>
                   <div className="flex gap-1">
                     <label
                       htmlFor={`install-ref-upload-${slug}`}
-                      className="flex cursor-pointer items-center gap-1 rounded-lg border border-primary/50 px-2 py-1 text-[11px] text-primary"
+                      className="flex cursor-pointer items-center gap-1 rounded-lg border border-primary/50 px-2 py-1 text-xs text-primary"
                     >
                       {busy === slug ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -190,7 +190,7 @@ export function InstallReferenceManager() {
                       onClick={() => setPickerSlug(slug)}
                       aria-label="انتخاب عکس نصب از کتابخانه رسانه"
                       title="انتخاب از کتابخانه رسانه"
-                      className="flex cursor-pointer items-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                      className="flex cursor-pointer items-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-2 py-1 text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
                       disabled={busy === slug}
                     >
                       <LibImage className="h-3 w-3" />
@@ -234,7 +234,7 @@ export function InstallReferenceManager() {
                           <ImageIcon className="h-4 w-4 text-muted-foreground" />
                         )}
                         {r.note?.includes("ai-generated") && (
-                          <span className="absolute bottom-0 inset-x-0 bg-black/75 px-1 py-0.5 text-center text-[11px] text-white">
+                          <span className="absolute bottom-0 inset-x-0 bg-black/75 px-1 py-0.5 text-center text-xs text-white">
                             AI · غیرواقعی
                           </span>
                         )}
@@ -249,7 +249,7 @@ export function InstallReferenceManager() {
                       </div>
                     ))
                   ) : (
-                    <span className="flex h-20 items-center text-[11px] text-muted-foreground">
+                    <span className="flex h-20 items-center text-xs text-muted-foreground">
                       هنوز عکس مرجع نیست — یک عکس نصب واقعی آپلود کنید
                     </span>
                   )}

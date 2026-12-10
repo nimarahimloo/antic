@@ -79,7 +79,19 @@ router.post("/one", requireAdmin, async (req: AuthedRequest, res) => {
     const result = await renderOneModel(body.model_id, { regenerate: body.regenerate });
     res.json(result);
   } catch (err) {
-    sendError(res, err instanceof z.ZodError ? new HttpError(400, err.message) : err);
+    if (err instanceof z.ZodError) {
+      return sendError(res, new HttpError(400, err.message));
+    }
+    if (err instanceof Error && err.message === "Model not found") {
+      return sendError(res, new HttpError(404, "مدل پیدا نشد"));
+    }
+    // renderOneModel throws plain Errors with actionable Persian messages
+    // (missing template/fabric) — surface them instead of a generic 500.
+    // RENDER_ERROR is intentionally unmapped so the message is preserved.
+    if (err instanceof Error && /[\u0600-\u06FF]/.test(err.message)) {
+      return sendError(res, new HttpError(400, "RENDER_ERROR", err.message));
+    }
+    return sendError(res, err);
   }
 });
 

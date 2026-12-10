@@ -10,7 +10,7 @@ import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant"
 import { buildPageHeroPrompt } from "@/lib/adminImagePrompts";
 
 const inputCls =
-  "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
+  "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
 
 export const PAGE_HERO_DEFS = [
@@ -174,7 +174,7 @@ export default function AdminPageHeroes({
                           type="button"
                           onClick={() => setHeroPickerKey(d.key)}
                           aria-label={`انتخاب تصویر Hero صفحه ${d.label} از کتابخانه`}
-                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploadingPage === d.key}
                         >
                           <LibImage className="h-3 w-3" />

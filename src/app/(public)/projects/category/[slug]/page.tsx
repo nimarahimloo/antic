@@ -1,20 +1,19 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { OptimizedImage } from "@/components/ui/image";
-import { ArrowRight } from "lucide-react";
-import CategoryCoverCard from "@/components/CategoryCoverCard";
+import { ArrowLeft, Images } from "lucide-react";
+import PageHero from "@/components/PageHero";
 import ProjectCard from "@/components/ProjectCard";
-import { mosaicGridClass, mosaicItemClass } from "@/lib/mosaicLayout";
+import { Section } from "@/components/ds";
 import { getCurtainCategory, getProjects } from "@/lib/server-data";
+import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo";
 
 export const revalidate = 3600;
-
 
 interface PortfolioCategoryPageProps {
   params: Promise<{ slug: string }>;
 }
 
-type CategoryType = Awaited<ReturnType<typeof getCurtainCategory>>;
 type ProjectItem = {
   id: string;
   title: string;
@@ -38,97 +37,34 @@ async function getCategoryAndProjects({ params }: PortfolioCategoryPageProps) {
   return { category, projects };
 }
 
-function PortfolioCategoryPageContent({
-  category,
-  projects,
-}: {
-  category: NonNullable<CategoryType>;
-  projects: ProjectItem[];
-}) {
-  // Category data is already loaded by the Server Component. Do not call
-  // the client-only useCurtainCategories hook from this server-rendered tree.
-  const rootProjects = projects.filter((project) => !project.subcategory);
-
-  return (
-    <div className="bg-background pb-20">
-      <div className="mx-auto max-w-7xl px-5 pt-8 lg:px-10">
-        <nav className="flex flex-wrap items-center gap-2 font-body text-xs text-muted-foreground">
-          <Link href="/" className="hover:text-primary">
-            خانه
-          </Link>
-          <ArrowRight className="h-3 w-3" />
-          <Link href="/projects" className="hover:text-primary">
-            نمونه‌های اجرا شده
-          </Link>
-          <ArrowRight className="h-3 w-3" />
-          <span className="text-foreground">{category.name}</span>
-        </nav>
-      </div>
-
-      <section className="mx-auto max-w-7xl px-5 py-10 lg:px-10">
-        <div className="grid gap-8 lg:grid-cols-2 lg:items-center">
-          <div>
-            <span className="eyebrow mb-3 block">نمونه کار</span>
-            <h1 className="font-display text-3xl font-black text-foreground lg:text-4xl">
-              {category.name}
-            </h1>
-            {category.description ? (
-              <p className="mt-4 font-body text-sm leading-8 text-muted-foreground">
-                {category.description}
-              </p>
-            ) : null}
-          </div>
-
-          {category.image ? (
-            <div className="relative aspect-[16/10] overflow-hidden rounded-3xl border border-secondary/60">
-              <OptimizedImage
-                src={category.image}
-                alt={category.name}
-                fill
-                sizes="(max-width: 1024px) 100vw, 50vw"
-                className="h-full w-full object-cover"
-                priority
-              />
-            </div>
-          ) : null}
-        </div>
-
-        {category.subcategories?.length ? (
-          <div className="mt-12">
-            <h2 className="mb-5 font-display text-lg font-bold text-foreground">
-              زیردسته‌ها
-            </h2>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {category.subcategories.map((sub: { name: string; slug: string }) => (
-                <CategoryCoverCard
-                  key={sub.slug}
-                  name={sub.name}
-                  image={category.image ?? undefined}
-                  href={`/projects/category/${category.slug}/${sub.slug}`}
-                />
-              ))}
-            </div>
-          </div>
-        ) : null}
-
-        <div className="mt-12">
-          <h2 className="mb-5 font-display text-lg font-bold text-foreground">
-            نمونه‌ها
-          </h2>
-          <div className={mosaicGridClass}>
-            {rootProjects.map((project, index) => (
-              <ProjectCard
-                  key={project.id}
-                  project={project}
-                  className={mosaicItemClass(index)}
-                  priority={index === 0}
-                />
-            ))}
-          </div>
-        </div>
-      </section>
-    </div>
-  );
+export async function generateMetadata({
+  params,
+}: PortfolioCategoryPageProps): Promise<Metadata> {
+  const { slug } = await params;
+  try {
+    const category = await getCurtainCategory(slug);
+    if (!category) {
+      return pageMetadata({
+        title: "نمونه‌های اجرا",
+        description: "نمونه‌های اجرای پرده آنتیک.",
+        path: `/projects/category/${encodeURIComponent(slug)}`,
+      });
+    }
+    return pageMetadata({
+      title: `${category.name} — نمونه‌های اجرا`,
+      description:
+        category.description ||
+        `نمونه‌های اجرای پرده در دسته ${category.name} را ببینید و ایده بگیرید.`,
+      path: `/projects/category/${encodeURIComponent(slug)}`,
+      image: category.image ?? undefined,
+    });
+  } catch {
+    return pageMetadata({
+      title: "نمونه‌های اجرا",
+      description: "نمونه‌های اجرای پرده آنتیک.",
+      path: `/projects/category/${encodeURIComponent(slug)}`,
+    });
+  }
 }
 
 export default async function PortfolioCategoryPage({
@@ -140,10 +76,91 @@ export default async function PortfolioCategoryPage({
     notFound();
   }
 
+  const { category, projects } = data;
+
   return (
-    <PortfolioCategoryPageContent
-      category={data.category}
-      projects={data.projects}
-    />
+    <main className="bg-background pb-[var(--ds-section-y)]">
+      <PageHero
+        pageKey="project-category"
+        compact
+        eyebrow="نمونه‌های اجرا"
+        title={category.name}
+        description={
+          category.description ||
+          "نمونه‌های اجراشده این دسته را ببینید و ایده بگیرید."
+        }
+        breadcrumbs={[
+          { label: "نمونه‌های اجرا", href: "/projects" },
+          { label: category.name },
+        ]}
+        imageSrc={category.image ?? undefined}
+      >
+        <span className="inline-flex items-center gap-2 rounded-full border border-foreground/15 bg-background/40 px-3 py-1.5 font-body text-xs text-foreground">
+          <Images className="h-3.5 w-3.5 text-primary" aria-hidden />
+          {projects.length.toLocaleString("fa-IR")} نمونه اجرا
+        </span>
+      </PageHero>
+
+      {category.subcategories?.length ? (
+        <Section tight>
+          <div className="mb-5 flex items-end justify-between gap-3">
+            <div>
+              <p className="ds-eyebrow">زیردسته‌ها</p>
+              <h2 className="ds-title mt-1 text-lg">لیست زیردسته‌ها</h2>
+            </div>
+            <Link href="/projects" className="ds-arrow-link">
+              همه دسته‌ها
+            </Link>
+          </div>
+          <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-4">
+            {category.subcategories.map((sub: { name: string; slug: string }) => (
+              <Link
+                key={sub.slug}
+                href={`/projects/category/${category.slug}/${sub.slug}`}
+                className="group relative overflow-hidden rounded-xl border border-border/70 bg-card/50 p-4 transition-colors hover:border-primary/50"
+                aria-label={`مشاهده نمونه‌های ${sub.name}`}
+              >
+                <span className="font-display text-sm font-bold text-foreground transition-colors group-hover:text-primary">
+                  {sub.name}
+                </span>
+                <span className="mt-1 block font-body text-xs text-muted-foreground">
+                  نمونه‌های {sub.name}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </Section>
+      ) : null}
+
+      <Section tight>
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="ds-eyebrow">نمونه‌های اجرا</p>
+            <h2 className="ds-title mt-1 text-lg sm:text-xl">همه نمونه‌های {category.name}</h2>
+          </div>
+          <span className="ds-meta">
+            {projects.length.toLocaleString("fa-IR")} پروژه
+          </span>
+        </div>
+
+        {projects.length ? (
+          <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-3">
+            {projects.map((project, index) => (
+              <ProjectCard key={project.id} project={project} priority={index === 0} />
+            ))}
+          </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-border/70 py-14 text-center">
+            <p className="font-body text-sm text-muted-foreground">
+              هنوز نمونه‌ای در این دسته ثبت نشده است.
+            </p>
+            <Link href="/projects" className="ds-btn ds-btn--outline ds-btn--sm mt-4">
+              <ArrowLeft className="h-4 w-4" aria-hidden />
+              بازگشت به نمونه‌ها
+            </Link>
+          </div>
+        )}
+      </Section>
+    </main>
   );
 }

@@ -277,7 +277,7 @@ export function MediaPicker({
               {media.originalName || media.filename}
             </div>
             {sel && (
-              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-[11px]">
+              <div className="flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground text-xs">
                 {mode === "multi" ? selectedMedia.findIndex((m) => m.id === media.id) + 1 : "1"}
               </div>
             )}
@@ -290,7 +290,7 @@ export function MediaPicker({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[calc(100dvh-1rem)] max-h-[calc(100dvh-1rem)] w-[calc(100vw-1rem)] max-w-none flex-col gap-2 overflow-hidden p-3 sm:h-auto sm:max-h-[90dvh] sm:max-w-[720px] sm:p-6">
-        <DialogHeader className="shrink-0">
+        <DialogHeader className="shrink-0 pe-14">
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {mode === "multi"
@@ -365,7 +365,7 @@ export function MediaPicker({
 
               <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-4">
                 {error && (
-                  <div className="mb-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive">
+                  <div className="mb-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive">
                     {error}
                   </div>
                 )}
@@ -430,7 +430,7 @@ export function MediaPicker({
                   <p className="mb-1 break-words font-display text-sm font-bold text-foreground">
                     {uploading ? "در حال بارگذاری…" : "تصویر را اینجا بکشید یا کلیک کنید"}
                   </p>
-                  <p className="mb-4 break-words font-body text-[11px] text-muted-foreground">
+                  <p className="mb-4 break-words font-body text-xs text-muted-foreground">
                     فرمت‌ها: {mimeAcceptLabel(accept)} — حداکثر ۱۲ مگابایت
                   </p>
                 </button>
@@ -444,12 +444,12 @@ export function MediaPicker({
                   aria-label="بارگذاری تصویر از دستگاه"
                 />
                 {error && (
-                  <div className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive">
+                  <div className="mt-4 rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive">
                     {error}
                   </div>
                 )}
                 <div className="mt-5 rounded-xl border border-primary/20 bg-primary/5 p-3">
-                  <p className="mb-2 text-[11px] font-semibold text-foreground">یا تصویر مناسب این بخش را بسازید</p>
+                  <p className="mb-2 text-xs font-semibold text-foreground">یا تصویر مناسب این بخش را بسازید</p>
                   <AdminAIImageAssistant
                     contextKey={aiContext?.key || `media-picker:${title}`}
                     contextTitle={aiContext?.title || title}

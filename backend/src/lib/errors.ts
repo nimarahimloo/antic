@@ -74,6 +74,9 @@ export const ErrorCode = {
   NETWORK: "NETWORK_ERROR",
   UPLOAD: "UPLOAD_ERROR",
   SERVICE_UNAVAILABLE: "SERVICE_UNAVAILABLE",
+  // Generation errors with actionable Persian messages that must reach the
+  // client verbatim (not in PERSIAN_MESSAGES, so the custom message is used).
+  RENDER_ERROR: "RENDER_ERROR",
 } as const;
 
 /** Human-readable Persian messages for stable codes. */

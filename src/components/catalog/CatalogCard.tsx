@@ -1,9 +1,10 @@
 "use client";
 
-import { Check } from "lucide-react";
+import { Check, Heart } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
 import { mediaUrl } from "@/lib/mediaUrl";
 import { cn } from "@/lib/utils";
+import { useSavedCurtains } from "@/hooks/useSavedCurtains";
 
 interface Model {
   id: string;
@@ -29,7 +30,7 @@ interface InstallBadgeProps {
 export function InstallBadge({ visible }: InstallBadgeProps) {
   if (!visible) return null;
   return (
-    <span className="absolute bottom-1 left-1 rounded bg-background/85 px-1.5 py-0.5 font-body text-[11px] text-primary">
+    <span className="absolute bottom-2 left-2 rounded-full border border-foreground/15 bg-background/70 px-2 py-0.5 font-body text-xs text-primary backdrop-blur">
       نمونه نصب
     </span>
   );
@@ -43,16 +44,24 @@ interface ColorSwatchProps {
 
 export function ColorSwatch({ colorCode, fabric, color }: ColorSwatchProps) {
   return (
-    <div className="mt-0.5 flex items-center gap-1.5">
-      {colorCode && (
+    <div className="mt-1 flex items-center gap-1.5">
+      {colorCode ? (
         <span
-          className="h-2.5 w-2.5 flex-none rounded-full border border-secondary/40"
+          className="h-2.5 w-2.5 flex-none rounded-full border border-foreground/20"
           style={{ backgroundColor: colorCode }}
+          aria-hidden
         />
+      ) : null}
+      {fabric || color ? (
+        <span className="truncate font-body text-xs text-muted-foreground">
+          {[fabric, color].filter(Boolean).join(" · ")}
+        </span>
+      ) : (
+        <span className="truncate font-body text-xs text-muted-foreground">
+          <span aria-hidden="true">—</span>
+          <span className="sr-only">اطلاعات رنگ ثبت نشده است</span>
+        </span>
       )}
-      <span className="truncate font-body text-[11px] text-muted-foreground">
-        {[fabric, color].filter(Boolean).join(" · ") || "—"}
-      </span>
     </div>
   );
 }
@@ -60,52 +69,80 @@ export function ColorSwatch({ colorCode, fabric, color }: ColorSwatchProps) {
 export default function CatalogCard({ model, active, onClick }: CatalogCardProps) {
   const thumb = mediaUrl(model.install_image || model.image);
   const hasInstallImage = Boolean(model.install_image);
+  const { isSaved, toggleSave } = useSavedCurtains();
+  const isSavedModel = isSaved(model.id, model.color_code || "");
 
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className="block w-full text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-      title={`${model.code} — ${model.name}`}
+    <article
+      className={cn(
+        "group relative flex h-full flex-col overflow-hidden rounded-xl border bg-card text-right transition-colors duration-300",
+        active
+          ? "border-primary ring-1 ring-primary/50"
+          : "border-border/70 hover:border-primary/50",
+      )}
     >
-      <article
-        className={cn(
-          "group relative flex flex-col overflow-hidden rounded-xl border text-right transition-all duration-300",
-          active ? "border-primary ring-2 ring-primary/40" : "border-secondary/60 hover:border-primary/60"
+      {/* Stretched main action: covers the whole card; the favorite button
+          below is a sibling (never nested inside this button). */}
+      <button
+        type="button"
+        onClick={onClick}
+        aria-pressed={active}
+        aria-label={`مشاهده مدل ${model.name}`}
+        className="absolute inset-0 z-[1] cursor-pointer rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      />
+      <div className="relative aspect-[4/5] overflow-hidden bg-secondary/40">
+        {thumb ? (
+          <OptimizedImage
+            src={thumb}
+            alt=""
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
+            loading="lazy"
+          />
+        ) : (
+          <div className="flex h-full w-full items-center justify-center bg-secondary/30">
+            <span className="font-display text-sm text-muted-foreground">{model.code}</span>
+          </div>
         )}
+
+        <span className="absolute right-2 top-2 rounded-full border border-foreground/15 bg-background/65 px-2 py-0.5 font-display text-xs font-bold text-foreground/85 backdrop-blur">
+          {model.code}
+        </span>
+
+        {active && (
+          <span className="absolute left-2 top-2 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
+            <Check className="h-3.5 w-3.5" aria-hidden />
+          </span>
+        )}
+
+        <InstallBadge visible={hasInstallImage} />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-background/70 to-transparent" />
+      </div>
+
+      <div className="flex flex-1 flex-col gap-0.5 p-3">
+        <h3 className="truncate font-display text-xs font-bold text-foreground">{model.name}</h3>
+        <ColorSwatch colorCode={model.color_code} fabric={model.fabric} color={model.color} />
+      </div>
+
+      <button
+        type="button"
+        onClick={() => toggleSave(model)}
+        className={cn(
+          "absolute left-2 top-10 z-[2] flex h-11 w-11 items-center justify-center rounded-full border border-foreground/20 bg-background/80 backdrop-blur-sm transition-colors",
+          isSavedModel
+            ? "border-primary bg-primary text-primary-foreground"
+            : "text-foreground/70 hover:border-primary/60 hover:bg-primary/5",
+        )}
+        aria-label={
+          isSavedModel
+            ? `حذف ${model.name} از علاقه‌مندی‌ها`
+            : `ذخیره ${model.name} در علاقه‌مندی‌ها`
+        }
+        aria-pressed={isSavedModel}
       >
-        <div className="relative aspect-[4/3] overflow-hidden bg-secondary/30">
-          {thumb ? (
-            <OptimizedImage
-              src={thumb}
-              alt={model.code}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
-              loading="lazy"
-            />
-          ) : (
-            <div className="h-full w-full flex items-center justify-center bg-secondary/30">
-              <span className="font-display text-sm text-muted-foreground">{model.code}</span>
-            </div>
-          )}
-
-          {active && (
-            <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground">
-              <Check className="h-3 w-3" />
-            </span>
-          )}
-
-          <InstallBadge visible={hasInstallImage} />
-        </div>
-
-        <div className="flex flex-1 flex-col gap-0.5 p-2">
-          <span className="font-display text-[11px] font-bold text-primary">{model.code}</span>
-          <span className="truncate font-body text-[11px] leading-tight text-foreground">{model.name}</span>
-          <ColorSwatch colorCode={model.color_code} fabric={model.fabric} color={model.color} />
-        </div>
-      </article>
-    </button>
+        <Heart className="h-4 w-4" aria-hidden />
+      </button>
+    </article>
   );
 }

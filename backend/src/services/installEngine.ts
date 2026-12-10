@@ -74,10 +74,26 @@ async function loadBuffer(src: string): Promise<Buffer> {
   if (src.startsWith("/uploads/")) {
     const local = path.join(process.env.UPLOAD_DIR || "./uploads", path.basename(src));
     if (fs.existsSync(local)) return fs.readFileSync(local);
+    // Media uploads keep nested date folders (media/public/YYYY/MM/...);
+    // resolve the full web path under the uploads root as well.
+    const rel = src.startsWith("/uploads/") ? src.slice("/uploads/".length) : src;
+    const nested = path.join(process.env.UPLOAD_DIR || "./uploads", rel);
+    if (fs.existsSync(nested)) return fs.readFileSync(nested);
   }
   if (fs.existsSync(src)) return fs.readFileSync(src);
   const alt = path.join(process.env.UPLOAD_DIR || "./uploads", path.basename(src));
   if (fs.existsSync(alt)) return fs.readFileSync(alt);
+  // Web paths like /images/migrated/*.jpg live in the frontend public/ dir;
+  // the backend usually runs from backend/, so also check ../public.
+  const publicRoots = [
+    process.env.PUBLIC_DIR,
+    path.join(process.cwd(), "public"),
+    path.join(process.cwd(), "..", "public"),
+  ].filter((root): root is string => Boolean(root));
+  for (const root of publicRoots) {
+    const candidate = path.join(root, src);
+    if (fs.existsSync(candidate)) return fs.readFileSync(candidate);
+  }
   throw new Error(`Image not found: ${src}`);
 }
 

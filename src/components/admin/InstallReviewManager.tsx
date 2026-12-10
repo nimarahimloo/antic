@@ -77,6 +77,13 @@ export function InstallReviewManager() {
     reload();
   }, [reload]);
 
+  // Refresh the queue when a batch generation finishes elsewhere on the page.
+  useEffect(() => {
+    const onBatchDone = () => reload();
+    window.addEventListener("antic:install-batch-done", onBatchDone);
+    return () => window.removeEventListener("antic:install-batch-done", onBatchDone);
+  }, [reload]);
+
   const act = useCallback(async (id: string, task: () => Promise<void>) => {
     setBusy(id);
     setError("");
@@ -212,12 +219,12 @@ export function InstallReviewManager() {
               </button>
               <div className="mt-2 flex items-center justify-between text-xs">
                 <span className="font-bold text-foreground">{m.code}</span>
-                <span className={`rounded-full border px-2 py-0.5 text-[11px] ${cls}`}>
+                <span className={`rounded-full border px-2 py-0.5 text-xs ${cls}`}>
                   {label}{m.install_score != null && ` · ${m.install_score}/10`}
                 </span>
               </div>
               {m.install_review && (
-                <p className="mt-1 text-[11px] leading-5 text-muted-foreground">{m.install_review}</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{m.install_review}</p>
               )}
               <div className="mt-2 flex gap-1.5">
                 {busy === m.id ? (
@@ -227,21 +234,21 @@ export function InstallReviewManager() {
                     <button
                       type="button"
                       onClick={() => handleApprove(m)}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-primary/50 py-1.5 text-[11px] text-primary"
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-primary/50 py-1.5 text-xs text-primary"
                     >
                       <Check className="h-3 w-3" /> تأیید
                     </button>
                     <button
                       type="button"
                       onClick={() => handleReject(m)}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-secondary/70 py-1.5 text-[11px] text-muted-foreground"
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-secondary/70 py-1.5 text-xs text-muted-foreground"
                     >
                       <X className="h-3 w-3" /> رد
                     </button>
                     <button
                       type="button"
                       onClick={() => handleRegenerate(m)}
-                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-secondary/70 py-1.5 text-[11px] text-muted-foreground"
+                      className="flex flex-1 items-center justify-center gap-1 rounded-lg border border-secondary/70 py-1.5 text-xs text-muted-foreground"
                     >
                       <RefreshCw className="h-3 w-3" /> ساخت دوباره
                     </button>

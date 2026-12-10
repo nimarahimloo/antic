@@ -1,22 +1,26 @@
 import { Suspense } from "react";
 import HeroSlider from "@/components/sections/HeroSlider";
 import CategoryCarousel from "@/components/sections/CategoryCarousel";
-import PremiumShowcase from "@/components/sections/PremiumShowcase";
 import FabricLibrary from "@/components/sections/FabricLibrary";
 import ProductSlider from "@/components/sections/ProductSlider";
-import CatalogTeaser from "@/components/sections/CatalogTeaser";
 import ContactCTA from "@/components/sections/ContactCTA";
 import CollectionsSection from "@/components/sections/CollectionsSection";
+import TrustStrip from "@/components/sections/TrustStrip";
+import ShowroomSection from "@/components/sections/ShowroomSection";
+import NewsletterSection from "@/components/sections/NewsletterSection";
 import {
   HeroSliderSkeleton,
   CategoryCarouselSkeleton,
-  PremiumShowcaseSkeleton,
   FabricLibrarySkeleton,
   ProductSliderSkeleton,
-  CatalogTeaserSkeleton,
   ContactCTASkeleton,
 } from "@/components/Skeletons";
-import { getCollections, getCurtainCategories, getPublicSettings, withTimeout } from "@/lib/server-data";
+import {
+  getCollections,
+  getCurtainCategories,
+  getPublicSettings,
+  withTimeout,
+} from "@/lib/server-data";
 
 type HeroSlide = { space: string; title: string; subtitle: string; image: string };
 
@@ -65,20 +69,25 @@ export default async function HomePage() {
 
   return (
     <div className="bg-background" dir="rtl">
-      <Suspense fallback={<HeroSliderSkeleton />}><HeroSlider initialSlides={initialHeroSlides} /></Suspense>
+      <Suspense fallback={<HeroSliderSkeleton />}>
+        <HeroSlider initialSlides={initialHeroSlides} />
+      </Suspense>
+      <TrustStrip />
       <Suspense fallback={<CategoryCarouselSkeleton />}>
         <CategoryCarousel initialCategories={categories} />
       </Suspense>
-      <Suspense fallback={<PremiumShowcaseSkeleton />}>
-        <PremiumShowcase initialCategories={categories} />
-      </Suspense>
+      <CollectionsSection collections={collections} />
       <Suspense fallback={<FabricLibrarySkeleton />}>
         <FabricLibrary initialCategories={categories} />
       </Suspense>
-      <Suspense fallback={<ProductSliderSkeleton />}><ProductSlider /></Suspense>
-      <Suspense fallback={<CatalogTeaserSkeleton />}><CatalogTeaser /></Suspense>
-      <CollectionsSection collections={collections} />
-      <Suspense fallback={<ContactCTASkeleton />}><ContactCTA /></Suspense>
+      <Suspense fallback={<ProductSliderSkeleton />}>
+        <ProductSlider />
+      </Suspense>
+      <ShowroomSection />
+      <NewsletterSection />
+      <Suspense fallback={<ContactCTASkeleton />}>
+        <ContactCTA />
+      </Suspense>
     </div>
   );
 }

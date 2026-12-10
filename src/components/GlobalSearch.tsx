@@ -132,13 +132,19 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
         : `${results.length} نتیجه برای «${q.trim()}» پیدا شد`;
 
   return (
-    <div ref={wrapRef} className={`relative ${className}`}>
+    <div
+      ref={wrapRef}
+      className={`relative ${className}`}
+      onBlurCapture={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOpen(false);
+      }}
+    >
       <div
         className={`flex items-center gap-2 rounded-full border bg-card/80 transition-colors ${
           open ? "border-primary/60" : "border-secondary/70"
         } ${compact ? "px-3 py-1.5" : "px-3.5 py-2"}`}
       >
-        <Search className="h-4 w-4 shrink-0 text-muted-foreground" />
+        <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
         <input
           ref={inputRef}
           type="search"
@@ -150,7 +156,7 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
           placeholder="جستجو در همه بخش‌ها…"
-          className={`min-w-0 flex-1 bg-transparent font-body text-sm text-foreground outline-none placeholder:text-muted-foreground/70 ${
+          className={`min-w-0 flex-1 bg-transparent font-body text-sm text-foreground outline-none placeholder:text-muted-foreground/70 [&::-webkit-search-cancel-button]:hidden ${
             compact ? "w-28 md:w-40" : "w-36 md:w-56 lg:w-64"
           }`}
           autoComplete="off"
@@ -162,19 +168,19 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
           aria-controls={showPanel ? listboxId : undefined}
           aria-activedescendant={showPanel && results.length > 0 ? `${listboxId}-option-${active}` : undefined}
         />
-        {loading && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" />}
+        {loading && <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-primary" aria-hidden />}
         {q && !loading && (
           <button
             type="button"
             aria-label="پاک کردن"
-            className="text-muted-foreground hover:text-primary"
+            className="-my-2 flex h-11 w-11 shrink-0 items-center justify-center text-muted-foreground transition-colors hover:text-primary"
             onClick={() => {
               setQ("");
               setResults([]);
               inputRef.current?.focus();
             }}
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-3.5 w-3.5" aria-hidden />
           </button>
         )}
       </div>
@@ -211,16 +217,16 @@ export default function GlobalSearch({ compact = false, className = "" }: { comp
                     {item.image ? (
                       <OptimizedImage src={item.image} alt="" width={44} height={44} className="h-full w-full object-cover" />
                     ) : (
-                      <Icon className="h-4 w-4 text-primary" />
+                      <Icon className="h-4 w-4 text-primary" aria-hidden />
                     )}
                   </div>
                   <div className="min-w-0 flex-1 text-right">
                     <p className="truncate font-display text-sm font-bold text-foreground">{item.title}</p>
-                    <p className="mt-0.5 truncate font-body text-[11px] text-muted-foreground">
+                    <p className="mt-0.5 truncate font-body text-xs text-muted-foreground">
                       {item.subtitle || meta.label}
                     </p>
                   </div>
-                  <span className="shrink-0 rounded-full bg-secondary/50 px-2 py-0.5 font-body text-[11px] text-muted-foreground">
+                  <span className="shrink-0 rounded-full bg-secondary/50 px-2 py-0.5 font-body text-xs text-muted-foreground">
                     {meta.label}
                   </span>
                 </button>

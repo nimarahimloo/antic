@@ -19,4 +19,13 @@ export const renderApi = {
   styles() {
     return request("/render/styles", { auth: false });
   },
+  startBatch(input: { regenerate?: boolean; limit?: number }) {
+    return request("/render/batch", {
+      method: "POST",
+      body: input,
+    });
+  },
+  batchStatus() {
+    return request("/render/batch/status");
+  },
 };

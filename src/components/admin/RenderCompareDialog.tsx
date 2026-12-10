@@ -102,14 +102,14 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
           </button>
         </div>
 
-        <p className="mb-3 font-body text-[11px] text-muted-foreground">
+        <p className="mb-3 font-body text-xs text-muted-foreground">
           دسته: <strong>{catSlug || "—"}</strong> · سبک تشخیص‌داده‌شده: {" "}
           <strong>{styleLabel}</strong> ({style})
         </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <figure className="relative aspect-[4/3] overflow-hidden rounded-xl border border-primary/40 bg-background p-2">
-            <figcaption className="mb-1.5 text-[11px] font-bold text-primary">
+            <figcaption className="mb-1.5 text-xs font-bold text-primary">
               نمای تولیدشده (رندر هوشمند)
             </figcaption>
             {model.install_image ? (
@@ -126,7 +126,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
           </figure>
           {model.image && (
             <figure className="relative aspect-[4/3] overflow-hidden rounded-xl border border-secondary/60 bg-background p-2">
-              <figcaption className="mb-1.5 text-[11px] font-bold text-foreground">
+              <figcaption className="mb-1.5 text-xs font-bold text-foreground">
                 نمونهٔ اصلی پارچه
               </figcaption>
               <OptimizedImage
@@ -140,7 +140,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
           )}
         </div>
 
-        <p className="mb-2 mt-4 text-[11px] font-bold text-foreground">
+        <p className="mb-2 mt-4 text-xs font-bold text-foreground">
           عکس‌های واقعی مرجع (InstallReference) برای این دسته / سبک
         </p>
         {!refs ? (
@@ -156,7 +156,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
                   className="object-cover"
                   sizes="200px"
                 />
-                <span className="absolute inset-x-1 bottom-1 block truncate rounded bg-background/80 px-1 font-mono text-[11px] text-muted-foreground" dir="ltr">
+                <span className="absolute inset-x-1 bottom-1 block truncate rounded bg-background/80 px-1 font-mono text-xs text-muted-foreground" dir="ltr">
                   style={r.style}
                 </span>
               </div>

@@ -129,7 +129,6 @@ model CurtainCategory {
   seoTwitterImage  String?
 
   collections     CollectionCategory[]
-  catalogProducts Product[] @relation("ProductCurtainCategory")
 }
 
 model PortfolioCategory {
@@ -362,8 +361,6 @@ model Product {
   image          String?
   gallery        String?
   categoryId     String?
-  curtainCategoryId String?
-  curtainCategory CurtainCategory? @relation("ProductCurtainCategory", fields: [curtainCategoryId], references: [id], onDelete: SetNull)
   visible        Boolean  @default(true)
   ribbon         String?
   sortOrder      Int      @default(0)
@@ -387,7 +384,6 @@ model Product {
   collections       CollectionProduct[]
 
   @@index([categoryId])
-  @@index([curtainCategoryId])
   @@index([visible])
 }
 

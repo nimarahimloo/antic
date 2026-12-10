@@ -3,8 +3,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Search, Phone, X } from "lucide-react";
+import { Check, Search, Phone, X } from "lucide-react";
 import CurtainPreview from "@/components/catalog/CurtainPreview";
+import PageHero from "@/components/PageHero";
 import { preloadCurtainRenderTemplates } from "@/components/catalog/LiveChromaPreview";
 import { useCurtainCategories, Category, parseSubs } from "@/hooks/useCurtainCategories";
 import type { CurtainCategory } from "@/lib/server-data";
@@ -71,6 +72,18 @@ export default function InteractiveCatalogClient({
     setSelectedSubcategory(initialSubcategory || "");
     setSelectedModel(null);
   }, [initialCategory, initialSubcategory]);
+
+  // A catalog with nothing selected looks broken. Open the first available
+  // root category so visitors immediately see fabrics. Only run once on mount.
+  const autoSelectedRef = useRef(false);
+  useEffect(() => {
+    if (autoSelectedRef.current || selectedCategory) return;
+    const firstRoot = getRootCategories(allCats, { includeSpace: false })[0];
+    if (firstRoot) {
+      autoSelectedRef.current = true;
+      setSelectedCategory(firstRoot.slug); // eslint-disable-line react-hooks/set-state-in-effect
+    }
+  }, [allCats, selectedCategory]);
 
   const categories = useMemo(() => {
     const cats: Category[] =
@@ -403,15 +416,19 @@ export default function InteractiveCatalogClient({
           animate={{ opacity: 1, y: 0 }}
           className="space-y-4"
         >
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-xl font-bold">
-              پارچهٔ «{String(selectedModel?.name) || String(selectedModel?.code)}»
-            </h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="ds-eyebrow">جزئیات مدل</p>
+              <h2 className="ds-title mt-1">
+                پارچهٔ «{String(selectedModel?.name) || String(selectedModel?.code)}»
+              </h2>
+            </div>
             <button
+              type="button"
               onClick={clearSelection}
-              className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors"
+              className="ds-btn ds-btn--outline ds-btn--sm"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" aria-hidden />
               بازگشت به لیست
             </button>
           </div>
@@ -425,52 +442,52 @@ export default function InteractiveCatalogClient({
 
     return (
       <>
-        {/* Category header with description and background */}
+        {/* Selected category header */}
         {selectedCategoryInfo && (
-          <div className="mb-6">
-            <h2 className="font-display text-2xl font-bold mb-2">
-              {selectedCategoryInfo.name}
-              {selectedCategoryInfo.isSub && " (زیردسته)"}
-            </h2>
-            {selectedCategoryInfo.description && (
-              <p className="font-body text-sm text-muted-foreground mb-3">
-                {selectedCategoryInfo.description}
-              </p>
-            )}
-            {/* Background image or gradient for the category */}
-            {selectedCategoryInfo.image && (
-              <div className="relative h-48 rounded-xl overflow-hidden -mx-4 -mt-4 mb-4">
-                <OptimizedImage
-                  src={selectedCategoryInfo.image}
-                  alt={selectedCategoryInfo.name}
-                  fill
-                  sizes="(max-width: 1024px) 100vw, 420px"
-                  className="object-cover"
-                />
+          <div className="mb-6 rounded-2xl border border-border/70 bg-card/45 p-4 sm:p-5">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="min-w-0">
+                <p className="ds-eyebrow">دستهٔ انتخاب‌شده</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                  <h2 className="ds-title">
+                    {selectedCategoryInfo.name}
+                    {selectedCategoryInfo.isSub ? " (زیردسته)" : ""}
+                  </h2>
+                  {(categoryCounts[selectedCategory] ?? 0) > 0 ? (
+                    <span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 font-body text-xs text-primary">
+                      {(categoryCounts[selectedCategory] ?? 0).toLocaleString("fa-IR")} مدل
+                    </span>
+                  ) : null}
+                </div>
+                {selectedCategoryInfo.description ? (
+                  <p className="mt-2.5 max-w-2xl font-body text-sm leading-7 text-muted-foreground">
+                    {selectedCategoryInfo.description}
+                  </p>
+                ) : null}
               </div>
-            )}
+              <a href={SITE_PHONE_HREF} className="ds-btn ds-btn--outline ds-btn--sm shrink-0">
+                <Phone className="h-3.5 w-3.5" aria-hidden />
+                تماس برای سفارش
+              </a>
+            </div>
           </div>
         )}
 
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="font-display text-xl font-bold">
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="font-display text-base font-bold text-foreground">
             {selectedCategoryInfo
-              ? `پارچه‌های ${selectedCategoryInfo.name}`
+              ? `مدل‌های ${selectedCategoryInfo.name}`
               : "دسته‌ای انتخاب نشده"}
+            {!loading && gridItems.length > 0 ? (
+              <span className="ms-2 font-body text-xs font-normal text-muted-foreground">
+                ({gridItems.length.toLocaleString("fa-IR")} مدل)
+              </span>
+            ) : null}
           </h2>
-          {selectedCategory && (
-            <a
-              href={`tel:${SITE_PHONE_HREF}`}
-              className="flex items-center gap-2 text-sm text-primary hover:text-primary/80 font-medium"
-            >
-              <Phone className="h-4 w-4" />
-              تماس برای سفارش
-            </a>
-          )}
         </div>
 
         {loading ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
             {[...Array(8)].map((_, i) => (
               <CatalogCardSkeleton key={i} />
             ))}
@@ -483,29 +500,32 @@ export default function InteractiveCatalogClient({
               onClick={() => setModelFetchAttempt((attempt) => attempt + 1)}
               className="mt-3 rounded-full border border-destructive px-4 py-2 text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
             >
-              تلاش دوباره
+              دوباره تلاش کنید
             </button>
           </div>
         ) : gridItems.length === 0 ? (
-          <div className="text-center py-12">
-            <svg
-              className="mx-auto h-12 w-12 text-muted-foreground/50"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={1.5}
-                d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"
-              />
-            </svg>
-            <p className="mt-4 font-body text-muted-foreground">
-              {debouncedSearch
-                ? `هیچ پارچه‌ای برای «${debouncedSearch}» یافت نشد`
-                : "برای مشاهده پارچه‌ها، یک دسته را انتخاب کنید"}
+          <div className="ds-empty">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-card text-muted-foreground">
+              <Search className="h-5 w-5" aria-hidden />
+            </span>
+            <p className="font-display text-base font-bold text-foreground">
+              {debouncedSearch ? "نتیجه‌ای پیدا نشد" : "برای این دسته مدلی ثبت نشده"}
             </p>
+            <p className="max-w-sm font-body text-sm leading-7 text-muted-foreground">
+              {debouncedSearch
+                ? `هیچ پارچه‌ای برای «${debouncedSearch}» یافت نشد. عبارت دیگری امتحان کنید.`
+                : "دسته دیگری را انتخاب کنید یا برای مشاوره انتخاب پارچه با ما تماس بگیرید."}
+            </p>
+            {debouncedSearch ? (
+              <button type="button" onClick={() => handleSearchChange("")} className="ds-btn ds-btn--outline ds-btn--sm mt-2">
+                پاک کردن جستجو
+              </button>
+            ) : (
+              <a href={SITE_PHONE_HREF} className="ds-btn ds-btn--outline ds-btn--sm mt-2">
+                <Phone className="h-3.5 w-3.5" aria-hidden />
+                مشاوره تلفنی
+              </a>
+            )}
           </div>
         ) : (
           <React.Fragment>
@@ -522,132 +542,154 @@ export default function InteractiveCatalogClient({
   };
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="relative">
-        <div
-          ref={scrollerRef}
-          className="flex gap-3 overflow-x-auto scrollbar-hide pb-4 -mx-4 px-4"
-          onPointerDown={onPointerDown}
-          onPointerMove={onPointerMove}
-          onPointerUp={onPointerUp}
-          onPointerLeave={onPointerUp}
-          onPointerCancel={onPointerUp}
-        >
-          {categories.length === 0 ? (
-            categoriesError ? (
-              <div role="alert" className="flex min-w-full flex-col items-center gap-3 py-6 text-center">
-                <p className="font-body text-sm text-destructive">بارگذاری دسته‌بندی‌ها ناموفق بود.</p>
-                <button
-                  type="button"
-                  onClick={() => void reloadCategories(true)}
-                  className="rounded-full border border-destructive px-4 py-2 text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
-                >
-                  تلاش دوباره
-                </button>
-              </div>
-            ) : (
-              <p className="min-w-full py-6 text-center font-body text-sm text-muted-foreground">
-                دسته‌بندی‌ای برای نمایش وجود ندارد.
-              </p>
-            )
-          ) : categories.map((cat) => {
-            const isActive =
-              (cat.isSub && cat.slug === selectedSubcategory) ||
-              (!cat.isSub && cat.slug === selectedCategory && !selectedSubcategory);
-            const count = categoryCounts[cat.slug] ?? 0;
-            return (
+    <div className="bg-background">
+      <PageHero
+        pageKey="catalog"
+        compact
+        eyebrow="کاتالوگ"
+        title="پارچه‌ها و مدل‌ها"
+        description="دسته‌ای را انتخاب کنید تا مدل‌ها، بافت و رنگ‌ها را ببینید. برای انتخاب دقیق‌تر، با ما مشورت کنید."
+        breadcrumbs={[{ label: "کاتالوگ" }]}
+      />
+
+      <div className="ds-container pt-6 sm:pt-8">
+        <div className="flex flex-col gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-2.5">
+            <h2 className="ds-title text-base">جستجو در کاتالوگ</h2>
+            <span className="ds-meta">
+              {categories.length.toLocaleString("fa-IR")} دسته
+            </span>
+          </div>
+
+          <div className="relative w-full sm:max-w-sm">
+            <Search className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input
+              type="search"
+              placeholder="جستجو در پارچه‌ها…"
+              value={search}
+              onChange={(e) => handleSearchChange(e.target.value)}
+              className="h-12 w-full rounded-full border border-border bg-card/60 pr-11 pl-10 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/20"
+              aria-label="جستجوی پارچه‌ها"
+            />
+            {search ? (
               <button
-                key={cat.slug}
                 type="button"
-                aria-pressed={isActive}
-                onClick={() => {
-                  if (cat.isSub) {
-                    setSelectedSubcategory(cat.slug);
-                    setSelectedCategory(cat.parentSlug || "");
-                  } else {
-                    setSelectedCategory(cat.slug);
-                    setSelectedSubcategory("");
-                  }
-                  setSelectedModel(null);
-                  pauseAuto();
-                }}
-                className={`flex-shrink-0 flex flex-col items-center gap-2 rounded-2xl transition-all duration-300 ${
-                  isActive
-                    ? "bg-primary/10 border-2 border-primary"
-                    : "bg-background border border-secondary/40 hover:border-primary/50"
-                }`}
-                style={{ width: cat.isSub ? 100 : 120 }}
+                onClick={() => handleSearchChange("")}
+                className="absolute left-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
+                aria-label="پاک کردن جستجو"
               >
-                <div className="relative w-full aspect-square rounded-xl overflow-hidden bg-secondary/30">
-                  {cat.image ? (
-                    <OptimizedImage
-                      src={cat.image}
-                      alt={cat.name}
-                      className="w-full h-full object-cover transition-transform duration-300 hover:scale-105"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                      <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          strokeWidth={1.5}
-                          d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 002-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                        />
-                      </svg>
-                    </div>
-                  )}
-                  {isActive && (
-                    <div className="absolute inset-0 bg-primary/20 flex items-center justify-center">
-                      <span className="bg-primary text-primary-foreground px-2 py-1 rounded-full text-xs font-bold">
-                        انتخاب شده
-                      </span>
-                    </div>
-                  )}
-                </div>
-                <span className="font-body text-sm font-medium text-center leading-snug line-clamp-2">
-                  {cat.name}
-                </span>
-                {count > 0 && (
-                  <span className="font-body text-xs text-muted-foreground bg-secondary/50 px-2 py-0.5 rounded-full">
-                    {count} پارچه
-                  </span>
-                )}
+                <X className="h-4 w-4" aria-hidden />
               </button>
-            );
-          })}
+            ) : null}
+            {searchDebouncing && (
+              <span className="absolute -bottom-6 right-2 inline-flex items-center gap-1.5 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
+                <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden />
+                در حال جستجو…
+              </span>
+            )}
+          </div>
         </div>
-        <div className="absolute left-0 top-0 bottom-0 w-16 bg-gradient-to-r from-background to-transparent pointer-events-none" />
-        <div className="absolute right-0 top-0 bottom-0 w-16 bg-gradient-to-l from-background to-transparent pointer-events-none" />
       </div>
 
-      <div className="relative max-w-xl mx-auto w-full">
-        <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground h-5 w-5" />
-        <input
-          type="search"
-          placeholder="جستجو در پارچه‌ها..."
-          value={search}
-          onChange={(e) => handleSearchChange(e.target.value)}
-          className="w-full pl-12 pr-4 py-3 rounded-xl border border-secondary/40 bg-background focus:border-primary focus:ring-2 focus:ring-primary/20 font-body text-sm"
-          aria-label="جستجوی پارچه‌ها"
-        />
-        {searchDebouncing && (
-          <span className="mt-2 inline-flex items-center gap-1.5 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
-            <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden="true" />
-            در حال جستجو…
-          </span>
-        )}
+      <div className="ds-container mt-5">
+        <div className="relative">
+          <div
+            ref={scrollerRef}
+            dir="rtl"
+            className="-mx-[var(--ds-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--ds-gutter)] pb-3 no-scrollbar"
+            onPointerDown={onPointerDown}
+            onPointerMove={onPointerMove}
+            onPointerUp={onPointerUp}
+            onPointerLeave={onPointerUp}
+            onPointerCancel={onPointerUp}
+          >
+            {categories.length === 0 ? (
+              categoriesError ? (
+                <div role="alert" className="flex min-w-full flex-col items-center gap-3 py-6 text-center">
+                  <p className="font-body text-sm text-destructive">بارگذاری دسته‌بندی‌ها انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.</p>
+                  <button type="button" onClick={() => void reloadCategories(true)} className="ds-btn ds-btn--outline ds-btn--sm">
+                    دوباره تلاش کنید
+                  </button>
+                </div>
+              ) : (
+                <p className="min-w-full py-6 text-center font-body text-sm text-muted-foreground">
+                  دسته‌بندی‌ای برای نمایش وجود ندارد.
+                </p>
+              )
+            ) : categories.map((cat) => {
+              const isActive =
+                (cat.isSub && cat.slug === selectedSubcategory) ||
+                (!cat.isSub && cat.slug === selectedCategory && !selectedSubcategory);
+              const count = categoryCounts[cat.slug] ?? 0;
+              return (
+                <button
+                  key={cat.slug}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    if (cat.isSub) {
+                      setSelectedSubcategory(cat.slug);
+                      setSelectedCategory(cat.parentSlug || "");
+                    } else {
+                      setSelectedCategory(cat.slug);
+                      setSelectedSubcategory("");
+                    }
+                    setSelectedModel(null);
+                    pauseAuto();
+                  }}
+                  className={`group flex w-[6.5rem] shrink-0 snap-start flex-col gap-2 rounded-2xl border p-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                    isActive
+                      ? "border-primary/70 bg-primary/10"
+                      : "border-border/70 bg-card/50 hover:border-primary/40"
+                  }`}
+                >
+                  <span className="relative block aspect-square w-full overflow-hidden rounded-xl bg-secondary/40">
+                    {cat.image ? (
+                      <OptimizedImage
+                        src={cat.image}
+                        alt=""
+                        fill
+                        sizes="104px"
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center font-display text-xs text-muted-foreground">
+                        {cat.name.slice(0, 2)}
+                      </span>
+                    )}
+                    {isActive ? (
+                      <span className="absolute end-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                        <Check className="h-3 w-3" aria-hidden />
+                      </span>
+                    ) : null}
+                  </span>
+                  <span className={`line-clamp-2 px-1 pb-1 font-body text-xs leading-5 ${isActive ? "font-bold text-primary" : "text-foreground/80"}`}>
+                    {cat.name}
+                  </span>
+                  {count > 0 ? (
+                    <span className="-mt-1 pb-0.5 font-body text-xs text-muted-foreground">
+                      {count.toLocaleString("fa-IR")} مدل
+                    </span>
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+          <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-l from-background to-transparent" />
+        </div>
       </div>
 
-      <div className={selectedModel ? "grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]" : "grid gap-6"}>
+      <div className="ds-container">
+
+      <div className={selectedModel ? "grid gap-6 pb-10 lg:grid-cols-[minmax(0,1fr)_380px]" : "grid gap-6 pb-10"}>
         <div className="min-w-0">{renderModelsGrid()}</div>
 
-        {selectedModel && <aside className="lg:sticky lg:top-24 space-y-4">
+        {selectedModel && <aside className="space-y-4 lg:sticky lg:top-[calc(var(--ds-header-h)+1.25rem)] lg:self-start">
           {selectedModel && (
             <motion.div
               initial={{ opacity: 0, x: 40 }}
               animate={{ opacity: 1, x: 0 }}
-              className="bg-background border border-secondary/40 rounded-2xl p-4"
+              className="ds-panel p-4"
             >
               <h3 className="font-display text-lg font-bold mb-4">پروژه‌های مرتبط</h3>
               {relatedProjectsLoading ? (
@@ -671,7 +713,9 @@ export default function InteractiveCatalogClient({
                           <OptimizedImage
                             src={project.cover_image}
                             alt={project.title as string}
-                            className="w-full h-full object-cover"
+                            fill
+                            sizes="80px"
+                            className="object-cover"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center text-muted-foreground">
@@ -700,6 +744,8 @@ export default function InteractiveCatalogClient({
           )}
         </aside>}
       </div>
+      </div>
+
       {selectedCategory && (
         <>
           <CategoryProjectsSlider
@@ -710,10 +756,7 @@ export default function InteractiveCatalogClient({
             error={categoryProjectsError}
             onRetry={() => setCategoryProjectsAttempt((attempt) => attempt + 1)}
           />
-          <ProductSlider
-            curtainCategorySlug={selectedCategory}
-            categoryName={selectedCategoryInfo?.name}
-          />
+          <ProductSlider />
         </>
       )}
     </div>

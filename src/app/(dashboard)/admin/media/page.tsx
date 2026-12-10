@@ -197,7 +197,7 @@ export default function AdminMediaLibraryPage() {
       </div>
 
       {error && (
-        <div className="break-words rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-[11px] text-destructive">
+        <div className="break-words rounded-lg border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive">
           {error}
         </div>
       )}
@@ -258,7 +258,7 @@ export default function AdminMediaLibraryPage() {
                     className="object-cover"
                     sizes="(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw"
                   />
-                  <div className="absolute top-2 right-2 flex h-5 items-center rounded bg-black/60 px-1.5 text-[11px] text-white backdrop-blur">
+                  <div className="absolute top-2 right-2 flex h-5 items-center rounded bg-black/60 px-1.5 text-xs text-white backdrop-blur">
                     {media.width}×{media.height}
                   </div>
                   <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent p-2">
@@ -284,13 +284,13 @@ export default function AdminMediaLibraryPage() {
                         aria-busy={Boolean(updating[media.id])}
                       />
                       {updating[media.id] ? (
-                        <span className="mt-1 inline-flex items-center gap-1 text-[11px] text-muted-foreground" role="status">
+                        <span className="mt-1 inline-flex items-center gap-1 text-xs text-muted-foreground" role="status">
                           <Loader2 className="h-3 w-3 animate-spin" /> در حال ذخیره…
                         </span>
                       ) : updateStatus[media.id] === "saved" ? (
-                        <span className="mt-1 text-[11px] text-emerald-600" role="status">ذخیره شد</span>
+                        <span className="mt-1 text-xs text-emerald-600" role="status">ذخیره شد</span>
                       ) : updateStatus[media.id] === "error" ? (
-                        <span className="mt-1 text-[11px] text-destructive" role="status">ذخیره ناموفق بود</span>
+                        <span className="mt-1 text-xs text-destructive" role="status">ذخیره ناموفق بود</span>
                       ) : null}
                     </div>
                     <div className="flex shrink-0 gap-2">
@@ -298,7 +298,7 @@ export default function AdminMediaLibraryPage() {
                         type="button"
                         onClick={() => handleDelete(media.id)}
                         disabled={deleting === media.id}
-                        className="flex h-11 w-11 items-center justify-center rounded border border-destructive/20 text-[11px] text-destructive hover:bg-destructive/5 disabled:opacity-40"
+                        className="flex h-11 w-11 items-center justify-center rounded border border-destructive/20 text-xs text-destructive hover:bg-destructive/5 disabled:opacity-40"
                         aria-label="حذف"
                       >
                         {deleting === media.id ? (
@@ -311,7 +311,7 @@ export default function AdminMediaLibraryPage() {
                         <button
                           type="button"
                           onClick={() => handleForceDelete(media.id)}
-                          className="flex h-11 w-11 items-center justify-center rounded border border-accent/20 text-[11px] text-accent hover:bg-accent/5"
+                          className="flex h-11 w-11 items-center justify-center rounded border border-accent/20 text-xs text-accent hover:bg-accent/5"
                           aria-label="حذف قوالی"
                           title="این رسانه در جای‌های دیگری استفاده شده است"
                         >
@@ -321,7 +321,7 @@ export default function AdminMediaLibraryPage() {
                     </div>
                   </div>
                   <div className="mt-1 flex items-center gap-1">
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                      {media.usageCount ?? 0} استفاده
                     </span>
                   </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useRef, useState, useEffect } from "react";
 import { ZoomIn, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { mediaKey } from "@/lib/storeImage";
 import { OptimizedImage } from "@/components/ui/image";
@@ -23,6 +23,17 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
   const [hovering, setHovering] = useState(false);
   const [lightbox, setLightbox] = useState(false);
+  const thumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const lightboxThumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  // Keep the active thumbnail visible in its rail (main view + lightbox).
+  useEffect(() => {
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "auto"
+      : "smooth";
+    thumbRefs.current[activeIndex]?.scrollIntoView({ block: "nearest", inline: "center", behavior });
+    lightboxThumbRefs.current[activeIndex]?.scrollIntoView({ block: "nearest", inline: "center", behavior });
+  }, [activeIndex]);
 
   useEffect(() => {
     if (!focusUrl || images.length === 0) return;
@@ -86,15 +97,15 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
               sizes="(max-width: 1024px) 100vw, 500px"
               className={cn(
                 "object-cover transition-transform duration-150",
-                hovering ? "scale-[1.9]" : "scale-100"
+                hovering ? "motion-safe:scale-[1.9]" : "scale-100"
               )}
               style={hovering ? { transformOrigin: `${origin.x}% ${origin.y}%` } : undefined}
               priority
               quality={90}
             />
             <span className="pointer-events-none absolute bottom-3 end-3 flex items-center gap-1.5 rounded-full bg-background/70 px-3 py-1.5 backdrop-blur-md">
-              <ZoomIn className="h-3.5 w-3.5 text-primary" />
-              <span className="font-body text-[11px] text-foreground">برای بزرگ‌نمایی، اشاره کنید</span>
+              <ZoomIn className="h-3.5 w-3.5 text-primary" aria-hidden />
+              <span className="font-body text-xs text-foreground">برای بزرگ‌نمایی لمس کنید</span>
             </span>
             </button>
           </DialogTrigger>
@@ -105,17 +116,17 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
                 type="button"
                 onClick={() => go(-1)}
                 aria-label="تصویر قبلی"
-                className="absolute top-1/2 start-3 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
+                className="absolute top-1/2 start-3 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
               >
-                <ChevronRight className="h-5 w-5" />
+                <ChevronRight className="h-5 w-5" aria-hidden />
               </button>
               <button
                 type="button"
                 onClick={() => go(1)}
                 aria-label="تصویر بعدی"
-                className="absolute top-1/2 end-3 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
+                className="absolute top-1/2 end-3 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
               >
-                <ChevronLeft className="h-5 w-5" />
+                <ChevronLeft className="h-5 w-5" aria-hidden />
               </button>
             </>
           )}
@@ -126,6 +137,9 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
             {images.map((img, i) => (
               <button
                 key={`${img.url}-${i}`}
+                ref={(el) => {
+                  thumbRefs.current[i] = el;
+                }}
                 type="button"
                 onClick={() => setActiveIndex(i)}
                 aria-label={`نمایش تصویر ${i + 1}`}
@@ -144,6 +158,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
       </div>
 
         <DialogContent
+          showCloseButton={false}
           aria-modal="true"
           aria-describedby={undefined}
           className="!fixed !inset-0 !left-0 !top-0 !flex !h-[100dvh] !max-h-[100dvh] !w-screen !max-w-none !translate-x-0 !translate-y-0 !flex-col !items-center !justify-center !gap-0 !overflow-hidden !rounded-none !border-0 !bg-black/95 !p-4 sm:!rounded-none"
@@ -160,7 +175,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
             aria-label="بستن گالری"
             className="absolute top-5 end-5 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
-            <X className="h-5 w-5" />
+            <X className="h-5 w-5" aria-hidden />
           </button>
           <button
             type="button"
@@ -171,7 +186,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
             aria-label="تصویر قبلی"
             className="absolute top-1/2 start-4 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
-            <ChevronRight className="h-6 w-6" />
+            <ChevronRight className="h-6 w-6" aria-hidden />
           </button>
           <button
             type="button"
@@ -182,7 +197,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
             aria-label="تصویر بعدی"
             className="absolute top-1/2 end-4 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
-            <ChevronLeft className="h-6 w-6" />
+            <ChevronLeft className="h-6 w-6" aria-hidden />
           </button>
 
           <div className="relative min-h-0 w-full max-w-5xl flex-1" onClick={(e) => e.stopPropagation()}>
@@ -205,6 +220,9 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
             {images.map((img, i) => (
               <button
                 key={i}
+                ref={(el) => {
+                  lightboxThumbRefs.current[i] = el;
+                }}
                 type="button"
                 onClick={() => setActiveIndex(i)}
                 className={`h-14 w-14 shrink-0 overflow-hidden rounded-lg border-2 transition-opacity ${

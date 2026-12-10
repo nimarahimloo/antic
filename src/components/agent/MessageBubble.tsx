@@ -15,15 +15,16 @@ function InternalLink({ href, children, onNavigate }: { href: string | undefined
         href={href}
         target="_blank"
         rel="noreferrer"
-        className="inline-flex items-center gap-0.5 font-semibold text-primary underline-offset-2 hover:underline"
+        className="inline-flex items-center gap-0.5 font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
       >
         {children}
-        <ExternalLink className="h-3 w-3" />
+        <ExternalLink className="h-3 w-3" aria-hidden />
+        <span className="sr-only">(لینک خارجی، در پنجره جدید باز می‌شود)</span>
       </a>
     );
   }
   return (
-    <Link href={href} onClick={() => onNavigate?.()} className="font-semibold text-primary underline-offset-2 hover:underline">
+    <Link href={href} onClick={() => onNavigate?.()} className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
       {children}
     </Link>
   );
@@ -33,36 +34,53 @@ function ModelCards({ items, onNavigate }: { items: Array<{ id: string; href?: s
   if (!items?.length) return null;
   return (
     <div className="mt-2.5 grid grid-cols-2 gap-2" dir="rtl">
-      {items.map((it) => (
-        <Link
-          key={it.id || it.href}
-          href={it.href || "#"}
-          onClick={() => onNavigate?.()}
-          className="group overflow-hidden rounded-xl border border-secondary/60 bg-background/80 shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md"
-        >
-          <div className="relative aspect-[4/3] overflow-hidden bg-secondary/30">
-            {it.image ? (
-              <OptimizedImage
-                src={it.image}
-                alt=""
-                fill
-                className="object-cover transition duration-300 group-hover:scale-105"
-                sizes="50vw"
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-[11px] text-muted-foreground">
-                بدون تصویر
-              </div>
-            )}
-          </div>
-          <div className="p-2">
-            <p className="line-clamp-1 font-display text-[11px] font-bold text-foreground">{it.title}</p>
-            {it.subtitle && (
-              <p className="mt-0.5 line-clamp-1 font-body text-[11px] text-muted-foreground">{it.subtitle}</p>
-            )}
-          </div>
-        </Link>
-      ))}
+      {items.map((it) => {
+        const card = (
+          <>
+            <div className="relative aspect-[4/3] overflow-hidden bg-secondary/30">
+              {it.image ? (
+                <OptimizedImage
+                  src={it.image}
+                  alt=""
+                  fill
+                  className="object-cover transition duration-300 group-hover:scale-105 motion-reduce:transition-none"
+                  sizes="50vw"
+                />
+              ) : (
+                <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                  بدون تصویر
+                </div>
+              )}
+            </div>
+            <div className="p-2">
+              <p className="line-clamp-1 font-display text-xs font-bold text-foreground">{it.title}</p>
+              {it.subtitle && (
+                <p className="mt-0.5 line-clamp-1 font-body text-xs text-muted-foreground">{it.subtitle}</p>
+              )}
+            </div>
+          </>
+        );
+        const cardClass =
+          "group overflow-hidden rounded-xl border border-secondary/60 bg-background/80 shadow-sm";
+        // Cards without a destination are not links — never render a dead "#" link.
+        if (!it.href) {
+          return (
+            <div key={it.id || it.title} className={cardClass}>
+              {card}
+            </div>
+          );
+        }
+        return (
+          <Link
+            key={it.id || it.href}
+            href={it.href}
+            onClick={() => onNavigate?.()}
+            className={`${cardClass} transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none motion-reduce:hover:translate-y-0`}
+          >
+            {card}
+          </Link>
+        );
+      })}
     </div>
   );
 }
@@ -73,14 +91,37 @@ function LinkButtons({ items, onNavigate }: { items: Array<{ label: string; href
     <div className="mt-2.5 flex flex-wrap gap-1.5" dir="rtl">
       {items.map((it, i) => {
         const inner = (
-          <span className="inline-flex items-center gap-1 rounded-full border border-primary/35 bg-primary/5 px-3 py-1.5 font-body text-[11px] font-bold text-primary transition hover:bg-primary/15 active:scale-95">
+          <span
+            className={`inline-flex min-h-[2.75rem] items-center gap-1 rounded-full border border-primary/35 bg-primary/5 px-4 py-2 font-body text-xs font-bold text-primary ${
+              it.href
+                ? "transition hover:bg-primary/15 active:scale-95 motion-reduce:transition-none"
+                : "cursor-default"
+            }`}
+          >
             {it.label}
           </span>
         );
-        if (it.href?.startsWith("http")) {
-          return <a key={i} href={it.href} target="_blank" rel="noreferrer">{inner}</a>;
+        const focusClass =
+          "inline-flex rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary";
+        if (!it.href) {
+          return (
+            <span key={i} className="inline-flex">
+              {inner}
+            </span>
+          );
         }
-        return <Link key={i} href={it.href || "/"} onClick={() => onNavigate?.()}>{inner}</Link>;
+        if (it.href.startsWith("http")) {
+          return (
+            <a key={i} href={it.href} target="_blank" rel="noreferrer" className={focusClass} aria-label={`${it.label} (لینک خارجی)`}>
+              {inner}
+            </a>
+          );
+        }
+        return (
+          <Link key={i} href={it.href} onClick={() => onNavigate?.()} className={focusClass}>
+            {inner}
+          </Link>
+        );
       })}
     </div>
   );
@@ -95,7 +136,7 @@ function QuickReplies({ items, onPick }: { items: Array<{ label: string; message
           key={i}
           type="button"
           onClick={() => onPick(item.message || item.label)}
-          className="rounded-full border border-primary/40 bg-card px-3 py-1.5 font-body text-[11px] font-medium text-primary shadow-sm transition hover:bg-primary hover:text-primary-foreground active:scale-[0.98]"
+          className="min-h-[2.75rem] rounded-full border border-primary/40 bg-card px-4 py-2 font-body text-xs font-medium text-primary shadow-sm transition hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary active:scale-[0.98] motion-reduce:transition-none"
         >
           {item.label}
         </button>
@@ -163,9 +204,9 @@ function CopyBtn({ text }: { text: string }) {
           /* ignore */
         }
       }}
-      className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground/50 transition hover:bg-black/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground transition hover:bg-black/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary motion-reduce:transition-none"
     >
-      {ok ? <Check className="h-3 w-3 text-primary" /> : <Copy className="h-3 w-3" />}
+      {ok ? <Check className="h-4 w-4 text-primary" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
       <span className="sr-only" role="status">
         {ok ? "کپی شد" : ""}
       </span>
@@ -176,18 +217,20 @@ function CopyBtn({ text }: { text: string }) {
 /** Typing — bot LEFT (messenger) */
 export function TypingIndicator({ mode = "customer" }: { mode?: "customer" | "admin" }) {
   return (
-    <div dir="ltr" className="flex items-end justify-start gap-2" aria-label="در حال نوشتن">
+    <div dir="ltr" role="status" className="flex items-end justify-start gap-2">
+      <span className="sr-only">دستیار در حال نوشتن است</span>
       <div
+        aria-hidden="true"
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
           mode === "admin" ? "bg-foreground text-background" : "bg-primary/15 text-primary"
         }`}
       >
-        <Bot className="h-3.5 w-3.5" />
+        <Bot className="h-3.5 w-3.5" aria-hidden />
       </div>
-      <div className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-secondary/40 bg-card px-4 py-3 shadow-sm">
-        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/55 [animation-delay:-0.3s]" />
-        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/55 [animation-delay:-0.15s]" />
-        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/55" />
+      <div aria-hidden="true" className="flex items-center gap-1.5 rounded-2xl rounded-bl-md border border-secondary/40 bg-card px-4 py-3 shadow-sm">
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/55 [animation-delay:-0.3s] motion-reduce:animate-none" />
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/55 [animation-delay:-0.15s] motion-reduce:animate-none" />
+        <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-muted-foreground/55 motion-reduce:animate-none" />
       </div>
     </div>
   );
@@ -204,7 +247,7 @@ export default function MessageBubble({ message, onQuickReply, mode = "customer"
 
   if (isUser) {
     return (
-      <div dir="ltr" className="group flex animate-in fade-in slide-in-from-bottom-1 items-end justify-end gap-2 duration-200">
+      <div dir="ltr" role="article" aria-label="پیام شما" className="group flex animate-in fade-in slide-in-from-bottom-1 items-end justify-end gap-2 duration-200 motion-reduce:animate-none">
         <div className="max-w-[min(82%,300px)] space-y-1 sm:max-w-[78%]">
           {(message.attachments?.length ?? 0) > 0 && (
             <div className="flex flex-wrap justify-end gap-1.5">
@@ -213,7 +256,7 @@ export default function MessageBubble({ message, onQuickReply, mode = "customer"
                   <OptimizedImage
                     key={i}
                     src={a.url}
-                    alt=""
+                    alt="تصویر پیوست‌شده"
                     width={176}
                     height={176}
                     className="max-h-44 max-w-full rounded-2xl rounded-br-md border border-primary/15 object-cover shadow-sm"
@@ -231,28 +274,29 @@ export default function MessageBubble({ message, onQuickReply, mode = "customer"
             </div>
           ) : null}
           {message.pending && (
-            <p className="text-left font-body text-[11px] text-muted-foreground/80">در حال ارسال…</p>
+            <p className="text-left font-body text-xs text-muted-foreground/80">در حال ارسال…</p>
           )}
         </div>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary">
-          <User className="h-3.5 w-3.5" />
+        <div aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/20 text-primary">
+          <User className="h-3.5 w-3.5" aria-hidden />
         </div>
       </div>
     );
   }
 
   return (
-    <div dir="ltr" className="group flex animate-in fade-in slide-in-from-bottom-1 items-end justify-start gap-2 duration-200">
+    <div dir="ltr" role="article" aria-label="دستیار آنتیک" className="group flex animate-in fade-in slide-in-from-bottom-1 items-end justify-start gap-2 duration-200 motion-reduce:animate-none">
       <div
+        aria-hidden="true"
         className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${
           mode === "admin" ? "bg-foreground text-background" : "bg-primary/15 text-primary"
         }`}
       >
-        <Bot className="h-3.5 w-3.5" />
+        <Bot className="h-3.5 w-3.5" aria-hidden />
       </div>
       <div className="w-full max-w-[min(88%,340px)] sm:max-w-[82%]">
-        <div className="relative rounded-2xl rounded-bl-md border border-secondary/40 bg-card px-3.5 py-2.5 pl-9 text-right shadow-sm">
-          <div className="absolute left-1.5 top-1.5">
+        <div className="relative rounded-2xl rounded-bl-md border border-secondary/40 bg-card px-3.5 py-2.5 pl-11 text-right shadow-sm">
+          <div className="absolute left-1 top-1">
             <CopyBtn text={message.content || ""} />
           </div>
           {message.content ? <MarkdownBody content={message.content} onNavigate={onNavigate} /> : null}

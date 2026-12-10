@@ -1,9 +1,25 @@
 "use client";
 
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, LayoutDashboard, LogIn, User, ChevronLeft, Phone } from "lucide-react";
+import {
+  Menu,
+  X,
+  LayoutDashboard,
+  LogIn,
+  User,
+  ChevronLeft,
+  Phone,
+  Search,
+  Sparkles,
+  Images,
+  LayoutGrid,
+  ShoppingBag,
+  Info,
+  House,
+  Clock3,
+} from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { openAuthModal } from "@/components/auth/AuthModalHost";
 import GlobalSearch from "@/components/GlobalSearch";
@@ -16,15 +32,20 @@ import {
   SheetDescription,
 } from "@/components/ui/sheet";
 import { OptimizedImage } from "@/components/ui/image";
+import {
+  SITE_PHONE_DISPLAY,
+  SITE_PHONE_HREF,
+  SITE_EMAIL,
+} from "@/lib/siteContact";
 import { cn } from "@/lib/utils";
 
 const NAV = [
-  { label: "خانه", to: "/" },
-  { label: "کاتالوگ", to: "/catalog" },
-  { label: "نمونه‌های اجرا", to: "/projects" },
-  { label: "فروشگاه", to: "/shop" },
-  { label: "درباره ما", to: "/about" },
-  { label: "تماس", to: "/contact" },
+  { label: "خانه", to: "/", icon: House },
+  { label: "کاتالوگ", to: "/catalog", icon: Images },
+  { label: "نمونه‌های اجرا", to: "/projects", icon: LayoutGrid },
+  { label: "فروشگاه", to: "/shop", icon: ShoppingBag },
+  { label: "درباره ما", to: "/about", icon: Info },
+  { label: "تماس", to: "/contact", icon: Phone },
 ];
 
 const DEFAULT_LOGO = "/brand/mark.svg";
@@ -40,7 +61,7 @@ function subscribeToScroll(onStoreChange: () => void) {
 }
 
 function getScrollSnapshot() {
-  return window.scrollY > 24;
+  return window.scrollY > 12;
 }
 
 function getServerScrollSnapshot() {
@@ -54,6 +75,7 @@ export default function Header() {
     getServerScrollSnapshot,
   );
   const [openPathname, setOpenPathname] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const pathname = usePathname();
   const open = pathname !== null && openPathname === pathname;
   const { user, isAuthenticated, appPublicSettings } = useAuth();
@@ -63,44 +85,72 @@ export default function Header() {
     appPublicSettings?.public_settings?.logo_url ||
     appPublicSettings?.public_settings?.logoUrl ||
     DEFAULT_LOGO;
+  const contactSettings = appPublicSettings?.public_settings as
+    | { contact?: { phone?: unknown; phone_display?: unknown } }
+    | undefined;
+  const rawPhone = String(contactSettings?.contact?.phone || "").replace(/[^\d+]/g, "");
+  const phoneHref = rawPhone ? `tel:${rawPhone}` : SITE_PHONE_HREF;
+  const phoneDisplay = String(
+    contactSettings?.contact?.phone_display || SITE_PHONE_DISPLAY,
+  );
+
+  // Close transient chrome on navigation.
+  useEffect(() => {
+    setSearchOpen(false); // eslint-disable-line react-hooks/set-state-in-effect
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!searchOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSearchOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [searchOpen]);
 
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 transition-all duration-300",
+        "sticky top-0 z-40 border-b bg-background/95 backdrop-blur-xl transition-[border-color,box-shadow] duration-300",
         scrolled
-          ? "bg-background/90 backdrop-blur-md border-b border-secondary/60 shadow-sm"
-          : "bg-transparent border-b border-transparent",
+          ? "border-border/80 shadow-[0_18px_44px_-34px_rgba(0,0,0,0.95)]"
+          : "border-border/45",
       )}
     >
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-1 px-2.5 min-[360px]:gap-2 min-[360px]:px-4 sm:h-20 sm:px-5 lg:px-10">
-        <Link href="/" className="group flex shrink-0 items-center gap-2.5 sm:gap-3">
+      <div className="ds-container flex h-[var(--ds-header-h)] items-center justify-between gap-2 sm:gap-3">
+        <Link
+          href="/"
+          className="group flex min-w-0 shrink-0 items-center gap-2.5"
+          aria-label="پرده آنتیک — صفحه اصلی"
+        >
           <OptimizedImage
             src={logoSrc}
-            alt="Antic Curtain"
-            className="h-9 w-9 object-contain transition-transform group-hover:scale-105 sm:h-11 sm:w-11"
+            alt=""
+            className="h-9 w-9 object-contain transition-transform duration-500 group-hover:scale-105 sm:h-10 sm:w-10"
             width={44}
             height={44}
+            priority
           />
-          <span className="hidden flex-col leading-none sm:flex">
-            <span className="font-display text-lg font-bold text-foreground">پرده آنتیک</span>
-            <span className="font-body text-[11px] tracking-wider text-primary">ANTIC CURTAIN</span>
+          <span className="flex min-w-0 flex-col leading-none">
+            <span className="font-display text-[1.05rem] font-extrabold tracking-tight text-foreground sm:text-lg">
+              پرده آنتیک
+            </span>
+            <span className="ds-latin mt-1 hidden font-body text-[9px] text-primary/90 sm:block">
+              ANTIC CURTAIN
+            </span>
           </span>
         </Link>
 
-        <nav className="hidden items-center gap-6 lg:flex" aria-label="منوی اصلی">
+        <nav className="hidden items-center gap-0.5 lg:flex" aria-label="منوی اصلی">
           {NAV.map((item) => {
             const active = isActivePath(pathname, item.to);
             return (
               <Link
                 key={item.label}
                 href={item.to}
-                className={cn(
-                  "rounded-lg px-2 py-1.5 font-body text-sm font-medium transition-colors",
-                  active
-                    ? "bg-primary/10 text-primary"
-                    : "text-foreground/75 hover:bg-secondary/50 hover:text-primary",
-                )}
+                data-active={active ? "true" : undefined}
+                className="ds-nav-link"
+                aria-current={active ? "page" : undefined}
               >
                 {item.label}
               </Link>
@@ -108,131 +158,206 @@ export default function Header() {
           })}
         </nav>
 
-        <div className="flex flex-1 items-center justify-end gap-2 sm:gap-2.5">
-          <GlobalSearch compact className="hidden max-w-[min(100%,20rem)] flex-1 sm:block sm:flex-none" />
-          {isAdmin && (
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="hidden w-56 xl:block">
+            <GlobalSearch compact />
+          </div>
+
+          <button
+            type="button"
+            onClick={() => window.dispatchEvent(new Event("antic:assistant:open"))}
+            className="ds-icon-btn hidden h-10 w-10 md:inline-flex"
+            aria-label="گفتگو با دستیار آنتیک"
+            aria-haspopup="dialog"
+          >
+            <Sparkles className="h-4 w-4" aria-hidden />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSearchOpen((value) => !value);
+              setOpenPathname(null);
+            }}
+            className={cn(
+              "ds-icon-btn h-10 w-10",
+              searchOpen && "border-primary/60 text-primary",
+              "xl:hidden",
+            )}
+            aria-label={searchOpen ? "بستن جستجو" : "جستجو"}
+            aria-expanded={searchOpen}
+            aria-controls="header-search-panel"
+          >
+            {searchOpen ? (
+              <X className="h-4 w-4" aria-hidden />
+            ) : (
+              <Search className="h-4 w-4" aria-hidden />
+            )}
+          </button>
+
+          {isAdmin ? (
             <Link
               href="/admin"
-              className="hidden items-center gap-1.5 rounded-xl border border-primary/50 bg-primary/10 px-3 py-1.5 font-display text-xs font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground md:inline-flex"
+              className="ds-btn ds-btn--outline ds-btn--sm hidden md:inline-flex"
             >
-              <LayoutDashboard className="h-3.5 w-3.5" />
-              پنل مدیریت
+              <LayoutDashboard className="h-4 w-4" aria-hidden />
+              <span className="hidden xl:inline">پنل مدیریت</span>
+              <span className="xl:hidden">پنل</span>
             </Link>
-          )}
-          {isUser && (
+          ) : isUser ? (
             <Link
               href="/account"
-              className="hidden items-center gap-1.5 rounded-xl border border-primary/50 bg-primary/10 px-3 py-1.5 font-display text-xs font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground sm:inline-flex"
+              className="ds-btn ds-btn--outline ds-btn--sm hidden md:inline-flex"
             >
-              <User className="h-3.5 w-3.5" />
-              حساب من
+              <User className="h-4 w-4" aria-hidden />
+              <span className="hidden xl:inline">حساب من</span>
+              <span className="xl:hidden">حساب</span>
             </Link>
-          )}
-          {!isAuthenticated && (
+          ) : (
             <button
               type="button"
               onClick={() => openAuthModal("login")}
-              className="hidden items-center gap-1.5 rounded-xl border border-secondary px-3 py-1.5 font-body text-xs text-foreground/80 transition-colors hover:border-primary hover:text-primary sm:inline-flex"
+              className="ds-btn ds-btn--outline ds-btn--sm hidden md:inline-flex"
             >
-              <LogIn className="h-3.5 w-3.5" />
+              <LogIn className="h-4 w-4" aria-hidden />
               ورود
             </button>
           )}
 
-          <Link
-            href="/contact"
-            className="flex h-10 items-center justify-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-2.5 text-primary transition-colors hover:bg-primary hover:text-primary-foreground min-[360px]:px-4 lg:px-5"
-            aria-label="تماس با ما"
+          <a
+            href={phoneHref}
+            className="ds-btn ds-btn--primary ds-btn--sm hidden sm:inline-flex"
+            aria-label={`تماس و مشاوره: ${phoneDisplay}`}
           >
-            <svg className="h-5 w-5 shrink-0" fill="currentColor" viewBox="0 0 24 24">
-              <path d="M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35-.03.74-.25 1.02l-2.2 2.2z" />
-            </svg>
-            <span className="hidden font-body text-xs font-bold lg:inline">تماس با ما</span>
-          </Link>
-
-          <PWAInstallButton
-            variant="ghost"
-            showLabel={false}
-            className="h-10 w-10 p-0 lg:w-auto lg:px-3"
-            aria-label="نصب اپلیکیشن پرده آنتیک"
-          />
+            <Phone className="h-4 w-4" aria-hidden />
+            <span className="hidden xl:inline">تماس و مشاوره</span>
+            <span className="xl:hidden">تماس</span>
+          </a>
 
           <button
             type="button"
             className={cn(
-              "relative flex h-10 w-10 items-center justify-center rounded-xl border transition-colors lg:hidden",
-              open
-                ? "border-primary/60 bg-primary/10 text-primary"
-                : "border-secondary text-foreground hover:border-primary/50 hover:text-primary",
+              "ds-icon-btn h-10 w-10 lg:hidden",
+              open && "border-primary/60 text-primary",
             )}
-            onClick={() => setOpenPathname(pathname)}
+            onClick={() => {
+              setOpenPathname(pathname);
+              setSearchOpen(false);
+            }}
             aria-label="باز کردن منو"
             aria-expanded={open}
             aria-controls="mobile-nav-drawer"
           >
-            <Menu className="h-5 w-5" />
+            <Menu className="h-5 w-5" aria-hidden />
           </button>
         </div>
       </div>
 
-      <Sheet open={open} onOpenChange={(nextOpen) => setOpenPathname(nextOpen ? pathname : null)}>
+      {searchOpen ? (
+        <>
+          <button
+            type="button"
+            className="fixed inset-0 top-[var(--ds-header-h)] z-30 cursor-default bg-background/70 backdrop-blur-sm xl:hidden"
+            onClick={() => setSearchOpen(false)}
+            aria-label="بستن جستجو"
+            tabIndex={-1}
+          />
+          <div
+            id="header-search-panel"
+            className="absolute inset-x-0 top-full z-40 border-b border-border/70 bg-background/95 px-0 py-4 shadow-2xl backdrop-blur-xl xl:hidden"
+          >
+            <div className="ds-container">
+              <GlobalSearch className="w-full" />
+              <p className="mt-2.5 text-center font-body text-xs text-muted-foreground">
+                بین مدل‌ها، پروژه‌ها، محصولات و صفحات جستجو کنید.
+              </p>
+            </div>
+          </div>
+        </>
+      ) : null}
+
+      <Sheet
+        open={open}
+        onOpenChange={(nextOpen) => setOpenPathname(nextOpen ? pathname : null)}
+      >
         <SheetContent
           id="mobile-nav-drawer"
-          className="fixed right-0 top-0 z-50 flex h-full w-[min(100vw_-_3rem,22rem)] flex-col gap-0 border-l border-secondary/50 bg-background p-0 sm:max-w-md"
+          className="fixed inset-y-0 right-0 z-50 flex h-full w-[min(100vw_-_2rem,23.5rem)] flex-col gap-0 border-l border-border/70 bg-background p-0"
         >
-          <SheetHeader className="space-y-0 border-b border-secondary/50 px-4 pb-4 pt-[max(1rem,env(safe-area-inset-top))] text-right">
+          <SheetHeader className="border-b border-border/70 px-5 pb-5 pt-[max(1.1rem,env(safe-area-inset-top))] text-right">
             <div className="flex items-center justify-between gap-3">
               <button
                 type="button"
                 onClick={() => setOpenPathname(null)}
-                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-secondary text-foreground/80 transition-colors hover:border-primary hover:text-primary"
+                className="ds-icon-btn h-10 w-10 shrink-0"
                 aria-label="بستن منو"
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden />
               </button>
               <div className="flex min-w-0 items-center gap-2.5">
                 <div className="min-w-0 text-right">
-                  <SheetTitle className="font-display text-base font-bold text-foreground">
+                  <SheetTitle className="font-display text-base font-extrabold text-foreground">
                     پرده آنتیک
                   </SheetTitle>
-                  <SheetDescription className="font-body text-[11px] tracking-wider text-primary">
+                  <SheetDescription className="ds-latin mt-1 font-body text-[9px] text-primary">
                     ANTIC CURTAIN
                   </SheetDescription>
                 </div>
                 <OptimizedImage
                   src={logoSrc}
                   alt=""
-                  className="h-10 w-10 shrink-0 object-contain"
-                  width={40}
-                  height={40}
+                  className="h-9 w-9 shrink-0 object-contain"
+                  width={36}
+                  height={36}
                 />
               </div>
             </div>
           </SheetHeader>
 
-          <div className="border-b border-secondary/40 px-4 py-3">
+          <div className="border-b border-border/60 px-5 py-3.5">
             <GlobalSearch className="w-full" />
           </div>
 
-          <nav className="flex-1 overflow-y-auto overscroll-contain px-2 py-3" aria-label="منوی موبایل">
-            <ul className="flex flex-col gap-0.5">
+          <nav
+            className="flex-1 overflow-y-auto overscroll-contain px-3 py-4"
+            aria-label="منوی موبایل"
+          >
+            <ul className="flex flex-col gap-1">
               {NAV.map((item) => {
                 const active = isActivePath(pathname, item.to);
+                const Icon = item.icon;
                 return (
                   <li key={item.label}>
                     <Link
                       href={item.to}
                       onClick={() => setOpenPathname(null)}
                       className={cn(
-                        "flex items-center justify-between gap-2 rounded-xl px-3 py-3 font-body text-sm transition-colors",
+                        "flex min-h-[3rem] items-center justify-between gap-3 rounded-xl px-3 py-2.5 font-body text-[0.95rem] transition-colors",
                         active
-                          ? "bg-primary/12 font-semibold text-primary"
-                          : "text-foreground/90 hover:bg-secondary/40 hover:text-foreground",
+                          ? "bg-primary/10 font-bold text-primary"
+                          : "text-foreground/85 hover:bg-secondary/50",
                       )}
                     >
-                      <span>{item.label}</span>
+                      <span className="flex items-center gap-3">
+                        <span
+                          className={cn(
+                            "flex h-8 w-8 items-center justify-center rounded-lg border",
+                            active
+                              ? "border-primary/30 bg-primary/10 text-primary"
+                              : "border-border/70 bg-card/50 text-muted-foreground",
+                          )}
+                          aria-hidden
+                        >
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        {item.label}
+                      </span>
                       <ChevronLeft
-                        className={cn("h-4 w-4 shrink-0 opacity-40", active && "text-primary opacity-80")}
+                        className={cn(
+                          "h-4 w-4 shrink-0 opacity-40",
+                          active && "text-primary opacity-80",
+                        )}
+                        aria-hidden
                       />
                     </Link>
                   </li>
@@ -240,27 +365,35 @@ export default function Header() {
               })}
             </ul>
 
-            <div className="my-3 border-t border-secondary/40" />
+            <div className="my-4 hairline" />
 
-            <ul className="flex flex-col gap-0.5">
-              <li>
-                <Link
-                  href="/contact"
-                  onClick={() => setOpenPathname(null)}
-                  className="flex items-center gap-2.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-3 font-display text-sm font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-                >
-                  <Phone className="h-4 w-4 shrink-0" />
-                  تماس با ما
-                </Link>
-              </li>
+            <div className="rounded-2xl border border-border/70 bg-card/60 p-4">
+              <p className="ds-eyebrow ds-eyebrow--plain text-xs">
+                مشاوره و بازدید
+              </p>
+              <a
+                href={phoneHref}
+                className="mt-2 flex items-center gap-2 font-display text-base font-bold text-foreground"
+                dir="ltr"
+              >
+                <Phone className="h-4 w-4 text-primary" aria-hidden />
+                {phoneDisplay}
+              </a>
+              <p className="mt-2 flex items-center gap-1.5 font-body text-xs text-muted-foreground">
+                <Clock3 className="h-3.5 w-3.5" aria-hidden />
+                شنبه تا پنجشنبه، ۱۰ تا ۱۹
+              </p>
+            </div>
+
+            <ul className="mt-4 flex flex-col gap-2">
               {isAdmin && (
                 <li>
                   <Link
                     href="/admin"
                     onClick={() => setOpenPathname(null)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-3 font-display text-sm font-bold text-primary transition-colors hover:bg-primary/10"
+                    className="ds-btn ds-btn--outline ds-btn--block"
                   >
-                    <LayoutDashboard className="h-4 w-4 shrink-0" />
+                    <LayoutDashboard className="h-4 w-4" aria-hidden />
                     پنل مدیریت
                   </Link>
                 </li>
@@ -270,9 +403,9 @@ export default function Header() {
                   <Link
                     href="/account"
                     onClick={() => setOpenPathname(null)}
-                    className="flex items-center gap-2.5 rounded-xl px-3 py-3 font-display text-sm font-bold text-primary transition-colors hover:bg-primary/10"
+                    className="ds-btn ds-btn--outline ds-btn--block"
                   >
-                    <User className="h-4 w-4 shrink-0" />
+                    <User className="h-4 w-4" aria-hidden />
                     حساب کاربری
                   </Link>
                 </li>
@@ -285,9 +418,9 @@ export default function Header() {
                       setOpenPathname(null);
                       openAuthModal("login");
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-3 font-body text-sm font-semibold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                    className="ds-btn ds-btn--outline ds-btn--block"
                   >
-                    <LogIn className="h-4 w-4 shrink-0" />
+                    <LogIn className="h-4 w-4" aria-hidden />
                     ورود / ثبت‌نام
                   </button>
                 </li>
@@ -295,11 +428,15 @@ export default function Header() {
             </ul>
           </nav>
 
-          <div className="border-t border-secondary/40 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <div className="border-t border-border/70 px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <a
+              href={`mailto:${SITE_EMAIL}`}
+              className="mb-3 block text-center font-body text-xs text-muted-foreground transition-colors hover:text-primary"
+              dir="ltr"
+            >
+              {SITE_EMAIL}
+            </a>
             <PWAInstallButton variant="outline" className="w-full" showLabel={true} />
-            <p className="mt-3 text-center font-body text-[11px] text-muted-foreground">
-              طراحی و اجرای پرده لوکس
-            </p>
           </div>
         </SheetContent>
       </Sheet>

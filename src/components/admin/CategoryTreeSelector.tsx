@@ -144,7 +144,7 @@ export default function CategoryTreeSelector({
                 e.stopPropagation();
                 toggleExpand(node.slug);
               }}
-              className="flex h-6 w-6 items-center justify-center rounded text-[11px] text-muted-foreground hover:text-primary transition-colors"
+              className="flex h-6 w-6 items-center justify-center rounded text-xs text-muted-foreground hover:text-primary transition-colors"
               aria-label={isExpanded(node.slug) ? "بستن زیردسته‌ها" : "باز کردن زیردسته‌ها"}
             >
               {isExpanded(node.slug) ? (
@@ -193,7 +193,7 @@ export default function CategoryTreeSelector({
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder={search ? "" : placeholder}
-          className="w-full rounded-xl border border-secondary bg-background px-4 py-2 font-body text-sm outline-none focus:border-primary placeholder:text-muted-foreground/60"
+          className="w-full rounded-xl border border-secondary bg-background px-4 py-2 font-body text-sm outline-none focus:border-primary placeholder:text-muted-foreground/75"
         />
         {search && (
           <button

@@ -1,15 +1,19 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { getCurtainModel, getProjectsByCategory } from "@/lib/server-data";
+import { ArrowLeft, Phone } from "lucide-react";
+import {
+  getCurtainCategories,
+  getCurtainModel,
+  getProjectsByCategory,
+} from "@/lib/server-data";
 import CurtainPreview from "@/components/catalog/CurtainPreview";
 import ProjectCard from "@/components/ProjectCard";
+import { Breadcrumbs } from "@/components/ds/Breadcrumbs";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
-import CurtainDetailClient from "./CurtainDetailClient";
 import { CurtainDetailPageSkeleton } from "@/components/Skeletons";
 
 export const revalidate = 3600; // ISR: revalidate curtain model every hour
-
 
 interface CurtainDetailPageProps {
   params: Promise<{ id: string }>;
@@ -34,16 +38,25 @@ async function getModel(id: string) {
   const model = await getCurtainModel(id);
   if (!model) return null;
 
+  const categorySlug = (model as CurtainModel).category_slug;
   let relatedProjects: Array<{ id: string; title: string; cover_image?: string }> = [];
-  if ((model as CurtainModel).category_slug) {
+  let categoryName = "";
+
+  if (categorySlug) {
     try {
-      relatedProjects = (await getProjectsByCategory(String((model as CurtainModel).category_slug))) as Array<{ id: string; title: string; cover_image?: string }>;
+      const [projects, categories] = await Promise.all([
+        getProjectsByCategory(String(categorySlug)),
+        getCurtainCategories(true),
+      ]);
+      relatedProjects = projects as Array<{ id: string; title: string; cover_image?: string }>;
+      categoryName =
+        categories.find((category) => category.slug === categorySlug)?.name ?? "";
     } catch {
       relatedProjects = [];
     }
   }
 
-  return { model: model as CurtainModel, relatedProjects };
+  return { model: model as CurtainModel, relatedProjects, categoryName };
 }
 
 export async function generateMetadata({ params }: CurtainDetailPageProps) {
@@ -75,98 +88,124 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
     notFound();
   }
 
-  const { model, relatedProjects } = data;
-  const hasInstall = Boolean(model.install_image);
+  const { model, relatedProjects, categoryName } = data;
 
   return (
-    <div className="bg-background pb-24">
-      <div className="mx-auto max-w-7xl px-5 pt-8 lg:px-10">
-        <nav className="flex items-center gap-2 font-body text-xs text-muted-foreground">
-          <Link href="/" className="transition-colors hover:text-primary">خانه</Link>
-          <span className="mx-1" aria-hidden>›</span>
-          <Link href="/catalog" className="transition-colors hover:text-primary">کاتالوگ</Link>
-          <span className="mx-1" aria-hidden>›</span>
-          <span className="text-foreground">{String(model.code || model.name)}</span>
-        </nav>
+    <div className="bg-background pb-16">
+      <div className="ds-container pt-5 sm:pt-7">
+        <Breadcrumbs
+          items={[
+            { label: "کاتالوگ", href: "/catalog" },
+            ...(categoryName
+              ? [
+                  {
+                    label: categoryName,
+                    href: `/catalog?category=${encodeURIComponent(
+                      String(model.category_slug)
+                    )}`,
+                  },
+                ]
+              : []),
+            { label: String(model.name || model.code || "مدل پرده") },
+          ]}
+        />
       </div>
 
-      <div className="mx-auto max-w-7xl px-5 py-8 lg:px-10 lg:py-12">
-        <div className="grid gap-10 lg:grid-cols-2 lg:gap-14">
-          <div className="flex flex-col">
-            <CurtainPreview fabric={model} publicMode />
-            {hasInstall && (
-              <div className="mt-3 flex items-center gap-2 text-[11px] text-primary">
-                <span>نمای نصب این مدل</span>
-              </div>
-            )}
+      <div className="ds-container mt-5 sm:mt-7">
+        <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-6">
+            <div className="lg:sticky lg:top-[calc(var(--ds-header-h)+1.25rem)]">
+              <CurtainPreview fabric={model} publicMode />
+            </div>
           </div>
 
-          <div>
-            <div className="rounded-3xl border border-secondary/60 bg-card p-6 lg:p-8">
-              <div className="flex items-start justify-between gap-3">
+          <div className="lg:col-span-6">
+            <div className="flex flex-wrap items-center gap-2">
+              {model.code ? (
+                <span className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-body text-xs text-primary">
+                  {String(model.code)}
+                </span>
+              ) : null}
+              {categoryName ? (
+                <span className="rounded-full border border-border/70 px-3 py-1 font-body text-xs text-muted-foreground">
+                  {categoryName}
+                </span>
+              ) : null}
+            </div>
+
+            <h1 className="ds-display mt-4 text-3xl leading-tight sm:text-4xl">
+              {String(model.name || model.code)}
+            </h1>
+
+            {model.description ? (
+              <p className="mt-3 max-w-xl font-body text-sm leading-8 text-muted-foreground">
+                {String(model.description)}
+              </p>
+            ) : null}
+
+            <div className="mt-6 grid grid-cols-2 gap-2.5 sm:gap-3">
+              {model.fabric ? <Spec label="نوع پارچه" value={String(model.fabric)} /> : null}
+              {model.color ? <Spec label="رنگ" value={String(model.color)} /> : null}
+              {model.texture ? <Spec label="بافت" value={String(model.texture)} /> : null}
+              {model.material ? <Spec label="جنس" value={String(model.material)} /> : null}
+            </div>
+
+            {model.color_code ? (
+              <div className="mt-3 flex items-center gap-3 rounded-xl border border-border/60 bg-card/45 px-4 py-3">
+                <span
+                  className="h-8 w-8 shrink-0 rounded-lg border border-border/70"
+                  style={{ backgroundColor: String(model.color_code) }}
+                  aria-hidden
+                />
                 <div>
-                  {model.code && (
-                    <p className="font-display text-sm font-bold text-primary">{String(model.code)}</p>
-                  )}
-                  <h1 className="mt-1 font-display text-2xl font-black leading-snug text-foreground">
-                    {String(model.name || model.code)}
-                  </h1>
+                  <p className="font-body text-xs text-muted-foreground">نمونه رنگ</p>
+                  <p className="font-display text-xs font-bold text-foreground">
+                    {String(model.color || model.color_code)}
+                  </p>
                 </div>
-                {model.color_code && (
-                  <span
-                    className="h-12 w-12 shrink-0 rounded-xl border border-secondary/60"
-                    style={{ backgroundColor: String(model.color_code) }}
-                    title={String(model.color || "")}
-                  />
-                )}
               </div>
+            ) : null}
 
-              <div className="mt-6 grid grid-cols-2 gap-3">
-                {model.fabric && <Spec label="نوع پارچه" value={String(model.fabric)} />}
-                {model.color && <Spec label="رنگ" value={String(model.color)} />}
-                {model.texture && <Spec label="بافت" value={String(model.texture)} />}
-                {model.material && <Spec label="جنس" value={String(model.material)} />}
-                {model.category_slug && <Spec label="دسته" value={String(model.category_slug)} />}
-              </div>
-
-              {model.description && (
-                <p className="mt-6 font-body text-sm leading-8 text-muted-foreground">
-                  {String(model.description)}
-                </p>
-              )}
-
-              <a href={SITE_PHONE_HREF} className="btn-gold mt-8 flex w-full items-center justify-center">
-                <span>مشاوره و سفارش</span>
+            <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+              <a
+                href={SITE_PHONE_HREF}
+                className="ds-btn ds-btn--primary w-full sm:w-auto"
+                aria-label={`مشاوره و سفارش تلفنی مدل ${String(model.name || model.code || "")}`}
+              >
+                <Phone className="h-4 w-4" aria-hidden />
+                مشاوره و سفارش
               </a>
-              <Link href="/catalog" className="btn-ghost-gold mt-3 flex w-full items-center justify-center">
+              <Link href="/catalog" className="ds-btn ds-btn--outline w-full sm:w-auto">
                 بازگشت به کاتالوگ
               </Link>
             </div>
-
-            {relatedProjects.length > 0 && (
-              <div className="mt-10">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="font-display text-lg font-black text-foreground">نمونه‌های اجرا شده مرتبط</h2>
-                  <Link
-                    href={`/projects/category/${String(model.category_slug)}`}
-                    className="font-body text-xs text-primary hover:underline flex items-center gap-1"
-                  >
-                    مشاهده همه
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {relatedProjects.slice(0, 6).map((p) => (
-                    <ProjectCard key={p.id} project={p} />
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <Suspense fallback={<div className="h-64 flex items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" /></div>}>
-              <CurtainDetailClient model={model} relatedProjects={relatedProjects} />
-            </Suspense>
           </div>
         </div>
+
+        {relatedProjects.length > 0 ? (
+          <section className="mt-12 border-t border-border/60 pt-8 sm:mt-16">
+            <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="ds-eyebrow">همین دسته</p>
+                <h2 className="ds-title mt-1 text-lg sm:text-xl">نمونه‌های اجرا شده مرتبط</h2>
+              </div>
+              {model.category_slug ? (
+                <Link
+                  href={`/projects?category=${encodeURIComponent(String(model.category_slug))}`}
+                  className="ds-arrow-link"
+                >
+                  مشاهده همه
+                  <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+                </Link>
+              ) : null}
+            </div>
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-3">
+              {relatedProjects.slice(0, 6).map((project) => (
+                <ProjectCard key={project.id} project={project} />
+              ))}
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   );
@@ -174,9 +213,9 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
 
 function Spec({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-lg bg-background/50 px-4 py-3">
-      <p className="font-body text-[11px] text-muted-foreground">{label}</p>
-      <p className="font-display text-sm font-bold text-foreground">{value}</p>
+    <div className="rounded-xl border border-border/60 bg-card/45 px-4 py-3">
+      <p className="font-body text-xs text-muted-foreground">{label}</p>
+      <p className="mt-0.5 font-display text-sm font-bold text-foreground">{value}</p>
     </div>
   );
 }

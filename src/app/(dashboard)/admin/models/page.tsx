@@ -53,14 +53,14 @@ export default function AdminModelsPage() {
       label: "نصب",
       render: (_v: unknown, r: Record<string, unknown>) => {
         if (r.install_pending === "rendering")
-          return <span className="text-[11px] text-primary">رندر…</span>;
+          return <span className="text-xs text-primary">رندر…</span>;
         if (r.install_image)
           return (
-            <span className="text-[11px] text-primary">
+            <span className="text-xs text-primary">
               آماده{r.install_score != null ? ` · ${r.install_score}` : ""}
             </span>
           );
-        return <span className="text-[11px] text-muted-foreground">—</span>;
+        return <span className="text-xs text-muted-foreground">—</span>;
       },
     },
   ];

@@ -37,6 +37,9 @@ const imageRemotePatterns = [
 ];
 
 const nextConfig = {
+  // Allow the local numeric-loopback origin (e.g. http://127.0.0.1:9000) to
+  // reach dev resources such as HMR; 'localhost' is allowed by default.
+  allowedDevOrigins: ['127.0.0.1'],
   trailingSlash: true,
   reactStrictMode: true,
   poweredByHeader: false,
@@ -48,7 +51,7 @@ const nextConfig = {
     deviceSizes: [640, 750, 828, 1080, 1200],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 60 * 60 * 24 * 7,
-    qualities: [75, 80, 85, 90]
+    qualities: [75, 80, 84, 85, 90]
   },
   experimental: {
     serverActions: {

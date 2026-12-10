@@ -19,7 +19,7 @@ import { buildEntityImagePrompt } from "@/lib/adminImagePrompts";
 import { AdminEntityRecordList, type ColumnConfig } from "@/components/admin/AdminEntityRecordList";
 
 const inputCls =
-  "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary sm:text-sm";
+  "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary sm:text-sm";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
 const WIDE_TYPES = ["textarea", "list", "sublist", "image", "gallery", "multiselect"];
 const GALLERY_MAX = 20;
@@ -451,7 +451,7 @@ export default function AdminEntityPage({
                 <button
                   type="button"
                   aria-label={`حذف تصویر ${i + 1}`}
-                  className="absolute inset-0 bg-black/50 text-[11px] text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
+                  className="absolute inset-0 bg-black/50 text-xs text-white opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100"
                   onClick={() =>
                     setForm((s) => ({
                       ...s,
@@ -769,7 +769,7 @@ export default function AdminEntityPage({
             {loading ? "…" : `${records.length} مورد ثبت‌شده`}
           </p>
           {!loading && !tableError && (
-            <p className="mt-1 font-body text-[11px] text-muted-foreground" role="note">
+            <p className="mt-1 font-body text-xs text-muted-foreground" role="note">
               حداکثر ۵۰۰ مورد بارگذاری می‌شود؛ جستجو فقط در میان همین موارد است.
             </p>
           )}

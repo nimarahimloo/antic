@@ -79,7 +79,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return request;
 }
 
-export default function LiveChromaPreview({ model }: { model: ModelLike }) {
+export default function LiveChromaPreview({ model, publicMode = false }: { model: ModelLike; publicMode?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const revision = useRef(0);
   const [state, setState] = useState<"loading" | "ready" | "fallback" | "error">("loading");
@@ -143,10 +143,12 @@ export default function LiveChromaPreview({ model }: { model: ModelLike }) {
             className="object-contain"
           />
         ) : (
-          <div className="flex h-full items-center justify-center px-6 text-center text-xs text-muted-foreground">{message}</div>
+          <div className="flex h-full items-center justify-center px-6 text-center text-xs text-muted-foreground">
+            {publicMode ? "پیش‌نمایش تصویری برای این مدل به‌زودی تکمیل می‌شود." : message}
+          </div>
         )}
-        {message && fallbackSrc && (
-          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-[hsl(var(--background))/0.65] px-3 py-2 text-center text-[11px] leading-5 text-white">{message}</div>
+        {!publicMode && message && fallbackSrc && (
+          <div className="absolute inset-x-3 bottom-3 rounded-xl bg-[hsl(var(--background))/0.65] px-3 py-2 text-center text-xs leading-5 text-white">{message}</div>
         )}
       </div>
     );
@@ -162,7 +164,7 @@ export default function LiveChromaPreview({ model }: { model: ModelLike }) {
         </div>
       )}
       {state === "ready" && (
-        <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[hsl(var(--background))/0.55] px-3 py-1.5 text-[11px] text-white backdrop-blur-sm">
+        <div className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-[hsl(var(--background))/0.55] px-3 py-1.5 text-xs text-white backdrop-blur-sm">
           <Sparkles className="h-3 w-3 text-primary" /> رندر زنده
         </div>
       )}

@@ -170,7 +170,7 @@ export default function AdminCategoriesPage() {
               </span>
             )}
             {descendantCount > 0 && (
-              <span className="font-body text-[11px] text-muted-foreground block">
+              <span className="font-body text-xs text-muted-foreground block">
                 {descendantCount} زیردسته
               </span>
             )}

@@ -1,12 +1,17 @@
-import { Vazirmatn } from 'next/font/google';
+import localFont from 'next/font/local';
 
 /**
  * Font configuration for Antic Curtain
- * Uses Vazirmatn for Persian/Arabic text
+ * Uses Dastkhat for Persian/Arabic text
  */
-export const vazirmatn = Vazirmatn({
-  subsets: ['arabic', 'latin'],
-  variable: '--font-vazirmatn',
+export const dastkhat = localFont({
+  // Main build: Persian + Latin in one variable font. A single @font-face
+  // avoids two faces with the same family/weight colliding (the FaNum build
+  // is a separate family and would silently override this one).
+  src: '../../public/fonts/dastkhat/Dastkhat-Variable.woff2',
+  weight: '100 900',
+  style: 'normal',
+  variable: '--font-dastkhat',
   display: 'swap',
   preload: true,
   fallback: ['system-ui', 'sans-serif'],
@@ -14,6 +19,6 @@ export const vazirmatn = Vazirmatn({
 
 /**
  * CSS variable for font family
- * Usage: className={`${vazirmatn.variable} font-body`}
+ * Usage: className={`${dastkhat.variable} font-body`}
  */
-export const fontVariables = vazirmatn.variable;
+export const fontVariables = dastkhat.variable;

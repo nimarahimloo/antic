@@ -230,7 +230,7 @@ export function AdminAIImageAssistant({
               sizes="(max-width: 640px) 100vw, 360px"
             />
           </div>
-          <p className="mt-2 truncate text-[11px] text-muted-foreground" dir="ltr">
+          <p className="mt-2 truncate text-xs text-muted-foreground" dir="ltr">
             {preview.width}×{preview.height} · {preview.provider} · {preview.model}
           </p>
           <button
@@ -288,12 +288,12 @@ export function AdminAIImageAssistant({
               dir="rtl"
               className="w-full resize-y rounded-xl border border-secondary/60 bg-background px-3 py-2.5 text-sm leading-6 text-foreground outline-none focus:border-primary disabled:opacity-60"
             />
-            <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
+            <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
               <span>{hasSavedPrompt ? "پرامپت سفارشی این بخش ذخیره شده است." : "نمایش پرامپت پیش‌فرض؛ می‌توانید ویرایش و ذخیره کنید."}</span>
               <span dir="ltr">{prompt.length}/{MAX_PROMPT_LENGTH}</span>
             </div>
 
-            <p className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-[11px] leading-5 text-muted-foreground">
+            <p className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs leading-5 text-muted-foreground">
               تولید ممکن است از سهمیهٔ provider فعال استفاده کند. preview تا زمان انتخاب خصوصی می‌ماند؛ با «استفاده در این بخش» فایل از مسیر اعتبارسنجی Media به کتابخانهٔ عمومی سایت منتقل می‌شود.
             </p>
             {preview && (
@@ -308,7 +308,7 @@ export function AdminAIImageAssistant({
                     sizes="(max-width: 640px) 100vw, 480px"
                   />
                 </div>
-                <p className="mt-2 truncate text-[11px] text-muted-foreground" dir="ltr">
+                <p className="mt-2 truncate text-xs text-muted-foreground" dir="ltr">
                   {preview.width}×{preview.height} · {preview.provider} · {preview.model}
                 </p>
                 <button

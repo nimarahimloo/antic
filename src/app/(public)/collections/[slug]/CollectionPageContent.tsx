@@ -4,8 +4,8 @@ import { OptimizedImage } from "@/components/ui/image";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
-import { ChevronRight, LoaderCircle } from "lucide-react";
-import { apiErrorMessage } from "@/lib/apiError";
+import { LoaderCircle, ArrowLeft } from "lucide-react";
+import { Breadcrumbs } from "@/components/ds/Breadcrumbs";
 
 interface Collection {
   id: string;
@@ -30,8 +30,13 @@ interface Project {
   id: string;
   title: string;
   cover_image?: string;
+  coverImage?: string;
   subcategory?: string;
   categorySlug?: string;
+}
+
+function projectCover(project: Project): string | undefined {
+  return project.cover_image || project.coverImage || undefined;
 }
 
 interface CollectionPageContentProps {
@@ -42,34 +47,32 @@ interface CollectionPageContentProps {
 }
 
 function ProjectCard({ project, priority = false }: { project: Project; priority?: boolean }) {
+  const cover = projectCover(project);
   return (
     <Link href={`/projects/${project.id}`} className="group block">
-      <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-card transition-all duration-250 hover:border-primary/40 hover:shadow-[var(--ds-shadow-gold)]">
-        <div className="absolute inset-0">
-          {project.cover_image ? (
-            <OptimizedImage
-              src={project.cover_image}
-              alt={project.title}
-              fill
-              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
-              className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-              priority={priority}
-            />
-          ) : (
-            <div className="h-full w-full bg-muted border border-border" />
-          )}
-        </div>
-        <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent opacity-90" />
-        <div className="relative mt-auto flex flex-1 flex-col justify-end p-5">
-          <span className="mb-2 block font-display text-[11px] tracking-[0.35em] text-primary/90">
+      <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 bg-card transition-colors duration-300 hover:border-primary/50">
+        {cover ? (
+          <OptimizedImage
+            src={cover}
+            alt={project.title}
+            fill
+            sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, (max-width: 1280px) 33vw, 25vw"
+            className="object-cover transition-transform duration-700 group-hover:scale-105"
+            priority={priority}
+          />
+        ) : (
+          <div className="absolute inset-0 bg-gradient-to-br from-secondary via-card to-background" />
+        )}
+        <div className="ds-scrim" />
+        <div className="absolute inset-x-0 bottom-0 p-4 text-start sm:p-5">
+          <span className="mb-1.5 block font-body text-xs tracking-[0.16em] text-primary/90">
             نمونه اجرا
           </span>
-          <h3 className="font-display text-lg font-black text-foreground group-hover:text-primary transition-colors">
+          <h3 className="font-display text-sm font-bold text-foreground transition-colors group-hover:text-primary sm:text-lg">
             {project.title}
           </h3>
           {project.subcategory && (
-            <p className="mt-2 font-body text-sm text-muted-foreground line-clamp-1">
+            <p className="mt-1 line-clamp-1 font-body text-xs text-foreground/65">
               {project.subcategory}
             </p>
           )}
@@ -82,9 +85,9 @@ function ProjectCard({ project, priority = false }: { project: Project; priority
 function ProjectsGrid({ projects, loading }: { projects: Project[]; loading: boolean }) {
   if (loading && !projects.length) {
     return (
-      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
         {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-          <div key={i} className="animate-pulse rounded-xl border border-secondary/60 bg-secondary/30 aspect-[4/3]" />
+          <div key={i} className="aspect-[4/3] animate-pulse rounded-2xl border border-border/60 bg-secondary/30" />
         ))}
       </div>
     );
@@ -92,18 +95,20 @@ function ProjectsGrid({ projects, loading }: { projects: Project[]; loading: boo
 
   if (!projects.length) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 text-center">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-secondary/50 mb-4">
-          <svg className="h-8 w-8 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
-          </svg>
-        </div>
-        <h3 className="font-display text-lg font-bold text-foreground mb-2">
+      <div className="ds-empty">
+        <svg className="h-8 w-8 text-muted-foreground" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden>
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+        </svg>
+        <h3 className="font-display text-base font-bold text-foreground">
           پروژه‌ای در این مجموعه یافت نشد
         </h3>
-        <p className="font-body text-sm text-muted-foreground max-w-sm mx-auto leading-relaxed">
+        <p className="ds-body max-w-sm text-muted-foreground">
           به‌زودی نمونه‌های اجرا در این مجموعه اضافه می‌شود.
         </p>
+        <Link href="/collections" className="ds-btn ds-btn--outline ds-btn--sm mt-4">
+          بازگشت به مجموعه‌ها
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+        </Link>
       </div>
     );
   }
@@ -116,7 +121,7 @@ function ProjectsGrid({ projects, loading }: { projects: Project[]; loading: boo
           در حال به‌روزرسانی نمونه‌ها…
         </p>
       )}
-      <div className={`grid gap-6 transition-opacity sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 ${loading ? "opacity-65" : "opacity-100"}`}>
+      <div className={`grid grid-cols-2 gap-3.5 transition-opacity sm:gap-5 lg:grid-cols-4 ${loading ? "opacity-65" : "opacity-100"}`}>
         {projects.map((project, index) => (
           <ProjectCard key={project.id} project={project} priority={index === 0} />
         ))}
@@ -159,8 +164,10 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
         setProjects(Array.isArray(data?.projects) ? data.projects : []);
         setErrorResult(null);
       })
-      .catch((err) => {
-        console.error("Failed to load collection projects:", apiErrorMessage(err));
+      .catch(() => {
+        // Handled failure: surfaced below with a retry action. Intentionally
+        // not console.error'd — Next.js turns that into a dev-overlay error
+        // even though the user already sees a recovery path.
         if (!alive) return;
         setErrorResult({ key: requestForKey, message: "امکان بارگذاری پروژه‌ها وجود ندارد. لطفاً دوباره تلاش کنید." });
       })
@@ -241,31 +248,26 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
   };
 
   return (
-    <div className="bg-background pb-24">
-      <div className="mx-auto max-w-7xl px-5 pt-8 lg:px-10 lg:pt-12">
-        <nav className="flex flex-wrap items-center gap-2 font-body text-xs text-muted-foreground">
-          <Link href="/" className="transition-colors hover:text-primary">
-            خانه
-          </Link>
-          <ChevronRight className="h-3 w-3" />
-          <Link href="/collections" className="transition-colors hover:text-primary">
-            مجموعه‌ها
-          </Link>
-          <ChevronRight className="h-3 w-3" />
-          <span className="text-foreground">{collection.title}</span>
-        </nav>
+    <div className="bg-background pb-8">
+      <div className="ds-container pt-5 sm:pt-7">
+        <Breadcrumbs
+          items={[
+            { label: "مجموعه‌ها", href: "/collections" },
+            { label: collection.title },
+          ]}
+        />
       </div>
 
       {error && (
-        <div className="mx-auto max-w-7xl px-5 lg:px-10">
-          <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-5">
+        <div className="ds-container mt-6">
+          <div className="rounded-xl border border-destructive/25 bg-destructive/5 p-5">
             <p className="font-body text-sm text-destructive">{error}</p>
             <button
               type="button"
               onClick={() => {
                 setRetryCount((count) => count + 1);
               }}
-              className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-destructive px-3 py-1.5 text-xs font-bold text-destructive transition-colors hover:bg-destructive/20"
+              className="ds-btn ds-btn--outline ds-btn--sm mt-3 border-destructive/50 text-destructive"
             >
               دوباره تلاش کنید
             </button>
@@ -273,38 +275,41 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
         </div>
       )}
 
-      <section className="mx-auto max-w-7xl px-5 py-10 lg:px-10 lg:py-14">
-        <div className="grid gap-8 lg:grid-cols-2 lg:items-start">
+      <section className="ds-container py-8 lg:py-12">
+        <div className="grid gap-8 lg:grid-cols-2 lg:items-center lg:gap-14">
           <div>
-            <span className="eyebrow mb-3 block">مجموعه</span>
-            <h1 className="font-display text-3xl font-black text-foreground lg:text-4xl">
-              {collection.title}
-            </h1>
+            <p className="ds-eyebrow">مجموعه</p>
+            <h1 className="ds-display mt-3">{collection.title}</h1>
             {collection.description ? (
-              <p className="mt-5 font-body text-base leading-relaxed text-muted-foreground">
-                {collection.description}
-              </p>
+              <p className="ds-lead mt-5 max-w-xl">{collection.description}</p>
             ) : null}
+            <div className="mt-6 flex flex-wrap items-center gap-2.5">
+              <span className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-body text-xs text-primary">
+                {filteredProjects.length.toLocaleString("fa-IR")} نمونه اجرا
+              </span>
+              <Link href="/projects" className="ds-arrow-link">
+                همه نمونه‌ها
+              </Link>
+            </div>
           </div>
           {collection.coverImage ? (
-            <div className="relative h-[300px] overflow-hidden rounded-2xl border border-secondary/60 lg:h-[400px]">
+            <div className="relative aspect-[4/3] overflow-hidden rounded-2xl border border-border/70 lg:aspect-[5/4]">
               <OptimizedImage
                 src={collection.coverImage}
                 alt={collection.title}
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                className="h-[300px] w-full object-cover lg:h-[400px]"
+                className="object-cover"
+                priority
               />
             </div>
           ) : null}
         </div>
 
         {/* Category Filter */}
-        <div className="mt-12 lg:mt-16">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-display text-lg font-bold text-foreground">
-              فیلتر دسته‌بندی
-            </h2>
+        <div className="mt-10 lg:mt-14">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <h2 className="ds-title text-lg">فیلتر دسته‌بندی</h2>
             {(isNavigating || loadingProjects) && (
               <span className="inline-flex items-center gap-1.5 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
                 <LoaderCircle className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
@@ -312,17 +317,16 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
               </span>
             )}
           </div>
-          <div className="mb-6 flex flex-wrap gap-2" aria-busy={isNavigating || loadingProjects}>
+          <div
+            className="-mx-[var(--ds-gutter)] mb-6 flex gap-2 overflow-x-auto px-[var(--ds-gutter)] pb-1 no-scrollbar [mask-image:linear-gradient(to_left,black_90%,transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 md:[mask-image:none]"
+            aria-busy={isNavigating || loadingProjects}
+          >
             <button
               type="button"
               onClick={() => handleCategoryChange("")}
               aria-pressed={!activeCategory}
-              className={
-                "rounded-full border px-4 py-2 font-body text-sm transition-colors " +
-                (!activeCategory
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-secondary/70 text-muted-foreground hover:border-primary/50")
-              }
+              data-active={!activeCategory ? "true" : undefined}
+              className="ds-chip"
             >
               همه
             </button>
@@ -332,12 +336,8 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
                 type="button"
                 onClick={() => handleCategoryChange(c.slug)}
                 aria-pressed={activeCategory === c.slug}
-                className={
-                  "rounded-full border px-4 py-2 font-body text-sm transition-colors " +
-                  (activeCategory === c.slug
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-secondary/70 text-muted-foreground hover:border-primary/50")
-                }
+                data-active={activeCategory === c.slug ? "true" : undefined}
+                className="ds-chip"
               >
                 {c.name}
               </button>
@@ -346,17 +346,13 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
 
           {/* Subcategory Filter */}
           {activeCategory && subcategories.length > 0 && (
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="-mx-[var(--ds-gutter)] mt-4 flex gap-2 overflow-x-auto px-[var(--ds-gutter)] pb-1 no-scrollbar [mask-image:linear-gradient(to_left,black_90%,transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 md:[mask-image:none]">
               <button
                 type="button"
                 onClick={() => handleSubcategoryChange("")}
                 aria-pressed={!activeSubcategory}
-                className={
-                  "rounded-full border px-3 py-1.5 font-body text-xs transition-colors " +
-                  (!activeSubcategory
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-secondary/70 text-muted-foreground hover:border-primary/50")
-                }
+                data-active={!activeSubcategory ? "true" : undefined}
+                className="ds-chip text-xs"
               >
                 همه
               </button>
@@ -366,12 +362,8 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
                   type="button"
                   onClick={() => handleSubcategoryChange(sub.slug)}
                   aria-pressed={activeSubcategory === sub.slug}
-                  className={
-                    "rounded-full border px-3 py-1.5 font-body text-xs transition-colors " +
-                    (activeSubcategory === sub.slug
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-secondary/70 text-muted-foreground hover:border-primary/50")
-                  }
+                  data-active={activeSubcategory === sub.slug ? "true" : undefined}
+                  className="ds-chip text-xs"
                 >
                   {sub.name}
                 </button>
@@ -381,9 +373,14 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
         </div>
 
         <div className="mt-10 lg:mt-14">
-          <h2 className="mb-6 font-display text-lg font-bold text-foreground">
-            پروژه‌های {collection.title}
-          </h2>
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
+            <h2 className="ds-title text-lg">پروژه‌های {collection.title}</h2>
+            <span className="ds-meta">
+              {activeCategory
+                ? curtainCategories.find((c) => c.slug === activeCategory)?.name
+                : "همه دسته‌ها"}
+            </span>
+          </div>
           <ProjectsGrid projects={filteredProjects} loading={loadingProjects} />
         </div>
       </section>

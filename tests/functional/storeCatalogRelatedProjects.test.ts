@@ -40,7 +40,7 @@ describe("getCategoryProjects", () => {
     }
   });
 
-  it("includes the curtain category and subcategory in their API query strings", async () => {
+  it("includes the shop category in its API query string and never forwards a curtain category", async () => {
     const originalFetch = globalThis.fetch;
     const requestedUrls: string[] = [];
     globalThis.fetch = async (input) => {
@@ -52,9 +52,12 @@ describe("getCategoryProjects", () => {
     };
 
     try {
-      await searchProducts({ curtainCategorySlug: "roller-shades" });
+      await searchProducts({ categoryId: "accessories" });
       const productsUrl = new URL(requestedUrls[0], "http://localhost");
-      assert.equal(productsUrl.searchParams.get("curtainCategorySlug"), "roller-shades");
+      assert.equal(productsUrl.searchParams.get("categoryId"), "accessories");
+      // Accessories (ShopCategory/Product) must stay separate from the
+      // curtain catalog domain — no cross-domain filter param may be sent.
+      assert.equal(productsUrl.searchParams.has("curtainCategorySlug"), false);
     } finally {
       globalThis.fetch = originalFetch;
     }

@@ -171,10 +171,10 @@ export function RenderTemplateManager() {
           برای هر دسته یک <strong>عکس باکیفیت با ناحیه پارچه سبز chroma</strong> آپلود کنید (مثل رومن تاشو، زبرا نواری، پنل، کرکره).
           بدون این آپلود، رندر مدل‌ها ضعیف یا کارتونی می‌شود. ساخت خودکار هندسی حذف شده است.
         </p>
-        <p className="mt-2 text-[11px] text-muted-foreground">
+        <p className="mt-2 text-xs text-muted-foreground">
           پوشش: <strong>{covered}/{installCats.length}</strong> دسته دارای قالب سبز آپلودشده
         </p>
-        <p className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-2 text-[11px] leading-5 text-muted-foreground">
+        <p className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-2 text-xs leading-5 text-muted-foreground">
           تصویر AI ممکن است سبز #00FF00 کاملاً تخت نسازد. پیش از استفاده، preview را از نظر ماسک سبز خالص، نبود سبزی روی قاب و لبه‌های تمیز بازبینی کنید؛ خروجی مدل جای اندازه‌گیری فیزیکی قالب را نمی‌گیرد.
         </p>
       </div>
@@ -208,14 +208,14 @@ export function RenderTemplateManager() {
                   ) : (
                     <div className="flex h-full flex-col items-center justify-center gap-1 px-2 text-center">
                       <Upload className="h-5 w-5 text-muted-foreground/50" />
-                      <span className="text-[11px] leading-4 text-muted-foreground">
+                      <span className="text-xs leading-4 text-muted-foreground">
                         هنوز قالب سبز ندارد
                       </span>
                     </div>
                   )}
                 </div>
                 <p className="mt-2 break-words text-xs font-bold text-foreground">{cat.name}</p>
-                <p className="mt-0.5 break-all font-mono text-[11px] text-muted-foreground" dir="ltr">
+                <p className="mt-0.5 break-all font-mono text-xs text-muted-foreground" dir="ltr">
                   {cat.slug}
                 </p>
                 <div className="mt-2 flex flex-wrap items-stretch gap-2 [&>div>button]:min-h-11">
@@ -235,7 +235,7 @@ export function RenderTemplateManager() {
                     />
                     <label
                       htmlFor={`upload-${cat.slug}`}
-                      className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-primary/50 px-2 py-2 text-center text-[11px] font-bold leading-4 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1 rounded-lg border border-primary/50 px-2 py-2 text-center text-xs font-bold leading-4 text-primary disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {busy === cat.slug ? (
                         <Loader2 className="h-3 w-3 animate-spin" />
@@ -250,7 +250,7 @@ export function RenderTemplateManager() {
                     onClick={() => setPickerSlug(cat.slug)}
                     aria-label="انتخاب قالب سبز از کتابخانه رسانه"
                     title="انتخاب از کتابخانه رسانه"
-                    className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-3 py-2 text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                    className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-lg border border-secondary/60 bg-secondary/5 px-3 py-2 text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
                     disabled={busy === cat.slug}
                   >
                     <LibImage className="h-3 w-3" />

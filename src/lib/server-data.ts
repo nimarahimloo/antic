@@ -420,7 +420,7 @@ export const getCollections = cache(async (activeOnly = true): Promise<Collectio
         title: String(r.title ?? ""),
         slug: String(r.slug ?? ""),
         description: r.description ? String(r.description) : "",
-        coverImage: r.coverImage ? String(r.coverImage) : null,
+        coverImage: (r.coverImage ?? r.cover_image) ? String(r.coverImage ?? r.cover_image) : null,
         order: Number(r.order) || 0,
         active: !(r.active === false || r.active === 0),
       } satisfies Collection;

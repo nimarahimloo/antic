@@ -12,7 +12,6 @@ import { createPasswordResetToken, redeemPasswordResetToken } from "../lib/passw
 import { sendMail } from "../lib/mailer.js";
 import { welcomeEmail, passwordResetEmail } from "../lib/emailTemplates.js";
 import { loginRateLimiter, registerRateLimiter, forgotPasswordRateLimiter, forgotPasswordAccountRateLimiter, resetPasswordRateLimiter } from "../lib/rateLimit.js";
-import { verifyTurnstileToken, getClientIp } from "../lib/turnstile.js";
 
 const router = Router();
 
@@ -56,25 +55,8 @@ router.post("/register", registerRateLimiter, async (req, res) => {
         phone: z.string().optional(),
         password: z.string().min(6),
         full_name: z.string().optional(),
-        "cf-turnstile-response": z.string().optional(),
       })
       .parse(req.body);
-
-    // Verify Turnstile token if configured
-    const turnstileToken = body["cf-turnstile-response"];
-    if (process.env.TURNSTILE_SECRET) {
-      if (!turnstileToken) {
-        throw new HttpError(403, "اعتبارسنجی امنیتی الزامی است");
-      }
-      try {
-        await verifyTurnstileToken(turnstileToken, {
-          expectedAction: "register",
-          remoteip: getClientIp(req),
-        });
-      } catch {
-        throw new HttpError(403, "اعتبارسنجی امنیتی ناموفق بود");
-      }
-    }
 
     const emailRaw = body.email?.trim() || "";
     const phoneRaw = body.phone?.trim() || "";
@@ -131,25 +113,8 @@ router.post("/login", loginRateLimiter, async (req, res) => {
         phone: z.string().optional(),
         identifier: z.string().optional(),
         password: z.string().min(1),
-        "cf-turnstile-response": z.string().optional(),
       })
       .parse(req.body);
-
-    // Verify Turnstile token if configured
-    const turnstileToken = body["cf-turnstile-response"];
-    if (process.env.TURNSTILE_SECRET) {
-      if (!turnstileToken) {
-        throw new HttpError(403, "اعتبارسنجی امنیتی الزامی است");
-      }
-      try {
-        await verifyTurnstileToken(turnstileToken, {
-          expectedAction: "login",
-          remoteip: getClientIp(req),
-        });
-      } catch {
-        throw new HttpError(403, "اعتبارسنجی امنیتی ناموفق بود");
-      }
-    }
 
     const idRaw = (body.identifier || body.email || body.phone || "").trim();
     if (!idRaw) throw new HttpError(400, "ایمیل یا شماره موبایل را وارد کنید");

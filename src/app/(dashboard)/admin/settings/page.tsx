@@ -26,7 +26,7 @@ import {
 } from "@/lib/theme-tokens";
 
 const inputCls =
-  "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary";
+  "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
 
 function subscribeToLocation(callback: () => void) {
@@ -448,7 +448,7 @@ export default function AdminSettingsPage() {
                           type="button"
                           onClick={() => setSlidePickerOpen({ open: true, idx })}
                           aria-label={`انتخاب تصویر اسلاید ${idx + 1} از کتابخانه`}
-                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploadingSlide === idx}
                         >
                           <LibImage className="h-3 w-3" />
@@ -488,7 +488,7 @@ export default function AdminSettingsPage() {
               <h2 className="font-display text-sm font-black text-foreground">طراحی و رنگ‌ها (تنظیمات پویا)</h2>
               <p className="font-body text-xs text-muted-foreground">
                 رنگ‌های سایت را بدون авиа editing کد تغییر دهید؛ مقادیر به قالب HSL (مثلاً
-                <code className="font-mono text-[10px]">221 83% 53%</code>) وارد شوند و بلافاصله اعمال می‌شوند.
+                <code className="font-mono text-xs">221 83% 53%</code>) وارد شوند و بلافاصله اعمال می‌شوند.
               </p>
             </div>
           </div>
@@ -503,7 +503,7 @@ export default function AdminSettingsPage() {
                     const value = designTokens[t.key] || DEFAULT_TOKENS[t.key] || "";
                     return (
                       <div key={t.key} className="flex flex-col items-center gap-1">
-                        <label className="font-body text-[10px] text-muted-foreground leading-none text-center">
+                        <label className="font-body text-xs text-muted-foreground leading-none text-center">
                           {t.label}
                         </label>
                         <div className="relative w-full h-8">
@@ -511,7 +511,7 @@ export default function AdminSettingsPage() {
                             type="text"
                             value={value}
                             onChange={(e) => updateToken(t.key, e.target.value)}
-                            className="w-full h-8 rounded-xl border border-secondary/60 bg-background px-2 py-1.5 font-mono text-[10px] text-foreground outline-none transition-colors focus:border-primary text-center"
+                            className="w-full h-8 rounded-xl border border-secondary/60 bg-background px-2 py-1.5 font-mono text-xs text-foreground outline-none transition-colors focus:border-primary text-center"
                             placeholder={String(DEFAULT_TOKENS[t.key] || "")}
                             title={t.label}
                           />
@@ -583,7 +583,7 @@ export default function AdminSettingsPage() {
             </div>
           </div>
           <div className="mt-4 rounded-xl border border-secondary/60 bg-background p-3">
-            <p className="font-body text-[11px] text-muted-foreground">آدرس پایه</p>
+            <p className="font-body text-xs text-muted-foreground">آدرس پایه</p>
             <code className="mt-1 block overflow-x-auto font-mono text-xs text-primary" dir="ltr">{appUrl}/api</code>
           </div>
         </div>

@@ -10,6 +10,12 @@ const EDGE_API = (process.env.NEXT_PUBLIC_EDGE_API_BASE || "https://worker.parde
  * in the current architecture remain authoritative. */
 function shouldUseEdgeApi(path: string): boolean {
   if (typeof window === "undefined") return false;
+  // Local development and Playwright run against the local backend. Routing
+  // those reads to the edge would silently serve production catalog data.
+  const host = window.location.hostname;
+  if (host === "localhost" || host === "127.0.0.1" || host === "0.0.0.0" || host === "[::1]") {
+    return false;
+  }
   const pathname = path.split("?", 1)[0];
   if (pathname.startsWith("/catalog/admin/")) return false;
   return (
@@ -68,7 +74,6 @@ interface SearchProductsOptions {
   limit?: number;
   cursor?: string;
   categoryId?: string;
-  curtainCategorySlug?: string;
   sort?: string;
   search?: string;
   signal?: AbortSignal;
@@ -92,7 +97,6 @@ export async function searchProducts({
   limit = 24,
   cursor,
   categoryId,
-  curtainCategorySlug,
   sort = "featured",
   search = "",
   signal,
@@ -101,7 +105,6 @@ export async function searchProducts({
   q.set("limit", String(limit));
   if (cursor) q.set("cursor", String(cursor));
   if (categoryId) q.set("categoryId", categoryId);
-  if (curtainCategorySlug) q.set("curtainCategorySlug", curtainCategorySlug);
   if (sort) q.set("sort", sort);
   if (search) q.set("search", search);
   return get(`/catalog/products?${q}`, signal);
