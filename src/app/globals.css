@@ -47,6 +47,13 @@
     --gold: 41 56% 46%;
     --gold-light: 44 62% 62%;
     --gold-dark: 38 58% 30%;
+    /* Button fill: lighter metallic range so dark label text stays readable */
+    --gold-btn-gradient: linear-gradient(
+      135deg,
+      hsl(var(--gold)) 0%,
+      hsl(var(--gold-light)) 55%,
+      hsl(var(--gold)) 100%
+    );
     --bone: 40 30% 94%;
 
     --sidebar-background: 0 0% 6%;
@@ -529,6 +536,7 @@
     border: 1px solid transparent;
     transition:
       background-color var(--ds-dur-fast) var(--ds-ease),
+      background-position var(--ds-dur-base) var(--ds-ease),
       color var(--ds-dur-fast) var(--ds-ease),
       border-color var(--ds-dur-fast) var(--ds-ease),
       transform var(--ds-dur-fast) var(--ds-ease),
@@ -547,15 +555,17 @@
   }
 
   .ds-btn--primary {
-    background: hsl(var(--primary));
+    background: var(--gold-btn-gradient);
+    background-size: 180% 180%;
+    background-position: 0% 50%;
     color: hsl(var(--primary-foreground));
-    border-color: hsl(var(--primary));
+    border-color: transparent;
     box-shadow: 0 12px 30px -18px hsl(var(--primary) / 0.8);
   }
 
   .ds-btn--primary:hover {
-    background: hsl(var(--accent));
-    border-color: hsl(var(--accent));
+    background-position: 90% 50%;
+    box-shadow: 0 16px 38px -18px hsl(var(--primary) / 0.95);
   }
 
   .ds-btn--outline {
@@ -918,7 +928,9 @@
     gap: 0.5rem;
     min-height: 2.85rem;
     border-radius: 999px;
-    background: hsl(var(--primary));
+    background: var(--gold-btn-gradient);
+    background-size: 180% 180%;
+    background-position: 0% 50%;
     padding: 0.7rem 1.4rem;
     font-family: var(--font-display);
     font-size: 0.875rem;
@@ -927,12 +939,13 @@
     box-shadow: 0 12px 30px -18px hsl(var(--primary) / 0.8);
     cursor: pointer;
     transition:
-      background-color var(--ds-dur-fast) var(--ds-ease),
-      transform var(--ds-dur-fast) var(--ds-ease);
+      background-position var(--ds-dur-base) var(--ds-ease),
+      transform var(--ds-dur-fast) var(--ds-ease),
+      box-shadow var(--ds-dur-fast) var(--ds-ease);
   }
 
   .btn-gold:hover {
-    background: hsl(var(--accent));
+    background-position: 90% 50%;
     transform: translateY(-1px);
   }
 
