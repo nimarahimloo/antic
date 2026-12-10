@@ -5,7 +5,7 @@ import FabricLibrary from "@/components/sections/FabricLibrary";
 import ProductSlider from "@/components/sections/ProductSlider";
 import ContactCTA from "@/components/sections/ContactCTA";
 import CollectionsSection from "@/components/sections/CollectionsSection";
-import TrustStrip from "@/components/sections/TrustStrip";
+
 import ShowroomSection from "@/components/sections/ShowroomSection";
 import NewsletterSection from "@/components/sections/NewsletterSection";
 import {
@@ -72,7 +72,6 @@ export default async function HomePage() {
       <Suspense fallback={<HeroSliderSkeleton />}>
         <HeroSlider initialSlides={initialHeroSlides} />
       </Suspense>
-      <TrustStrip />
       <Suspense fallback={<CategoryCarouselSkeleton />}>
         <CategoryCarousel initialCategories={categories} />
       </Suspense>
