@@ -18,7 +18,7 @@ export function Breadcrumbs({
 
   return (
     <nav aria-label="مسیر صفحه" className={cn("w-full", className)}>
-      <ol className="flex flex-wrap items-center gap-1.5 font-body text-xs text-foreground/55">
+      <ol className="flex flex-wrap items-center gap-1.5 font-body text-[13px] font-medium text-foreground/85">
         <li>
           <Link
             href="/"
@@ -32,7 +32,7 @@ export function Breadcrumbs({
           const isLast = index === items.length - 1;
           return (
             <li key={`${item.label}-${index}`} className="flex items-center gap-1.5">
-              <ChevronLeft className="h-3 w-3 text-foreground/30" aria-hidden />
+              <ChevronLeft className="h-3 w-3 text-primary/80" aria-hidden />
               {item.href && !isLast ? (
                 <Link
                   href={item.href}
@@ -42,7 +42,7 @@ export function Breadcrumbs({
                 </Link>
               ) : (
                 <span
-                  className="inline-flex min-h-7 items-center text-foreground/80"
+                  className="inline-flex min-h-7 items-center font-bold text-primary"
                   aria-current={isLast ? "page" : undefined}
                 >
                   {item.label}

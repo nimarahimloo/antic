@@ -16,9 +16,11 @@ interface ProductGalleryProps {
   images: ImageItem[];
   focusUrl: string | null | undefined;
   productName: string;
+  /** "square" for product shots, "wide" (16/9) for project photography. */
+  aspect?: "square" | "wide";
 }
 
-export default function ProductGallery({ images, focusUrl, productName }: ProductGalleryProps) {
+export default function ProductGallery({ images, focusUrl, productName, aspect = "square" }: ProductGalleryProps) {
   const [activeIndex, setActiveIndex] = useState(0);
   const [origin, setOrigin] = useState({ x: 50, y: 50 });
   const [hovering, setHovering] = useState(false);
@@ -83,7 +85,10 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
           <DialogTrigger asChild>
             <button
               type="button"
-              className="relative block aspect-square w-full cursor-zoom-in overflow-hidden rounded-2xl border border-secondary/60 bg-card p-0 text-right"
+              className={cn(
+                "relative block w-full cursor-zoom-in overflow-hidden rounded-2xl border border-secondary/60 bg-card p-0 text-right",
+                aspect === "wide" ? "aspect-[16/10] sm:aspect-[16/9]" : "aspect-square",
+              )}
               onMouseEnter={() => setHovering(true)}
               onMouseLeave={() => setHovering(false)}
               onMouseMove={onMove}
@@ -94,7 +99,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
               src={current.url}
               alt={current.altText || productName}
               fill
-              sizes="(max-width: 1024px) 100vw, 500px"
+              sizes={aspect === "wide" ? "(max-width: 1024px) 100vw, 1100px" : "(max-width: 1024px) 100vw, 500px"}
               className={cn(
                 "object-cover transition-transform duration-150",
                 hovering ? "motion-safe:scale-[1.9]" : "scale-100"
@@ -118,7 +123,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
                 aria-label="تصویر قبلی"
                 className="absolute top-1/2 start-3 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
               >
-                <ChevronRight className="h-5 w-5" aria-hidden />
+                <ChevronRight className="h-5 w-5 rotate-180" aria-hidden />
               </button>
               <button
                 type="button"
@@ -126,7 +131,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
                 aria-label="تصویر بعدی"
                 className="absolute top-1/2 end-3 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-background/70 text-foreground backdrop-blur-md transition-colors hover:bg-primary hover:text-primary-foreground lg:hidden"
               >
-                <ChevronLeft className="h-5 w-5" aria-hidden />
+                <ChevronLeft className="h-5 w-5 rotate-180" aria-hidden />
               </button>
             </>
           )}
@@ -186,7 +191,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
             aria-label="تصویر قبلی"
             className="absolute top-1/2 start-4 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
-            <ChevronRight className="h-6 w-6" aria-hidden />
+            <ChevronRight className="h-6 w-6 rotate-180" aria-hidden />
           </button>
           <button
             type="button"
@@ -197,7 +202,7 @@ export default function ProductGallery({ images, focusUrl, productName }: Produc
             aria-label="تصویر بعدی"
             className="absolute top-1/2 end-4 z-20 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full bg-secondary/60 text-foreground transition-colors hover:bg-primary hover:text-primary-foreground"
           >
-            <ChevronLeft className="h-6 w-6" aria-hidden />
+            <ChevronLeft className="h-6 w-6 rotate-180" aria-hidden />
           </button>
 
           <div className="relative min-h-0 w-full max-w-5xl flex-1" onClick={(e) => e.stopPropagation()}>

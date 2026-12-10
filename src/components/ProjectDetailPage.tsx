@@ -3,11 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, ArrowRight, AlertCircle, Maximize2, Phone, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, AlertCircle, Phone } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
 import { Breadcrumbs } from "@/components/ds/Breadcrumbs";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
+import { parseImageList } from "@/lib/storeImage";
+import ProductGallery from "@/components/product/ProductGallery";
 import { getCategoryProjects, RelatedProject } from "@/rest/store-catalog";
 import { ProjectsPageSkeleton } from "@/components/Skeletons";
 import { SITE_PHONE_DISPLAY, SITE_PHONE_HREF } from "@/lib/siteContact";
@@ -28,7 +30,6 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
   const [relatedLoading, setRelatedLoading] = useState(false);
   const [relatedError, setRelatedError] = useState<string | null>(null);
   const [relatedRetryCount, setRelatedRetryCount] = useState(0);
-  const [lightbox, setLightbox] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -104,14 +105,6 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
     };
   }, [project, projectId, relatedRetryCount]);
 
-  useEffect(() => {
-    if (!lightbox) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setLightbox(null);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [lightbox]);
 
   if (loading) {
     return <ProjectsPageSkeleton />;
@@ -151,9 +144,9 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
     if (catalogSubcategory) query.set("catalogSubcategory", catalogSubcategory);
     return `/projects/${encodeURIComponent(id)}?${query.toString()}`;
   };
-  const images = (project.images as string[]) || [];
-  const coverImageUrl = coverImage || images[0] || "";
-  const galleryImages = images.filter((img) => img !== coverImageUrl);
+  const parsedImages = parseImageList(project.images);
+  const coverImageUrl = coverImage || parsedImages[0] || "";
+  const allImages = [...new Set([coverImageUrl, ...parsedImages].filter(Boolean))];
   const projectsHref = categorySlug
     ? `/projects?category=${encodeURIComponent(categorySlug)}`
     : "/projects";
@@ -197,29 +190,14 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
         </div>
       </header>
 
-      {coverImageUrl ? (
+      {allImages.length ? (
         <div className="ds-container mt-6 sm:mt-8">
-          <button
-            type="button"
-            onClick={() => setLightbox(coverImageUrl)}
-            className="group relative block w-full overflow-hidden rounded-[calc(var(--radius)+0.35rem)] border border-border/70"
-            aria-label={`بزرگ‌نمایی تصویر ${title}`}
-          >
-            <div className="relative aspect-[16/10] sm:aspect-[16/9]">
-              <OptimizedImage
-                src={coverImageUrl}
-                alt={title}
-                fill
-                sizes="(max-width: 1024px) 100vw, 1100px"
-                className="object-cover transition-transform duration-700 group-hover:scale-[1.02]"
-                priority
-              />
-              <span className="absolute bottom-4 left-4 inline-flex items-center gap-1.5 rounded-full border border-foreground/15 bg-background/70 px-3 py-1.5 font-body text-xs text-foreground backdrop-blur">
-                <Maximize2 className="h-3.5 w-3.5" aria-hidden />
-                بزرگ‌نمایی
-              </span>
-            </div>
-          </button>
+          <ProductGallery
+            images={allImages.map((url) => ({ url, altText: title }))}
+            focusUrl={coverImageUrl || null}
+            productName={title}
+            aspect="wide"
+          />
         </div>
       ) : null}
 
@@ -241,38 +219,6 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
               )}
             </div>
 
-            {galleryImages.length > 0 ? (
-              <div>
-                <div className="mb-4 flex items-end justify-between gap-3">
-                  <div>
-                    <p className="ds-eyebrow">تصاویر بیشتر</p>
-                    <h2 className="ds-title mt-1 text-lg">گالری اجرا</h2>
-                  </div>
-                  <span className="ds-meta">
-                    {images.length.toLocaleString("fa-IR")} تصویر
-                  </span>
-                </div>
-                <div className="grid grid-cols-2 gap-3 sm:gap-4">
-                  {galleryImages.map((img, index) => (
-                    <button
-                      key={`${img}-${index}`}
-                      type="button"
-                      onClick={() => setLightbox(img)}
-                      className="group relative aspect-[4/3] overflow-hidden rounded-xl border border-border/70"
-                      aria-label={`بزرگ‌نمایی تصویر ${index + 2} از ${title}`}
-                    >
-                      <OptimizedImage
-                        src={img}
-                        alt={`${title} - تصویر ${index + 2}`}
-                        fill
-                        sizes="(max-width: 640px) 50vw, 360px"
-                        className="object-cover transition-transform duration-700 group-hover:scale-105"
-                      />
-                    </button>
-                  ))}
-                </div>
-              </div>
-            ) : null}
 
             <div className="relative overflow-hidden rounded-[calc(var(--radius)+0.35rem)] border border-primary/25 bg-[radial-gradient(ellipse_at_80%_0%,hsl(var(--primary)/0.14),transparent_55%),hsl(var(--card))] p-5 sm:p-7">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
@@ -307,7 +253,7 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
                 <div className="flex items-center justify-between gap-3">
                   <dt className="font-body text-xs text-muted-foreground">تعداد تصاویر</dt>
                   <dd className="font-body text-sm text-foreground">
-                    {(images.length || 1).toLocaleString("fa-IR")}
+                    {(allImages.length || 1).toLocaleString("fa-IR")}
                   </dd>
                 </div>
               </dl>
@@ -414,38 +360,6 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
         </div>
       </div>
 
-      {lightbox ? (
-        <div
-          className="fixed inset-0 z-[70] flex items-center justify-center bg-background/95 p-4 backdrop-blur-sm"
-          role="dialog"
-          aria-modal="true"
-          aria-label={`تصویر ${title}`}
-          onClick={() => setLightbox(null)}
-        >
-          <button
-            type="button"
-            onClick={() => setLightbox(null)}
-            className="absolute left-4 top-4 flex h-11 w-11 items-center justify-center rounded-full border border-border/70 bg-background/80 text-foreground"
-            aria-label="بستن تصویر"
-          >
-            <X className="h-5 w-5" aria-hidden />
-          </button>
-          <div
-            className="relative max-h-[85vh] w-full max-w-5xl overflow-hidden rounded-2xl border border-border/70"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="relative aspect-[4/3] max-h-[85vh]">
-              <OptimizedImage
-                src={lightbox}
-                alt={title}
-                fill
-                sizes="100vw"
-                className="object-contain"
-              />
-            </div>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

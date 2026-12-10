@@ -277,26 +277,6 @@ export default function CategoryCarousel({
                 )}
               </button>
             ) : null}
-            <button
-              type="button"
-              onClick={() => scrollByDir(-1)}
-              aria-label="دسته‌های قبلی"
-              aria-controls={scrollerId}
-              disabled={!scrollState.prev}
-              className="ds-icon-btn disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronRight className="h-4 w-4 rotate-180" aria-hidden />
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollByDir(1)}
-              aria-label="دسته‌های بعدی"
-              aria-controls={scrollerId}
-              disabled={!scrollState.next}
-              className="ds-icon-btn disabled:pointer-events-none disabled:opacity-40"
-            >
-              <ChevronLeft className="h-4 w-4 rotate-180" aria-hidden />
-            </button>
           </div>
         </div>
       </div>
@@ -402,6 +382,26 @@ export default function CategoryCarousel({
             scrollState.next ? "opacity-100" : "opacity-0"
           }`}
         />
+        <button
+          type="button"
+          onClick={() => scrollByDir(-1)}
+          aria-label="دسته‌های قبلی"
+          aria-controls={scrollerId}
+          disabled={!scrollState.prev}
+          className="ds-icon-btn absolute end-3 top-1/2 z-20 -mt-2 -translate-y-1/2 bg-background/85 shadow-lg backdrop-blur disabled:pointer-events-none disabled:opacity-40 sm:end-4"
+        >
+          <ChevronRight className="h-4 w-4 rotate-180" aria-hidden />
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollByDir(1)}
+          aria-label="دسته‌های بعدی"
+          aria-controls={scrollerId}
+          disabled={!scrollState.next}
+          className="ds-icon-btn absolute start-3 top-1/2 z-20 -mt-2 -translate-y-1/2 bg-background/85 shadow-lg backdrop-blur disabled:pointer-events-none disabled:opacity-40 sm:start-4"
+        >
+          <ChevronLeft className="h-4 w-4 rotate-180" aria-hidden />
+        </button>
       </div>
     </section>
   );
