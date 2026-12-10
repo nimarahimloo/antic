@@ -1087,6 +1087,54 @@
 }
 
 @layer utilities {
+  /* --- Custom gold scrollbars -------------------------------------------
+     Inner scroll containers get a slim floating gold pill thumb.
+     The window scrollbar itself is replaced by the PageScrollbar overlay
+     (components/PageScrollbar.tsx), which the .custom-scrollbar-active
+     class on <html> enables only while that component is mounted; the
+     overlay thumb is visible only while scrolling and fades when idle. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(var(--gold)) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: linear-gradient(
+      180deg,
+      hsl(var(--gold-light)),
+      hsl(var(--gold)) 55%,
+      hsl(var(--gold-dark))
+    );
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    filter: brightness(1.18);
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  html.custom-scrollbar-active {
+    scrollbar-width: none;
+  }
+
+  html.custom-scrollbar-active::-webkit-scrollbar {
+    display: none;
+  }
+
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
@@ -1110,16 +1158,23 @@
   }
 
   .scrollbar-thin::-webkit-scrollbar-track {
-    background: hsl(var(--secondary));
+    background: transparent;
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb {
-    background: hsl(var(--muted));
-    border-radius: 4px;
+    background: linear-gradient(
+      180deg,
+      hsl(var(--gold-light)),
+      hsl(var(--gold)) 55%,
+      hsl(var(--gold-dark))
+    );
+    border: 2px solid transparent;
+    border-radius: 999px;
+    background-clip: padding-box;
   }
 
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-    background: hsl(var(--muted-foreground));
+    filter: brightness(1.18);
   }
 
   .animate-curtain {
