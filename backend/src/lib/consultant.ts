@@ -310,6 +310,11 @@ type Intent =
   | "rude"
   | "process"
   | "material"
+  | "hours"
+  | "address"
+  | "delivery"
+  | "payment"
+  | "warranty"
   | "unknown";
 
 function detectIntent(raw: string): Intent {
@@ -318,6 +323,11 @@ function detectIntent(raw: string): Intent {
   if (/^(ممنون|مرسی|تشکر|thanks|thank you|خداحافظ|bye)[\s!.؟?]*$/i.test(n)) return "thanks";
   if (/^(آره|بله|باشه|اوکی|ok|yes|نه|نخیر|no)$/i.test(n)) return "yesno";
   if (/احمق|خر|لعنت|آشغال/.test(n)) return "rude";
+  if (/ساعت کاری|ساعت بازدید|چه روزی|شنبه|پنجشنبه|باز هستید|بازید/.test(n)) return "hours";
+  if (/آدرس|نشانی|لوکیشن|نمایشگاه کجا|کجا هستید/.test(n)) return "address";
+  if (/ارسال|شهرستان|تحویل|نصب در|اجرا در/.test(n)) return "delivery";
+  if (/پرداخت|قسطی|قسط|بیعانه|پیش.?پرداخت|شرایط پرداخت/.test(n)) return "payment";
+  if (/گارانتی|ضمانت|مرجوع|بازگشت|تعویض/.test(n)) return "warranty";
   if (/نمونه\s*کار|نمونه\s*اجرا|پروژه|گالری\s*کار|کارهای\s*(شما|قبلی)|اجرا\s*شده/.test(n)) return "projects";
   if (/قیمت|هزینه|مبلغ|بودجه|تخفیف|ارزان|گران|چقدر\s*(پول|هزینه|میشه|میشود)|چند\s*(تومان|میلیون|هزار|پول)|حساب\s*(میشه|میشود|کن)|هزینه\s*نصب/.test(n))
     return "price";
@@ -328,7 +338,7 @@ function detectIntent(raw: string): Intent {
     return "contact";
   if (/شستشو|نگهداری|تمیز|لکه|مراقبت|چطور\s*بشورم|چطور\s*تمیز/.test(n)) return "care";
   if (/تفاوت|فرق|مقایسه|کدام\s*بهتر|کدوم\s*بهتر/.test(n)) return "compare";
-  if (/دسته.?بندی|انواع\s*پرده|چه\s*سبک|لیست\s*دسته|چه\s*جور\s*پرده|چه\s*مدل.?هایی\s*دارید/.test(n)) return "categories";
+  if (/دسته.?بندی|انواع\s*پرده|چه\s*سبک|لیست\s*دسته|چه\s*جور\s*پرده|چه\s*مدل.?هایی\s*دارید|چه دسته|دسته هایی|دسته‌ها/.test(n)) return "categories";
   if (/کاتالوگ|همه\s*مدل|همه\s*رو\s*نشون|ببینم\s*کاتالوگ/.test(n)) return "catalog";
   if (/کمک|راهنما|چیکار\s*کنم|نمیدونم|نمی\s*دونم|چطور\s*شروع|از\s*کجا\s*شروع/.test(n)) return "help";
   if (/مراحل|فرآیند|روند|چطور\s*سفارش|چجوری\s*سفارش|از\s*سفارش\s*تا\s*نصب/.test(n)) return "process";
@@ -377,12 +387,6 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
         { label: "کاتالوگ کامل", href: "/catalog" },
       ],
     },
-    {
-      type: "quick_replies",
-      items: [
-        { label: "صحبت با مدیریت", message: "میخوام با مدیریت صحبت کنم" },
-      ],
-    },
   ];
 
   const knownBits: string[] = [];
@@ -399,24 +403,6 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
         `سلام و احترام. برای پیشنهاد دقیق از کاتالوگ، بفرمایید پرده برای کدام فضاست؟`,
         `سلام! بگو پرده برای کدوم اتاقه تا سریع بهترین مدل‌ها رو برات بیارم 😊`,
       ),
-      [
-        {
-          type: "quick_replies",
-          items: ["نشیمن", "اتاق خواب", "آشپزخانه", "فضای کاری"].map((room) => ({
-            label: room,
-            message: `برای ${room} ${needs.style === "modern" ? "مدرن " : needs.style === "classic" ? "کلاسیک و لوکس " : ""}پرده میخوام`
-              .replace(/\s+/g, " ")
-              .trim(),
-          })),
-        },
-        {
-          type: "link_buttons",
-          items: [
-            { label: "کاتالوگ", href: "/catalog" },
-            { label: "نمونه‌های اجرا", href: "/projects" },
-          ],
-        },
-      ],
     );
 
   const lightQuestionReply = (): AssistantResult =>
@@ -427,16 +413,18 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
         `برای ${needs.room} متوجه شدم. شرایط نور آن فضا چگونه است: روشن، تاریک یا نیازمند کنترل نور؟`,
         `برای ${needs.room}، نورش چطوره؟ روشن دوست داری یا تاریک؟`,
       ),
-      [
-        {
-          type: "quick_replies",
-          items: [
-            { label: "روشن و دلباز", message: `${needs.room} روشن و دلباز میخوام` },
-            { label: "تاریک و بلک‌اوت", message: `${needs.room} تاریک و بلک‌اوت میخوام` },
-            { label: "کنترل نور (زبرا/شید)", message: `${needs.room} با کنترل نور میخوام` },
-          ],
-        },
-      ],
+    );
+
+  /** Honest fallback for off-topic questions: no irrelevant model dump. */
+  const unknownReply = (): AssistantResult =>
+    pack(
+      voice(
+        tone,
+        "حتماً، در خدمتم.\n\nمن روی انتخاب پرده، پارچه و نور، اندازه‌گیری و مسیر سفارش تا نصب مسلطم و از کاتالوگ واقعی سایت پیشنهاد می‌دم. سؤال‌تون رو دقیق‌تر بگید — مثلاً فضا و نورش چطوره، چه مکانیزمی مد نظرتونه، یا درباره قیمت و بازدید سؤال دارید.\n\nبرای پاسخ دقیق به سؤال‌های خاص، سریع‌ترین راه صحبت مستقیم با مدیریت مجموعه‌ست.",
+        "در خدمتم. موضوع سؤال را دقیق‌تر بفرمایید؛ درباره انتخاب پرده، پارچه، نور، اندازه‌گیری و قیمت راهنمایی می‌کنم.",
+        "حتماً! دقیق‌تر بگو دنبال چی هستی تا درست راهنماییت کنم 😊"
+      ),
+      contactBlocks(),
     );
 
   if (intent === "greeting" && !hasStrongSignal) {
@@ -458,7 +446,9 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
   }
 
   const faqBits: string[] = [];
-  if (intent === "price" || intent === "install" || intent === "contact") {
+  if (intent === "contact") {
+    faqBits.push(`برای صحبت مستقیم با مدیریت: **${SITE_PHONE_DISPLAY_FA}** (شنبه تا پنجشنبه، ۱۰ تا ۱۹) یا ایمیل **info@antic-curtain.ir**. نمایشگاه دائمی پرده آنتیک در تهران است. یا فرم مشاوره را پر کنید تا تماس بگیریم.`);
+  } else if (intent === "price" || intent === "install") {
     faqBits.push(
       voice(
         tone,
@@ -479,6 +469,11 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
   if (intent === "care") faqBits.push("### نگهداری\nگردگیری ملایم؛ شستشوی تخصصی برای مخمل و پارچه‌های خاص.");
   if (intent === "about") faqBits.push("**پرده آنتیک** روی طراحی تا اجرای پرده کار می‌کند. کاتالوگ و نمونه‌های اجرا در سایت است.");
   if (intent === "shop") faqBits.push("بخش **فروشگاه** برای اکسسوری است؛ پرده اصلی از کاتالوگ و همین چت انتخاب می‌شود.");
+  if (intent === "hours") faqBits.push("ساعت پاسخ‌گویی و بازدید نمایشگاه: **شنبه تا پنجشنبه، ۱۰ تا ۱۹**. برای هماهنگی بازدید فرم مشاوره را پر کنید یا با مدیریت تماس بگیرید.");
+  if (intent === "address") faqBits.push("نمایشگاه دائمی پرده آنتیک در **تهران** است. برای نشانی دقیق و هماهنگی بازدید با مدیریت صحبت کنید یا فرم مشاوره را پر کنید.");
+  if (intent === "delivery") faqBits.push("اندازه‌گیری و نصب نهایی بعد از هماهنگی با مدیریت انجام می‌شود. برای اطلاع از امکان اجرا و ارسال به شهر شما، مستقیم با مدیریت صحبت کنید.");
+  if (intent === "payment") faqBits.push("قیمت نهایی بعد از انتخاب مدل، پارچه و اندازه‌گیری مشخص می‌شود و شرایط پرداخت را مدیریت هنگام ثبت سفارش اعلام می‌کند؛ برای جزئیات با مدیریت صحبت کنید.");
+  if (intent === "warranty") faqBits.push("جزئیات ضمانت دوخت و نصب را مدیریت هنگام ثبت سفارش شفاف اعلام می‌کند؛ برای پاسخ دقیق درباره شرایط فعلی با مدیریت صحبت کنید.");
   if (intent === "material") faqBits.push("جنس پارچه روی نور و حس فضا اثر دارد (تور روشن‌تر؛ مخمل و بلک‌اوت سنگین‌تر).");
   if (intent === "help") faqBits.push("آزاد بنویسید: فضا، نور، سبک، کد مدل، یا سوال درباره قیمت/نصب/تفاوت مکانیزم‌ها.");
 
@@ -488,10 +483,6 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
       `### دسته‌های کاتالوگ\n\n${lines || "هنوز دسته‌ای ثبت نشده."}\n\nهر دسته یا فضایی را به زبان خودتان بگویید تا مدل همان بخش را با عکس بیاورم.`,
       [
         { type: "link_buttons", items: [{ label: "تماس با مدیریت", href: SITE_PHONE_TEL }, { label: "فرم درخواست مشاوره", href: "/contact" }, { label: "باز کردن کاتالوگ", href: "/catalog" }] },
-        {
-          type: "quick_replies",
-          items: categories.slice(0, 5).map((c) => ({ label: c.name, message: `مدل‌های ${c.name}` })),
-        },
       ]
     );
   }
@@ -527,8 +518,13 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
   const faqOnlyIntent =
     intent === "price" || intent === "install" || intent === "contact" ||
     intent === "process" || intent === "care" || intent === "about" ||
-    intent === "compare" || intent === "shop";
+    intent === "compare" || intent === "shop" ||
+    intent === "hours" || intent === "address" || intent === "delivery" ||
+    intent === "payment" || intent === "warranty";
   if (!faqOnlyIntent && !hasStrongSignal) {
+    const curtainDomain =
+      /پرده|مدل|پارچه|نور|فضا|اتاق|نشیمن|خانه|پنجره|دکور|رنگ|سبک|دسته|مخمل|کتان|حریر|شید|زبرا|رومن|پلیسه|کرکره|بلک|تور|ساتن|مبل|کاتالوگ|کالکشن/.test(fullNorm);
+    if (!curtainDomain && hints.length === 0 && preferred.length === 0) return unknownReply();
     return needs.room ? lightQuestionReply() : roomQuestionReply();
   }
 
@@ -546,10 +542,19 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
     intent === "process" ||
     intent === "care" ||
     intent === "about" ||
+    intent === "hours" ||
+    intent === "address" ||
+    intent === "delivery" ||
+    intent === "payment" ||
+    intent === "warranty" ||
     intent === "help";
 
   if (pureFaq && faqBits.length && !hasStrongSignal) {
     return pack(faqBits.join("\n\n"), contactBlocks());
+  }
+
+  if (weakMatch) {
+    return faqBits.length ? pack(faqBits.join("\n\n"), contactBlocks()) : unknownReply();
   }
 
   if (!top.length) {
@@ -613,20 +618,9 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
       "پسندیدی؟ سریع‌ترین راه تماس با مدیریت مجموعه‌ست. یا همین‌جا بگو تاریک‌تر / روشن‌تر / رنگ دیگه."
     );
 
-  const refinementChips: Array<{ label: string; message: string }> = [];
-  if (needs.light === "bright") refinementChips.push({ label: "تاریک‌تر / بلک‌اوت", message: "نسخه تاریک‌تر یا بلک‌اوت میخوام" });
-  else if (needs.light === "dark") refinementChips.push({ label: "روشن‌تر / شفاف‌تر", message: "نسخه روشن‌تر و شفاف میخوام" });
-  else if (!needs.light) refinementChips.push({ label: "با کنترل نور", message: "با کنترل نور میخوام" });
-  if (needs.style !== "modern") refinementChips.push({ label: "مدرن‌تر", message: "سبک مدرن‌تر نشون بده" });
-  if (needs.style !== "classic") refinementChips.push({ label: "کلاسیک‌تر", message: "سبک کلاسیک و لوکس نشون بده" });
-  refinementChips.push({ label: "صحبت با مدیریت", message: "میخوام با مدیریت صحبت کنم" });
 
   return pack(`${intro}${faq}${close}`, [
     modelCards(top),
-    {
-      type: "quick_replies",
-      items: refinementChips,
-    },
     {
       type: "link_buttons",
       items: [

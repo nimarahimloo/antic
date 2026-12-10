@@ -388,13 +388,7 @@ export default function FloatingBot({
         { ...optimistic, pending: false },
         {
           role: "assistant",
-          content: "پیام ارسال نشد. اینترنت را بررسی کن و با دکمه زیر دوباره بفرست.",
-          blocks: [
-            {
-              type: "quick_replies",
-              items: [{ label: "ارسال دوباره", message: content || "سلام" }],
-            },
-          ],
+          content: "پیام ارسال نشد. اینترنت را بررسی کن و دوباره بفرست.",
         },
       ]);
       setErrorBanner("پیام ارسال نشد. دوباره تلاش کن.");
@@ -427,8 +421,8 @@ export default function FloatingBot({
       : subtitle || "آنلاین · آماده پاسخ";
 
   const panelClass = expanded
-    ? "fixed inset-3 z-[45] flex flex-col overflow-hidden rounded-2xl border border-secondary/70 bg-card shadow-2xl md:inset-auto md:bottom-6 md:end-6 md:start-auto md:h-[min(88dvh,720px)] md:w-[440px]"
-    : "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] inset-x-3 z-[45] flex h-[min(70dvh,560px)] flex-col overflow-hidden rounded-2xl border border-secondary/70 bg-card shadow-2xl md:bottom-6 md:end-6 md:start-auto md:inset-x-auto md:h-[min(78dvh,640px)] md:w-[400px]";
+    ? "fixed inset-3 z-[45] flex flex-col overflow-hidden rounded-2xl border border-secondary/70 bg-card shadow-2xl animate-in fade-in-0 zoom-in-95 duration-200 motion-reduce:animate-none md:inset-auto md:bottom-6 md:end-6 md:start-auto md:h-[min(88dvh,720px)] md:w-[440px]"
+    : "fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] inset-x-3 z-[45] flex h-[min(70dvh,560px)] flex-col overflow-hidden rounded-2xl border border-secondary/70 bg-card shadow-2xl animate-in fade-in-0 zoom-in-95 duration-200 motion-reduce:animate-none md:bottom-6 md:end-6 md:start-auto md:inset-x-auto md:h-[min(78dvh,640px)] md:w-[400px]";
 
   // Visible on all viewports when used standalone; sits above the mobile
   // bottom tab bar (z-40) and respects the safe area.
@@ -488,6 +482,7 @@ export default function FloatingBot({
                 {statusLabel}
               </p>
             </div>
+            {mode !== "customer" ? (
             <button
               type="button"
               title={muted ? "فعال کردن صدای پیام‌ها" : "قطع صدای پیام‌ها"}
@@ -505,6 +500,7 @@ export default function FloatingBot({
             >
               {muted || isChatSoundsMuted() ? <VolumeX className="h-4 w-4" aria-hidden /> : <Volume2 className="h-4 w-4" aria-hidden />}
             </button>
+            ) : null}
             <button
               type="button"
               title="شروع گفتگوی جدید"
@@ -518,6 +514,7 @@ export default function FloatingBot({
             >
               <RotateCcw className="h-4 w-4" aria-hidden />
             </button>
+            {mode !== "customer" ? (
             <button
               type="button"
               title={expanded ? "کوچک کردن پنل گفتگو" : "بزرگ کردن پنل گفتگو"}
@@ -528,6 +525,7 @@ export default function FloatingBot({
             >
               {expanded ? <Minimize2 className="h-4 w-4" aria-hidden /> : <Maximize2 className="h-4 w-4" aria-hidden />}
             </button>
+            ) : null}
             <button type="button" title="بستن گفتگو" aria-label="بستن گفتگو" onClick={closePanel} className={headerBtnClass}>
               <X className="h-4 w-4" aria-hidden />
             </button>
@@ -606,7 +604,11 @@ export default function FloatingBot({
                 {messages.map((msg, idx) => (
                   <MessageBubble
                     key={msg._localId || msg.id || `${msg.role}-${idx}-${(msg.content || "").slice(0, 12)}`}
-                    message={msg}
+                    message={
+                      mode === "customer" && msg.blocks
+                        ? { ...msg, blocks: msg.blocks.filter((b) => b.type !== "quick_replies") }
+                        : msg
+                    }
                     mode={mode}
                     onQuickReply={(t) => send(t)}
                     onNavigate={closePanel}
