@@ -126,6 +126,18 @@ export const resetPasswordRateLimiter = createRateLimiter({
   code: "RATE_LIMIT_RESET_PASSWORD",
 });
 
+/**
+ * Header search is unauthenticated and runs on every debounced keystroke.
+ * The limit is high enough for human typing but stops scripted enumeration of
+ * the catalog; responses are cached server-side for repeated queries.
+ */
+export const searchRateLimiter = createRateLimiter({
+  windowMs: 60 * 1000,
+  max: 120,
+  message: "تعداد درخواست‌های جستجو بیش از حد مجاز است. لطفاً کمی بعد تلاش کنید.",
+  code: "RATE_LIMIT_SEARCH",
+});
+
 /** Public browser telemetry is bounded to prevent abuse and storage exhaustion. */
 export const diagnosticIngestRateLimiter = createRateLimiter({
   windowMs: 5 * 60 * 1000,

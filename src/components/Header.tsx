@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -75,7 +75,6 @@ export default function Header() {
     getServerScrollSnapshot,
   );
   const [openPathname, setOpenPathname] = useState<string | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
   const pathname = usePathname();
   const open = pathname !== null && openPathname === pathname;
   const { user, isAuthenticated, appPublicSettings } = useAuth();
@@ -93,20 +92,6 @@ export default function Header() {
   const phoneDisplay = String(
     contactSettings?.contact?.phone_display || SITE_PHONE_DISPLAY,
   );
-
-  // Close transient chrome on navigation.
-  useEffect(() => {
-    setSearchOpen(false); // eslint-disable-line react-hooks/set-state-in-effect
-  }, [pathname]);
-
-  useEffect(() => {
-    if (!searchOpen) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSearchOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [searchOpen]);
 
   return (
     <header
@@ -159,9 +144,7 @@ export default function Header() {
         </nav>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          <div className="hidden w-56 xl:block">
-            <GlobalSearch compact />
-          </div>
+          <GlobalSearch />
 
           <button
             type="button"
@@ -171,28 +154,6 @@ export default function Header() {
             aria-haspopup="dialog"
           >
             <Sparkles className="h-4 w-4" aria-hidden />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setSearchOpen((value) => !value);
-              setOpenPathname(null);
-            }}
-            className={cn(
-              "ds-icon-btn h-10 w-10",
-              searchOpen && "border-primary/60 text-primary",
-              "xl:hidden",
-            )}
-            aria-label={searchOpen ? "بستن جستجو" : "جستجو"}
-            aria-expanded={searchOpen}
-            aria-controls="header-search-panel"
-          >
-            {searchOpen ? (
-              <X className="h-4 w-4" aria-hidden />
-            ) : (
-              <Search className="h-4 w-4" aria-hidden />
-            )}
           </button>
 
           {isAdmin ? (
@@ -242,7 +203,6 @@ export default function Header() {
             )}
             onClick={() => {
               setOpenPathname(pathname);
-              setSearchOpen(false);
             }}
             aria-label="باز کردن منو"
             aria-expanded={open}
@@ -252,29 +212,6 @@ export default function Header() {
           </button>
         </div>
       </div>
-
-      {searchOpen ? (
-        <>
-          <button
-            type="button"
-            className="fixed inset-0 top-[var(--ds-header-h)] z-30 cursor-default bg-background/70 backdrop-blur-sm xl:hidden"
-            onClick={() => setSearchOpen(false)}
-            aria-label="بستن جستجو"
-            tabIndex={-1}
-          />
-          <div
-            id="header-search-panel"
-            className="absolute inset-x-0 top-full z-40 border-b border-border/70 bg-background/95 px-0 py-4 shadow-2xl backdrop-blur-xl xl:hidden"
-          >
-            <div className="ds-container">
-              <GlobalSearch className="w-full" />
-              <p className="mt-2.5 text-center font-body text-xs text-muted-foreground">
-                بین مدل‌ها، پروژه‌ها، محصولات و صفحات جستجو کنید.
-              </p>
-            </div>
-          </div>
-        </>
-      ) : null}
 
       <Sheet
         open={open}
@@ -315,7 +252,27 @@ export default function Header() {
           </SheetHeader>
 
           <div className="border-b border-border/60 px-5 py-3.5">
-            <GlobalSearch className="w-full" />
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setOpenPathname(null);
+                window.setTimeout(
+                  () => window.dispatchEvent(new Event("antic:search:open")),
+                  120,
+                );
+              }}
+              className="flex w-full items-center gap-2.5 rounded-full border border-border/70 bg-card/60 px-4 py-2.5 font-body text-sm text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+            >
+              <Search className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+              <span className="flex-1 text-right">جستجو در سایت…</span>
+              <kbd
+                className="ds-latin shrink-0 rounded-md border border-border bg-background px-1.5 py-0.5 text-[10px] font-semibold text-muted-foreground"
+                aria-hidden
+              >
+                Ctrl K
+              </kbd>
+            </button>
           </div>
 
           <nav
