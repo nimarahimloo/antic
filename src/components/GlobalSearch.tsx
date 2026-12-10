@@ -511,7 +511,7 @@ export default function GlobalSearch() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
-          className="flex max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-3xl border-border/80 bg-card p-0 shadow-2xl"
+          className="flex h-[min(42rem,92dvh)] max-h-[92dvh] w-[calc(100%-1.5rem)] max-w-2xl flex-col gap-0 overflow-hidden rounded-3xl border-border/80 bg-card p-0 shadow-2xl"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             inputRef.current?.focus();
@@ -527,7 +527,7 @@ export default function GlobalSearch() {
               event.preventDefault();
               submitActive();
             }}
-            className="flex items-center gap-2.5 border-b border-border/70 px-4 py-3.5 sm:px-5"
+            className="flex shrink-0 items-center gap-2.5 border-b border-border/70 px-4 py-3.5 sm:px-5"
           >
             <Search className="h-5 w-5 shrink-0 text-primary" aria-hidden />
             <input
@@ -582,7 +582,7 @@ export default function GlobalSearch() {
           </form>
 
           <div
-            className="flex gap-1.5 overflow-x-auto border-b border-border/60 px-4 py-2.5 [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden"
+            className="flex shrink-0 gap-1.5 overflow-x-auto border-b border-border/60 px-4 py-2.5 [scrollbar-width:none] sm:px-5 [&::-webkit-scrollbar]:hidden"
             role="group"
             aria-label="فیلتر نوع نتیجه"
           >
@@ -608,7 +608,7 @@ export default function GlobalSearch() {
           </div>
 
           {showIdleState ? (
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 [scrollbar-gutter:stable] sm:px-5">
               {trimmedQuery.length === 1 ? (
                 <p className="mb-4 rounded-2xl border border-primary/30 bg-primary/10 px-4 py-3 font-body text-xs leading-6 text-foreground">
                   برای جستجوی دقیق‌تر حداقل {faNum(MIN_QUERY_LENGTH)} حرف بنویسید.
@@ -690,7 +690,7 @@ export default function GlobalSearch() {
               </p>
             </div>
           ) : error && !data ? (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-14 text-center">
+            <div className="flex min-h-0 flex-1 animate-in flex-col items-center justify-center gap-3 overflow-y-auto px-6 py-14 text-center fade-in duration-150 [scrollbar-gutter:stable]">
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
                 <SearchX className="h-6 w-6 text-primary" aria-hidden />
               </span>
@@ -705,7 +705,7 @@ export default function GlobalSearch() {
               </button>
             </div>
           ) : !data ? (
-            <div className="flex-1 space-y-2 px-4 py-4 sm:px-5" aria-hidden>
+            <div className="min-h-0 flex-1 animate-in space-y-2 overflow-y-auto px-4 py-4 fade-in duration-150 [scrollbar-gutter:stable] sm:px-5" aria-hidden>
               {Array.from({ length: 5 }).map((_, index) => (
                 <div key={index} className="flex animate-pulse items-center gap-3 rounded-2xl px-2 py-2">
                   <div className="h-12 w-12 shrink-0 rounded-xl bg-secondary/70" />
@@ -719,7 +719,7 @@ export default function GlobalSearch() {
           ) : flatItems.length ? (
             <div
               className={cn(
-                "min-h-0 flex-1 overflow-y-auto py-2 transition-opacity",
+                "min-h-0 flex-1 overflow-y-auto py-2 transition-opacity duration-150 [scrollbar-gutter:stable]",
                 loading && "opacity-60",
               )}
               aria-busy={loading}
@@ -759,7 +759,7 @@ export default function GlobalSearch() {
               </div>
             </div>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-14 text-center">
+            <div className="flex min-h-0 flex-1 animate-in flex-col items-center justify-center gap-3 overflow-y-auto px-6 py-14 text-center fade-in duration-150 [scrollbar-gutter:stable]">
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10">
                 <SearchX className="h-6 w-6 text-primary" aria-hidden />
               </span>
@@ -783,7 +783,7 @@ export default function GlobalSearch() {
             </div>
           )}
 
-          <div className="flex items-center justify-between gap-3 border-t border-border/70 bg-background/50 px-4 py-2.5 font-body text-[11px] text-muted-foreground sm:px-5">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-border/70 bg-background/50 px-4 py-2.5 font-body text-[11px] text-muted-foreground sm:px-5">
             <div className="hidden items-center gap-4 sm:flex">
               <span className="flex items-center gap-1.5">
                 <span className="flex items-center gap-0.5">
