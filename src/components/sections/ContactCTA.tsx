@@ -33,7 +33,6 @@ export default function ContactCTA() {
     ContactActionState | undefined,
     FormData
   >(submitConsultationAction, undefined);
-  const [form, setForm] = useState({ name: "", phone: "", message: "" });
   const summaryRef = useRef<HTMLDivElement>(null);
   const [showFormAgain, setShowFormAgain] = useState(false);
   const formUid = useId();
@@ -42,6 +41,7 @@ export default function ContactCTA() {
   const nameErrorId = `${formUid}-name-error`;
   const phoneErrorId = `${formUid}-phone-error`;
   const phoneHintId = `${formUid}-phone-hint`;
+  const messageId = `${formUid}-message`;
 
   // Move focus to the error summary after a failed submit.
   useEffect(() => {
@@ -109,10 +109,7 @@ export default function ContactCTA() {
                 </p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setForm({ name: "", phone: "", message: "" });
-                    setShowFormAgain(true);
-                  }}
+                  onClick={() => setShowFormAgain(true)}
                   className="ds-btn ds-btn--outline ds-btn--sm mt-4"
                 >
                   ارسال درخواست دیگر
@@ -149,16 +146,19 @@ export default function ContactCTA() {
                 <div className="space-y-4">
                   <div>
                     <label htmlFor={nameId} className="ds-field block">
-                      <span className="mb-1.5 block font-body text-xs text-muted-foreground">نام و نام خانوادگی</span>
+                      <span className="mb-1.5 block font-body text-xs text-muted-foreground">
+                        نام و نام خانوادگی{" "}
+                        <span className="text-destructive" aria-hidden="true">*</span>
+                        <span className="sr-only">(الزامی)</span>
+                      </span>
                       <input
                         id={nameId}
                         required
                         name="name"
-                        value={form.name}
-                        onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                         disabled={pending}
                         placeholder="مثال: سارا محمدی"
                         autoComplete="name"
+                        maxLength={100}
                         aria-invalid={state?.fieldErrors?.name ? true : undefined}
                         aria-describedby={describedBy(state?.fieldErrors?.name ? nameErrorId : undefined)}
                       />
@@ -169,20 +169,22 @@ export default function ContactCTA() {
                   </div>
                   <div>
                     <label htmlFor={phoneId} className="ds-field block">
-                      <span className="mb-1.5 block font-body text-xs text-muted-foreground">شماره تماس</span>
+                      <span className="mb-1.5 block font-body text-xs text-muted-foreground">
+                        شماره تماس{" "}
+                        <span className="text-destructive" aria-hidden="true">*</span>
+                        <span className="sr-only">(الزامی)</span>
+                      </span>
                       <input
                         id={phoneId}
                         required
                         name="phone"
                         type="tel"
                         inputMode="tel"
-                        value={form.phone}
-                        onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
                         disabled={pending}
-                        placeholder="09xxxxxxxxx"
+                        placeholder="۰۹۱۲…"
                         autoComplete="tel"
                         dir="ltr"
-                        className="text-left"
+                        maxLength={20}
                         aria-invalid={state?.fieldErrors?.phone ? true : undefined}
                         aria-describedby={describedBy(
                           state?.fieldErrors?.phone ? phoneErrorId : undefined,
@@ -198,16 +200,17 @@ export default function ContactCTA() {
                     ) : null}
                   </div>
                   <div>
-                    <label htmlFor={`${formUid}-message`} className="ds-field block">
-                      <span className="mb-1.5 block font-body text-xs text-muted-foreground">توضیح مختصر (اختیاری)</span>
+                    <label htmlFor={messageId} className="ds-field block">
+                      <span className="mb-1.5 block font-body text-xs text-muted-foreground">
+                        پیام شما <span className="text-muted-foreground">(اختیاری)</span>
+                      </span>
                       <textarea
-                        id={`${formUid}-message`}
-                        value={form.message}
-                        onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
+                        id={messageId}
                         name="message"
-                        rows={3}
+                        rows={4}
+                        maxLength={1000}
                         disabled={pending}
-                        placeholder="ابعاد تقریبی، نوع فضا یا مدل مورد علاقه…"
+                        placeholder="مثال: اتاق نشیمن، عرض حدود ۳ متر، پارچه کتان"
                       />
                     </label>
                   </div>

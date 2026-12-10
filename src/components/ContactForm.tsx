@@ -2,8 +2,6 @@
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Phone, Check } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   FieldError,
   FieldErrorSummary,
@@ -72,7 +70,7 @@ export default function ContactForm({
   }
 
   return (
-    <form action={formAction} className="space-y-5">
+    <form action={formAction} className="space-y-5" noValidate>
       <div className="mb-1">
         <p className="ds-eyebrow ds-eyebrow--plain text-xs">برای هماهنگی بازدید</p>
         <h3 className="ds-title mt-1.5 text-lg">فرم درخواست مشاوره</h3>
@@ -102,50 +100,54 @@ export default function ContactForm({
       ) : null}
 
       <div>
-        <Label htmlFor={nameId} className="mb-1.5 block font-body text-xs text-muted-foreground">
-          نام و نام خانوادگی{" "}
-          <span className="text-destructive" aria-hidden="true">*</span>
-          <span className="sr-only">(الزامی)</span>
-        </Label>
-        <Input
-          id={nameId}
-          name="name"
-          type="text"
-          className="h-12"
-          placeholder="مثال: سارا محمدی"
-          autoComplete="name"
-          required
-          disabled={pending}
-          aria-invalid={state?.fieldErrors?.name ? true : undefined}
-          aria-describedby={describedBy(state?.fieldErrors?.name ? nameErrorId : undefined)}
-        />
+        <label htmlFor={nameId} className="ds-field block">
+          <span className="mb-1.5 block font-body text-xs text-muted-foreground">
+            نام و نام خانوادگی{" "}
+            <span className="text-destructive" aria-hidden="true">*</span>
+            <span className="sr-only">(الزامی)</span>
+          </span>
+          <input
+            id={nameId}
+            name="name"
+            type="text"
+            placeholder="مثال: سارا محمدی"
+            autoComplete="name"
+            maxLength={100}
+            required
+            disabled={pending}
+            aria-invalid={state?.fieldErrors?.name ? true : undefined}
+            aria-describedby={describedBy(state?.fieldErrors?.name ? nameErrorId : undefined)}
+          />
+        </label>
         {state?.fieldErrors?.name ? (
           <FieldError id={nameErrorId}>{state.fieldErrors.name}</FieldError>
         ) : null}
       </div>
       <div>
-        <Label htmlFor={phoneId} className="mb-1.5 block font-body text-xs text-muted-foreground">
-          شماره تماس{" "}
-          <span className="text-destructive" aria-hidden="true">*</span>
-          <span className="sr-only">(الزامی)</span>
-        </Label>
-        <Input
-          id={phoneId}
-          name="phone"
-          type="tel"
-          className="h-12"
-          placeholder="۰۹۱۲…"
-          autoComplete="tel"
-          inputMode="tel"
-          dir="ltr"
-          required
-          disabled={pending}
-          aria-invalid={state?.fieldErrors?.phone ? true : undefined}
-          aria-describedby={describedBy(
-            state?.fieldErrors?.phone ? phoneErrorId : undefined,
-            phoneHintId,
-          )}
-        />
+        <label htmlFor={phoneId} className="ds-field block">
+          <span className="mb-1.5 block font-body text-xs text-muted-foreground">
+            شماره تماس{" "}
+            <span className="text-destructive" aria-hidden="true">*</span>
+            <span className="sr-only">(الزامی)</span>
+          </span>
+          <input
+            id={phoneId}
+            name="phone"
+            type="tel"
+            placeholder="۰۹۱۲…"
+            autoComplete="tel"
+            inputMode="tel"
+            dir="ltr"
+            maxLength={20}
+            required
+            disabled={pending}
+            aria-invalid={state?.fieldErrors?.phone ? true : undefined}
+            aria-describedby={describedBy(
+              state?.fieldErrors?.phone ? phoneErrorId : undefined,
+              phoneHintId,
+            )}
+          />
+        </label>
         <p id={phoneHintId} className="mt-1.5 font-body text-xs leading-5 text-muted-foreground">
           شماره تماس را بدون فاصله وارد کنید؛ دست‌کم ۸ رقم.
         </p>
@@ -154,21 +156,23 @@ export default function ContactForm({
         ) : null}
       </div>
       <div>
-        <Label htmlFor={messageId} className="mb-1.5 block font-body text-xs text-muted-foreground">
-          پیام شما <span className="text-muted-foreground">(اختیاری)</span>
-        </Label>
-        <textarea
-          id={messageId}
-          name="message"
-          rows={4}
-          className="h-32 w-full resize-none rounded-xl border border-border bg-background/65 px-4 py-3 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:opacity-60"
-          placeholder="مثال: اتاق نشیمن، عرض حدود ۳ متر، پارچه کتان"
-          disabled={pending}
-        />
+        <label htmlFor={messageId} className="ds-field block">
+          <span className="mb-1.5 block font-body text-xs text-muted-foreground">
+            پیام شما <span className="text-muted-foreground">(اختیاری)</span>
+          </span>
+          <textarea
+            id={messageId}
+            name="message"
+            rows={4}
+            maxLength={1000}
+            placeholder="مثال: اتاق نشیمن، عرض حدود ۳ متر، پارچه کتان"
+            disabled={pending}
+          />
+        </label>
       </div>
 
       <button type="submit" className="ds-btn ds-btn--primary w-full" disabled={pending}>
-        {pending ? "در حال ارسال…" : "ثبت درخواست مشاوره"}
+        {pending ? "در حال ارسال…" : "ارسال درخواست"}
       </button>
     </form>
   );

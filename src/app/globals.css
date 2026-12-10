@@ -784,7 +784,8 @@
     color: hsl(var(--foreground));
     padding: 0.7rem 1rem;
     font-family: var(--font-body);
-    font-size: 0.9rem;
+    /* 1rem (16px) minimum prevents iOS Safari from auto-zooming on focus. */
+    font-size: 1rem;
     transition:
       border-color var(--ds-dur-fast) var(--ds-ease),
       box-shadow var(--ds-dur-fast) var(--ds-ease),
@@ -816,6 +817,20 @@
     border-color: hsl(var(--primary) / 0.75);
     box-shadow: 0 0 0 3px hsl(var(--primary) / 0.16);
     background: hsl(var(--background));
+  }
+
+  .ds-field input:disabled,
+  .ds-field textarea:disabled,
+  .ds-field select:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  .ds-field input[aria-invalid="true"],
+  .ds-field textarea[aria-invalid="true"],
+  .ds-field select[aria-invalid="true"] {
+    border-color: hsl(var(--destructive) / 0.75);
+    box-shadow: 0 0 0 3px hsl(var(--destructive) / 0.16);
   }
 
   /* ------------------------------------------------------------------ */
