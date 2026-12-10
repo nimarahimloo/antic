@@ -5,12 +5,12 @@ import ProductGrid from "@/components/ProductGrid";
 import PageHero from "@/components/PageHero";
 import { storeImage } from "@/lib/storeImage";
 import { mediaUrl } from "@/lib/mediaUrl";
-import { ThumbnailImage } from "@/components/ui/image";
+import { OptimizedImage } from "@/components/ui/image";
 import { LayoutGrid } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const TILE_CLASS =
-  "relative flex min-h-[4.25rem] w-[4.25rem] shrink-0 flex-col items-center justify-center overflow-hidden rounded-xl border py-2 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background";
+  "relative flex h-[5.5rem] w-28 shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl border text-center transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background sm:h-24 sm:w-36";
 
 export default function ShopPage({
   initialCategories,
@@ -55,8 +55,8 @@ export default function ShopPage({
                   : "border-border/70 text-muted-foreground hover:border-primary/50 hover:text-primary",
               )}
             >
-              <LayoutGrid className="h-5 w-5" aria-hidden />
-              <span className="mt-1 line-clamp-2 px-1 font-display text-xs font-bold leading-snug">همه</span>
+              <LayoutGrid className="h-6 w-6" aria-hidden />
+              <span className="mt-1.5 line-clamp-2 px-2 font-display text-sm font-bold leading-snug">همه</span>
             </button>
 
             {s.categories.map((c) => {
@@ -77,12 +77,20 @@ export default function ShopPage({
                   aria-label={c.name}
                 >
                   {imgSrc ? (
-                    <ThumbnailImage src={imgSrc} alt="" size={76} className="absolute inset-0 h-full w-full object-cover" />
+                    <OptimizedImage
+                      src={imgSrc}
+                      alt=""
+                      fill
+                      sizes="(max-width: 640px) 112px, 144px"
+                      className="object-cover"
+                    />
                   ) : (
-                    <span className="absolute inset-0 bg-secondary/40" aria-hidden />
+                    <span className="absolute inset-0 grid place-items-center bg-secondary/40" aria-hidden>
+                      <LayoutGrid className="h-6 w-6 text-muted-foreground" aria-hidden />
+                    </span>
                   )}
-                  <span className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/35 to-transparent" aria-hidden />
-                  <span className="relative z-10 mt-auto w-full px-1 pb-1.5 font-display text-xs font-bold leading-snug line-clamp-2 text-foreground">
+                  <span className="absolute inset-0 bg-gradient-to-t from-background/95 via-background/55 to-transparent" aria-hidden />
+                  <span className="relative z-10 mt-auto w-full px-2 pb-2 font-display text-[13px] font-bold leading-snug line-clamp-2 text-foreground sm:text-sm sm:pb-2.5">
                     {c.name}
                   </span>
                 </button>
