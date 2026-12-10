@@ -73,7 +73,6 @@ interface FloatingBotProps {
   title?: string;
   subtitle?: string;
   context?: Record<string, unknown> | null;
-  starters?: string[];
   accentClass?: string;
   allowImage?: boolean;
   initialOpen?: boolean;
@@ -87,7 +86,6 @@ export default function FloatingBot({
   title = "دستیار طراحی",
   subtitle = "آنلاین · آماده پاسخ",
   context = null,
-  starters = [],
   accentClass = "bg-primary text-primary-foreground",
   allowImage = false,
   initialOpen = false,
@@ -123,7 +121,6 @@ export default function FloatingBot({
   const statusId = `antic-bot-status-${baseId}`;
   const inputId = `antic-bot-input-${baseId}`;
   const hintId = `antic-bot-hint-${baseId}`;
-  const startersLabelId = `antic-bot-starters-${baseId}`;
   const sendingRef = useRef(false);
   const allowReceiveSound = useRef(false);
   const bootstrapped = useRef(false);
@@ -410,9 +407,6 @@ export default function FloatingBot({
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
-  const effectiveStarters = starters && starters.length > 0 ? starters : [];
-
-  const showStarters = !sending && !loading && effectiveStarters.length > 0 && !hasUserMessages;
 
   const statusLabel = sending
     ? "دستیار در حال نوشتن است…"
@@ -619,27 +613,6 @@ export default function FloatingBot({
               </>
             )}
           </div>
-
-          {showStarters && (
-            <div className="shrink-0 border-t border-secondary/40 bg-background/40 px-3 pb-2 pt-2.5">
-              <p id={startersLabelId} className="mb-2 font-body text-xs font-bold text-muted-foreground">
-                پیشنهاد برای شروع
-              </p>
-              <div role="group" aria-labelledby={startersLabelId} className="flex flex-wrap justify-start gap-1.5">
-                {effectiveStarters.map((s) => (
-                  <button
-                    key={s}
-                    type="button"
-                    disabled={sending}
-                    onClick={() => send(s)}
-                    className="min-h-[2.75rem] rounded-full border border-secondary/70 bg-card px-3.5 py-2 font-body text-[12px] leading-5 text-foreground transition hover:border-primary hover:text-primary active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:opacity-50 motion-reduce:transition-none"
-                  >
-                    {s}
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
 
           {mode === "customer" && (
             <div className="shrink-0 border-t border-secondary/40 bg-background/70 px-3 py-2.5">
