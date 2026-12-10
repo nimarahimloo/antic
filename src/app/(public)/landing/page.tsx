@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import PageHero from "@/components/PageHero";
+import { ConsultationButton } from "@/components/consultation/ConsultationModal";
 import { Section } from "@/components/ds";
 import { OptimizedImage } from "@/components/ui/image";
 import {
@@ -43,10 +44,10 @@ export default function LandingPage() {
         imageSrc="/images/migrated/6414c7e99_generated_d7c22136.jpg"
       >
         <div className="flex flex-wrap items-center gap-2.5">
-          <Link href="/contact" className="ds-btn ds-btn--primary">
+          <ConsultationButton className="ds-btn ds-btn--primary">
             درخواست مشاوره
             <ArrowLeft className="h-4 w-4" aria-hidden />
-          </Link>
+          </ConsultationButton>
           <Link href="/catalog" className="ds-btn ds-btn--outline">
             مرور کاتالوگ
           </Link>
@@ -146,10 +147,10 @@ export default function LandingPage() {
               ))}
             </ul>
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
-              <Link href="/contact" className="ds-btn ds-btn--primary ds-btn--sm">
+              <ConsultationButton className="ds-btn ds-btn--primary ds-btn--sm">
                 رزرو مشاوره
                 <ArrowLeft className="h-4 w-4" aria-hidden />
-              </Link>
+              </ConsultationButton>
               <a href={SITE_PHONE_HREF} className="ds-btn ds-btn--outline ds-btn--sm">
                 <Phone className="h-4 w-4" aria-hidden />
                 <span dir="ltr">{SITE_PHONE_DISPLAY}</span>
@@ -196,10 +197,10 @@ export default function LandingPage() {
             برای انتخاب پارچه، اندازه‌گیری و برآورد هزینه، مشاوره رایگان بگیرید.
           </p>
           <div className="mt-7 flex flex-wrap justify-center gap-2.5">
-            <Link href="/contact" className="ds-btn ds-btn--primary">
+            <ConsultationButton className="ds-btn ds-btn--primary">
               درخواست مشاوره
               <ArrowLeft className="h-4 w-4" aria-hidden />
-            </Link>
+            </ConsultationButton>
             <Link href="/catalog" className="ds-btn ds-btn--outline">
               مرور کاتالوگ
             </Link>

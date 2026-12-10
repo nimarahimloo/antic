@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowLeft, Layers, Palette, Ruler } from "lucide-react";
+import { ConsultationButton } from "@/components/consultation/ConsultationModal";
 import { OptimizedImage } from "@/components/ui/image";
 
 const FEATURES = [
@@ -45,9 +46,12 @@ export default function CatalogTeaser() {
                 مشاهده کاتالوگ
                 <ArrowLeft className="h-4 w-4" aria-hidden />
               </Link>
-              <Link href="/contact" className="ds-btn ds-btn--outline">
+              <ConsultationButton
+                className="ds-btn ds-btn--outline"
+                message="برای مشاوره طراحی پرده پیام می‌فرستم"
+              >
                 مشاوره طراحی
-              </Link>
+              </ConsultationButton>
             </div>
           </div>
 

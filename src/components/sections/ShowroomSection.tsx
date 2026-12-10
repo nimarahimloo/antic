@@ -1,7 +1,7 @@
-import Link from "next/link";
 import { ArrowLeft, Clock3, MapPin, Navigation, Phone } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
 import { SITE_PHONE_DISPLAY, SITE_PHONE_HREF } from "@/lib/siteContact";
+import { ConsultationButton } from "@/components/consultation/ConsultationModal";
 
 const MAPS_URL =
   "https://www.google.com/maps/search/?api=1&query=%D8%AA%D9%87%D8%B1%D8%A7%D9%86%20%D9%86%D9%85%D8%A7%DB%8C%D8%B4%DA%AF%D8%A7%D9%87%20%D9%BE%D8%B1%D8%AF%D9%87%20%D8%A2%D9%86%D8%AA%DB%8C%DA%A9";
@@ -67,10 +67,13 @@ export default function ShowroomSection() {
                 <Phone className="h-4 w-4" aria-hidden />
                 <span dir="ltr">{SITE_PHONE_DISPLAY}</span>
               </a>
-              <Link href="/contact" className="ds-arrow-link ms-auto self-center">
+              <ConsultationButton
+                className="ds-arrow-link ms-auto self-center"
+                message="برای هماهنگی بازدید از نمایشگاه پیام می‌فرستم"
+              >
                 هماهنگی بازدید
                 <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
-              </Link>
+              </ConsultationButton>
             </div>
           </div>
 

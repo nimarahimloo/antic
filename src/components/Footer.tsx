@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ConsultationButton } from "@/components/consultation/ConsultationModal";
 import {
   Phone,
   Mail,
@@ -67,10 +68,10 @@ export default function Footer() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2.5">
-            <Link href="/contact" className="ds-btn ds-btn--primary ds-btn--sm">
+            <ConsultationButton className="ds-btn ds-btn--primary ds-btn--sm">
               درخواست مشاوره
               <ArrowLeft className="h-4 w-4" aria-hidden />
-            </Link>
+            </ConsultationButton>
             <a href={phoneHref} className="ds-btn ds-btn--outline ds-btn--sm">
               <Phone className="h-4 w-4" aria-hidden />
               تماس مستقیم

@@ -14,10 +14,10 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import Link from "next/link";
 import MessageBubble, { TypingIndicator } from "@/components/agent/MessageBubble";
 import { OptimizedImage } from "@/components/ui/image";
 import { SITE_PHONE_DISPLAY, SITE_PHONE_HREF } from "@/lib/siteContact";
+import { openConsultationModal } from "@/components/consultation/ConsultationModal";
 import { api } from "@/api";
 import {
   playSendSound,
@@ -654,13 +654,13 @@ export default function FloatingBot({
                   تماس با مدیریت
                   <span dir="ltr" className="text-[11px] opacity-90">{SITE_PHONE_DISPLAY}</span>
                 </a>
-                <Link
-                  href="/contact"
-                  onClick={closePanel}
+                <button
+                  type="button"
+                  onClick={() => openConsultationModal()}
                   className="inline-flex min-h-[2.75rem] items-center justify-center rounded-xl border border-secondary bg-card px-3.5 font-body text-[13px] font-bold text-foreground transition hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   فرم مشاوره
-                </Link>
+                </button>
               </div>
             </div>
           )}

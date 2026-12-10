@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Bot, Check, Copy, ExternalLink, User } from "lucide-react";
 import { Message } from "@/components/agent/FloatingBot";
 import { OptimizedImage } from "@/components/ui/image";
+import { openConsultationModal } from "@/components/consultation/ConsultationModal";
 
 function InternalLink({ href, children, onNavigate }: { href: string | undefined; children: React.ReactNode; onNavigate?: () => void }) {
   if (!href) return <span>{children}</span>;
@@ -129,6 +130,22 @@ function LinkButtons({ items, onNavigate }: { items: Array<{ label: string; href
             <a key={i} href={it.href} className={focusClass} aria-label={it.label}>
               {inner}
             </a>
+          );
+        }
+        if (it.href === "/contact") {
+          return (
+            <button
+              key={i}
+              type="button"
+              className={focusClass}
+              aria-label={it.label}
+              onClick={() => {
+                openConsultationModal();
+                onNavigate?.();
+              }}
+            >
+              {inner}
+            </button>
           );
         }
         return (

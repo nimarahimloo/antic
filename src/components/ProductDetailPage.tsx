@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useProductDetail, type DetailProduct } from "@/hooks/useProductDetail";
 import { productGallery, storeImage } from "@/lib/storeImage";
 import ProductGallery from "@/components/product/ProductGallery";
+import { ConsultationButton } from "@/components/consultation/ConsultationModal";
 import ProductSpecs from "@/components/product/ProductSpecs";
 import RelatedProjects from "@/components/RelatedProjects";
 import ProductCard from "@/components/ProductCard";
@@ -195,13 +196,13 @@ export default function ProductDetailPage({ product }: { product: Record<string,
                   <Phone className="h-4 w-4" aria-hidden />
                   ثبت سفارش تلفنی
                 </a>
-                <Link
-                  href="/contact"
+                <ConsultationButton
                   className="ds-btn ds-btn--outline w-full sm:w-auto"
                   aria-label={`درخواست مشاوره درباره ${d.product.name}`}
+                  message={`برای محصول «${d.product.name}» مشاوره می‌خوام`}
                 >
                   درخواست مشاوره
-                </Link>
+                </ConsultationButton>
               </div>
 
               <p className="mt-3 font-body text-xs leading-6 text-muted-foreground">

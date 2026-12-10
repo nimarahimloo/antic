@@ -10,6 +10,7 @@ import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
 import { parseImageList } from "@/lib/storeImage";
 import ProductGallery from "@/components/product/ProductGallery";
+import { ConsultationButton } from "@/components/consultation/ConsultationModal";
 import { getCategoryProjects, RelatedProject } from "@/rest/store-catalog";
 import { ProjectsPageSkeleton } from "@/components/Skeletons";
 import { SITE_PHONE_DISPLAY, SITE_PHONE_HREF } from "@/lib/siteContact";
@@ -267,9 +268,12 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
                 <Phone className="h-4 w-4" aria-hidden />
                 <span dir="ltr">{SITE_PHONE_DISPLAY}</span>
               </a>
-              <Link href="/contact" className="ds-btn ds-btn--outline ds-btn--sm mt-2 w-full">
+              <ConsultationButton
+                className="ds-btn ds-btn--outline ds-btn--sm mt-2 w-full"
+                message={`برای اجرای مشابه با «${title}» مشاوره می‌خوام`}
+              >
                 درخواست مشاوره
-              </Link>
+              </ConsultationButton>
             </div>
           </aside>
         </div>
