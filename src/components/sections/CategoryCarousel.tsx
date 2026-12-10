@@ -176,24 +176,13 @@ export default function CategoryCarousel({
   };
 
   const cardVariants = {
-    hidden: { opacity: 0, y: 12 },
+    hidden: { opacity: 0, y: 10 },
     visible: {
       opacity: 1,
       y: 0,
       transition: { type: "spring", damping: 22, stiffness: 300 },
     },
-    hover: { y: -6, scale: 1.02 },
-  };
-
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.06,
-        delayChildren: 0.03,
-      },
-    },
+    hover: { scale: 1.02 },
   };
 
   if (loading && !categories.length) {
@@ -279,10 +268,7 @@ export default function CategoryCarousel({
       </div>
 
       <div className="relative">
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
+        <div
           className="flex gap-3.5 overflow-x-auto no-scrollbar scroll-smooth px-[var(--ds-gutter)] pb-4 sm:gap-4"
           style={{ touchAction: "pan-x" }}
           onPointerEnter={() => setIsHovered(true)}
@@ -303,12 +289,11 @@ export default function CategoryCarousel({
           {categories.map((cat, index) => (
             <motion.div
               key={`${cat.parentSlug || "root"}-${cat.slug}`}
+              initial="hidden"
+              animate="visible"
               variants={cardVariants}
               whileHover="hover"
-              className="shrink-0 snap-start overflow-hidden rounded-2xl border transition-colors duration-300 group"
-              style={{
-                borderColor: cat.isSub ? "hsl(var(--border) / 0.45)" : "hsl(var(--border) / 0.7)",
-              }}
+              className="shrink-0 snap-start overflow-hidden rounded-2xl border border-border/60 transition-colors duration-300 group hover:border-primary/50"
             >
               <Link
                 href={`/catalog?category=${cat.slug}`}
@@ -362,7 +347,7 @@ export default function CategoryCarousel({
               </Link>
             </motion.div>
           ))}
-        </motion.div>
+        </div>
         <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent" />
         <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-background to-transparent" />
       </div>
