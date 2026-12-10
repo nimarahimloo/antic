@@ -22,7 +22,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         پرش به محتوا
       </a>
       <Header />
-      <main id="main-content" className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 md:pb-0" tabIndex={-1}>
+      <main id="main-content" className="flex-1 pt-[var(--ds-header-h)] pb-[calc(5rem+env(safe-area-inset-bottom))] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 md:pb-0" tabIndex={-1}>
         {children}
       </main>
       <Footer />

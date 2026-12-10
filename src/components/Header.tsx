@@ -111,7 +111,7 @@ export default function Header() {
   return (
     <header
       className={cn(
-        "sticky top-0 z-40 border-b bg-background/95 backdrop-blur-xl transition-[border-color,box-shadow] duration-300",
+        "fixed top-0 left-0 right-0 z-40 border-b bg-background/95 backdrop-blur-xl transition-[border-color,box-shadow] duration-300",
         scrolled
           ? "border-border/80 shadow-[0_18px_44px_-34px_rgba(0,0,0,0.95)]"
           : "border-border/45",
