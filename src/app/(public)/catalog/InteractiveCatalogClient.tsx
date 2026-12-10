@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Check, Search, Phone, X } from "lucide-react";
+import { Check, ChevronLeft, Layers, Phone, X } from "lucide-react";
 import CurtainPreview from "@/components/catalog/CurtainPreview";
 import PageHero from "@/components/PageHero";
 import { preloadCurtainRenderTemplates } from "@/components/catalog/LiveChromaPreview";
@@ -16,6 +16,7 @@ import { api } from "@/api";
 import { CatalogCardSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 import { ModelGrid } from "./ModelGrid";
+import { cn } from "@/lib/utils";
 import { OptimizedImage } from "@/components/ui/image";
 import CategoryProjectsSlider from "@/components/sections/CategoryProjectsSlider";
 import ProductSlider from "@/components/sections/ProductSlider";
@@ -53,8 +54,6 @@ export default function InteractiveCatalogClient({
     error: string | null;
   } | null>(null);
   const [selectedModel, setSelectedModel] = useState<Record<string, unknown> | null>(null);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const categoryCounts = initialCategoryCounts;
   const [relatedProjectsResult, setRelatedProjectsResult] = useState<{
     modelId: string;
@@ -110,7 +109,7 @@ export default function InteractiveCatalogClient({
     for (const root of roots) {
       flat.push({ slug: root.slug, name: root.name, image: root.image || null, isSub: false, parentSlug: undefined });
       for (const sub of parseSubs(root.subcategories)) {
-        flat.push({ slug: sub.slug, name: sub.name, image: null, isSub: true, parentSlug: root.slug });
+        flat.push({ slug: sub.slug, name: sub.name, image: root.image || null, isSub: true, parentSlug: root.slug });
       }
     }
     return flat;
@@ -166,7 +165,6 @@ export default function InteractiveCatalogClient({
     pointerId: null as number | null,
   });
   const resumeTimer = useRef<NodeJS.Timeout | null>(null);
-  const searchDebounceTimer = useRef<NodeJS.Timeout | null>(null);
   const [paused, setPaused] = useState(false);
   const [_isDragging, _setIsDragging] = useState(false);
 
@@ -183,7 +181,6 @@ export default function InteractiveCatalogClient({
   useEffect(() => {
     return () => {
       if (resumeTimer.current) clearTimeout(resumeTimer.current);
-      if (searchDebounceTimer.current) clearTimeout(searchDebounceTimer.current);
     };
   }, []);
 
@@ -259,11 +256,9 @@ export default function InteractiveCatalogClient({
   const modelQueryKey = JSON.stringify([
     selectedCategory,
     selectedSubcategory,
-    debouncedSearch,
     modelFetchAttempt,
   ]);
   const loading = Boolean(selectedCategory) && modelsResult?.queryKey !== modelQueryKey;
-  const searchDebouncing = search !== debouncedSearch;
   const currentModelsResult = modelsResult?.queryKey === modelQueryKey ? modelsResult : null;
   const gridItems = currentModelsResult?.items ?? [];
   const categoryProjectsQueryKey = JSON.stringify([selectedCategory, selectedSubcategory, categoryProjectsAttempt]);
@@ -274,16 +269,7 @@ export default function InteractiveCatalogClient({
   const categoryProjectsLoading = Boolean(selectedCategory) && !currentCategoryProjectsResult;
   const categoryProjectsError = currentCategoryProjectsResult?.error ?? null;
 
-  const handleSearchChange = (value: string) => {
-    setSearch(value);
-    if (searchDebounceTimer.current) clearTimeout(searchDebounceTimer.current);
-    searchDebounceTimer.current = setTimeout(() => {
-      searchDebounceTimer.current = null;
-      setDebouncedSearch(value);
-    }, 300);
-  };
-
-  // Fetch fabrics when category/subcategory/search changes
+  // Fetch fabrics when category/subcategory changes
   useEffect(() => {
     if (!selectedCategory) return;
 
@@ -296,7 +282,7 @@ export default function InteractiveCatalogClient({
       params.subcategory = selectedSubcategory;
     }
 
-    api.entities.CurtainModel.filter(params, { search: debouncedSearch, limit: 50, signal: controller.signal })
+    api.entities.CurtainModel.filter(params, { limit: 50, signal: controller.signal })
       .then((items: unknown[]) => {
         if (!controller.signal.aborted) {
           const typedItems = items as Record<string, unknown>[];
@@ -334,7 +320,7 @@ export default function InteractiveCatalogClient({
     return () => {
       controller.abort();
     };
-  }, [debouncedSearch, modelFetchAttempt, modelQueryKey, selectedCategory, selectedSubcategory]);
+  }, [modelFetchAttempt, modelQueryKey, selectedCategory, selectedSubcategory]);
 
   // Fetch completed projects for the selected curtain category, independently
   // from the currently selected fabric.
@@ -506,26 +492,18 @@ export default function InteractiveCatalogClient({
         ) : gridItems.length === 0 ? (
           <div className="ds-empty">
             <span className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-card text-muted-foreground">
-              <Search className="h-5 w-5" aria-hidden />
+              <Layers className="h-5 w-5" aria-hidden />
             </span>
             <p className="font-display text-base font-bold text-foreground">
-              {debouncedSearch ? "نتیجه‌ای پیدا نشد" : "برای این دسته مدلی ثبت نشده"}
+              برای این دسته مدلی ثبت نشده
             </p>
             <p className="max-w-sm font-body text-sm leading-7 text-muted-foreground">
-              {debouncedSearch
-                ? `هیچ پارچه‌ای برای «${debouncedSearch}» یافت نشد. عبارت دیگری امتحان کنید.`
-                : "دسته دیگری را انتخاب کنید یا برای مشاوره انتخاب پارچه با ما تماس بگیرید."}
+              دسته دیگری را انتخاب کنید یا برای مشاوره انتخاب پارچه با ما تماس بگیرید.
             </p>
-            {debouncedSearch ? (
-              <button type="button" onClick={() => handleSearchChange("")} className="ds-btn ds-btn--outline ds-btn--sm mt-2">
-                پاک کردن جستجو
-              </button>
-            ) : (
-              <a href={SITE_PHONE_HREF} className="ds-btn ds-btn--outline ds-btn--sm mt-2">
-                <Phone className="h-3.5 w-3.5" aria-hidden />
-                مشاوره تلفنی
-              </a>
-            )}
+            <a href={SITE_PHONE_HREF} className="ds-btn ds-btn--outline ds-btn--sm mt-2">
+              <Phone className="h-3.5 w-3.5" aria-hidden />
+              مشاوره تلفنی
+            </a>
           </div>
         ) : (
           <React.Fragment>
@@ -553,41 +531,11 @@ export default function InteractiveCatalogClient({
       />
 
       <div className="ds-container pt-6 sm:pt-8">
-        <div className="flex flex-col gap-4 border-b border-border/60 pb-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5">
-            <h2 className="ds-title text-base">جستجو در کاتالوگ</h2>
-            <span className="ds-meta">
-              {categories.length.toLocaleString("fa-IR")} دسته
-            </span>
-          </div>
-
-          <div className="relative w-full sm:max-w-sm">
-            <Search className="pointer-events-none absolute right-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-            <input
-              type="search"
-              placeholder="جستجو در پارچه‌ها…"
-              value={search}
-              onChange={(e) => handleSearchChange(e.target.value)}
-              className="h-12 w-full rounded-full border border-border bg-card/60 pr-11 pl-10 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/70 focus:border-primary focus:ring-2 focus:ring-primary/20"
-              aria-label="جستجوی پارچه‌ها"
-            />
-            {search ? (
-              <button
-                type="button"
-                onClick={() => handleSearchChange("")}
-                className="absolute left-3 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
-                aria-label="پاک کردن جستجو"
-              >
-                <X className="h-4 w-4" aria-hidden />
-              </button>
-            ) : null}
-            {searchDebouncing && (
-              <span className="absolute -bottom-6 right-2 inline-flex items-center gap-1.5 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
-                <span className="h-3 w-3 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden />
-                در حال جستجو…
-              </span>
-            )}
-          </div>
+        <div className="flex items-center gap-2.5 border-b border-border/60 pb-4">
+          <h2 className="ds-title text-base">دسته‌بندی‌ها</h2>
+          <span className="ds-meta">
+            {categories.length.toLocaleString("fa-IR")} دسته
+          </span>
         </div>
       </div>
 
@@ -596,7 +544,7 @@ export default function InteractiveCatalogClient({
           <div
             ref={scrollerRef}
             dir="rtl"
-            className="-mx-[var(--ds-gutter)] flex snap-x snap-mandatory gap-3 overflow-x-auto px-[var(--ds-gutter)] pb-3 no-scrollbar"
+            className="-mx-[var(--ds-gutter)] flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-[var(--ds-gutter)] pb-3 no-scrollbar sm:gap-4"
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
@@ -616,7 +564,7 @@ export default function InteractiveCatalogClient({
                   دسته‌بندی‌ای برای نمایش وجود ندارد.
                 </p>
               )
-            ) : categories.map((cat) => {
+            ) : categories.map((cat, index) => {
               const isActive =
                 (cat.isSub && cat.slug === selectedSubcategory) ||
                 (!cat.isSub && cat.slug === selectedCategory && !selectedSubcategory);
@@ -637,40 +585,54 @@ export default function InteractiveCatalogClient({
                     setSelectedModel(null);
                     pauseAuto();
                   }}
-                  className={`group flex w-[6.5rem] shrink-0 snap-start flex-col gap-2 rounded-2xl border p-1.5 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
+                  className={cn(
+                    "group relative h-52 w-40 shrink-0 snap-start overflow-hidden rounded-2xl border text-right shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-60 sm:w-48",
                     isActive
-                      ? "border-primary/70 bg-primary/10"
-                      : "border-border/70 bg-card/50 hover:border-primary/40"
-                  }`}
+                      ? "border-primary ring-2 ring-primary/40"
+                      : "border-border/70 hover:border-primary/50",
+                  )}
                 >
-                  <span className="relative block aspect-square w-full overflow-hidden rounded-xl bg-secondary/40">
-                    {cat.image ? (
-                      <OptimizedImage
-                        src={cat.image}
-                        alt=""
-                        fill
-                        sizes="104px"
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
-                      />
-                    ) : (
-                      <span className="flex h-full w-full items-center justify-center font-display text-xs text-muted-foreground">
-                        {cat.name.slice(0, 2)}
-                      </span>
-                    )}
+                  {cat.image ? (
+                    <OptimizedImage
+                      src={cat.image}
+                      alt=""
+                      fill
+                      sizes="(max-width: 640px) 160px, 192px"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
+                    />
+                  ) : (
+                    <span className="absolute inset-0 grid place-items-center bg-gradient-to-br from-secondary via-card to-background" aria-hidden>
+                      <span className="font-display text-3xl font-black text-foreground/35">{cat.name.slice(0, 2)}</span>
+                    </span>
+                  )}
+                  <span className="ds-scrim" aria-hidden />
+                  <span className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
+                    <span className="ds-num rounded-full border border-foreground/15 bg-background/55 px-2 py-1 text-xs text-foreground/80 backdrop-blur">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
                     {isActive ? (
-                      <span className="absolute end-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                        <Check className="h-3 w-3" aria-hidden />
+                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                        <Check className="h-3.5 w-3.5" aria-hidden />
+                      </span>
+                    ) : cat.isSub ? (
+                      <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/80 backdrop-blur">
+                        زیردسته
+                      </span>
+                    ) : count > 0 ? (
+                      <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/80 backdrop-blur">
+                        {count.toLocaleString("fa-IR")} مدل
                       </span>
                     ) : null}
                   </span>
-                  <span className={`line-clamp-2 px-1 pb-1 font-body text-xs leading-5 ${isActive ? "font-bold text-primary" : "text-foreground/80"}`}>
-                    {cat.name}
-                  </span>
-                  {count > 0 ? (
-                    <span className="-mt-1 pb-0.5 font-body text-xs text-muted-foreground">
-                      {count.toLocaleString("fa-IR")} مدل
+                  <span className="absolute inset-x-0 bottom-0 block p-3.5 text-right">
+                    <span className={cn("block truncate font-display text-base font-bold leading-6", isActive ? "text-primary" : "text-foreground")}>
+                      {cat.name}
                     </span>
-                  ) : null}
+                    <span className="mt-1 inline-flex min-h-7 items-center gap-1 font-body text-xs text-primary">
+                      مشاهده مدل‌ها
+                      <ChevronLeft className="h-3 w-3 transition-transform duration-300 group-hover:-translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none" aria-hidden />
+                    </span>
+                  </span>
                 </button>
               );
             })}
