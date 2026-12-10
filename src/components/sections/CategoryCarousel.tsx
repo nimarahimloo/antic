@@ -1,14 +1,24 @@
 "use client";
 
 import { OptimizedImage } from "@/components/ui/image";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight } from "lucide-react";
+import { motion } from "framer-motion";
 import { useCurtainCategories, type Category } from "@/hooks/useCurtainCategories";
 import { getRootCategories, parseSubs } from "@/lib/categoryTree";
 import { scrollRailBy } from "@/lib/rtl-scroll";
 
-/** RTL-first category rail under the hero. Responsive cards + touch targets. */
+const AUTO_PLAY_INTERVAL_MS = 3000;
+
+/** RTL-first category rail under the hero. Auto-plays with a gentle card
+ *  entrance animation; pauses on hover and keeps full manual control. */
 export default function CategoryCarousel({
   initialCategories,
 }: {
@@ -59,8 +69,10 @@ export default function CategoryCarousel({
     pointerId: null as number | null,
   });
   const [isDragging, setIsDragging] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const scrollerId = "category-rail-scroller";
   const [scrollState, setScrollState] = useState({ prev: false, next: true });
+  const autoplayTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const updateScrollState = useCallback(() => {
     const el = scrollerRef.current;
@@ -76,6 +88,36 @@ export default function CategoryCarousel({
     return () => window.removeEventListener("resize", updateScrollState);
   }, [updateScrollState, categories.length]);
 
+  // Auto-play: advance every 3 seconds when not hovering / dragging.
+  useEffect(() => {
+    if (isHovered || isDragging || categories.length === 0) return;
+    const el = scrollerRef.current;
+    if (!el) return;
+
+    autoplayTimer.current = setTimeout(() => {
+      const max = el.scrollWidth - el.clientWidth;
+      const before = Math.abs(el.scrollLeft);
+
+      // Document dir is RTL: decrease scrollLeft (toward reading order end),
+      // wrap to max at start.
+      const next = before - 160;
+      if (next <= 0) {
+        el.scrollTo({ left: max, behavior: "smooth" });
+      } else {
+        el.scrollTo({ left: next, behavior: "smooth" });
+      }
+
+      autoplayTimer.current = null;
+    }, AUTO_PLAY_INTERVAL_MS);
+
+    return () => {
+      if (autoplayTimer.current) {
+        clearTimeout(autoplayTimer.current);
+        autoplayTimer.current = null;
+      }
+    };
+  }, [isHovered, isDragging, categories.length]);
+
   const scrollByDir = (dir: 1 | -1) => {
     const el = scrollerRef.current;
     if (!el) return;
@@ -88,8 +130,6 @@ export default function CategoryCarousel({
     const el = scrollerRef.current;
     if (!el) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    // Drag may start on a card link too; onClickCapture suppresses the
-    // click when the pointer actually moved (see onClickCapture below).
     dragRef.current = {
       active: true,
       startX: e.clientX,
@@ -133,6 +173,27 @@ export default function CategoryCarousel({
       e.stopPropagation();
       dragRef.current.moved = false;
     }
+  };
+
+  const cardVariants = {
+    hidden: { opacity: 0, y: 12 },
+    visible: {
+      opacity: 1,
+      y: 0,
+      transition: { type: "spring", damping: 22, stiffness: 300 },
+    },
+    hover: { y: -6, scale: 1.02 },
+  };
+
+  const containerVariants = {
+    hidden: { opacity: 0 },
+    visible: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.06,
+        delayChildren: 0.03,
+      },
+    },
   };
 
   if (loading && !categories.length) {
@@ -218,7 +279,14 @@ export default function CategoryCarousel({
       </div>
 
       <div className="relative">
-        <div
+        <motion.div
+          variants={containerVariants}
+          initial="hidden"
+          animate="visible"
+          className="flex gap-3.5 overflow-x-auto no-scrollbar scroll-smooth px-[var(--ds-gutter)] pb-4 sm:gap-4"
+          style={{ touchAction: "pan-x" }}
+          onPointerEnter={() => setIsHovered(true)}
+          onPointerLeave={() => setIsHovered(false)}
           ref={scrollerRef}
           id={scrollerId}
           dir="rtl"
@@ -226,10 +294,6 @@ export default function CategoryCarousel({
           role="region"
           aria-label="فهرست دسته‌بندی پرده‌ها"
           onScroll={updateScrollState}
-          className={`flex gap-3.5 overflow-x-auto no-scrollbar scroll-smooth px-[var(--ds-gutter)] pb-4 sm:gap-4 ${
-            isDragging ? "cursor-grabbing" : "cursor-grab"
-          }`}
-          style={{ touchAction: "pan-x" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={endDrag}
@@ -237,65 +301,68 @@ export default function CategoryCarousel({
           onClickCapture={onClickCapture}
         >
           {categories.map((cat, index) => (
-            <Link
+            <motion.div
               key={`${cat.parentSlug || "root"}-${cat.slug}`}
-              data-card
-              href={`/catalog?category=${cat.slug}`}
-              className={`group relative block shrink-0 snap-start overflow-hidden rounded-2xl border bg-card transition-colors duration-300 ${
-                cat.isSub
-                  ? "border-border/45 hover:border-primary/40"
-                  : "border-border/70 hover:border-primary/55"
-              } sm:h-64 sm:w-[13rem] md:h-72 md:w-[14rem] lg:h-72 lg:w-[15rem]`}
-              draggable={false}
-              aria-label={`مشاهده دسته ${cat.name}`}
+              variants={cardVariants}
+              whileHover="hover"
+              className="shrink-0 snap-start overflow-hidden rounded-2xl border transition-colors duration-300 group"
+              style={{
+                borderColor: cat.isSub ? "hsl(var(--border) / 0.45)" : "hsl(var(--border) / 0.7)",
+              }}
             >
-              <div className="aspect-[3/4] sm:aspect-[1] md:aspect-[4/5]">
-                {cat.image ? (
-                  <>
-                    <OptimizedImage
-                      src={cat.image}
-                      alt=""
-                      fill
-                      sizes="(max-width: 640px) 156px, (max-width: 1024px) 184px, 220px"
-                      className="pointer-events-none h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
+              <Link
+                href={`/catalog?category=${cat.slug}`}
+                className="block group-hover:border-primary/55"
+                aria-label={`مشاهده دسته ${cat.name}`}
+              >
+                <div className="aspect-[3/4] sm:aspect-[1] md:aspect-[4/5]">
+                  {cat.image ? (
+                    <>
+                      <OptimizedImage
+                        src={cat.image}
+                        alt=""
+                        fill
+                        sizes="(max-width: 640px) 156px, (max-width: 1024px) 184px, 220px"
+                        className="pointer-events-none h-full w-full object-cover transition-transform duration-700 group-hover:scale-[1.05]"
+                      />
+                      <div className="ds-scrim" />
+                    </>
+                  ) : (
+                    <div className="absolute inset-0 bg-gradient-to-br from-secondary via-card to-background" />
+                  )}
+                </div>
+
+                <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
+                  <span className="ds-num rounded-full border border-foreground/15 bg-background/55 px-2 py-1 text-xs text-foreground/80 backdrop-blur">
+                    {String(index + 1).padStart(2, "0")}
+                  </span>
+                  {cat.isSub ? (
+                    <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/65 backdrop-blur">
+                      زیردسته
+                    </span>
+                  ) : cat.subCount ? (
+                    <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/65 backdrop-blur">
+                      {cat.subCount.toLocaleString("fa-IR")} زیردسته
+                    </span>
+                  ) : null}
+                </div>
+
+                <div className="absolute inset-x-0 bottom-0 p-3.5">
+                  <h3 className="font-display text-sm font-bold leading-6 text-foreground sm:text-[0.95rem] md:text-base">
+                    {cat.name}
+                  </h3>
+                  <span className="mt-1 inline-flex min-h-7 items-center gap-1 font-body text-xs text-primary">
+                    مشاهده مدل‌ها
+                    <ChevronLeft
+                      className="h-3 w-3 transition-transform duration-300 group-hover:-translate-x-0.5"
+                      aria-hidden
                     />
-                    <div className="ds-scrim" />
-                  </>
-                ) : (
-                  <div className="absolute inset-0 bg-gradient-to-br from-secondary via-card to-background" />
-                )}
-              </div>
-
-              <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-                <span className="ds-num rounded-full border border-foreground/15 bg-background/55 px-2 py-1 text-xs text-foreground/80 backdrop-blur">
-                  {String(index + 1).padStart(2, "0")}
-                </span>
-                {cat.isSub ? (
-                  <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/65 backdrop-blur">
-                    زیردسته
                   </span>
-                ) : cat.subCount ? (
-                  <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/65 backdrop-blur">
-                    {cat.subCount.toLocaleString("fa-IR")} زیردسته
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="absolute inset-x-0 bottom-0 p-3.5">
-                <h3 className="font-display text-sm font-bold leading-6 text-foreground sm:text-[0.95rem] md:text-base">
-                  {cat.name}
-                </h3>
-                <span className="mt-1 inline-flex min-h-7 items-center gap-1 font-body text-xs text-primary">
-                  مشاهده مدل‌ها
-                  <ChevronLeft
-                    className="h-3 w-3 transition-transform duration-300 group-hover:-translate-x-0.5"
-                    aria-hidden
-                  />
-                </span>
-              </div>
-            </Link>
+                </div>
+              </Link>
+            </motion.div>
           ))}
-        </div>
+        </motion.div>
         <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-background to-transparent" />
         <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-background to-transparent" />
       </div>
