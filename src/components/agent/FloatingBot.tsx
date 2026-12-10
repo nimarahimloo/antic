@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback, useSyncExternalStore, useId }
 import {
   X,
   Send,
+  Phone,
   Loader2,
   Sparkles,
   ImagePlus,
@@ -13,8 +14,10 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
+import Link from "next/link";
 import MessageBubble, { TypingIndicator } from "@/components/agent/MessageBubble";
 import { OptimizedImage } from "@/components/ui/image";
+import { SITE_PHONE_DISPLAY, SITE_PHONE_HREF } from "@/lib/siteContact";
 import { api } from "@/api";
 import {
   playSendSound,
@@ -38,13 +41,6 @@ const MUTE_CHANGE_EVENT = "antic-bot-mute-change";
 
 /** Matches the 12MB limit on POST /api/media (backend/src/routes/media.ts). */
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
-
-/** Shown only when the caller passes no starters (customer mode). */
-const DEFAULT_CUSTOMER_STARTERS = [
-  "برای نشیمن چه پرده‌ای پیشنهاد می‌دی؟",
-  "قیمت پرده چطور حساب می‌شود؟",
-  "مراحل سفارش تا نصب چیست؟",
-];
 
 const headerBtnClass =
   "flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary/50 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:pointer-events-none disabled:opacity-40 motion-reduce:transition-none";
@@ -420,12 +416,7 @@ export default function FloatingBot({
   };
 
   const hasUserMessages = messages.some((m) => m.role === "user");
-  const effectiveStarters =
-    starters && starters.length > 0
-      ? starters
-      : mode === "customer"
-        ? DEFAULT_CUSTOMER_STARTERS
-        : [];
+  const effectiveStarters = starters && starters.length > 0 ? starters : [];
 
   const showStarters = !sending && !loading && effectiveStarters.length > 0 && !hasUserMessages;
 
@@ -605,9 +596,9 @@ export default function FloatingBot({
                 <div aria-hidden="true" className={`flex h-12 w-12 items-center justify-center rounded-full ${accentClass}`}>
                   <Sparkles className="h-6 w-6" aria-hidden />
                 </div>
-                <p className="font-display text-sm font-bold text-foreground">سلام! چطور می‌تونم کمکت کنم؟</p>
+                <p className="font-display text-sm font-bold text-foreground">سلام! من مشاور پرده آنتیک‌ام 🌿</p>
                 <p className="max-w-[290px] font-body text-[12px] leading-6 text-muted-foreground">
-                  درباره انتخاب پرده، اندازه‌گیری، قیمت یا نصب بپرس؛ یک پیام بنویس یا از پیشنهادهای زیر شروع کن.
+                  فضاتون رو به زبون خودتون بگید؛ مثلاً «نشیمن روشن میخوام» یا «اتاق خواب تاریک». مدل مناسب رو از کاتالوگ واقعی پیدا می‌کنم و قدم بعدی — اندازه‌گیری و قیمت — رو هم راهنمایی می‌کنم.
                 </p>
               </div>
             ) : (
@@ -644,6 +635,32 @@ export default function FloatingBot({
                     {s}
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+          {mode === "customer" && (
+            <div className="shrink-0 border-t border-secondary/40 bg-background/70 px-3 py-2.5">
+              <p className="mb-2 font-body text-[11px] leading-4 text-muted-foreground">
+                ترجیح می‌دید مستقیم با مدیریت صحبت کنید؟ اندازه‌گیری و قیمت نهایی اونجا مشخص می‌شه.
+              </p>
+              <div className="flex gap-2">
+                <a
+                  href={SITE_PHONE_HREF}
+                  aria-label={`تماس با مدیریت آنتیک: ${SITE_PHONE_DISPLAY}`}
+                  className="inline-flex min-h-[2.75rem] flex-1 items-center justify-center gap-2 rounded-xl bg-primary px-3 font-body text-[13px] font-bold text-primary-foreground transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  <Phone className="h-4 w-4 shrink-0" aria-hidden />
+                  تماس با مدیریت
+                  <span dir="ltr" className="text-[11px] opacity-90">{SITE_PHONE_DISPLAY}</span>
+                </a>
+                <Link
+                  href="/contact"
+                  onClick={closePanel}
+                  className="inline-flex min-h-[2.75rem] items-center justify-center rounded-xl border border-secondary bg-card px-3.5 font-body text-[13px] font-bold text-foreground transition hover:border-primary hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  فرم مشاوره
+                </Link>
               </div>
             </div>
           )}

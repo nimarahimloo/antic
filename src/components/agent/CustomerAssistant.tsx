@@ -8,15 +8,6 @@ const FloatingBot = dynamic(() => import("@/components/agent/FloatingBot"), {
   ssr: false,
 });
 
-const STARTERS = [
-  "برای نشیمن چه پرده‌ای پیشنهاد می‌دی؟",
-  "تفاوت شید و زبرا چیست؟",
-  "قیمت پرده چطور حساب می‌شود؟",
-  "مراحل سفارش تا نصب چیست؟",
-  "نمونه اجرای مشابه نشون بده",
-  "چطور از پرده مراقبت کنم؟",
-];
-
 /**
  * The assistant is opened from stable navigation surfaces (header on desktop,
  * bottom tab on mobile) instead of a floating button that covers page content.
@@ -40,10 +31,9 @@ export default function CustomerAssistant() {
       initialOpen
       mode="customer"
       agentName="design_consultant"
-      storageKey="antic_bot_customer_v7"
-      title="دستیار آنتیک"
-      subtitle="آنلاین · آماده پاسخ"
-      starters={STARTERS}
+      storageKey="antic_bot_customer_v8"
+      title="مشاور پرده آنتیک"
+      subtitle="آنلاین · راهنمای انتخاب پرده"
       accentClass="bg-primary text-primary-foreground"
       onClose={() => setIsOpen(false)}
     />

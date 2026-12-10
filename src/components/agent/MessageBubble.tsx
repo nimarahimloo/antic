@@ -23,6 +23,13 @@ function InternalLink({ href, children, onNavigate }: { href: string | undefined
       </a>
     );
   }
+  if (href.startsWith("tel:") || href.startsWith("mailto:")) {
+    return (
+      <a href={href} className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+        {children}
+      </a>
+    );
+  }
   return (
     <Link href={href} onClick={() => onNavigate?.()} className="font-semibold text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
       {children}
@@ -113,6 +120,13 @@ function LinkButtons({ items, onNavigate }: { items: Array<{ label: string; href
         if (it.href.startsWith("http")) {
           return (
             <a key={i} href={it.href} target="_blank" rel="noreferrer" className={focusClass} aria-label={`${it.label} (لینک خارجی)`}>
+              {inner}
+            </a>
+          );
+        }
+        if (it.href.startsWith("tel:") || it.href.startsWith("mailto:")) {
+          return (
+            <a key={i} href={it.href} className={focusClass} aria-label={it.label}>
               {inner}
             </a>
           );
