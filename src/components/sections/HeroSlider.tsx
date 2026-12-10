@@ -36,6 +36,19 @@ const FALLBACK_SLIDES = [
 
 type HeroSlide = { space: string; title: string; subtitle: string; image: string };
 
+/** Hero title with the last word in antique-gold gradient (rest in bone). */
+function renderHeroTitle(title: string) {
+  const words = title.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) {
+    return <span className="text-gold-gradient">{title}</span>;
+  }
+  return (
+    <>
+      {words.slice(0, -1).join(" ")} <span className="text-gold-gradient">{words[words.length - 1]}</span>
+    </>
+  );
+}
+
 export default function HeroSlider({ initialSlides = [] }: { initialSlides?: HeroSlide[] }) {
   const { appPublicSettings } = useAuth();
   const reduceMotion = useReducedMotion();
@@ -160,10 +173,10 @@ export default function HeroSlider({ initialSlides = [] }: { initialSlides?: Her
           transition={{ duration: reduceMotion ? 0 : 0.9, delay: reduceMotion ? 0 : 0.25, ease: [0.16, 1, 0.3, 1] }}
           className="max-w-2xl"
         >
-          <h2 className="font-display text-5xl font-black leading-[1.05] text-foreground lg:text-7xl">
-            {slide.title}
+          <h2 className="font-display text-5xl font-black leading-[1.25] text-foreground lg:text-7xl">
+            {renderHeroTitle(slide.title)}
           </h2>
-          <p className="mx-auto mt-6 max-w-md font-body text-sm leading-8 text-muted-foreground lg:text-lg">
+          <p className="mx-auto mt-6 max-w-md font-body text-sm font-medium leading-8 text-foreground/90 lg:text-lg">
             {slide.subtitle}
           </p>
         </motion.div>
@@ -201,7 +214,7 @@ export default function HeroSlider({ initialSlides = [] }: { initialSlides?: Her
             className="absolute end-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-secondary/60 bg-background/70 text-foreground backdrop-blur md:end-8"
             aria-label="اسلاید قبلی"
           >
-            <ChevronRight className="h-5 w-5" aria-hidden />
+            <ChevronRight className="h-5 w-5 rotate-180" aria-hidden />
           </button>
           <button
             type="button"
@@ -209,7 +222,7 @@ export default function HeroSlider({ initialSlides = [] }: { initialSlides?: Her
             className="absolute start-4 top-1/2 z-10 flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full border border-secondary/60 bg-background/70 text-foreground backdrop-blur md:start-8"
             aria-label="اسلاید بعدی"
           >
-            <ChevronLeft className="h-5 w-5" aria-hidden />
+            <ChevronLeft className="h-5 w-5 rotate-180" aria-hidden />
           </button>
 
           <div className="absolute bottom-[calc(5rem+env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 gap-2 lg:bottom-8">

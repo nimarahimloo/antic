@@ -60,7 +60,7 @@ export default function NewsletterSection() {
             خبرنامه پرده آنتیک
           </p>
           <h2 id="newsletter-heading" className="ds-display mt-3">
-            تازه‌ترین بافت‌ها، در ایمیل شما
+            تازه‌ترین بافت‌ها، <span className="text-gold-gradient">در ایمیل شما</span>
           </h2>
           <p className="ds-lead mx-auto mt-4 max-w-lg">
             کالکشن‌های جدید، بافت‌های تازه و ایده‌های دکوراسیون را زودتر از

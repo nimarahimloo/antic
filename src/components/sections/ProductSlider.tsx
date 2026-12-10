@@ -144,15 +144,15 @@ export default function ProductSlider() {
           <div className="min-w-0 text-start">
             <p className="ds-eyebrow">فروشگاه</p>
             <h2 id="product-rail-heading" className="ds-title mt-2">
-              اکسسوری‌های منتخب
+              <span className="text-gold-gradient">اکسسوری‌ها</span>ی منتخب
             </h2>
           </div>
           <div className="flex items-center gap-2">
             <button type="button" onClick={() => scrollByDir(-1)} aria-label="قبلی" className="ds-icon-btn">
-              <ChevronRight className="h-4 w-4" aria-hidden />
+              <ChevronRight className="h-4 w-4 rotate-180" aria-hidden />
             </button>
             <button type="button" onClick={() => scrollByDir(1)} aria-label="بعدی" className="ds-icon-btn">
-              <ChevronLeft className="h-4 w-4" aria-hidden />
+              <ChevronLeft className="h-4 w-4 rotate-180" aria-hidden />
             </button>
             <Link href="/shop" className="ds-arrow-link ms-2 hidden sm:inline-flex">
               همه محصولات

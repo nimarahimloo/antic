@@ -42,10 +42,11 @@
     --ring: 42 55% 52%;
     --radius: 0.75rem;
 
-    /* Brand decorative colors */
-    --gold: 42 55% 52%;
-    --gold-light: 45 68% 62%;
-    --gold-dark: 40 62% 34%;
+    /* Brand decorative colors — antique metallic gold (not yellow):
+       deep bronze-gold → rich gold → pale gold highlight. */
+    --gold: 41 56% 46%;
+    --gold-light: 44 62% 62%;
+    --gold-dark: 38 58% 30%;
     --bone: 40 30% 94%;
 
     --sidebar-background: 0 0% 6%;
@@ -889,7 +890,8 @@
     background: linear-gradient(
       100deg,
       hsl(var(--gold-dark)),
-      hsl(var(--gold-light)) 55%,
+      hsl(var(--gold)) 38%,
+      hsl(var(--gold-light)) 62%,
       hsl(var(--gold))
     );
     -webkit-background-clip: text;

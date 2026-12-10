@@ -216,7 +216,7 @@ export default function CategoryCarousel({
         <div className="ds-container">
           <p className="ds-eyebrow">کاتالوگ</p>
           <h2 id="category-rail-heading" className="ds-title mt-2">
-            دسته‌بندی پرده‌ها
+            دسته‌بندی <span className="text-gold-gradient">پرده‌ها</span>
           </h2>
           <div className="ds-empty mt-6" role="alert">
             <p className="font-display text-base font-bold text-foreground">
@@ -250,7 +250,7 @@ export default function CategoryCarousel({
           <div className="min-w-0">
             <p className="ds-eyebrow">کاتالوگ</p>
             <h2 id="category-rail-heading" className="ds-title mt-2">
-              دسته‌بندی پرده‌ها
+              دسته‌بندی <span className="text-gold-gradient">پرده‌ها</span>
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -285,7 +285,7 @@ export default function CategoryCarousel({
               disabled={!scrollState.prev}
               className="ds-icon-btn disabled:pointer-events-none disabled:opacity-40"
             >
-              <ChevronRight className="h-4 w-4" aria-hidden />
+              <ChevronRight className="h-4 w-4 rotate-180" aria-hidden />
             </button>
             <button
               type="button"
@@ -295,7 +295,7 @@ export default function CategoryCarousel({
               disabled={!scrollState.next}
               className="ds-icon-btn disabled:pointer-events-none disabled:opacity-40"
             >
-              <ChevronLeft className="h-4 w-4" aria-hidden />
+              <ChevronLeft className="h-4 w-4 rotate-180" aria-hidden />
             </button>
           </div>
         </div>

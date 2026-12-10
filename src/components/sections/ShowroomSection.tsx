@@ -33,7 +33,7 @@ export default function ShowroomSection() {
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
                 <div>
                   <p className="font-display text-sm font-bold text-foreground">نشانی</p>
-                  <p className="mt-1 font-body text-xs leading-6 text-muted-foreground">
+                  <p className="mt-1 font-body text-[0.8125rem] leading-6 text-muted-foreground">
                     تهران، نمایشگاه دائمی پرده آنتیک
                   </p>
                 </div>
@@ -42,7 +42,7 @@ export default function ShowroomSection() {
                 <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
                 <div>
                   <p className="font-display text-sm font-bold text-foreground">ساعت بازدید</p>
-                  <p className="mt-1 font-body text-xs leading-6 text-muted-foreground">
+                  <p className="mt-1 font-body text-[0.8125rem] leading-6 text-muted-foreground">
                     شنبه تا پنجشنبه، ۱۰ تا ۱۹
                   </p>
                 </div>
