@@ -116,6 +116,9 @@ const COLOR_WORDS = ["کرم", "بژ", "طوسی", "خاکستری", "سفید",
 const SITE_PHONE_DISPLAY_FA = "۰۹۳۶-۲۹۴-۱۲۹۲";
 const SITE_PHONE_SECONDARY_DISPLAY_FA = "۰۹۳۷-۳۳۱-۷۲۲۷";
 const SITE_PHONE_TEL = "tel:+989362941292";
+const SITE_WHATSAPP_URL = `https://wa.me/989362941292?text=${encodeURIComponent(
+  "سلام، برای مشاوره و انتخاب پرده پیام می‌فرستم.",
+)}`;
 
 const MECHANISM_SLUGS = new Set([
   "shade", "zebra", "roman", "pleated", "pleated-manual", "pleated-chain",
@@ -384,6 +387,7 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
       type: "link_buttons",
       items: [
         { label: "تماس با مدیریت", href: SITE_PHONE_TEL },
+        { label: "واتساپ", href: SITE_WHATSAPP_URL },
         { label: "فرم درخواست مشاوره و قیمت", href: "/contact" },
         { label: "کاتالوگ کامل", href: "/catalog" },
       ],
@@ -448,7 +452,7 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
 
   const faqBits: string[] = [];
   if (intent === "contact") {
-    faqBits.push(`برای صحبت مستقیم با مدیریت: **${SITE_PHONE_DISPLAY_FA}** یا **${SITE_PHONE_SECONDARY_DISPLAY_FA}** (شنبه تا پنجشنبه، ۹ تا ۲۲) یا ایمیل **info@pardehantic.ir**. نمایشگاه دائمی پرده آنتیک در قزوین، پونک، بلوار امیرکبیر، خیابان قائم جنوبی (نبش شهدای غواص) است. یا فرم مشاوره را پر کنید تا تماس بگیریم.`);
+    faqBits.push(`برای صحبت مستقیم با مدیریت: **${SITE_PHONE_DISPLAY_FA}** یا **${SITE_PHONE_SECONDARY_DISPLAY_FA}** (شنبه تا پنجشنبه، ۹ تا ۲۲) یا ایمیل **info@pardehantic.ir**. در واتساپ هم پاسخ می‌دهیم. نمایشگاه دائمی پرده آنتیک در قزوین، پونک، بلوار امیرکبیر، خیابان قائم جنوبی (نبش شهدای غواص) است. یا فرم مشاوره را پر کنید تا تماس بگیریم.`);
   } else if (intent === "price" || intent === "install") {
     faqBits.push(
       voice(
@@ -626,6 +630,7 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
       type: "link_buttons",
       items: [
         { label: "تماس با مدیریت", href: SITE_PHONE_TEL },
+        { label: "واتساپ", href: SITE_WHATSAPP_URL },
         { label: "فرم درخواست مشاوره و قیمت", href: "/contact" },
         { label: "کاتالوگ کامل", href: "/catalog" },
       ],

@@ -1,6 +1,6 @@
 "use client";
 
-import { Phone, Mail, MapPin, Clock } from "lucide-react";
+import { Phone, Mail, MapPin, Clock, MessageCircle } from "lucide-react";
 import type { SiteContact } from "@/lib/server-data";
 import {
   SITE_PHONE_HREF as FALLBACK_PHONE_HREF,
@@ -10,6 +10,8 @@ import {
   SITE_EMAIL as FALLBACK_EMAIL,
   SITE_ADDRESS as FALLBACK_ADDRESS,
   SITE_HOURS,
+  SITE_WHATSAPP_URL as FALLBACK_WHATSAPP_URL,
+  SITE_WHATSAPP_SECONDARY_URL as FALLBACK_WHATSAPP2_URL,
 } from "@/lib/siteContact";
 import PageHero from "@/components/PageHero";
 import ContactForm from "@/components/ContactForm";
@@ -85,6 +87,38 @@ export function ContactPageContent({ contact }: ContactPageContentProps) {
                         href={phone2Href}
                         aria-label={`تماس با آنتیک: ${phone2Display}`}
                         className="transition-colors hover:text-primary"
+                        dir="ltr"
+                      >
+                        {phone2Display}
+                      </a>
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4 rounded-xl border border-transparent p-1">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#25D366]/40 bg-[#25D366]/10 text-[#25D366]">
+                    <MessageCircle className="h-5 w-5" aria-hidden />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-body text-xs text-muted-foreground">واتساپ</p>
+                    <p className="font-display text-base font-bold text-foreground">
+                      <a
+                        href={FALLBACK_WHATSAPP_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`پیام در واتساپ: ${phoneDisplay}`}
+                        className="transition-colors hover:text-[#25D366]"
+                        dir="ltr"
+                      >
+                        {phoneDisplay}
+                      </a>
+                    </p>
+                    <p className="font-display text-base font-bold text-foreground">
+                      <a
+                        href={FALLBACK_WHATSAPP2_URL}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`پیام در واتساپ: ${phone2Display}`}
+                        className="transition-colors hover:text-[#25D366]"
                         dir="ltr"
                       >
                         {phone2Display}

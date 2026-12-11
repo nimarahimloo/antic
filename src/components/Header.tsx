@@ -19,6 +19,7 @@ import {
   Info,
   House,
   Clock3,
+  MessageCircle,
 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { openAuthModal } from "@/components/auth/AuthModalHost";
@@ -37,6 +38,7 @@ import {
   SITE_PHONE_HREF,
   SITE_EMAIL,
   SITE_HOURS,
+  SITE_WHATSAPP_URL,
 } from "@/lib/siteContact";
 import { cn } from "@/lib/utils";
 
@@ -336,6 +338,17 @@ export default function Header() {
               >
                 <Phone className="h-4 w-4 text-primary" aria-hidden />
                 {phoneDisplay}
+              </a>
+              <a
+                href={SITE_WHATSAPP_URL}
+                target="_blank"
+                rel="noreferrer"
+                aria-label={`پیام در واتساپ: ${phoneDisplay}`}
+                className="mt-2 flex items-center gap-2 font-body text-sm font-bold text-foreground transition-colors hover:text-[#25D366]"
+              >
+                <MessageCircle className="h-4 w-4 text-[#25D366]" aria-hidden />
+                واتساپ
+                <span dir="ltr">{phoneDisplay}</span>
               </a>
               <p className="mt-2 flex items-center gap-1.5 font-body text-xs text-muted-foreground">
                 <Clock3 className="h-3.5 w-3.5" aria-hidden />

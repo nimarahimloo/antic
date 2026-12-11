@@ -22,6 +22,7 @@ import {
   SITE_HOURS,
   SITE_INSTAGRAM_URL,
   SITE_INSTAGRAM_HANDLE,
+  SITE_WHATSAPP_URL,
 } from "@/lib/siteContact";
 import { useAuth } from "@/lib/AuthContext";
 import { ThumbnailImage } from "@/components/ui/image";
@@ -128,18 +129,32 @@ export default function Footer() {
               خانه لوکس پرده و پارچه؛ از طراحی و انتخاب بافت تا اندازه‌گیری و اجرای
               دقیق در فضای شما.
             </p>
-            <a
-              href={SITE_INSTAGRAM_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-3.5 py-2 font-body text-xs text-foreground/75 transition-colors hover:border-primary/60 hover:text-primary"
-            >
-              <Instagram className="h-4 w-4" aria-hidden />
-              اینستاگرام پرده آنتیک
-              <span dir="ltr" className="ds-latin text-primary/90">
-                {SITE_INSTAGRAM_HANDLE}
-              </span>
-            </a>
+            <div className="mt-5 flex flex-wrap gap-2.5">
+              <a
+                href={SITE_INSTAGRAM_URL}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="اینستاگرام پرده آنتیک"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-3.5 py-2 font-body text-xs text-foreground/75 transition-colors hover:border-primary/60 hover:text-primary"
+              >
+                <Instagram className="h-4 w-4" aria-hidden />
+                اینستاگرام پرده آنتیک
+                <span dir="ltr" className="ds-latin text-primary/90">
+                  {SITE_INSTAGRAM_HANDLE}
+                </span>
+              </a>
+              <a
+                href={SITE_WHATSAPP_URL}
+                target="_blank"
+                rel="noreferrer"
+                aria-label="پیام در واتساپ به پرده آنتیک"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-3.5 py-2 font-body text-xs text-foreground/75 transition-colors hover:border-[#25D366]/70 hover:text-[#25D366]"
+              >
+                <MessageCircle className="h-4 w-4 text-[#25D366]" aria-hidden />
+                واتساپ
+                <span dir="ltr">{phoneDisplay}</span>
+              </a>
+            </div>
           </div>
 
           <nav aria-label="لینک‌های سریع">

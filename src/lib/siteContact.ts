@@ -26,3 +26,9 @@ export const SITE_HOURS = "شنبه تا پنجشنبه، ۹ تا ۲۲";
 
 export const SITE_INSTAGRAM_URL = "https://www.instagram.com/pardeh_aantik/";
 export const SITE_INSTAGRAM_HANDLE = "@pardeh_aantik";
+
+const WHATSAPP_TEXT = encodeURIComponent(
+  "سلام، برای مشاوره و انتخاب پرده پیام می‌فرستم.",
+);
+export const SITE_WHATSAPP_URL = `https://wa.me/98${SITE_PHONE.slice(1)}?text=${WHATSAPP_TEXT}`;
+export const SITE_WHATSAPP_SECONDARY_URL = `https://wa.me/98${SITE_PHONE_SECONDARY.slice(1)}?text=${WHATSAPP_TEXT}`;

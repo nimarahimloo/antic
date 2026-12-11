@@ -1,13 +1,14 @@
 "use client";
 
 import { useActionState, useState, useEffect, useId, useRef } from "react";
-import { Phone, Check, Mail, MapPin, Clock } from "lucide-react";
+import { Phone, Check, Mail, MapPin, Clock, MessageCircle } from "lucide-react";
 import {
   SITE_PHONE_HREF,
   SITE_PHONE_DISPLAY,
   SITE_EMAIL,
   SITE_ADDRESS,
   SITE_HOURS,
+  SITE_WHATSAPP_URL,
 } from "@/lib/siteContact";
 import {
   FieldError,
@@ -22,6 +23,7 @@ import {
 
 const DETAILS = [
   { icon: Phone, label: "تلفن", value: SITE_PHONE_DISPLAY, href: SITE_PHONE_HREF, ltr: true },
+  { icon: MessageCircle, label: "واتساپ", value: SITE_PHONE_DISPLAY, href: SITE_WHATSAPP_URL, ltr: true },
   { icon: Mail, label: "ایمیل", value: SITE_EMAIL, href: `mailto:${SITE_EMAIL}`, ltr: true },
   { icon: MapPin, label: "نمایشگاه", value: SITE_ADDRESS },
   { icon: Clock, label: "ساعت پاسخ‌گویی", value: SITE_HOURS },
