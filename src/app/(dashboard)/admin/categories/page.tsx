@@ -111,7 +111,6 @@ export default function AdminCategoriesPage() {
       label: "شناسه انگلیسی",
       required: true,
       placeholder: "shade",
-      help: "در آدرس سایت استفاده می‌شود؛ فقط حروف انگلیسی کوچک، عدد و خط تیره (-) بنویسید.",
     },
     {
       key: "parentSlug",
@@ -121,7 +120,7 @@ export default function AdminCategoriesPage() {
       getInitialValue: (record: Record<string, unknown>) => String(parentSlugMap.get(record.id as string) || ""),
       treeOptions,
     },
-    { key: "order", label: "ترتیب", type: "number", placeholder: "1", help: "عدد کوچک‌تر زودتر نمایش داده می‌شود؛ خالی یعنی انتهای فهرست." },
+    { key: "order", label: "ترتیب", type: "number", placeholder: "1" },
     {
       key: "in_catalog",
       label: "کاتالوگ دارد",
@@ -196,7 +195,6 @@ export default function AdminCategoriesPage() {
   return (
     <AdminEntityPage
       title="دسته‌بندی"
-      description="دسته‌های اصلی و زیردسته‌های کاتالوگ؛ ترتیب نمایش در سایت و اینکه هر دسته در کاتالوگ باشد یا نه، از همین‌جا تنظیم می‌شود."
       addLabel="افزودن دسته جدید"
       entity="CurtainCategory"
       serverPagination

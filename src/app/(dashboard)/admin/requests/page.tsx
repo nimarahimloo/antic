@@ -85,12 +85,8 @@ export default function AdminRequestsPage() {
 
   return (
     <div>
-      <div className="mb-6">
-        <p className="ds-eyebrow">پنل مدیریت</p>
-        <h1 className="mt-1 font-display text-xl font-black text-foreground">درخواست‌های مشاوره</h1>
-        <p className="mt-1 max-w-2xl font-body text-xs leading-5 text-muted-foreground">
-          درخواست‌هایی که مشتریان از سایت فرستاده‌اند؛ وضعیت هر درخواست را از همین‌جا تغییر دهید یا آن را حذف کنید.
-        </p>
+      <div className="mb-4">
+        <h1 className="font-display text-xl font-black text-foreground">درخواست‌های مشاوره</h1>
         <p
           className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-0.5 font-body text-[11px] text-muted-foreground"
           role="status"

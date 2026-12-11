@@ -49,8 +49,6 @@ interface FieldConfig {
   required?: boolean;
   type?: "text" | "number" | "select" | "textarea" | "boolean" | "image" | "gallery" | "list" | "sublist" | "multiselect" | "tree" | string;
   placeholder?: string;
-  /** Small guidance shown under the field (what this value affects). */
-  help?: string;
   default?: unknown;
   getOptions?: (form: Record<string, unknown>, options: Record<string, unknown>) => Array<{ value: string; label: string }>;
   // For tree type: compute initial value from the record being edited
@@ -77,8 +75,6 @@ export interface AdminEntityPageFilter {
 
 interface AdminEntityPageProps {
   title: string;
-  /** One plain-language sentence under the title: what can be done here. */
-  description?: string;
   /** CTA label for creating a record (defaults to «افزودن مورد جدید»). */
   addLabel?: string;
   searchPlaceholder?: string;
@@ -98,7 +94,6 @@ interface AdminEntityPageProps {
 
 export default function AdminEntityPage({
   title,
-  description,
   addLabel,
   searchPlaceholder,
   entity,
@@ -821,11 +816,9 @@ export default function AdminEntityPage({
     ? records
     : records.filter((r) => !search.trim() || JSON.stringify(r).includes(search.trim()));
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
-  const rangeFrom = total === 0 ? 0 : serverPage * pageSize + 1;
-  const rangeTo = Math.min(total, (serverPage + 1) * pageSize);
   const hasActiveFilter = Boolean(search.trim() || Object.values(filterValues).some(Boolean));
   const emptyMessage = hasActiveFilter
-    ? "نتیجه‌ای برای این جستجو یا فیلتر پیدا نشد."
+    ? "نتیجه‌ای پیدا نشد."
     : "هنوز موردی ثبت نشده است.";
 
   return (
@@ -838,20 +831,16 @@ export default function AdminEntityPage({
     <div>
       <div className="mb-3 space-y-2">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0">
-            <p className="ds-eyebrow">پنل مدیریت</p>
-            <h1 className="mt-1 font-display text-xl font-black text-foreground">{title}</h1>
-            <p className="mt-1 max-w-2xl font-body text-xs leading-5 text-muted-foreground">
-              {description || `${title} را از همین‌جا اضافه، ویرایش یا حذف کنید.`}
-            </p>
+          <div className="flex min-w-0 items-baseline gap-2">
+            <h1 className="font-display text-xl font-black text-foreground">{title}</h1>
             <p
-              className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-0.5 font-body text-[11px] text-muted-foreground"
+              className="shrink-0 font-body text-[11px] text-muted-foreground"
               role="status"
               aria-live="polite"
             >
               {loading && !refreshing
                 ? "در حال بارگذاری…"
-                : `${faNumber(serverPagination ? total : records.length)} مورد ثبت‌شده`}
+                : `${faNumber(serverPagination ? total : records.length)} مورد`}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-2">
@@ -905,14 +894,6 @@ export default function AdminEntityPage({
             </button>
           ) : null}
         </div>
-        <p className="order-last ms-auto hidden pb-1.5 font-body text-[11px] leading-4 text-muted-foreground lg:block">
-          {serverPagination
-            ? !loading && !tableError && total > 0
-              ? `نمایش ${faNumber(rangeFrom)} تا ${faNumber(rangeTo)} از ${faNumber(total)} مورد — جستجو روی همهٔ رکوردها`
-              : "جستجو روی همهٔ رکوردها اعمال می‌شود."
-            : "جستجو در موارد بارگذاری‌شده انجام می‌شود."}
-        </p>
-
         {serverPagination && filters.length > 0 ? (
           <div className="flex flex-wrap items-end gap-2">
             {filters.map((filter) => (
@@ -1061,9 +1042,6 @@ export default function AdminEntityPage({
                         </label>
                       )}
                       {renderFieldInput(f, fieldId, labelId, fieldErrorId, fieldError)}
-                      {f.help && !fieldError ? (
-                        <p className="mt-1 font-body text-[11px] leading-4 text-muted-foreground">{f.help}</p>
-                      ) : null}
                       {fieldError && (
                         <p id={fieldErrorId} className="mt-1 font-body text-[11px] text-destructive" role="alert">
                           {fieldError}

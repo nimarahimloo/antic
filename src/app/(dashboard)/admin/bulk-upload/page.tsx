@@ -574,9 +574,6 @@ export default function AdminBulkUploadPage() {
                 <><Package className="h-4 w-4" /> {failedCount ? "تلاش مجدد / ثبت باقی‌مانده" : "ثبت گروهی"} {remainingCount} پارچه</>
               )}
             </button>
-            <p className="mt-3 max-w-3xl font-body text-xs leading-6 text-muted-foreground">
-              نتیجهٔ هر تصویر جداگانه نمایش داده می‌شود؛ پس از خطای جزئی، موارد موفق دوباره ارسال نمی‌شوند. API فعلی کلید idempotency یا قید یکتای سمت سرور برای کد مدل ندارد؛ پیش و پس از درخواست، نتیجه با کد و دسته بررسی می‌شود. این بررسی از retry معمول جلوگیری می‌کند، اما جای قید یکتا را در دو ارسال همزمان از مرورگرهای مختلف نمی‌گیرد.
-            </p>
           </Card>
         )}
 
@@ -584,7 +581,7 @@ export default function AdminBulkUploadPage() {
           <Card className="p-5 text-center sm:p-10">
             <UploadCloud className="mx-auto h-10 w-10 text-muted-foreground/50" />
             <p className="mt-3 font-body text-sm text-muted-foreground">
-              هنوز تصویری بارگذاری نشده است. تصاویر پارچه را از کاتالوگ فیزیکی انتخاب کنید.
+              هنوز تصویری بارگذاری نشده است.
             </p>
           </Card>
         )}

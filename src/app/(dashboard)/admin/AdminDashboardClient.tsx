@@ -35,20 +35,20 @@ function formatCount(value: number): string {
 }
 
 const QUICK_LINKS = [
-  { href: "/admin/requests", label: "درخواست‌های مشاوره", desc: "پیگیری درخواست‌های ثبت‌شده مشتریان و تغییر وضعیت آن‌ها", icon: FileText },
-  { href: "/admin/models", label: "پارچه‌های کاتالوگ", desc: "افزودن و ویرایش مدل‌ها، کد، دسته و عکس پارچه", icon: Package },
-  { href: "/admin/categories", label: "دسته‌بندی‌ها", desc: "دسته‌های اصلی و زیر‌دسته‌های کاتالوگ", icon: FolderTree },
-  { href: "/admin/products", label: "محصولات فروشگاه", desc: "مدیریت اکسسوری‌ها و محصولات فروشگاه", icon: ShoppingBag },
-  { href: "/admin/projects", label: "نمونه‌های اجرا", desc: "نمونه‌کارها، کاور و گالری هر پروژه", icon: ClipboardList },
-  { href: "/admin/collections", label: "مجموعه‌ها", desc: "کالکشن‌های منتخب صفحه اصلی", icon: FolderOpen },
-  { href: "/admin/fabric-library", label: "هارمونی بافت و رنگ", desc: "تنظیم بخش کتابخانه بافت در صفحه اصلی", icon: Palette },
-  { href: "/admin/bulk-upload", label: "بارگذاری گروهی", desc: "وارد کردن گروهی پارچه و محصول از فایل", icon: UploadCloud },
-  { href: "/admin/media", label: "کتابخانه رسانه", desc: "تصاویر و فایل‌های آپلودشده در سایت", icon: ImageIcon },
-  { href: "/admin/workspace", label: "فضای کاری هوش مصنوعی", desc: "تولید و ویرایش محتوا با هوش مصنوعی", icon: Sparkles },
-  { href: "/admin/model-connections", label: "اتصال مدل‌های AI", desc: "کلید API و انتخاب مدل هوش مصنوعی", icon: KeyRound },
-  { href: "/admin/window", label: "تنظیمات پنجره و رندر", desc: "پیش‌نمایش زنده پرده و تنظیمات رندر", icon: SlidersHorizontal },
-  { href: "/admin/settings", label: "تنظیمات سایت", desc: "تنظیمات کلی سایت، ظاهر و صفحه‌های اصلی", icon: Settings },
-  { href: "/admin/diagnostics", label: "تشخیص مشکلات", desc: "بررسی سلامت سیستم و خطاهای اخیر", icon: Activity },
+  { href: "/admin/requests", label: "درخواست‌های مشاوره", icon: FileText },
+  { href: "/admin/models", label: "پارچه‌های کاتالوگ", icon: Package },
+  { href: "/admin/categories", label: "دسته‌بندی‌ها", icon: FolderTree },
+  { href: "/admin/products", label: "محصولات فروشگاه", icon: ShoppingBag },
+  { href: "/admin/projects", label: "نمونه‌های اجرا", icon: ClipboardList },
+  { href: "/admin/collections", label: "مجموعه‌ها", icon: FolderOpen },
+  { href: "/admin/fabric-library", label: "هارمونی بافت و رنگ", icon: Palette },
+  { href: "/admin/bulk-upload", label: "بارگذاری گروهی", icon: UploadCloud },
+  { href: "/admin/media", label: "کتابخانه رسانه", icon: ImageIcon },
+  { href: "/admin/workspace", label: "فضای کاری هوش مصنوعی", icon: Sparkles },
+  { href: "/admin/model-connections", label: "اتصال مدل‌های AI", icon: KeyRound },
+  { href: "/admin/window", label: "تنظیمات پنجره و رندر", icon: SlidersHorizontal },
+  { href: "/admin/settings", label: "تنظیمات سایت", icon: Settings },
+  { href: "/admin/diagnostics", label: "تشخیص مشکلات", icon: Activity },
 ];
 
 const REQUEST_STATUS_LABELS: Record<string, string> = {
@@ -119,11 +119,7 @@ export default function AdminDashboardClient({
     <div className="space-y-4">
       <header className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/50 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <p className="ds-eyebrow">پنل مدیریت</p>
-          <h1 className="ds-display mt-1 text-2xl">داشبورد</h1>
-          <p className="mt-1 max-w-xl font-body text-xs leading-5 text-muted-foreground">
-            آمار کلی سایت و میانبر همه بخش‌های پنل. برای مدیریت هر بخش، روی کارت آن کلیک کنید.
-          </p>
+          <h1 className="ds-display text-2xl">داشبورد</h1>
         </div>
         <Link href="/" className="ds-btn ds-btn--outline ds-btn--sm shrink-0">
           مشاهده سایت
@@ -254,7 +250,7 @@ export default function AdminDashboardClient({
               <Link
                 key={item.href}
                 href={item.href}
-                className="group flex items-start gap-2.5 rounded-xl border border-border/70 bg-card p-3 transition-colors hover:border-primary/40"
+                className="group flex items-center gap-2.5 rounded-xl border border-border/70 bg-card p-3 transition-colors hover:border-primary/40"
               >
                 <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                   <Icon className="h-4 w-4" />
@@ -263,9 +259,6 @@ export default function AdminDashboardClient({
                   <span className="flex items-center gap-1 font-display text-xs font-bold text-foreground">
                     {item.label}
                     <ArrowLeft className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
-                  </span>
-                  <span className="mt-0.5 block font-body text-[11px] leading-4 text-muted-foreground">
-                    {item.desc}
                   </span>
                 </span>
               </Link>

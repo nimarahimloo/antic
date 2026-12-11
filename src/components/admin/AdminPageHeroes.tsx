@@ -116,9 +116,6 @@ export default function AdminPageHeroes({
         </span>
         <div>
           <h2 className="font-display text-sm font-black text-foreground">هیرو صفحات داخلی</h2>
-          <p className="font-body text-xs text-muted-foreground">
-            تصویر و عنوان بالای صفحات کاتالوگ، فروشگاه، نمونه‌کار، درباره ما و تماس
-          </p>
         </div>
       </div>
       {localError ? <p className="mt-2 font-body text-xs text-destructive">{localError}</p> : null}

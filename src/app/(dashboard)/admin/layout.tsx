@@ -215,7 +215,7 @@ export default function AdminLayout({
             if (groups.length === 0) {
               return (
                 <p className="px-3 py-4 font-body text-xs leading-6 text-muted-foreground" role="status">
-                  بخشی با این نام پیدا نشد. چند حرف دیگر امتحان کنید؛ مثلاً «تنظیمات» یا «پروژه‌ها».
+                  یافت نشد.
                 </p>
               );
             }

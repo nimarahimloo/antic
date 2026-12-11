@@ -11,11 +11,10 @@ export default function AdminCollectionsPage() {
       label: "شناسه انگلیسی",
       required: true,
       placeholder: "kitchen",
-      help: "در آدرس سایت استفاده می‌شود؛ فقط حروف انگلیسی کوچک، عدد و خط تیره (-) بنویسید.",
     },
     { key: "description", label: "توضیح کوتاه", type: "textarea" },
     { key: "coverImage", label: "تصویر کاور", type: "image" },
-    { key: "order", label: "ترتیب نمایش", type: "number", placeholder: "1", help: "عدد کوچک‌تر زودتر نمایش داده می‌شود." },
+    { key: "order", label: "ترتیب نمایش", type: "number", placeholder: "1" },
     {
       key: "active",
       label: "فعال",
@@ -58,7 +57,6 @@ export default function AdminCollectionsPage() {
   return (
     <AdminEntityPage
       title="مجموعه‌ها"
-      description="مجموعه‌های منتخب (کالکشن‌ها) که در صفحه اصلی و صفحه مجموعه‌ها نمایش داده می‌شوند."
       addLabel="افزودن مجموعه جدید"
       entity="Collection"
       serverPagination

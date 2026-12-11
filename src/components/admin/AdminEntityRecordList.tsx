@@ -43,7 +43,7 @@ export function AdminEntityRecordList({
   addLabel,
 }: AdminEntityRecordListProps) {
   const emptyText =
-    emptyMessage || (records.length === 0 ? "هنوز موردی ثبت نشده است." : "نتیجه‌ای برای این جستجو پیدا نشد.");
+    emptyMessage || (records.length === 0 ? "هنوز موردی ثبت نشده است." : "نتیجه‌ای پیدا نشد.");
 
   const addButton = onAdd ? (
     <button type="button" onClick={onAdd} className="ds-btn ds-btn--primary ds-btn--sm mt-3">
@@ -101,7 +101,7 @@ export function AdminEntityRecordList({
               ) : tableError ? (
                 <tr>
                   <td colSpan={columns.length + 1} className="px-3 py-10 text-center font-body text-xs text-destructive">
-                    بارگذاری اطلاعات ناموفق بود. برای تلاش دوباره از پیام خطای بالا استفاده کنید.
+                    بارگذاری ناموفق بود.
                   </td>
                 </tr>
               ) : filteredRecords.length === 0 ? (

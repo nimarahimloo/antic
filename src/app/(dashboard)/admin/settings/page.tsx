@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
-import { ChevronDown, Globe, Images, LayoutTemplate, Upload, Loader2, Plus, Trash2, Palette, Info, Image as ImageIcon, Image as LibImage, type LucideIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, Globe, Images, LayoutTemplate, Upload, Loader2, Plus, Trash2, Palette, Image as ImageIcon, Image as LibImage, type LucideIcon } from "lucide-react";
 import { api } from "@/api";
 import { request } from "@/api/core";
 import { compressImage } from "@/lib/compressImage";
@@ -28,19 +28,6 @@ import {
 const inputCls =
   "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
-
-function subscribeToLocation(callback: () => void) {
-  window.addEventListener("popstate", callback);
-  return () => window.removeEventListener("popstate", callback);
-}
-
-function getLocationOrigin() {
-  return window.location.origin;
-}
-
-function getServerLocationOrigin() {
-  return "";
-}
 
 interface SiteSetting {
   id: string;
@@ -88,12 +75,12 @@ function emptySlide() {
 // section to reach the one they need; the save bar stays visible at all times.
 type SettingsTab = "brand" | "home-hero" | "page-heroes" | "design" | "seo";
 
-const SETTINGS_TABS: Array<{ key: SettingsTab; label: string; hint: string; icon: LucideIcon }> = [
-  { key: "brand", label: "لوگو", hint: "لوگوی بالای سایت و فوتر را اینجا عوض کنید.", icon: ImageIcon },
-  { key: "home-hero", label: "بنر صفحهٔ اصلی", hint: "تصویرها و متن‌های اسلاید بزرگ صفحهٔ اول.", icon: Images },
-  { key: "page-heroes", label: "بنر صفحات داخلی", hint: "عنوان و تصویر بالای کاتالوگ، فروشگاه و بقیهٔ صفحه‌ها.", icon: LayoutTemplate },
-  { key: "design", label: "رنگ و طراحی", hint: "رنگ‌های سایت را با انتخاب از چرخهٔ رنگ عوض کنید؛ نیازی به کد نیست.", icon: Palette },
-  { key: "seo", label: "سئو و اشتراک‌گذاری", hint: "عنوان و توضیحی که در گوگل و شبکه‌های اجتماعی دیده می‌شود.", icon: Globe },
+const SETTINGS_TABS: Array<{ key: SettingsTab; label: string; icon: LucideIcon }> = [
+  { key: "brand", label: "لوگو", icon: ImageIcon },
+  { key: "home-hero", label: "بنر صفحهٔ اصلی", icon: Images },
+  { key: "page-heroes", label: "بنر صفحات داخلی", icon: LayoutTemplate },
+  { key: "design", label: "رنگ و طراحی", icon: Palette },
+  { key: "seo", label: "سئو و اشتراک‌گذاری", icon: Globe },
 ];
 
 /** Convert a stored HSL triple ("221 83% 53%") to a #rrggbb value for color inputs. */
@@ -208,11 +195,6 @@ function buildSettingsSnapshot(values: SettingsSnapshotValues): string {
 }
 
 export default function AdminSettingsPage() {
-  const appUrl = useSyncExternalStore(
-    subscribeToLocation,
-    getLocationOrigin,
-    getServerLocationOrigin
-  );
   const { initializeAuth } = useAuth();
   const [settingId, setSettingId] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState("");
@@ -565,13 +547,9 @@ export default function AdminSettingsPage() {
   return (
     <div className="pb-4">
       <h1 className="font-display text-xl font-black text-foreground">تنظیمات سایت</h1>
-      <p className="mt-1 font-body text-xs leading-6 text-muted-foreground">
-        هر بخش جدا انتخاب می‌شود؛ فقط همان بخش نمایش داده می‌شود و لازم نیست برای رسیدن به یک
-        قسمت، کل صفحه را اسکرول کنید. دکمهٔ ذخیره همیشه پایین صفحه در دسترس است.
-      </p>
 
       {/* Section tabs: one section on screen at a time instead of one long page. */}
-      <div className="sticky top-16 z-20 -mx-1 bg-background/95 px-1 py-3 backdrop-blur">
+      <div className="sticky top-12 z-20 -mx-1 bg-background/95 px-1 py-3 backdrop-blur">
         <div role="tablist" aria-label="بخش‌های تنظیمات" className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
           {SETTINGS_TABS.map((tab) => {
             const Icon = tab.icon;
@@ -595,9 +573,6 @@ export default function AdminSettingsPage() {
             );
           })}
         </div>
-        <p className="mt-1.5 font-body text-xs text-muted-foreground">
-          {SETTINGS_TABS.find((tab) => tab.key === activeTab)?.hint}
-        </p>
       </div>
 
       {loading ? (
@@ -613,7 +588,6 @@ export default function AdminSettingsPage() {
             </span>
             <div>
               <h2 className="font-display text-sm font-black text-foreground">لوگوی سایت</h2>
-              <p className="font-body text-xs text-muted-foreground">نمایش در هدر و فوتر همهٔ صفحه‌ها</p>
             </div>
           </div>
           <div className="mt-4 flex flex-wrap items-center gap-4">
@@ -657,9 +631,6 @@ export default function AdminSettingsPage() {
               )}
             </div>
           </div>
-          <p className="mt-4 font-body text-xs leading-6 text-muted-foreground">
-            نکته: بعد از انتخاب تصویر، تا روی «ذخیره» پایین صفحه نزنید، تغییر در سایت نمایش داده نمی‌شود.
-          </p>
         </div>
       ) : activeTab === "home-hero" ? (
         <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
@@ -670,7 +641,6 @@ export default function AdminSettingsPage() {
               </span>
               <div>
                 <h2 className="font-display text-sm font-black text-foreground">بنر صفحهٔ اصلی</h2>
-                <p className="font-body text-xs text-muted-foreground">تصویر، عنوان و توضیح هر اسلاید؛ روی هر اسلاید بزنید تا باز شود</p>
               </div>
             </div>
             <button type="button" onClick={addSlide} className="btn-ghost-gold min-h-11 text-xs">
@@ -774,9 +744,6 @@ export default function AdminSettingsPage() {
             </span>
             <div>
               <h2 className="font-display text-sm font-black text-foreground">رنگ و طراحی سایت</h2>
-              <p className="font-body text-xs leading-6 text-muted-foreground">
-                روی رنگ هر قسمت بزنید و رنگ جدید را انتخاب کنید؛ مقدار به‌صورت خودکار تنظیم می‌شود و نیازی به دانستن کد رنگ نیست.
-              </p>
             </div>
           </div>
           <div className="mt-4 space-y-5">
@@ -839,10 +806,6 @@ export default function AdminSettingsPage() {
               >
                 بازگشت همهٔ رنگ‌ها به پیش‌فرض
               </button>
-              <span className="inline-flex items-center gap-2 font-body text-xs text-muted-foreground">
-                <Info className="h-4 w-4 text-primary" aria-hidden />
-                تغییرات رنگ با دکمهٔ «ذخیره» پایین صفحه در سایت اعمال می‌شوند.
-              </span>
             </div>
           </div>
         </div>
@@ -850,9 +813,6 @@ export default function AdminSettingsPage() {
         <div className="space-y-4">
           <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
             <h2 className="font-display text-sm font-black text-foreground">عنوان و توضیح در گوگل</h2>
-            <p className="mt-1 font-body text-xs leading-6 text-muted-foreground">
-              این متن‌ها همان چیزی است که وقتی کسی سایت را در گوگل جستجو می‌کند می‌بیند؛ خالی بگذارید تا متن پیش‌فرض استفاده شود.
-            </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div>
                 <label className={labelCls} htmlFor="seo-title">عنوان سایت در گوگل</label>
@@ -875,9 +835,6 @@ export default function AdminSettingsPage() {
 
           <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
             <h2 className="font-display text-sm font-black text-foreground">نمایش هنگام اشتراک‌گذاری لینک سایت</h2>
-            <p className="mt-1 font-body text-xs leading-6 text-muted-foreground">
-              وقتی لینک سایت در واتساپ، تلگرام یا شبکه‌های اجتماعی فرستاده می‌شود، این عنوان، توضیح و تصویر دیده می‌شود.
-            </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <div>
                 <label className={labelCls} htmlFor="og-title">عنوان هنگام اشتراک‌گذاری</label>
@@ -948,10 +905,6 @@ export default function AdminSettingsPage() {
                 <input id="verify-bing" dir="ltr" className={inputCls} value={verificationBing} onChange={(e) => setVerificationBing(e.target.value)} placeholder="فقط اگر از بینگ کد گرفته‌اید" />
               </div>
             </div>
-            <p className="mt-4 font-body text-[11px] leading-6 text-muted-foreground">
-              اطلاعات فنی (فقط برای پشتیبانی): آدرس سرور سایت{" "}
-              <code className="font-mono" dir="ltr">{appUrl}/api</code>
-            </p>
           </div>
         </div>
       )}

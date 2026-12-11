@@ -295,13 +295,9 @@ export default function AdminProductsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="ds-eyebrow">پنل مدیریت</p>
-          <h1 className="mt-1 font-display text-xl font-black text-foreground">کاتالوگ محصولات</h1>
-          <p className="mt-1 max-w-2xl font-body text-xs leading-5 text-muted-foreground">
-            محصولات فروشگاه (اکسسوری‌ها) را از همین‌جا اضافه، ویرایش یا حذف کنید.
-          </p>
+          <h1 className="font-display text-xl font-black text-foreground">کاتالوگ محصولات</h1>
           <p
             className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-0.5 font-body text-[11px] text-muted-foreground"
             role="status"

@@ -229,13 +229,6 @@ export default function AdminModelConnectionsPage() {
               <KeyRound className="h-6 w-6 text-primary" aria-hidden />
               اتصال مدل‌های هوش مصنوعی
             </h1>
-            <p className="mt-1 max-w-2xl font-body text-xs leading-6 text-muted-foreground">
-              برای هر ارائه‌دهنده کلید API را وارد کنید؛ کلید فقط روی سرور، رمزنگاری‌شده ذخیره
-              می‌شود و بعد از ذخیره، مدل‌ها (از جمله مدل‌های رایگان)، پنجرهٔ توکن و اطلاعات
-              سهمیهٔ همان سرویس به‌صورت <strong>زنده از API خودش</strong> خوانده و نمایش داده
-              می‌شود. توجه: فهرست زندهٔ مدل‌ها با مدل‌هایی که در برنامه مجازند (allowlist رایگان)
-              یکی نیست؛ فقط allowlist در فضای کاری قابل انتخاب است.
-            </p>
           </div>
           <div className="flex items-center gap-2">
             <span className="rounded-full border border-secondary/60 bg-card px-3 py-1.5 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
@@ -249,12 +242,9 @@ export default function AdminModelConnectionsPage() {
           </div>
         </div>
 
-        <p className="mb-4 flex items-start gap-2 rounded-xl border border-secondary/60 bg-card p-3 font-body text-xs leading-6 text-muted-foreground">
-          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden />
-          کلید کامل هیچ‌وقت به مرورگر برنمی‌گردد؛ فقط چهار رقم آخر آن نمایش داده می‌شود.
-          اگر کلید از قبل در فایل <span dir="ltr" className="font-mono">backend/.env</span> سرور
-          بود، می‌توانید همان‌جا نگهش دارید (وضعیت «کلید از سرور») یا با واردکردن کلید جدید در
-          همین صفحه آن را به کلید پنلی تبدیل کنید.
+        <p className="mb-4 flex items-center gap-2 rounded-lg border border-secondary/60 bg-card px-3 py-2 font-body text-xs text-muted-foreground">
+          <ShieldAlert className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+          کلید کامل به مرورگر برنمی‌گردد؛ فقط چهار رقم آخر نمایش داده می‌شود.
         </p>
 
         {loadError ? (

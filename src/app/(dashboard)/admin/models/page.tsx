@@ -9,15 +9,14 @@ export default function AdminModelsPage() {
   const { categories } = useCurtainCategories();
 
   const fields = [
-    { key: "image", label: "عکس پارچه", type: "image", required: true, help: "بعد از افزودن عکس، جنس و رنگ پارچه به‌صورت خودکار تحلیل و در فیلدها پر می‌شود." },
-    { key: "code", label: "کد پارچه", required: true, placeholder: "ZB-001", help: "کد یکتای مدل که در سایت نمایش داده می‌شود؛ مثل ZB-001" },
+    { key: "image", label: "عکس پارچه", type: "image", required: true },
+    { key: "code", label: "کد پارچه", required: true, placeholder: "ZB-001" },
     { key: "name", label: "نام (اختیاری)", placeholder: "خالی = همان کد" },
     {
       key: "category_slug",
       label: "دسته",
       required: true,
       type: "select",
-      help: "دسته‌ای که این مدل در کاتالوگ زیر آن نمایش داده می‌شود.",
     },
     { key: "description", label: "یادداشت (اختیاری)", type: "textarea" },
   ];
@@ -76,7 +75,6 @@ export default function AdminModelsPage() {
   return (
     <AdminEntityPage
       title="پارچه‌های کاتالوگ"
-      description="مدل‌ها و پارچه‌هایی که در صفحه کاتالوگ سایت نمایش داده می‌شوند؛ افزودن پارچه جدید، ویرایش کد، دسته و عکس آن از همین‌جا انجام می‌شود."
       addLabel="افزودن پارچه جدید"
       entity="CurtainModel"
       fields={fields}
