@@ -2,17 +2,23 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { request } from "@/api";
+import { api, request } from "@/api";
 import {
   Users,
   Package,
   ShoppingBag,
   FolderOpen,
+  FolderTree,
+  ClipboardList,
   FileText,
   Sparkles,
   KeyRound,
   UploadCloud,
   Image as ImageIcon,
+  Palette,
+  Settings,
+  Activity,
+  SlidersHorizontal,
   ArrowLeft,
 } from "lucide-react";
 
@@ -29,14 +35,27 @@ function formatCount(value: number): string {
 }
 
 const QUICK_LINKS = [
-  { href: "/admin/requests", label: "درخواست‌های مشاوره", desc: "پیگیری لیدها", icon: FileText },
-  { href: "/admin/models", label: "پارچه‌های کاتالوگ", desc: "مدیریت پارچه‌ها", icon: Package },
-  { href: "/admin/products", label: "محصولات فروشگاه", desc: "اکسسوری و ملزومات", icon: ShoppingBag },
-  { href: "/admin/workspace", label: "فضای کاری AI", desc: "تولید و ویرایش محتوا", icon: Sparkles },
-  { href: "/admin/model-connections", label: "اتصال مدل‌های AI", desc: "کلید API و مدل‌های زنده", icon: KeyRound },
-  { href: "/admin/bulk-upload", label: "بارگذاری گروهی", desc: "ورود سریع داده", icon: UploadCloud },
-  { href: "/admin/media", label: "کتابخانه رسانه", desc: "تصاویر و فایل‌ها", icon: ImageIcon },
+  { href: "/admin/requests", label: "درخواست‌های مشاوره", desc: "پیگیری درخواست‌های ثبت‌شده مشتریان و تغییر وضعیت آن‌ها", icon: FileText },
+  { href: "/admin/models", label: "پارچه‌های کاتالوگ", desc: "افزودن و ویرایش مدل‌ها، کد، دسته و عکس پارچه", icon: Package },
+  { href: "/admin/categories", label: "دسته‌بندی‌ها", desc: "دسته‌های اصلی و زیر‌دسته‌های کاتالوگ", icon: FolderTree },
+  { href: "/admin/products", label: "محصولات فروشگاه", desc: "مدیریت اکسسوری‌ها و محصولات فروشگاه", icon: ShoppingBag },
+  { href: "/admin/projects", label: "نمونه‌های اجرا", desc: "نمونه‌کارها، کاور و گالری هر پروژه", icon: ClipboardList },
+  { href: "/admin/collections", label: "مجموعه‌ها", desc: "کالکشن‌های منتخب صفحه اصلی", icon: FolderOpen },
+  { href: "/admin/fabric-library", label: "هارمونی بافت و رنگ", desc: "تنظیم بخش کتابخانه بافت در صفحه اصلی", icon: Palette },
+  { href: "/admin/bulk-upload", label: "بارگذاری گروهی", desc: "وارد کردن گروهی پارچه و محصول از فایل", icon: UploadCloud },
+  { href: "/admin/media", label: "کتابخانه رسانه", desc: "تصاویر و فایل‌های آپلودشده در سایت", icon: ImageIcon },
+  { href: "/admin/workspace", label: "فضای کاری هوش مصنوعی", desc: "تولید و ویرایش محتوا با هوش مصنوعی", icon: Sparkles },
+  { href: "/admin/model-connections", label: "اتصال مدل‌های AI", desc: "کلید API و انتخاب مدل هوش مصنوعی", icon: KeyRound },
+  { href: "/admin/window", label: "تنظیمات پنجره و رندر", desc: "پیش‌نمایش زنده پرده و تنظیمات رندر", icon: SlidersHorizontal },
+  { href: "/admin/settings", label: "تنظیمات سایت", desc: "تنظیمات کلی سایت، ظاهر و صفحه‌های اصلی", icon: Settings },
+  { href: "/admin/diagnostics", label: "تشخیص مشکلات", desc: "بررسی سلامت سیستم و خطاهای اخیر", icon: Activity },
 ];
+
+const REQUEST_STATUS_LABELS: Record<string, string> = {
+  new: "جدید",
+  contacted: "تماس گرفته شد",
+  done: "پایان‌یافته",
+};
 
 export default function AdminDashboardClient({
   initialStats = null,
@@ -47,6 +66,7 @@ export default function AdminDashboardClient({
   const [isLoading, setIsLoading] = useState(!initialStats);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadVersion, setReloadVersion] = useState(0);
+  const [recentRequests, setRecentRequests] = useState<Record<string, unknown>[] | null>(null);
 
   useEffect(() => {
     if (initialStats && reloadVersion === 0) return;
@@ -72,15 +92,27 @@ export default function AdminDashboardClient({
     };
   }, [reloadVersion, initialStats]);
 
-  const displayed = (value: number | undefined) =>
-    isLoading ? "…" : typeof value === "number" ? formatCount(value) : "—";
+  // Latest consultation requests for a quick glance (failures just hide detail).
+  useEffect(() => {
+    let active = true;
+    api.entities.ConsultationRequest.list("-created_date", 5)
+      .then((data) => {
+        if (active) setRecentRequests(((data || []) as Record<string, unknown>[]).slice(0, 5));
+      })
+      .catch(() => {
+        if (active) setRecentRequests([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const statCards = [
-    { title: "کاربران", value: displayed(stats?.totalUsers), icon: Users, tone: "text-primary" },
-    { title: "محصولات", value: displayed(stats?.totalProducts), icon: ShoppingBag, tone: "text-primary" },
-    { title: "پارچه‌ها", value: displayed(stats?.totalModels), icon: Package, tone: "text-primary" },
-    { title: "دسته‌ها", value: displayed(stats?.totalCategories), icon: FolderOpen, tone: "text-primary" },
-    { title: "درخواست‌ها", value: displayed(stats?.totalRequests), icon: FileText, tone: "text-primary" },
+    { title: "کاربران", value: stats?.totalUsers, icon: Users, href: undefined as string | undefined },
+    { title: "محصولات", value: stats?.totalProducts, icon: ShoppingBag, href: "/admin/products" },
+    { title: "پارچه‌ها", value: stats?.totalModels, icon: Package, href: "/admin/models" },
+    { title: "دسته‌ها", value: stats?.totalCategories, icon: FolderOpen, href: "/admin/categories" },
+    { title: "درخواست‌ها", value: stats?.totalRequests, icon: FileText, href: "/admin/requests" },
   ];
 
   return (
@@ -90,7 +122,7 @@ export default function AdminDashboardClient({
           <p className="ds-eyebrow">پنل مدیریت</p>
           <h1 className="ds-display mt-2 text-3xl">داشبورد</h1>
           <p className="mt-2 max-w-xl font-body text-sm leading-7 text-muted-foreground">
-            نمای کلی آمار و میانبرهای سریع مدیریت پرده آنتیک.
+            آمار کلی سایت و میانبر همه بخش‌های پنل. برای مدیریت هر بخش، روی کارت آن کلیک کنید.
           </p>
         </div>
         <Link href="/" className="ds-btn ds-btn--outline ds-btn--sm shrink-0">
@@ -119,20 +151,99 @@ export default function AdminDashboardClient({
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {statCards.map((card) => {
           const Icon = card.icon;
-          return (
-            <div
-              key={card.title}
-              className="ds-card p-5"
-            >
+          const inner = (
+            <>
               <div className="mb-3 flex items-center justify-between">
                 <span className="font-body text-xs text-muted-foreground">{card.title}</span>
-                <Icon className={`h-4 w-4 ${card.tone}`} />
+                <Icon className="h-4 w-4 text-primary" aria-hidden />
               </div>
-              <p className="font-display text-2xl font-bold text-foreground">{card.value}</p>
+              {isLoading ? (
+                <span className="block h-7 w-14 animate-pulse rounded-md bg-secondary/60 motion-reduce:animate-none" aria-hidden="true" />
+              ) : (
+                <p className="font-display text-2xl font-bold text-foreground">
+                  {typeof card.value === "number" ? formatCount(card.value) : "—"}
+                </p>
+              )}
+            </>
+          );
+          return card.href ? (
+            <Link
+              key={card.title}
+              href={card.href}
+              className="ds-card block p-5 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              aria-label={`مدیریت ${card.title}`}
+            >
+              {inner}
+            </Link>
+          ) : (
+            <div key={card.title} className="ds-card p-5">
+              {inner}
             </div>
           );
         })}
       </div>
+      {isLoading ? <span className="sr-only" role="status">در حال بارگذاری آمار…</span> : null}
+
+      <section aria-labelledby="recent-requests-heading">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="recent-requests-heading" className="font-display text-lg font-bold text-foreground">
+            آخرین درخواست‌های مشاوره
+          </h2>
+          <Link href="/admin/requests" className="ds-arrow-link">
+            مشاهده همه درخواست‌ها
+            <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
+          </Link>
+        </div>
+        <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
+          {recentRequests === null ? (
+            <div className="space-y-3 p-4" role="status" aria-label="در حال بارگذاری درخواست‌ها">
+              {[0, 1, 2].map((row) => (
+                <div key={row} aria-hidden="true" className="flex items-center gap-3">
+                  <div className="h-4 w-24 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none" style={{ animationDelay: `${row * 120}ms` }} />
+                  <div className="h-4 w-20 animate-pulse rounded-md bg-secondary/40 motion-reduce:animate-none" />
+                  <div className="ms-auto h-5 w-14 animate-pulse rounded-full bg-secondary/50 motion-reduce:animate-none" />
+                </div>
+              ))}
+            </div>
+          ) : recentRequests.length === 0 ? (
+            <p className="px-4 py-6 text-center font-body text-sm text-muted-foreground">
+              هنوز درخواستی ثبت نشده است.
+            </p>
+          ) : (
+            <ul className="divide-y divide-border/50">
+              {recentRequests.map((request) => {
+                const statusValue = String(request.status || "new");
+                const created = request.created_date ? new Date(String(request.created_date)) : null;
+                return (
+                  <li key={String(request.id)}>
+                    <Link
+                      href="/admin/requests"
+                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                    >
+                      <span className="font-display text-sm font-bold text-foreground">
+                        {String(request.name || "بدون نام")}
+                      </span>
+                      {request.phone ? (
+                        <span dir="ltr" className="font-body text-xs text-muted-foreground">
+                          {String(request.phone)}
+                        </span>
+                      ) : null}
+                      <span className="rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 font-body text-[11px] text-primary">
+                        {REQUEST_STATUS_LABELS[statusValue] || statusValue}
+                      </span>
+                      {created && !Number.isNaN(created.getTime()) ? (
+                        <time className="ms-auto font-body text-[11px] text-muted-foreground">
+                          {created.toLocaleDateString("fa-IR")}
+                        </time>
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+      </section>
 
       <div>
         <h2 className="mb-4 font-display text-lg font-bold text-foreground">میانبرها</h2>

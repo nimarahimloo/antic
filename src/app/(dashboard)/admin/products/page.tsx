@@ -295,15 +295,23 @@ export default function AdminProductsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-display text-xl font-black">کاتالوگ محصولات</h1>
-          <p className="mt-1 font-body text-xs text-muted-foreground">
-            {loading ? "…" : `${rows.length} محصول`}
+          <p className="ds-eyebrow">پنل مدیریت</p>
+          <h1 className="mt-1.5 font-display text-2xl font-black text-foreground">کاتالوگ محصولات</h1>
+          <p className="mt-1.5 max-w-xl font-body text-sm leading-6 text-muted-foreground">
+            محصولات فروشگاه (اکسسوری‌ها) را از همین‌جا اضافه، ویرایش یا حذف کنید.
+          </p>
+          <p
+            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-body text-xs text-muted-foreground"
+            role="status"
+            aria-live="polite"
+          >
+            {loading ? "در حال بارگذاری…" : `${rows.length.toLocaleString("fa-IR")} محصول ثبت‌شده`}
           </p>
         </div>
-        <button type="button" onClick={openNew} className="btn-gold">
-          <Plus className="h-4 w-4" /> افزودن
+        <button type="button" onClick={openNew} className="btn-gold shrink-0">
+          <Plus className="h-4 w-4" aria-hidden="true" /> افزودن محصول جدید
         </button>
       </div>
 
@@ -329,11 +337,29 @@ export default function AdminProductsPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={3} className="px-4 py-16">
-                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-                  </td>
-                </tr>
+                <>
+                  <tr>
+                    <td colSpan={3} className="px-4 pb-1 pt-4" role="status">
+                      <span className="sr-only">در حال بارگذاری محصولات…</span>
+                    </td>
+                  </tr>
+                  {[0, 1, 2, 3].map((row) => (
+                    <tr key={row} aria-hidden="true" className="border-b border-secondary/40 last:border-0">
+                      <td className="px-4 py-3">
+                        <div className="h-10 w-10 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" style={{ animationDelay: `${row * 90}ms` }} />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="h-4 w-2/5 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-2">
+                          <div className="h-8 w-8 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                          <div className="h-8 w-8 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </>
               ) : rows.length === 0 ? (
                 <tr>
                   <td colSpan={3} className="px-4 py-16 text-center text-sm text-muted-foreground">
@@ -389,9 +415,17 @@ export default function AdminProductsPage() {
           </div>
         )}
         {loading && (
-          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center" role="status">
-            <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-            <span className="sr-only">در حال بارگذاری محصولات</span>
+          <div className="space-y-3" role="status">
+            <span className="sr-only">در حال بارگذاری محصولات…</span>
+            {[0, 1, 2].map((row) => (
+              <div key={row} aria-hidden="true" className="flex items-center gap-3 rounded-2xl border border-secondary/60 bg-card p-3">
+                <div className="h-16 w-16 shrink-0 animate-pulse rounded-xl bg-secondary/50 motion-reduce:animate-none" style={{ animationDelay: `${row * 120}ms` }} />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="h-4 w-1/2 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none" />
+                  <div className="h-3 w-1/3 animate-pulse rounded-md bg-secondary/40 motion-reduce:animate-none" />
+                </div>
+              </div>
+            ))}
           </div>
         )}
         {!loading && rows.map((product) => {

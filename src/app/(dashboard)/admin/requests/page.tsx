@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
-import { Trash2, Loader2 } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import { adminToast, adminToasts } from "@/lib/adminToast";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
@@ -86,9 +86,17 @@ export default function AdminRequestsPage() {
   return (
     <div>
       <div className="mb-6">
-        <h1 className="font-display text-xl font-black text-foreground">درخواست‌های مشاوره</h1>
-        <p className="mt-1 font-body text-xs text-muted-foreground">
-          {loading ? "…" : `${requests.length} درخواست ثبت‌شده`}
+        <p className="ds-eyebrow">پنل مدیریت</p>
+        <h1 className="mt-1.5 font-display text-2xl font-black text-foreground">درخواست‌های مشاوره</h1>
+        <p className="mt-1.5 max-w-xl font-body text-sm leading-6 text-muted-foreground">
+          درخواست‌هایی که مشتریان از سایت فرستاده‌اند؛ وضعیت هر درخواست را از همین‌جا تغییر دهید یا آن را حذف کنید.
+        </p>
+        <p
+          className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-body text-xs text-muted-foreground"
+          role="status"
+          aria-live="polite"
+        >
+          {loading ? "در حال بارگذاری…" : `${requests.length.toLocaleString("fa-IR")} درخواست ثبت‌شده`}
         </p>
       </div>
 
@@ -132,11 +140,31 @@ export default function AdminRequestsPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr>
-                  <td colSpan={8} className="px-4 py-16">
-                    <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-                  </td>
-                </tr>
+                <>
+                  <tr>
+                    <td colSpan={8} className="px-4 pb-1 pt-4" role="status">
+                      <span className="sr-only">در حال بارگذاری درخواست‌ها…</span>
+                    </td>
+                  </tr>
+                  {[0, 1, 2, 3].map((row) => (
+                    <tr key={row} aria-hidden="true" className="border-b border-secondary/40 last:border-0">
+                      {[0, 1, 2, 3, 4, 5].map((cell) => (
+                        <td key={cell} className="px-4 py-3">
+                          <div
+                            className="h-4 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none"
+                            style={{ width: `${50 + ((row * 11 + cell * 7) % 45)}%`, animationDelay: `${row * 90}ms` }}
+                          />
+                        </td>
+                      ))}
+                      <td className="px-4 py-3">
+                        <div className="h-8 w-24 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="ms-auto h-8 w-8 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                      </td>
+                    </tr>
+                  ))}
+                </>
               ) : filtered.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="px-4 py-16 text-center font-body text-sm text-muted-foreground">
@@ -196,9 +224,18 @@ export default function AdminRequestsPage() {
 
       <div className="space-y-3 xl:hidden" aria-label="فهرست درخواست‌ها">
         {loading ? (
-          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center" role="status">
-            <Loader2 className="mx-auto h-6 w-6 animate-spin text-primary" />
-            <span className="sr-only">در حال بارگذاری درخواست‌ها</span>
+          <div className="space-y-3" role="status">
+            <span className="sr-only">در حال بارگذاری درخواست‌ها…</span>
+            {[0, 1, 2].map((row) => (
+              <div key={row} aria-hidden="true" className="rounded-2xl border border-secondary/60 bg-card p-4">
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div className="h-4 w-1/3 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none" style={{ animationDelay: `${row * 120}ms` }} />
+                  <div className="h-4 w-16 animate-pulse rounded-md bg-secondary/40 motion-reduce:animate-none" />
+                </div>
+                <div className="mb-3 h-16 animate-pulse rounded-lg bg-secondary/40 motion-reduce:animate-none" />
+                <div className="h-11 animate-pulse rounded-lg bg-secondary/40 motion-reduce:animate-none" />
+              </div>
+            ))}
           </div>
         ) : filtered.length === 0 ? (
           <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center font-body text-sm text-muted-foreground">

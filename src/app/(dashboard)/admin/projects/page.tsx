@@ -51,8 +51,8 @@ export default function AdminProjectsPage() {
       label: "کاور",
       render: (v: unknown) =>
         v ? (
-          <div className="relative h-10 w-10 overflow-hidden rounded-lg">
-            <OptimizedImage src={String(v)} alt="" fill className="object-cover" priority sizes="40px" />
+          <div className="relative h-36 w-full overflow-hidden rounded-lg sm:h-10 sm:w-10">
+            <OptimizedImage src={String(v)} alt="" fill className="object-cover" priority sizes="(max-width: 640px) 100vw, 40px" />
           </div>
         ) : "—",
     },
@@ -76,7 +76,10 @@ export default function AdminProjectsPage() {
       <ProjectInstallGenerator />
       <AdminEntityPage
         title="نمونه‌های اجرا"
+        description="نمونه‌کارهای اجراشده که در صفحه نمونه‌ها نمایش داده می‌شوند؛ کاور، گالری و دسته هر نمونه از همین‌جا مدیریت می‌شود."
+        addLabel="افزودن نمونه جدید"
         entity="Project"
+        serverPagination
         fields={fields}
         columns={columns}
         options={{ 

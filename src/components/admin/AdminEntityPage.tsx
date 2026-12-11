@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback, useId, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api";
 import { request } from "@/api/core";
-import { Plus, X, Loader2, Upload, Sparkles, Image as ImageIcon } from "lucide-react";
+import { Plus, RefreshCw, Search, X, Loader2, Upload, Sparkles, Image as ImageIcon } from "lucide-react";
 import { compressImage } from "@/lib/compressImage";
 import { analyzeFabric } from "@/components/catalog/photo/fabricAnalyzer";
 import { adminToast } from "@/lib/adminToast";
@@ -49,6 +49,8 @@ interface FieldConfig {
   required?: boolean;
   type?: "text" | "number" | "select" | "textarea" | "boolean" | "image" | "gallery" | "list" | "sublist" | "multiselect" | "tree" | string;
   placeholder?: string;
+  /** Small guidance shown under the field (what this value affects). */
+  help?: string;
   default?: unknown;
   getOptions?: (form: Record<string, unknown>, options: Record<string, unknown>) => Array<{ value: string; label: string }>;
   // For tree type: compute initial value from the record being edited
@@ -75,6 +77,11 @@ export interface AdminEntityPageFilter {
 
 interface AdminEntityPageProps {
   title: string;
+  /** One plain-language sentence under the title: what can be done here. */
+  description?: string;
+  /** CTA label for creating a record (defaults to «افزودن مورد جدید»). */
+  addLabel?: string;
+  searchPlaceholder?: string;
   entity: string;
   fields: FieldConfig[];
   columns: ColumnConfig[];
@@ -91,6 +98,9 @@ interface AdminEntityPageProps {
 
 export default function AdminEntityPage({
   title,
+  description,
+  addLabel,
+  searchPlaceholder,
   entity,
   fields,
   columns,
@@ -104,6 +114,7 @@ export default function AdminEntityPage({
 }: AdminEntityPageProps) {
   const [records, setRecords] = useState<Record<string, unknown>[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [serverPage, setServerPage] = useState(0);
@@ -130,8 +141,9 @@ export default function AdminEntityPage({
   // Confirmation dialog for delete operations
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
 
-  const load = useCallback(() => {
-    setLoading(true);
+  const load = useCallback((silent = false) => {
+    if (silent) setRefreshing(true);
+    else setLoading(true);
     setTableError("");
     const listParams = new URLSearchParams({ sort_by: String(sortBy) });
     if (serverPagination) {
@@ -178,7 +190,10 @@ export default function AdminEntityPage({
         setTotal(0);
         setTableError(apiErrorMessage(err));
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        setLoading(false);
+        setRefreshing(false);
+      });
   }, [entity, sortBy, serverPagination, pageSize, serverPage, debouncedSearch, filterValues]);
 
   useEffect(() => {
@@ -194,7 +209,6 @@ export default function AdminEntityPage({
   }, [load]);
 
   function openNew() {
-    if (loading || tableError) return;
     const initial: Record<string, unknown> = {};
     fields.forEach((f) => {
       if (f.type === "boolean") initial[f.key] = f.default !== undefined ? !!f.default : false;
@@ -671,19 +685,7 @@ export default function AdminEntityPage({
     });
     if (payload.code && !payload.name) payload.name = payload.code;
 
-    // Show confirmation for update operations
     const isEdit = Boolean(editing?.id);
-    if (isEdit) {
-      const recordLabel = String(payload.name || payload.title || payload.code || payload.slug || editing?.id || "این مورد");
-      const confirmed = await confirm({
-        title: `ویرایش ${title}`,
-        description: `آیا مطمئن هستید که می‌خواهید تغییرات در «${recordLabel}» ذخیره شود؟`,
-        confirmLabel: "ذخیره تغییرات",
-        cancelLabel: "انصراف",
-        variant: "primary",
-      });
-      if (!confirmed) return;
-    }
 
     setSaving(true);
     setError("");
@@ -694,7 +696,7 @@ export default function AdminEntityPage({
       const detail = String(payload.name || payload.title || payload.code || payload.slug || "");
       adminToast(isEdit ? "update" : "create", title, detail);
       closeModal();
-      load();
+      load(true);
     } catch (err) {
       const msg = apiErrorMessage(err);
       setError(msg);
@@ -705,7 +707,9 @@ export default function AdminEntityPage({
   }
 
   async function remove(record: Record<string, unknown>) {
-    const label = String(record[columns[0]?.key] ?? "این مورد");
+    const label = String(
+      record.name || record.title || record.code || record.slug || record[columns[0]?.key] || "این مورد",
+    );
     const confirmed = await confirm({
       title: `حذف ${title}`,
       description: `آیا مطمئن هستید که می‌خواهید «${label}» حذف شود؟ این عمل بازگشت‌پذیر نیست.`,
@@ -719,7 +723,7 @@ export default function AdminEntityPage({
       const entitiesApi = api.entities[entity as keyof typeof api.entities];
       await entitiesApi.delete(String(record.id));
       adminToast("delete", title, label);
-      load();
+      load(true);
     } catch (err) {
       const msg = apiErrorMessage(err);
       setTableError(msg);
@@ -833,40 +837,78 @@ export default function AdminEntityPage({
     >
     <div>
       <div className="mb-6 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-xl font-black text-foreground">{title}</h1>
-            <p className="mt-1 font-body text-xs text-muted-foreground">
-              {loading ? "…" : `${faNumber(serverPagination ? total : records.length)} مورد ثبت‌شده`}
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="ds-eyebrow">پنل مدیریت</p>
+            <h1 className="mt-1.5 font-display text-2xl font-black text-foreground">{title}</h1>
+            <p className="mt-1.5 max-w-xl font-body text-sm leading-6 text-muted-foreground">
+              {description || `${title} را از همین‌جا اضافه، ویرایش یا حذف کنید.`}
             </p>
-            {!loading && !tableError && !serverPagination && (
-              <p className="mt-1 font-body text-xs text-muted-foreground" role="note">
-                حداکثر ۵۰۰ مورد بارگذاری می‌شود؛ جستجو فقط در میان همین موارد است.
-              </p>
-            )}
+            <p
+              className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-body text-xs text-muted-foreground"
+              role="status"
+              aria-live="polite"
+            >
+              {loading && !refreshing
+                ? "در حال بارگذاری…"
+                : `${faNumber(serverPagination ? total : records.length)} مورد ثبت‌شده`}
+            </p>
           </div>
-          <div className="flex w-full min-w-0 gap-2 sm:w-auto sm:gap-3">
-            <input
-              type="search"
-              aria-label={`جستجو در ${title}`}
-              value={search}
-              onChange={(e) => {
-                setSearch(e.target.value);
-                if (serverPagination) setServerPage(0);
-              }}
-              placeholder="جستجو…"
-              className={`${inputCls} min-w-0 flex-1 sm:w-56 sm:flex-none`}
-            />
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
-              onClick={openNew}
-              disabled={loading || Boolean(tableError)}
-              className="btn-gold shrink-0 disabled:cursor-not-allowed disabled:opacity-50"
+              onClick={() => load(true)}
+              disabled={loading}
+              aria-label="بازنشانی فهرست"
+              title="بازنشانی فهرست"
+              className="ds-icon-btn disabled:opacity-50"
             >
-              <Plus className="h-4 w-4" /> افزودن
+              <RefreshCw
+                className={loading || refreshing ? "h-4 w-4 animate-spin motion-reduce:animate-none" : "h-4 w-4"}
+                aria-hidden="true"
+              />
+            </button>
+            <button type="button" onClick={openNew} className="btn-gold shrink-0">
+              <Plus className="h-4 w-4" aria-hidden="true" /> {addLabel || "افزودن مورد جدید"}
             </button>
           </div>
         </div>
+
+        <div className="relative w-full max-w-md">
+          <Search
+            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label={`جستجو در ${title}`}
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              if (serverPagination) setServerPage(0);
+            }}
+            placeholder={searchPlaceholder || `جستجو در ${title}…`}
+            className={`${inputCls} pr-10 pl-10 [&::-webkit-search-cancel-button]:hidden`}
+          />
+          {search ? (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                if (serverPagination) setServerPage(0);
+              }}
+              aria-label="پاک کردن جستجو"
+              className="absolute left-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-secondary/60 hover:text-foreground"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+        <p className="font-body text-[11px] leading-5 text-muted-foreground">
+          {serverPagination
+            ? "جستجو و فیلترها روی همهٔ رکوردها اعمال می‌شود."
+            : "جستجو در موارد بارگذاری‌شده انجام می‌شود."}
+        </p>
 
         {serverPagination && filters.length > 0 ? (
           <div className="flex flex-wrap items-end gap-2">
@@ -920,7 +962,7 @@ export default function AdminEntityPage({
       {tableError && (
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3" role="alert" aria-live="assertive">
           <p className="font-body text-xs text-destructive">{tableError}</p>
-          <button type="button" onClick={load} className="btn-ghost-gold px-3 py-1.5 text-xs" aria-label="تلاش دوباره برای بارگذاری">
+          <button type="button" onClick={() => load()} className="btn-ghost-gold px-3 py-1.5 text-xs" aria-label="تلاش دوباره برای بارگذاری">
             تلاش دوباره
           </button>
         </div>
@@ -933,6 +975,9 @@ export default function AdminEntityPage({
         filteredRecords={filtered}
         loading={loading}
         tableError={tableError}
+        refreshing={refreshing}
+        onAdd={total === 0 && !hasActiveFilter ? openNew : undefined}
+        addLabel={addLabel}
         onEdit={openEdit}
         onDelete={remove}
         emptyMessage={emptyMessage}
@@ -1018,6 +1063,9 @@ export default function AdminEntityPage({
                         </label>
                       )}
                       {renderFieldInput(f, fieldId, labelId, fieldErrorId, fieldError)}
+                      {f.help && !fieldError ? (
+                        <p className="mt-1.5 font-body text-[11px] leading-5 text-muted-foreground">{f.help}</p>
+                      ) : null}
                       {fieldError && (
                         <p id={fieldErrorId} className="mt-1.5 font-body text-xs text-destructive" role="alert">
                           {fieldError}
