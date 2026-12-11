@@ -79,7 +79,7 @@ export default function StoriesViewer({ stories, startIndex, onClose, onSeen }: 
         muted,
         header: {
           heading: story.username || "پرده آنتیک",
-          subheading: storyTimeFa(story.publishedAt),
+          subheading: story.groupTitle || storyTimeFa(story.publishedAt),
           profileImage: story.avatarUrl || "",
         },
       })),

@@ -252,11 +252,19 @@ model Story {
   avatarUrl    String?
   publishedAt  DateTime?
   expiresAt    DateTime?
-  syncedAt     DateTime  @default(now())
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  /// Instagram highlight grouping: items of one highlight share a groupId
+  /// and render as a single ring with the highlight cover and title.
+  groupId       String?
+  groupTitle    String?
+  groupCoverUrl String?
+  groupOrder    Int       @default(0)
+  itemOrder     Int       @default(0)
+  syncedAt      DateTime  @default(now())
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   @@index([source, expiresAt])
+  @@index([groupId, groupOrder, itemOrder])
 }
 
 /// Cached Instagram account profile (singleton, id = 1), refreshed hourly

@@ -24,6 +24,11 @@ const storySelect = {
   avatarUrl: true,
   publishedAt: true,
   expiresAt: true,
+  groupId: true,
+  groupTitle: true,
+  groupCoverUrl: true,
+  groupOrder: true,
+  itemOrder: true,
 } as const;
 
 /**
@@ -36,7 +41,12 @@ router.get("/", storiesRateLimiter, async (_req, res) => {
     const [stories, profile] = await Promise.all([
       prisma.story.findMany({
         where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-        orderBy: [{ publishedAt: "asc" }, { createdAt: "asc" }],
+        orderBy: [
+          { groupOrder: "asc" },
+          { itemOrder: "asc" },
+          { publishedAt: "asc" },
+          { createdAt: "asc" },
+        ],
         select: storySelect,
       }),
       // Cached page info refreshed hourly by the Instagram sync (best-effort:

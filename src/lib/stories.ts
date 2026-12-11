@@ -17,6 +17,13 @@ export interface StoryItem {
   avatarUrl?: string | null;
   publishedAt?: string | null;
   expiresAt?: string | null;
+  /** Instagram highlight grouping: items sharing a groupId render as one
+   * ring with the highlight cover (groupCoverUrl) and title (groupTitle). */
+  groupId?: string | null;
+  groupTitle?: string | null;
+  groupCoverUrl?: string | null;
+  groupOrder?: number;
+  itemOrder?: number;
 }
 
 export interface StoriesResponse {
