@@ -45,6 +45,21 @@ export default function StoriesViewer({ stories, startIndex, onClose, onSeen }: 
     return () => window.removeEventListener("resize", update);
   }, []);
 
+  // react-insta-stories reads `muted` only once at mount and React's muted
+  // prop does not reliably set the IDL property, which leaves video stories
+  // stuck paused (blocked autoplay) and the sound toggle without effect.
+  // Sync the live <video> element ourselves on slide/mute changes.
+  useEffect(() => {
+    const video = frameRef.current?.querySelector("video");
+    if (!video) return;
+    video.muted = muted;
+    if (video.paused) {
+      video.play().catch(() => {
+        // Autoplay with sound needs a user gesture; stay paused/muted.
+      });
+    }
+  }, [muted, current]);
+
   useEffect(() => {
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -103,7 +118,7 @@ export default function StoriesViewer({ stories, startIndex, onClose, onSeen }: 
     >
       <div
         ref={frameRef}
-        className="animate-in relative overflow-hidden bg-black fade-in zoom-in-[0.98] duration-200 motion-reduce:animate-none sm:rounded-2xl"
+        className="animate-in relative overflow-hidden bg-black fade-in zoom-in-[0.98] duration-200 [touch-action:none] motion-reduce:animate-none sm:rounded-2xl"
         style={{ width: size.width, height: size.height }}
       >
         <Stories
@@ -151,12 +166,12 @@ export default function StoriesViewer({ stories, startIndex, onClose, onSeen }: 
           type="button"
           onClick={onClose}
           aria-label="بستن استوری‌ها"
-          className="absolute right-2.5 top-2.5 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur transition hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          className="absolute right-2.5 top-2.5 z-[1002] flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white backdrop-blur transition hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
         >
           <X className="h-5 w-5" aria-hidden />
         </button>
 
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex items-center gap-2 bg-gradient-to-t from-black/70 via-black/30 to-transparent px-3 pb-4 pt-10">
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[1002] flex items-center gap-2 bg-gradient-to-t from-black/70 via-black/30 to-transparent px-3 pb-4 pt-10">
           {currentStory?.permalink ? (
             <a
               href={currentStory.permalink}
