@@ -408,14 +408,14 @@ export default function AdminProductsPage() {
         </div>
       </div>
 
-      <div className="space-y-3 md:hidden" aria-label="فهرست محصولات">
+      <div className="grid gap-2.5 sm:grid-cols-2 md:hidden" aria-label="فهرست محصولات">
         {!loading && rows.length === 0 && (
-          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center text-sm text-muted-foreground">
+          <div className="col-span-full rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center text-sm text-muted-foreground sm:col-span-2">
             محصولی نیست.
           </div>
         )}
         {loading && (
-          <div className="space-y-3" role="status">
+          <div className="col-span-full space-y-3 sm:col-span-2" role="status">
             <span className="sr-only">در حال بارگذاری محصولات…</span>
             {[0, 1, 2].map((row) => (
               <div key={row} aria-hidden="true" className="flex items-center gap-3 rounded-2xl border border-secondary/60 bg-card p-3">
@@ -462,7 +462,7 @@ export default function AdminProductsPage() {
           <form
             onSubmit={save}
             onClick={(e) => e.stopPropagation()}
-            className="admin-shell mx-auto my-2 w-full max-w-lg rounded-2xl border border-secondary/60 bg-card p-4 sm:my-8 sm:p-6 lg:max-w-2xl lg:p-8"
+            className="admin-shell mx-auto my-2 w-full max-w-4xl rounded-2xl border border-secondary/60 bg-card p-4 sm:my-8 sm:p-6"
             noValidate
           >
             <div className="mb-6 flex items-center justify-between">
@@ -478,7 +478,7 @@ export default function AdminProductsPage() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="space-y-5">
+            <div className="grid grid-cols-2 gap-x-4 gap-y-5">
               <div>
                 <label htmlFor="product-name" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   نام *
@@ -491,6 +491,27 @@ export default function AdminProductsPage() {
                 />
               </div>
               <div>
+                <label htmlFor="product-category" className="mb-1.5 block font-body text-xs text-muted-foreground">
+                  دسته
+                </label>
+                <select
+                  id="product-category"
+                  className={inputCls}
+                  value={String(form.categoryId)}
+                  onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
+                >
+                  <option value="">—</option>
+                  {cats.map((c) => (
+                    <option key={String(c.id)} value={String(c.id)}>
+                      {String(c.name)}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                  این دسته برای فروشگاه است و از دستهٔ کاتالوگ پرده جدا نگه داشته می‌شود.
+                </p>
+              </div>
+              <div className="col-span-2">
                 <label htmlFor="product-cover-file" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   تصویر کاور
                 </label>
@@ -558,7 +579,7 @@ export default function AdminProductsPage() {
                   </div>
                 </div>
               </div>
-              <div>
+              <div className="col-span-2">
                 <label htmlFor="product-gallery-file" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   گالری (تا {GALLERY_MAX} تصویر)
                 </label>
@@ -642,7 +663,7 @@ export default function AdminProductsPage() {
                   {(form.gallery || []).length}/{GALLERY_MAX} — JPG/PNG/WebP — در صفحه محصول زیر تصویر اصلی
                 </p>
               </div>
-              <div>
+              <div className="col-span-2">
                 <label htmlFor="product-collections" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   مجموعه‌ها
                 </label>
@@ -684,7 +705,7 @@ export default function AdminProductsPage() {
                   }}
                   className={inputCls}
                 >
-                  <option value="" disabled selected>
+                  <option value="" disabled>
                     جستجو و انتخاب مجموعه…
                   </option>
                   {collections.map((c) => (
@@ -694,28 +715,7 @@ export default function AdminProductsPage() {
                   ))}
                 </select>
               </div>
-              <div>
-                <label htmlFor="product-category" className="mb-1.5 block font-body text-xs text-muted-foreground">
-                  دسته
-                </label>
-                <select
-                  id="product-category"
-                  className={inputCls}
-                  value={String(form.categoryId)}
-                  onChange={(e) => setForm((f) => ({ ...f, categoryId: e.target.value }))}
-                >
-                  <option value="">—</option>
-                  {cats.map((c) => (
-                    <option key={String(c.id)} value={String(c.id)}>
-                      {String(c.name)}
-                    </option>
-                  ))}
-                </select>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  این دسته برای فروشگاه است و از دستهٔ کاتالوگ پرده جدا نگه داشته می‌شود.
-                </p>
-              </div>
-              <div>
+              <div className="col-span-2">
                 <label htmlFor="product-description" className="mb-1.5 block font-body text-xs text-muted-foreground">
                   توضیح
                 </label>
@@ -727,7 +727,7 @@ export default function AdminProductsPage() {
                   onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
                 />
               </div>
-              <div className="flex gap-4">
+              <div className="col-span-2 flex gap-4">
                 <label htmlFor="product-visible" className="flex items-center gap-2 text-xs">
                   <input
                     id="product-visible"
@@ -740,9 +740,9 @@ export default function AdminProductsPage() {
                   نمایش در کاتالوگ
                 </label>
               </div>
-              {error && <p className="mt-2 text-xs text-destructive">{error}</p>}
-              {hint && <p className="mt-2 text-xs text-muted-foreground">{hint}</p>}
-              <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
+              {error && <p className="col-span-2 text-xs text-destructive">{error}</p>}
+              {hint && <p className="col-span-2 text-xs text-muted-foreground">{hint}</p>}
+              <div className="col-span-2 mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
                 <button type="button" onClick={closeModal} className="btn-ghost-gold flex-1">
                   انصراف
                 </button>

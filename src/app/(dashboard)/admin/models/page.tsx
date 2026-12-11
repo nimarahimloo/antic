@@ -27,7 +27,7 @@ export default function AdminModelsPage() {
       key: "image",
       label: "نمایش",
       render: (_v: unknown, r: Record<string, unknown>) => (
-        <div className="relative h-36 w-full overflow-hidden rounded-lg border border-secondary/60 sm:h-14 sm:w-20">
+        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-secondary/60 sm:aspect-auto sm:h-14 sm:w-20">
           {r.install_image ? (
             <OptimizedImage
               src={String(r.install_image)}

@@ -222,9 +222,9 @@ export default function AdminRequestsPage() {
         </div>
       </div>
 
-      <div className="space-y-3 xl:hidden" aria-label="فهرست درخواست‌ها">
+      <div className="grid gap-3 sm:grid-cols-2 xl:hidden" aria-label="فهرست درخواست‌ها">
         {loading ? (
-          <div className="space-y-3" role="status">
+          <div className="col-span-full space-y-3 sm:col-span-2" role="status">
             <span className="sr-only">در حال بارگذاری درخواست‌ها…</span>
             {[0, 1, 2].map((row) => (
               <div key={row} aria-hidden="true" className="rounded-2xl border border-secondary/60 bg-card p-4">
@@ -238,7 +238,7 @@ export default function AdminRequestsPage() {
             ))}
           </div>
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center font-body text-sm text-muted-foreground">
+          <div className="col-span-full rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center font-body text-sm text-muted-foreground sm:col-span-2">
             درخواستی یافت نشد.
           </div>
         ) : (

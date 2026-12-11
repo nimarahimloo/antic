@@ -21,7 +21,7 @@ import { AdminEntityRecordList, type ColumnConfig } from "@/components/admin/Adm
 const inputCls =
   "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary sm:text-sm";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
-const WIDE_TYPES = ["textarea", "list", "sublist", "image", "gallery", "multiselect"];
+const WIDE_TYPES = ["textarea", "list", "sublist", "image", "gallery", "multiselect", "tree"];
 const GALLERY_MAX = 20;
 
 function faNumber(value: number): string {
@@ -836,7 +836,7 @@ export default function AdminEntityPage({
       }}
     >
     <div>
-      <div className="mb-6 space-y-3">
+      <div className="mb-4 space-y-2.5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="ds-eyebrow">پنل مدیریت</p>
@@ -874,7 +874,8 @@ export default function AdminEntityPage({
           </div>
         </div>
 
-        <div className="relative w-full max-w-md">
+        <div className="flex flex-wrap items-end gap-2">
+        <div className="relative w-full min-w-52 flex-1 sm:max-w-md">
           <Search
             className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
             aria-hidden="true"
@@ -904,16 +905,18 @@ export default function AdminEntityPage({
             </button>
           ) : null}
         </div>
-        <p className="font-body text-[11px] leading-5 text-muted-foreground">
+        <p className="order-last ms-auto hidden pb-2 font-body text-[11px] leading-5 text-muted-foreground lg:block">
           {serverPagination
-            ? "جستجو و فیلترها روی همهٔ رکوردها اعمال می‌شود."
+            ? !loading && !tableError && total > 0
+              ? `نمایش ${faNumber(rangeFrom)} تا ${faNumber(rangeTo)} از ${faNumber(total)} مورد — جستجو روی همهٔ رکوردها`
+              : "جستجو روی همهٔ رکوردها اعمال می‌شود."
             : "جستجو در موارد بارگذاری‌شده انجام می‌شود."}
         </p>
 
         {serverPagination && filters.length > 0 ? (
           <div className="flex flex-wrap items-end gap-2">
             {filters.map((filter) => (
-              <label key={filter.key} className="min-w-36 flex-1 sm:flex-none">
+              <label key={filter.key} className="w-44 shrink-0">
                 <span className="mb-1 block font-body text-xs text-muted-foreground">
                   {filter.label}
                 </span>
@@ -951,12 +954,7 @@ export default function AdminEntityPage({
           </div>
         ) : null}
 
-        {serverPagination && !loading && !tableError ? (
-          <p className="font-body text-xs text-muted-foreground" role="status" aria-live="polite">
-            نمایش {faNumber(rangeFrom)} تا {faNumber(rangeTo)} از {faNumber(total)} مورد —
-            جستجو و فیلترها روی همهٔ رکوردها اعمال می‌شود.
-          </p>
-        ) : null}
+        </div>
       </div>
 
       {tableError && (
@@ -1025,7 +1023,7 @@ export default function AdminEntityPage({
                 returnFocus.focus();
               }
             }}
-            className="admin-shell fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-secondary/60 bg-card p-4 text-foreground outline-none sm:p-6 lg:p-8"
+            className="admin-shell fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-secondary/60 bg-card p-4 text-foreground outline-none sm:p-6"
           >
             <form onSubmit={submit} noValidate aria-describedby={error ? `${idPrefix}-form-error` : undefined}>
               <div className="mb-5 flex items-start justify-between gap-3 sm:mb-6">
@@ -1046,7 +1044,7 @@ export default function AdminEntityPage({
                 </button>
               </div>
 
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-4 sm:gap-x-4">
                 {fields.map((f) => {
                   const fieldId = `${idPrefix}-${f.key}`;
                   const labelId = `${fieldId}-label`;
@@ -1054,7 +1052,7 @@ export default function AdminEntityPage({
                   const fieldError = fieldErrors[f.key];
                   const isGroupedField = ["tree", "image", "gallery"].includes(f.type ?? "");
                   return (
-                    <div key={f.key} className={WIDE_TYPES.includes(f.type ?? "") ? "sm:col-span-2" : ""}>
+                    <div key={f.key} className={WIDE_TYPES.includes(f.type ?? "") ? "col-span-2 xl:col-span-3" : ""}>
                       {f.type !== "boolean" && (
                         <label id={labelId} htmlFor={isGroupedField ? undefined : fieldId} className={labelCls}>
                           {f.label}

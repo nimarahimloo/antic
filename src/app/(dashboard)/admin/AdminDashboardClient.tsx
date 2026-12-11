@@ -247,7 +247,7 @@ export default function AdminDashboardClient({
 
       <div>
         <h2 className="mb-4 font-display text-lg font-bold text-foreground">میانبرها</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {QUICK_LINKS.map((item) => {
             const Icon = item.icon;
             return (

@@ -148,75 +148,80 @@ export function AdminEntityRecordList({
       </div>
 
       <div
-        className={cn("space-y-3 transition-opacity duration-200 md:hidden", refreshing && "opacity-60")}
+        className={cn(
+          "grid grid-cols-2 gap-2.5 transition-opacity duration-200 md:hidden",
+          refreshing && "opacity-60",
+        )}
         aria-label={`فهرست ${title}`}
         aria-busy={loading || refreshing}
       >
         {!loading && !tableError && filteredRecords.length === 0 && (
-          <div className="rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center font-body text-sm text-muted-foreground">
+          <div className="col-span-2 rounded-2xl border border-secondary/60 bg-card px-4 py-10 text-center font-body text-sm text-muted-foreground">
             <p>{emptyText}</p>
             {addButton}
           </div>
         )}
         {loading && (
-          <div className="space-y-3" role="status">
+          <div className="col-span-2 grid grid-cols-2 gap-2.5" role="status">
             <span className="sr-only">در حال بارگذاری اطلاعات…</span>
-            {[0, 1, 2].map((row) => (
-              <div key={row} aria-hidden="true" className="rounded-2xl border border-secondary/60 bg-card p-4">
-                <div className="mb-3 flex items-start justify-between gap-3">
-                  <div className="h-4 w-1/3 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none" style={{ animationDelay: `${row * 120}ms` }} />
-                  <div className="flex gap-2">
-                    <div className="h-11 w-11 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
-                    <div className="h-11 w-11 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
-                  </div>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <div className="h-14 animate-pulse rounded-lg bg-secondary/40 motion-reduce:animate-none" />
-                  <div className="h-14 animate-pulse rounded-lg bg-secondary/40 motion-reduce:animate-none" />
-                </div>
+            {[0, 1, 2, 3].map((row) => (
+              <div key={row} aria-hidden="true" className="rounded-xl border border-secondary/60 bg-card p-2.5">
+                <div className="mb-2.5 h-20 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" style={{ animationDelay: `${row * 120}ms` }} />
+                <div className="mb-2 h-3.5 w-3/4 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none" />
+                <div className="h-3 w-1/2 animate-pulse rounded-md bg-secondary/40 motion-reduce:animate-none" />
               </div>
             ))}
           </div>
         )}
         {!loading && !tableError && filteredRecords.map((record) => {
           const titleValue = String(record.name || record.title || record.code || record.slug || record.id || "این مورد");
+          const titleKey = ["name", "title", "code", "slug"].find((key) => record[key] != null);
+          const imageColumn = columns.find((c) => /image|cover/i.test(c.key));
+          const detailColumns = columns.filter((c) => c !== imageColumn && c.key !== titleKey);
           return (
-            <article key={String(record.id)} className="min-w-0 rounded-2xl border border-secondary/60 bg-card p-3 sm:p-4">
-              <div className="mb-3 flex min-w-0 items-start justify-between gap-3">
-                <h2 className="min-w-0 break-words font-display text-sm font-bold text-foreground">{titleValue}</h2>
-                <div className="flex shrink-0 items-center gap-2">
+            <article key={String(record.id)} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-secondary/60 bg-card p-2.5">
+              {imageColumn && record[imageColumn.key] ? (
+                <div className="min-w-0">
+                  {imageColumn.render ? imageColumn.render(record[imageColumn.key], record) : null}
+                </div>
+              ) : null}
+              <div className="flex min-w-0 items-start justify-between gap-1.5">
+                <h2 className="min-w-0 line-clamp-2 font-display text-[13px] font-bold leading-5 text-foreground">{titleValue}</h2>
+                <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     onClick={() => onEdit(record)}
                     aria-label={`ویرایش ${titleValue}`}
-                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                   >
-                    <Pencil className="h-4 w-4" />
+                    <Pencil className="h-3.5 w-3.5" />
                   </button>
                   <button
                     type="button"
                     onClick={() => onDelete(record)}
                     aria-label={`حذف ${titleValue}`}
-                    className="flex h-11 w-11 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
+                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               </div>
-              <dl className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-                {columns.map((column) => (
-                  <div key={column.key} className="min-w-0 rounded-lg bg-background/50 px-3 py-2">
-                    <dt className="mb-1 font-body text-xs text-muted-foreground">{column.label}</dt>
-                    <dd className="min-w-0 break-words font-body text-sm text-foreground">
-                      {column.render
-                        ? column.render(record[column.key], record)
-                        : record[column.key] != null
-                          ? String(record[column.key])
-                          : "—"}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
+              {detailColumns.length ? (
+                <dl className="space-y-1">
+                  {detailColumns.map((column) => (
+                    <div key={column.key} className="flex min-w-0 items-baseline gap-1.5 font-body text-[11px] leading-5">
+                      <dt className="shrink-0 text-muted-foreground">{column.label}:</dt>
+                      <dd className="min-w-0 truncate text-foreground">
+                        {column.render
+                          ? column.render(record[column.key], record)
+                          : record[column.key] != null
+                            ? String(record[column.key])
+                            : "—"}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : null}
             </article>
           );
         })}
