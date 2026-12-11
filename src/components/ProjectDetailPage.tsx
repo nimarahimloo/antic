@@ -151,6 +151,10 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
   const projectsHref = categorySlug
     ? `/projects?category=${encodeURIComponent(categorySlug)}`
     : "/projects";
+  // Long descriptions are previewed beside the gallery on desktop and
+  // shown in full right below the two-column hero (mobile keeps the full
+  // text in the side card, so the extra section is desktop-only).
+  const showFullDescription = description.length > 220;
 
   return (
     <div className="bg-background pb-16">
@@ -164,11 +168,11 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
         />
       </div>
 
-      <header className="ds-container mt-5 sm:mt-7">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <header className="ds-container mt-4 sm:mt-5">
+        <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">
             <p className="ds-eyebrow">نمونه اجرا</p>
-            <h1 className="ds-display mt-2 text-3xl leading-tight sm:text-4xl">
+            <h1 className="ds-display mt-1.5 text-[1.65rem] leading-snug sm:text-4xl">
               {title}
             </h1>
             <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -184,32 +188,56 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
               ) : null}
             </div>
           </div>
-          <Link href={projectsHref} className="ds-btn ds-btn--outline ds-btn--sm shrink-0">
+          <Link href={projectsHref} className="ds-btn ds-btn--outline ds-btn--sm hidden shrink-0 sm:inline-flex">
             همه نمونه‌ها
             <ArrowLeft className="h-4 w-4" aria-hidden />
           </Link>
         </div>
       </header>
 
-      {allImages.length ? (
-        <div className="ds-container mt-6 sm:mt-8">
-          <ProductGallery
-            images={allImages.map((url) => ({ url, altText: title }))}
-            focusUrl={coverImageUrl || null}
-            productName={title}
-            aspect="wide"
-          />
-        </div>
-      ) : null}
+      <div className="ds-container mt-5 sm:mt-6">
+        <div className="grid items-start gap-6 lg:grid-cols-12 lg:gap-8 xl:gap-10">
+          {allImages.length ? (
+            <div className="min-w-0 lg:col-span-7">
+              <ProductGallery
+                images={allImages.map((url) => ({ url, altText: title }))}
+                focusUrl={coverImageUrl || null}
+                productName={title}
+                aspect="wide"
+              />
+              <div className="relative mt-5 hidden overflow-hidden rounded-[calc(var(--radius)+0.35rem)] border border-primary/25 bg-[radial-gradient(ellipse_at_80%_0%,hsl(var(--primary)/0.14),transparent_55%),hsl(var(--card))] p-5 sm:p-6 lg:block">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="ds-title text-base">پارچهٔ همین دسته را ببینید</p>
+                    <p className="mt-1 font-body text-sm leading-7 text-muted-foreground">
+                      برای دیدن مدل‌ها و ترکیب رنگ‌های مرتبط، کاتالوگ را مرور کنید.
+                    </p>
+                  </div>
+                  <Link href={catalogHref} className="ds-btn ds-btn--primary ds-btn--sm shrink-0">
+                    مشاهده کاتالوگ
+                    <ArrowLeft className="h-4 w-4" aria-hidden />
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : null}
 
-      <div className="ds-container mt-8 sm:mt-10">
-        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
-          <div className="space-y-8">
-            <div className="ds-card p-5 sm:p-7">
+          <aside
+            className={
+              allImages.length
+                ? "min-w-0 space-y-4 lg:col-span-5"
+                : "min-w-0 space-y-4 lg:col-span-12"
+            }
+          >
+            <div className="ds-card p-5 sm:p-6">
               <p className="ds-eyebrow">درباره این پروژه</p>
-              <h2 className="ds-title mt-2 text-lg sm:text-xl">روایت اجرا</h2>
+              <h2 className="ds-title mt-2 text-lg">روایت اجرا</h2>
               {description ? (
-                <p className="mt-4 font-body text-sm leading-8 text-muted-foreground">
+                <p
+                  className={`mt-3 whitespace-pre-line font-body text-sm leading-8 text-muted-foreground ${
+                    showFullDescription ? "lg:line-clamp-5" : ""
+                  }`}
+                >
                   {description}
                 </p>
               ) : (
@@ -221,7 +249,7 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
             </div>
 
 
-            <div className="relative overflow-hidden rounded-[calc(var(--radius)+0.35rem)] border border-primary/25 bg-[radial-gradient(ellipse_at_80%_0%,hsl(var(--primary)/0.14),transparent_55%),hsl(var(--card))] p-5 sm:p-7">
+            <div className="relative overflow-hidden rounded-[calc(var(--radius)+0.35rem)] border border-primary/25 bg-[radial-gradient(ellipse_at_80%_0%,hsl(var(--primary)/0.14),transparent_55%),hsl(var(--card))] p-5 lg:hidden">
               <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <p className="ds-title text-base sm:text-lg">پارچهٔ همین دسته را ببینید</p>
@@ -235,9 +263,7 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
                 </Link>
               </div>
             </div>
-          </div>
 
-          <aside className="order-first space-y-4 lg:order-none lg:sticky lg:top-[calc(var(--ds-header-h)+var(--ds-stories-h)+1.25rem)]">
             <div className="ds-card p-5">
               <h2 className="ds-title text-base">اطلاعات پروژه</h2>
               <dl className="mt-4 space-y-3.5">
@@ -277,6 +303,18 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
             </div>
           </aside>
         </div>
+
+        {showFullDescription ? (
+          <section className="mt-6 hidden lg:block" aria-label="توضیحات کامل پروژه">
+            <div className="ds-card p-6 xl:p-7">
+              <p className="ds-eyebrow">توضیحات کامل</p>
+              <h2 className="ds-title mt-2 text-lg">ادامه روایت اجرا</h2>
+              <p className="mt-3 whitespace-pre-line font-body text-sm leading-8 text-muted-foreground">
+                {description}
+              </p>
+            </div>
+          </section>
+        ) : null}
 
         {/* Similar Projects */}
         <section className="mt-12 border-t border-border/60 pt-8">

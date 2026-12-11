@@ -115,7 +115,7 @@ export default function ProductGallery({ images, focusUrl, productName, aspect =
               src={current.url}
               alt={current.altText || productName}
               fill
-              sizes={aspect === "wide" ? "(max-width: 1024px) 100vw, 1100px" : "(max-width: 1024px) 100vw, 500px"}
+              sizes={aspect === "wide" ? "(max-width: 1024px) 100vw, 760px" : "(max-width: 1024px) 100vw, 500px"}
               className={cn(
                 "object-cover transition-transform duration-150",
                 hovering ? "motion-safe:scale-[1.9]" : "scale-100"
@@ -124,6 +124,11 @@ export default function ProductGallery({ images, focusUrl, productName, aspect =
               priority
               quality={90}
             />
+            {images.length > 1 ? (
+              <span className="pointer-events-none absolute top-3 start-3 rounded-full bg-background/70 px-2.5 py-1 font-body text-[11px] text-foreground backdrop-blur-md">
+                {(activeIndex + 1).toLocaleString("fa-IR")} از {images.length.toLocaleString("fa-IR")}
+              </span>
+            ) : null}
             <span className="pointer-events-none absolute bottom-3 end-3 flex items-center gap-1.5 rounded-full bg-background/70 px-3 py-1.5 backdrop-blur-md">
               <ZoomIn className="h-3.5 w-3.5 text-primary" aria-hidden />
               <span className="font-body text-xs text-foreground">برای بزرگ‌نمایی لمس کنید</span>
