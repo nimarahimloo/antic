@@ -274,7 +274,7 @@ export function AuthModal({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md gap-0 overflow-hidden p-0 sm:rounded-2xl" dir="rtl">
-        <DialogHeader className="border-b border-border px-6 py-5 pe-14 text-right">
+        <DialogHeader className="border-b border-border px-6 py-5 pe-14 text-right sm:text-right">
           <DialogTitle id={`${formId}-title`} className="font-display text-xl font-bold">
             {title}
           </DialogTitle>
@@ -377,7 +377,7 @@ export function AuthModal({
               {fieldErrors.password ? (
                 <FieldError id={`${formId}-pw-error`}>{fieldErrors.password}</FieldError>
               ) : null}
-              <div className="flex justify-end">
+              <div className="flex justify-start">
                 <button type="button" className="font-body text-xs font-semibold text-primary" onClick={() => switchMode("forgot")}>
                   رمز عبور را فراموش کرده‌اید؟
                 </button>

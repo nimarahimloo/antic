@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { Check, Heart } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
 import { mediaUrl } from "@/lib/mediaUrl";
@@ -20,8 +21,10 @@ interface Model {
 
 interface CatalogCardProps {
   model: Model;
-  active: boolean;
-  onClick: () => void;
+  active?: boolean;
+  onClick?: () => void;
+  /** When set, the card navigates to this URL instead of firing `onClick`. */
+  href?: string;
 }
 
 interface InstallBadgeProps {
@@ -67,7 +70,7 @@ export function ColorSwatch({ colorCode, fabric, color }: ColorSwatchProps) {
   );
 }
 
-export default function CatalogCard({ model, active, onClick }: CatalogCardProps) {
+export default function CatalogCard({ model, active = false, onClick, href }: CatalogCardProps) {
   // Install photos (/uploads/...) are preferred but some legacy rows point
   // at files that no longer exist; fall back to the model's main image
   // instead of the generic placeholder.
@@ -91,13 +94,22 @@ export default function CatalogCard({ model, active, onClick }: CatalogCardProps
     >
       {/* Stretched main action: covers the whole card; the favorite button
           below is a sibling (never nested inside this button). */}
-      <button
-        type="button"
-        onClick={onClick}
-        aria-pressed={active}
-        aria-label={`مشاهده مدل ${model.name}`}
-        className="absolute inset-0 z-[1] cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-      />
+      {href ? (
+        <Link
+          href={href}
+          draggable={false}
+          aria-label={`مشاهده مدل ${model.name}`}
+          className="absolute inset-0 z-[1] cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        />
+      ) : (
+        <button
+          type="button"
+          onClick={onClick}
+          aria-pressed={active}
+          aria-label={`مشاهده مدل ${model.name}`}
+          className="absolute inset-0 z-[1] cursor-pointer rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+        />
+      )}
       <div className="relative aspect-[4/5] overflow-hidden bg-secondary/40">
         {thumb ? (
           <OptimizedImage

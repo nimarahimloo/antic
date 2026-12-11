@@ -77,10 +77,12 @@ export default async function HomePage() {
 
   return (
     <div className="bg-background" dir="rtl">
-      <StoriesRail initialStories={initialStories} />
-      <Suspense fallback={<HeroSliderSkeleton />}>
-        <HeroSlider initialSlides={initialHeroSlides} />
-      </Suspense>
+      <div className="relative">
+        <StoriesRail initialStories={initialStories} overlay />
+        <Suspense fallback={<HeroSliderSkeleton />}>
+          <HeroSlider initialSlides={initialHeroSlides} />
+        </Suspense>
+      </div>
       <Suspense fallback={<CategoryCarouselSkeleton />}>
         <CategoryCarousel initialCategories={categories} />
       </Suspense>

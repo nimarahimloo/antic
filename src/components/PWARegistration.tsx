@@ -30,12 +30,36 @@ function registerServiceWorker() {
   return registrationPromise;
 }
 
+/**
+ * Development self-heal: a production service worker registered on this
+ * origin (e.g. `next start` on the same port) keeps controlling dev pages
+ * after switching to `next dev`, and its caches can serve stale Turbopack
+ * chunks. Unregister workers and clear Cache Storage in development.
+ */
+function unregisterServiceWorkers() {
+  if (!("serviceWorker" in navigator)) return;
+  void (async () => {
+    try {
+      const registrations = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(registrations.map((r) => r.unregister()));
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((key) => caches.delete(key)));
+      }
+    } catch {
+      // Site-data cleanup is best-effort; dev continues without it.
+    }
+  })();
+}
+
 export function PWARegistration() {
   useEffect(() => {
-    if (
-      process.env.NODE_ENV === "development" ||
-      !("serviceWorker" in navigator)
-    ) {
+    if (process.env.NODE_ENV === "development") {
+      unregisterServiceWorkers();
+      return undefined;
+    }
+
+    if (!("serviceWorker" in navigator)) {
       return undefined;
     }
 

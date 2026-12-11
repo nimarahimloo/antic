@@ -1,6 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { getCollections, getCollectionCategories, getCurtainCategories } from "@/lib/server-data";
+import { getCollections } from "@/lib/server-data";
 import { CollectionPageContent } from "./CollectionPageContent";
 import { CollectionPageSkeleton } from "@/components/Skeletons";
 
@@ -11,26 +11,11 @@ interface CollectionPageProps {
   params: Promise<{ slug: string }>;
 }
 
-interface Category {
-  subcategories: unknown;
-  id: string;
-  name: string;
-  slug: string;
-  image: string | null;
-  description: string;
-}
-
 export default async function CollectionPage({ params }: CollectionPageProps) {
   const { slug } = await params;
   let collections;
-  let categories;
-  let curtainCategories;
   try {
-    [collections, categories, curtainCategories] = await Promise.all([
-      getCollections(true),
-      getCollectionCategories(slug),
-      getCurtainCategories(true),
-    ]);
+    collections = await getCollections(true);
   } catch (error) {
     // Backend unavailable etc.: show a recoverable message (same pattern as
     // the collections list page) instead of throwing to the route error
@@ -71,12 +56,7 @@ export default async function CollectionPage({ params }: CollectionPageProps) {
 
   return (
     <Suspense fallback={<CollectionPageSkeleton />}>
-      <CollectionPageContent
-        collection={collection}
-        categories={categories as unknown as Category[]}
-        curtainCategories={curtainCategories}
-        slug={slug}
-      />
+      <CollectionPageContent collection={collection} slug={slug} />
     </Suspense>
   );
 }

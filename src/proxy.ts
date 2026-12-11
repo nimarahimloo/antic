@@ -13,8 +13,12 @@ const LEGACY_TOKEN_KEY = "antic_access_token";
  *
  * - /admin/*  requires session cookie
  * - /account/* requires session cookie
+ * - `Accept: text/markdown` rewrites to `/markdown<path>` (after the auth check)
  * Role enforcement for admin APIs remains on the backend (requireAdmin).
  */
+const MARKDOWN_ACCEPT = "text/markdown";
+const MARKDOWN_ROUTE_PREFIX = "/markdown";
+
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const token =
@@ -30,9 +34,29 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(login);
   }
 
+  // Markdown for Agents content negotiation: `Accept: text/markdown`
+  // rewrites to `/markdown<path>`; HTML remains the default. Auth runs
+  // first so protected routes are never rewritten around the login check.
+  const accept = request.headers.get("accept") || "";
+  if (accept.includes(MARKDOWN_ACCEPT) && !(isAdminRoute || isAccountRoute)) {
+    const url = request.nextUrl.clone();
+    url.pathname = `${MARKDOWN_ROUTE_PREFIX}${pathname}`;
+    return NextResponse.rewrite(url);
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/account/:path*"],
+  matcher: [
+    /*
+     * Match all request paths except:
+     * - _next/static (static files)
+     * - _next/image (image optimization files)
+     * - markdown (markdown route itself)
+     * - api (API routes)
+     * - favicon.ico, manifest.json, robots.txt, sitemap.xml
+     */
+    "/((?!_next|markdown|api|favicon.ico|manifest.json|robots.txt|sitemap.xml).*)",
+  ],
 };

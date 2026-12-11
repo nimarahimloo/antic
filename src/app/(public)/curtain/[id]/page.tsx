@@ -100,9 +100,9 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
               ? [
                   {
                     label: categoryName,
-                    href: `/catalog?category=${encodeURIComponent(
+                    href: `/catalog/${encodeURIComponent(
                       String(model.category_slug)
-                    )}`,
+                    )}/`,
                   },
                 ]
               : []),

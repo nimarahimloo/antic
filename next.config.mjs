@@ -76,27 +76,13 @@ const nextConfig = {
           },
         ],
       },
-      {
-        source: '/_next/static/:path*',
-        headers: [
-          // Never cache dev chunks: Turbopack dev keeps the same chunk URL
-          // while editing modules, so an immutable header makes browsers run
-          // stale code even after a normal reload.
-          {
-            key: 'Cache-Control',
-            value:
-              process.env.NODE_ENV === 'production'
-                ? 'public, max-age=31536000, immutable'
-                : 'no-store',
-          },
-        ],
-      },
-      {
-        source: '/_next/image/:path*',
-        headers: [
-          { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
-        ],
-      },
+      // No custom Cache-Control for /_next/static/* or /_next/image/*:
+      // Next.js already serves hashed production chunks as immutable and
+      // derives image caching from minimumCacheTTL above. Pinning
+      // Cache-Control here is redundant in production and breaks Turbopack
+      // dev, where chunk URLs are reused while editing modules — Next.js
+      // warns about this and an immutable header makes browsers execute
+      // stale chunks ("module factory is not available") for a year.
       {
         source: '/',
         headers: [

@@ -320,7 +320,11 @@ export default function CategoryCarousel({
               }`}
             >
               <Link
-                href={`/catalog?category=${category.slug}`}
+                href={
+                  category.isSub && category.parentSlug
+                    ? `/catalog/${encodeURIComponent(category.parentSlug)}/${encodeURIComponent(category.slug)}/`
+                    : `/catalog/${encodeURIComponent(category.slug)}/`
+                }
                 draggable={false}
                 aria-label={`مشاهده دسته ${category.name}`}
                 className="relative block h-full w-full"

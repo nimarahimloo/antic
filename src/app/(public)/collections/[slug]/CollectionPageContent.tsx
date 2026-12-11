@@ -1,8 +1,7 @@
 "use client";
 
 import { OptimizedImage } from "@/components/ui/image";
-import { useEffect, useMemo, useState, useTransition } from "react";
-import { useSearchParams, useRouter, usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { LoaderCircle, ArrowLeft } from "lucide-react";
 import { Breadcrumbs } from "@/components/ds/Breadcrumbs";
@@ -15,15 +14,6 @@ interface Collection {
   coverImage: string | null;
   order: number;
   active: boolean;
-}
-
-interface Category {
-  subcategories: unknown;
-  id: string;
-  name: string;
-  slug: string;
-  image: string | null;
-  description: string;
 }
 
 interface Project {
@@ -41,8 +31,6 @@ function projectCover(project: Project): string | undefined {
 
 interface CollectionPageContentProps {
   collection: Collection;
-  categories: Category[];
-  curtainCategories: Category[];
   slug: string;
 }
 
@@ -130,29 +118,19 @@ function ProjectsGrid({ projects, loading }: { projects: Project[]; loading: boo
   );
 }
 
-export function CollectionPageContent({ collection, categories, curtainCategories, slug }: CollectionPageContentProps) {
-  const searchParams = useSearchParams();
-  const pathname = usePathname();
-  const { replace } = useRouter();
-  const [isNavigating, startTransition] = useTransition();
-
-  const activeCategory = searchParams.get("category") || undefined;
-  const activeSubcategory = searchParams.get("subcategory") || undefined;
-
+export function CollectionPageContent({ collection, slug }: CollectionPageContentProps) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [errorResult, setErrorResult] = useState<{ key: string; message: string } | null>(null);
   const [retryCount, setRetryCount] = useState(0);
-  const requestKey = JSON.stringify([slug, activeCategory || "", retryCount]);
+  const requestKey = JSON.stringify([slug, retryCount]);
 
-  // Load projects for the collection with optional category filter
+  // Load every project belonging to this collection.
   useEffect(() => {
     if (!slug) return;
     let alive = true;
     const requestForKey = requestKey;
-    const params = new URLSearchParams();
-    if (activeCategory) params.set("categorySlug", activeCategory);
-    fetch(`/api/entities/Collection/${encodeURIComponent(slug)}/projects?${params.toString()}`, {
+    fetch(`/api/entities/Collection/${encodeURIComponent(slug)}/projects`, {
       headers: { "Content-Type": "application/json" },
     })
       .then((r) => {
@@ -175,77 +153,10 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
         if (alive) setLoadedKey(requestForKey);
       });
     return () => { alive = false };
-  }, [slug, activeCategory, retryCount, requestKey]);
+  }, [slug, retryCount, requestKey]);
 
   const loadingProjects = loadedKey !== requestKey;
   const error = errorResult?.key === requestKey ? errorResult.message : null;
-
-  const filteredProjects = useMemo(
-    () => {
-      if (loadingProjects || error) return projects;
-      return projects.filter((p) => {
-        if (activeCategory && p.categorySlug !== activeCategory) return false;
-        if (activeSubcategory && p.subcategory !== activeSubcategory) return false;
-        return true;
-      });
-    },
-    [projects, activeCategory, activeSubcategory, loadingProjects, error]
-  );
-
-  // Get subcategories for the active category
-  const activeCat = useMemo(
-    () =>
-      categories.find((c) => c.slug === activeCategory) ||
-      curtainCategories.find((c) => c.slug === activeCategory) ||
-      null,
-    [categories, curtainCategories, activeCategory]
-  );
-
-  const subcategories = useMemo<{ name: string; slug: string }[]>(
-    () => {
-      if (!activeCat?.subcategories) return [];
-      try {
-        const parsed =
-          typeof activeCat.subcategories === "string"
-            ? JSON.parse(activeCat.subcategories)
-            : activeCat.subcategories;
-        return Array.isArray(parsed)
-          ? parsed
-              .map((s: unknown) => {
-                const record = s as Record<string, unknown>;
-                return {
-                  name: typeof s === "string" ? s : String(record.name || ""),
-                  slug:
-                    typeof s === "string"
-                      ? s
-                      : String(record.slug || record.name || ""),
-                };
-              })
-              .filter((s) => s.slug)
-          : [];
-      } catch {
-        return [];
-      }
-    },
-    [activeCat]
-  );
-
-  const handleCategoryChange = (categorySlug: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (categorySlug) params.set("category", categorySlug);
-    else params.delete("category");
-    params.delete("subcategory");
-    const query = params.toString();
-    startTransition(() => replace(query ? `${pathname}?${query}` : pathname));
-  };
-
-  const handleSubcategoryChange = (subcategorySlug: string) => {
-    const params = new URLSearchParams(searchParams);
-    if (subcategorySlug) params.set("subcategory", subcategorySlug);
-    else params.delete("subcategory");
-    const query = params.toString();
-    startTransition(() => replace(query ? `${pathname}?${query}` : pathname));
-  };
 
   return (
     <div className="bg-background pb-8">
@@ -285,7 +196,7 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
             ) : null}
             <div className="mt-6 flex flex-wrap items-center gap-2.5">
               <span className="rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-body text-xs text-primary">
-                {filteredProjects.length.toLocaleString("fa-IR")} نمونه اجرا
+                {projects.length.toLocaleString("fa-IR")} نمونه اجرا
               </span>
               <Link href="/projects" className="ds-arrow-link">
                 همه نمونه‌ها
@@ -306,82 +217,11 @@ export function CollectionPageContent({ collection, categories, curtainCategorie
           ) : null}
         </div>
 
-        {/* Category Filter */}
-        <div className="mt-10 lg:mt-14">
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <h2 className="ds-title text-lg">فیلتر دسته‌بندی</h2>
-            {(isNavigating || loadingProjects) && (
-              <span className="inline-flex items-center gap-1.5 font-body text-xs text-muted-foreground" role="status" aria-live="polite">
-                <LoaderCircle className="h-3.5 w-3.5 animate-spin text-primary" aria-hidden="true" />
-                در حال به‌روزرسانی
-              </span>
-            )}
-          </div>
-          <div
-            className="-mx-[var(--ds-gutter)] mb-6 flex gap-2 overflow-x-auto px-[var(--ds-gutter)] pb-1 no-scrollbar [mask-image:linear-gradient(to_left,black_90%,transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 md:[mask-image:none]"
-            aria-busy={isNavigating || loadingProjects}
-          >
-            <button
-              type="button"
-              onClick={() => handleCategoryChange("")}
-              aria-pressed={!activeCategory}
-              data-active={!activeCategory ? "true" : undefined}
-              className="ds-chip"
-            >
-              همه
-            </button>
-            {curtainCategories.map((c) => (
-              <button
-                key={c.slug}
-                type="button"
-                onClick={() => handleCategoryChange(c.slug)}
-                aria-pressed={activeCategory === c.slug}
-                data-active={activeCategory === c.slug ? "true" : undefined}
-                className="ds-chip"
-              >
-                {c.name}
-              </button>
-            ))}
-          </div>
-
-          {/* Subcategory Filter */}
-          {activeCategory && subcategories.length > 0 && (
-            <div className="-mx-[var(--ds-gutter)] mt-4 flex gap-2 overflow-x-auto px-[var(--ds-gutter)] pb-1 no-scrollbar [mask-image:linear-gradient(to_left,black_90%,transparent)] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 md:pb-0 md:[mask-image:none]">
-              <button
-                type="button"
-                onClick={() => handleSubcategoryChange("")}
-                aria-pressed={!activeSubcategory}
-                data-active={!activeSubcategory ? "true" : undefined}
-                className="ds-chip text-xs"
-              >
-                همه
-              </button>
-              {subcategories.map((sub) => (
-                <button
-                  key={sub.slug}
-                  type="button"
-                  onClick={() => handleSubcategoryChange(sub.slug)}
-                  aria-pressed={activeSubcategory === sub.slug}
-                  data-active={activeSubcategory === sub.slug ? "true" : undefined}
-                  className="ds-chip text-xs"
-                >
-                  {sub.name}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
         <div className="mt-10 lg:mt-14">
           <div className="mb-5 flex flex-wrap items-end justify-between gap-2">
             <h2 className="ds-title text-lg">پروژه‌های {collection.title}</h2>
-            <span className="ds-meta">
-              {activeCategory
-                ? curtainCategories.find((c) => c.slug === activeCategory)?.name
-                : "همه دسته‌ها"}
-            </span>
           </div>
-          <ProjectsGrid projects={filteredProjects} loading={loadingProjects} />
+          <ProjectsGrid projects={projects} loading={loadingProjects} />
         </div>
       </section>
     </div>

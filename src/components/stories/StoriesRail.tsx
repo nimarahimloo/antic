@@ -64,13 +64,15 @@ interface StoriesRailProps {
   stories?: StoryItem[] | null;
   /** Smaller rings for the fixed under-header bar. */
   compact?: boolean;
+  /** Float the rail over the homepage hero slider instead of taking flow space. */
+  overlay?: boolean;
 }
 
 /**
  * Instagram-style stories rail: gradient rings that open the full-screen
  * story viewer. Rings turn gray once the story has been seen.
  */
-export function StoriesRail({ initialStories = null, stories: storiesProp = null, compact = false }: StoriesRailProps) {
+export function StoriesRail({ initialStories = null, stories: storiesProp = null, compact = false, overlay = false }: StoriesRailProps) {
   const fetched = useStories(storiesProp ? null : initialStories);
   const stories = storiesProp ?? fetched;
   const [viewerIndex, setViewerIndex] = useState<number | null>(null);
@@ -98,8 +100,8 @@ export function StoriesRail({ initialStories = null, stories: storiesProp = null
   const row = (
     <div
       className={cn(
-        "flex gap-4 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-        compact ? "gap-3.5" : "gap-4 sm:gap-5",
+        "flex gap-3 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
+        compact ? "gap-3.5" : "sm:gap-5",
       )}
     >
       {stories.map((story, index) => {
@@ -124,8 +126,8 @@ export function StoriesRail({ initialStories = null, stories: storiesProp = null
             >
               <span
                 className={cn(
-                  "block overflow-hidden rounded-full border-2 border-background bg-secondary",
-                  compact ? "h-14 w-14" : "h-16 w-16 sm:h-[4.25rem] sm:w-[4.25rem]",
+                  "block h-14 w-14 overflow-hidden rounded-full border-2 border-background bg-secondary",
+                  !compact && "sm:h-[4.25rem] sm:w-[4.25rem]",
                 )}
               >
                 <StoryThumb story={story} className="h-full w-full object-cover" />
@@ -133,7 +135,7 @@ export function StoriesRail({ initialStories = null, stories: storiesProp = null
             </span>
             <span
               dir={latinUsername ? "ltr" : "rtl"}
-              className="w-full max-w-[4.5rem] truncate text-center font-body text-[11px] text-foreground/80"
+              className="w-full max-w-[4rem] truncate text-center font-body text-[11px] text-foreground/80 sm:max-w-[4.5rem]"
             >
               {username}
             </span>
@@ -148,8 +150,23 @@ export function StoriesRail({ initialStories = null, stories: storiesProp = null
       {compact ? (
         row
       ) : (
-        <section aria-label="استوری‌های اینستاگرام" className="border-b border-border/40 bg-background">
-          <div className="ds-container py-4">{row}</div>
+        <section
+          aria-label="استوری‌های اینستاگرام"
+          className={cn(
+            "py-4 sm:py-5",
+            overlay ? "pointer-events-none absolute inset-x-0 top-0 z-20" : "relative",
+          )}
+        >
+          <div className="ds-container relative">
+            <div
+              className={cn(
+                "ds-glass rounded-[1.6rem] px-4 py-3 sm:rounded-[1.9rem] sm:px-5 sm:py-3.5",
+                overlay && "pointer-events-auto",
+              )}
+            >
+              {row}
+            </div>
+          </div>
         </section>
       )}
       {viewerIndex !== null ? (

@@ -1,1 +1,1 @@
-/home/nima/.local/share/postgresql-embedded/native/bin/postgres "-D" "/home/nima/Documents/GitHub/antic/backend/data/postgres" "-p" "5432" "-c" "listen_addresses=127.0.0.1"
+/home/nima/.local/share/postgresql-embedded/native/bin/postgres "-D" "backend/data/postgres"

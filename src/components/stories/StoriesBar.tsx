@@ -11,7 +11,7 @@ const HIDE_BEFORE_PX = 60;
 /**
  * Stories bar pinned under the fixed header on non-home pages.
  * It slides in smoothly once the visitor has scrolled a bit and hides
- * again near the top. On the homepage the rail is rendered inline
+ * again near the top. On the homepage the rail floats over the hero
  * instead (see (public)/page.tsx), so this component stays out of the way.
  */
 export default function StoriesBar() {
@@ -47,7 +47,7 @@ export default function StoriesBar() {
         visible ? "translate-y-0" : "pointer-events-none -translate-y-[110%]",
       )}
     >
-      <div className="border-b border-border/60 bg-background/90 shadow-[0_18px_40px_-28px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+      <div className="ds-glass ds-glass--toolbar">
         <div className="ds-container py-2.5">
           <StoriesRail stories={stories} compact />
         </div>

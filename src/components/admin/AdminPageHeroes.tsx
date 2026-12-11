@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Upload, Loader2, Image as ImageIcon, Image as LibImage } from "lucide-react";
+import { ChevronDown, Upload, Loader2, Image as ImageIcon, Image as LibImage } from "lucide-react";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
 import { OptimizedImage } from "@/components/ui/image";
@@ -84,6 +84,9 @@ export default function AdminPageHeroes({
   const [uploadingPage, setUploadingPage] = useState<string | null>(null);
   const [localError, setLocalError] = useState("");
   const [heroPickerKey, setHeroPickerKey] = useState<string | null>(null);
+  // Only one page hero is expanded at a time so the list stays short; every
+  // other page renders as a one-line summary (thumbnail + title + status).
+  const [expandedKey, setExpandedKey] = useState<string | null>(PAGE_HERO_DEFS[0].key);
 
   function update(key: string, field: string, v: string) {
     onChange({ ...value, [key]: { ...value[key], [field]: v } });
@@ -123,10 +126,41 @@ export default function AdminPageHeroes({
         <div className="mt-4 space-y-4">
           {PAGE_HERO_DEFS.map((d) => {
             const h = value[d.key] || emptyPageHero(d);
+            const expanded = expandedKey === d.key;
             return (
-              <div key={d.key} className="rounded-xl border border-secondary/50 bg-background/50 p-4">
-                <p className="mb-3 font-body text-xs font-bold text-muted-foreground">{d.label}</p>
-                <div className="grid gap-3 sm:grid-cols-2">
+              <div key={d.key} className="rounded-xl border border-secondary/50 bg-background/50 p-3 sm:p-4">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setExpandedKey(expanded ? null : d.key)}
+                    aria-expanded={expanded}
+                    aria-label={`ویرایش بنر صفحهٔ ${d.label}`}
+                    className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-start"
+                  >
+                    <span className="relative flex h-12 w-20 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-secondary/60 bg-background">
+                      {h.image ? (
+                        <OptimizedImage src={h.image} alt="" fill className="object-cover" sizes="80px" />
+                      ) : (
+                        <Upload className="h-4 w-4 text-muted-foreground" />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-body text-xs font-bold text-foreground">
+                        {d.label} · {h.title || "بدون عنوان"}
+                      </span>
+                      <span className="mt-0.5 block truncate font-body text-xs text-muted-foreground">
+                        {h.image ? "تصویر دارد" : "تصویر ندارد"}
+                        {h.description ? ` · ${h.description}` : ""}
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 shrink-0 text-muted-foreground transition-transform ${expanded ? "rotate-180" : ""}`}
+                      aria-hidden
+                    />
+                  </button>
+                </div>
+                {expanded && (
+                <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   <div>
                     <label className={labelCls}>برچسب</label>
                     <input className={inputCls} value={h.eyebrow} onChange={(e) => update(d.key, "eyebrow", e.target.value)} />
@@ -199,6 +233,7 @@ export default function AdminPageHeroes({
                     </div>
                   </div>
                 </div>
+                )}
               </div>
             );
           })}
