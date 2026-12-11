@@ -237,7 +237,7 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
             </div>
           </div>
 
-          <aside className="order-first space-y-4 lg:order-none lg:sticky lg:top-[calc(var(--ds-header-h)+1.25rem)]">
+          <aside className="order-first space-y-4 lg:order-none lg:sticky lg:top-[calc(var(--ds-header-h)+var(--ds-stories-h)+1.25rem)]">
             <div className="ds-card p-5">
               <h2 className="ds-title text-base">اطلاعات پروژه</h2>
               <dl className="mt-4 space-y-3.5">

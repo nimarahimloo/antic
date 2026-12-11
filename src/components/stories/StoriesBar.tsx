@@ -1,51 +1,55 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { StoriesRail, useStories } from "@/components/stories/StoriesRail";
-import { cn } from "@/lib/utils";
+import type { StoryItem } from "@/lib/stories";
 
-const SHOW_AFTER_PX = 160;
-const HIDE_BEFORE_PX = 60;
+const HOME_PATH = "/";
 
 /**
- * Stories bar pinned under the fixed header on non-home pages.
- * It slides in smoothly once the visitor has scrolled a bit and hides
- * again near the top. On the homepage the rail floats over the hero
- * instead (see (public)/page.tsx), so this component stays out of the way.
+ * Stories strip pinned under the fixed header on every page except the
+ * homepage, where the rail floats over the hero instead (see
+ * (public)/page.tsx). It stays visible while scrolling; its measured height
+ * is published as `--ds-stories-h` so other sticky toolbars and sidebars can
+ * dock underneath it instead of sliding behind it.
  */
-export default function StoriesBar() {
+export default function StoriesBar({
+  initialStories = null,
+}: {
+  /** Server-rendered initial stories; refreshed on mount. */
+  initialStories?: StoryItem[] | null;
+}) {
   const pathname = usePathname();
-  const stories = useStories();
-  const [visible, setVisible] = useState(false);
-  const ticking = useRef(false);
+  const stories = useStories(initialStories);
+  const show = pathname !== HOME_PATH && Boolean(stories?.length);
+  const barRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (pathname === "/") return;
-    const onScroll = () => {
-      if (ticking.current) return;
-      ticking.current = true;
-      requestAnimationFrame(() => {
-        ticking.current = false;
-        const y = window.scrollY;
-        setVisible((prev) => (y > SHOW_AFTER_PX ? true : y < HIDE_BEFORE_PX ? false : prev));
-      });
+    if (!show) return;
+    const root = document.documentElement;
+    const measure = () => {
+      const height = barRef.current?.offsetHeight ?? 0;
+      root.style.setProperty("--ds-stories-h", `${height}px`);
     };
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [pathname]);
+    measure();
+    const observer =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : null;
+    if (barRef.current) observer?.observe(barRef.current);
+    return () => {
+      observer?.disconnect();
+      root.style.removeProperty("--ds-stories-h");
+    };
+  }, [show]);
 
-  if (pathname === "/" || !stories?.length) return null;
+  if (!show) return null;
 
   return (
     <div
-      aria-hidden={!visible}
-      inert={!visible}
-      className={cn(
-        "fixed inset-x-0 top-[var(--ds-header-h)] z-30 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
-        visible ? "translate-y-0" : "pointer-events-none -translate-y-[110%]",
-      )}
+      ref={barRef}
+      role="region"
+      aria-label="استوری‌های اینستاگرام"
+      className="sticky top-[var(--ds-header-h)] z-30"
     >
       <div className="ds-glass ds-glass--toolbar">
         <div className="ds-container py-2.5">

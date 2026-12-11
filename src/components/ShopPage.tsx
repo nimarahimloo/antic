@@ -35,7 +35,7 @@ export default function ShopPage({
       />
 
       <section
-        className="sticky top-[var(--ds-header-h)] z-30 border-b border-border/60 bg-background/92 backdrop-blur-xl"
+        className="sticky top-[calc(var(--ds-header-h)+var(--ds-stories-h))] z-30 border-b border-border/60 bg-background/92 backdrop-blur-xl"
         aria-label="فیلتر دسته‌بندی محصولات"
       >
         <div className="ds-container py-3">

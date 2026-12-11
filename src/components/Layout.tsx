@@ -8,6 +8,7 @@ import StoriesBar from "@/components/stories/StoriesBar";
 import RouteProgress from "@/components/RouteProgress";
 import PageScrollbar from "@/components/PageScrollbar";
 import ConsultationModal from "@/components/consultation/ConsultationModal";
+import type { StoryItem } from "@/lib/stories";
 import dynamic from "next/dynamic";
 
 const CustomerAssistant = dynamic(() => import("@/components/agent/CustomerAssistant"), { ssr: false });
@@ -16,9 +17,16 @@ const CustomerAssistant = dynamic(() => import("@/components/agent/CustomerAssis
  * App chrome for public shells.
  * Skip link + main landmark for keyboard and assistive tech.
  */
-export default function Layout({ children }: { children: ReactNode }) {
+export default function Layout({
+  children,
+  initialStories = null,
+}: {
+  children: ReactNode;
+  /** Server-rendered stories so the under-header strip renders on first paint. */
+  initialStories?: StoryItem[] | null;
+}) {
   return (
-    <div className="flex min-h-dvh flex-col bg-background overflow-x-hidden">
+    <div className="flex min-h-dvh flex-col overflow-x-clip bg-background">
       <RouteProgress />
       <PageScrollbar />
       <a
@@ -29,11 +37,11 @@ export default function Layout({ children }: { children: ReactNode }) {
       </a>
       <Header />
       <main id="main-content" className="flex-1 pt-[var(--ds-header-h)] pb-[calc(5rem+env(safe-area-inset-bottom))] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 md:pb-0" tabIndex={-1}>
+        <StoriesBar initialStories={initialStories} />
         {children}
       </main>
       <Footer />
       <BottomTabBar />
-      <StoriesBar />
       <ConsultationModal />
       <CustomerAssistant />
     </div>

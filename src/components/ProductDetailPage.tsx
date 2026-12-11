@@ -164,7 +164,7 @@ export default function ProductDetailPage({ product }: { product: Record<string,
 
           {/* Details second */}
           <div className="lg:col-span-7">
-            <div className="lg:sticky lg:top-[calc(var(--ds-header-h)+1.25rem)]">
+            <div className="lg:sticky lg:top-[calc(var(--ds-header-h)+var(--ds-stories-h)+1.25rem)]">
               <div className="flex flex-wrap items-center gap-2.5">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-body text-xs text-primary">
                   <Store className="h-3.5 w-3.5" aria-hidden />

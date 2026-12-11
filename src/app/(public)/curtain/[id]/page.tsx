@@ -114,7 +114,7 @@ async function CurtainDetailServer({ params }: CurtainDetailPageProps) {
       <div className="ds-container mt-5 sm:mt-7">
         <div className="grid gap-8 lg:grid-cols-12 lg:gap-10">
           <div className="lg:col-span-6">
-            <div className="lg:sticky lg:top-[calc(var(--ds-header-h)+1.25rem)]">
+            <div className="lg:sticky lg:top-[calc(var(--ds-header-h)+var(--ds-stories-h)+1.25rem)]">
               <CurtainPreview fabric={model} publicMode />
             </div>
           </div>

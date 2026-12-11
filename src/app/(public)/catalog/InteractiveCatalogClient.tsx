@@ -646,7 +646,7 @@ export default function InteractiveCatalogClient({
       <div className={selectedModel ? "grid gap-6 pb-10 lg:grid-cols-[minmax(0,1fr)_380px]" : "grid gap-6 pb-10"}>
         <div className="min-w-0">{renderModelsGrid()}</div>
 
-        {selectedModel && <aside className="space-y-4 lg:sticky lg:top-[calc(var(--ds-header-h)+1.25rem)] lg:self-start">
+        {selectedModel && <aside className="space-y-4 lg:sticky lg:top-[calc(var(--ds-header-h)+var(--ds-stories-h)+1.25rem)] lg:self-start">
           {selectedModel && (
             <motion.div
               initial={{ opacity: 0, x: 40 }}
