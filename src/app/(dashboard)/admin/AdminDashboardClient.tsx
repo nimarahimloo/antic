@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { api, request } from "@/api";
+import { RecordPreviewDialog } from "@/components/admin/RecordPreviewDialog";
 import {
   Users,
   Package,
@@ -67,6 +68,7 @@ export default function AdminDashboardClient({
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadVersion, setReloadVersion] = useState(0);
   const [recentRequests, setRecentRequests] = useState<Record<string, unknown>[] | null>(null);
+  const [previewRequest, setPreviewRequest] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     if (initialStats && reloadVersion === 0) return;
@@ -212,9 +214,10 @@ export default function AdminDashboardClient({
                 const created = request.created_date ? new Date(String(request.created_date)) : null;
                 return (
                   <li key={String(request.id)}>
-                    <Link
-                      href="/admin/requests"
-                      className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2 transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                    <button
+                      type="button"
+                      onClick={() => setPreviewRequest(request)}
+                      className="flex w-full flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2 text-right transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                     >
                       <span className="font-display text-xs font-bold text-foreground">
                         {String(request.name || "بدون نام")}
@@ -232,7 +235,7 @@ export default function AdminDashboardClient({
                           {created.toLocaleDateString("fa-IR")}
                         </time>
                       ) : null}
-                    </Link>
+                    </button>
                   </li>
                 );
               })}
@@ -240,6 +243,41 @@ export default function AdminDashboardClient({
           )}
         </div>
       </section>
+
+      {previewRequest ? (
+        <RecordPreviewDialog
+          open={Boolean(previewRequest)}
+          onOpenChange={(open) => {
+            if (!open) setPreviewRequest(null);
+          }}
+          title={String(previewRequest.name || "درخواست مشاوره")}
+          items={[
+            ...(previewRequest.phone
+              ? [
+                  {
+                    label: "شماره تماس",
+                    value: (
+                      <a href={`tel:${String(previewRequest.phone)}`} dir="ltr" className="text-primary">
+                        {String(previewRequest.phone)}
+                      </a>
+                    ),
+                  },
+                ]
+              : []),
+            {
+              label: "وضعیت",
+              value:
+                REQUEST_STATUS_LABELS[String(previewRequest.status || "new")] || String(previewRequest.status || "new"),
+            },
+            ...(previewRequest.reference ? [{ label: "مرجع", value: String(previewRequest.reference) }] : []),
+            ...(previewRequest.space_type ? [{ label: "نوع فضا", value: String(previewRequest.space_type) }] : []),
+            ...(previewRequest.created_date
+              ? [{ label: "تاریخ ثبت", value: new Date(String(previewRequest.created_date)).toLocaleDateString("fa-IR") }]
+              : []),
+            ...(previewRequest.message ? [{ label: "توضیحات", value: String(previewRequest.message), wide: true }] : []),
+          ]}
+        />
+      ) : null}
 
       <div>
         <h2 className="mb-2.5 font-display text-base font-bold text-foreground">میانبرها</h2>

@@ -7,6 +7,7 @@ import { Trash2 } from "lucide-react";
 import { adminToast, adminToasts } from "@/lib/adminToast";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { RecordPreviewDialog } from "@/components/admin/RecordPreviewDialog";
 
 const STATUS_OPTIONS = [
   { value: "new", label: "جدید" },
@@ -19,6 +20,7 @@ export default function AdminRequestsPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState("all");
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState<Record<string, unknown> | null>(null);
 
   // Confirmation dialogs
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
@@ -171,11 +173,19 @@ export default function AdminRequestsPage() {
                 filtered.map((r) => (
                   <tr
                     key={String(r.id)}
-                    className="border-b border-secondary/40 transition-colors last:border-0 hover:bg-background/40"
+                    tabIndex={0}
+                    onClick={() => setPreview(r)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setPreview(r);
+                      }
+                    }}
+                    className="cursor-pointer border-b border-secondary/40 transition-colors last:border-0 hover:bg-background/40"
                   >
                     <td className="px-3 py-1.5 font-display text-xs font-bold text-foreground">{String(r.name)}</td>
                     <td className="px-3 py-1.5">
-                      <a href={`tel:${String(r.phone)}`} dir="ltr" className="font-body text-xs text-primary">
+                      <a href={`tel:${String(r.phone)}`} onClick={(e) => e.stopPropagation()} dir="ltr" className="font-body text-xs text-primary">
                         {String(r.phone)}
                       </a>
                     </td>
@@ -190,6 +200,7 @@ export default function AdminRequestsPage() {
                     <td className="px-3 py-1.5">
                       <select
                         value={String(r.status || "new")}
+                        onClick={(e) => e.stopPropagation()}
                         onChange={(e) => setStatus(r, e.target.value)}
                         className="rounded-lg border border-secondary bg-background px-2 py-1 font-body text-[11px] text-foreground outline-none focus:border-primary"
                       >
@@ -203,7 +214,10 @@ export default function AdminRequestsPage() {
                     <td className="px-3 py-1.5 text-left">
                       <button
                         type="button"
-                        onClick={() => remove(r)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          void remove(r);
+                        }}
                         aria-label="حذف"
                         className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
                       >
@@ -242,11 +256,22 @@ export default function AdminRequestsPage() {
             const name = String(request.name || "بدون نام");
             const requestId = String(request.id);
             return (
-              <article key={requestId} className="min-w-0 space-y-3 rounded-2xl border border-secondary/60 bg-card p-3 sm:p-4">
+              <article
+                key={requestId}
+                tabIndex={0}
+                onClick={() => setPreview(request)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setPreview(request);
+                  }
+                }}
+                className="min-w-0 cursor-pointer space-y-2.5 rounded-2xl border border-secondary/60 bg-card p-2.5 active:border-primary/60 sm:p-3"
+              >
                 <div className="flex min-w-0 items-start justify-between gap-3">
                   <div className="min-w-0">
                     <h2 className="break-words font-display text-sm font-bold text-foreground">{name}</h2>
-                    <a href={`tel:${String(request.phone || "")}`} dir="ltr" className="mt-1 inline-block break-all font-body text-sm text-primary">
+                    <a href={`tel:${String(request.phone || "")}`} onClick={(e) => e.stopPropagation()} dir="ltr" className="mt-1 inline-block break-all font-body text-sm text-primary">
                       {String(request.phone || "شمارهٔ تماس ثبت نشده")}
                     </a>
                   </div>
@@ -275,6 +300,7 @@ export default function AdminRequestsPage() {
                   <select
                     aria-label={`تغییر وضعیت درخواست ${name}`}
                     value={String(request.status || "new")}
+                    onClick={(e) => e.stopPropagation()}
                     onChange={(e) => setStatus(request, e.target.value)}
                     className="min-h-11 min-w-0 flex-1 rounded-lg border border-secondary bg-background px-3 py-2 font-body text-sm text-foreground"
                   >
@@ -284,7 +310,10 @@ export default function AdminRequestsPage() {
                   </select>
                   <button
                     type="button"
-                    onClick={() => remove(request)}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      void remove(request);
+                    }}
                     aria-label={`حذف درخواست ${name}`}
                     className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
                   >
@@ -296,6 +325,47 @@ export default function AdminRequestsPage() {
           })
         )}
       </div>
+
+      {preview ? (
+        <RecordPreviewDialog
+          open={Boolean(preview)}
+          onOpenChange={(open) => {
+            if (!open) setPreview(null);
+          }}
+          title={String(preview.name || "درخواست مشاوره")}
+          items={[
+            ...(preview.phone
+              ? [
+                  {
+                    label: "شماره تماس",
+                    value: (
+                      <a href={`tel:${String(preview.phone)}`} dir="ltr" className="text-primary">
+                        {String(preview.phone)}
+                      </a>
+                    ),
+                  },
+                ]
+              : []),
+            {
+              label: "وضعیت",
+              value:
+                STATUS_OPTIONS.find((s) => s.value === String(preview.status || "new"))?.label ||
+                String(preview.status || "new"),
+            },
+            ...(preview.reference ? [{ label: "مرجع", value: String(preview.reference) }] : []),
+            ...(preview.space_type ? [{ label: "نوع فضا", value: String(preview.space_type) }] : []),
+            ...(preview.created_date
+              ? [{ label: "تاریخ ثبت", value: new Date(String(preview.created_date)).toLocaleDateString("fa-IR") }]
+              : []),
+            ...(preview.message ? [{ label: "توضیحات", value: String(preview.message), wide: true }] : []),
+          ]}
+          onDelete={() => {
+            const record = preview;
+            setPreview(null);
+            void remove(record);
+          }}
+        />
+      ) : null}
 
       {dialogState.open && dialogState.options && (
         <ConfirmationDialog

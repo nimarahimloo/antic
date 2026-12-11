@@ -8,6 +8,7 @@ import { apiErrorMessage } from "@/lib/apiError";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { OptimizedImage } from "@/components/ui/image";
 import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
+import { RecordPreviewDialog } from "@/components/admin/RecordPreviewDialog";
 import { buildProductImagePrompt } from "@/lib/adminImagePrompts";
 
 const GALLERY_MAX = 20;
@@ -92,6 +93,7 @@ export default function AdminProductsPage() {
   const [hint, setHint] = useState("");
   const [coverPickerOpen, setCoverPickerOpen] = useState(false);
   const [galleryPickerOpen, setGalleryPickerOpen] = useState(false);
+  const [previewProduct, setPreviewProduct] = useState<Product | null>(null);
 
   const load = useCallback(() => {
     setLoading(true);
@@ -290,8 +292,11 @@ export default function AdminProductsPage() {
   }
 
   const inputCls =
-    "h-10 w-full min-w-0 rounded-lg border border-secondary bg-background px-3 py-1.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary sm:h-9 sm:text-sm";
+    "h-9 w-full min-w-0 rounded-lg border border-secondary bg-background px-3 py-1 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary sm:text-sm";
   const busy = uploadingCover || uploadingGallery || saving;
+  const previewCategory = previewProduct
+    ? cats.find((c) => c.id === previewProduct.mainCategoryId)
+    : undefined;
 
   return (
     <div>
@@ -366,7 +371,18 @@ export default function AdminProductsPage() {
                 rows.map((p) => {
                   const img = p.media?.main?.image?.url;
                   return (
-                    <tr key={String(p.id)} className="border-b border-secondary/40 last:border-0">
+                    <tr
+                      key={String(p.id)}
+                      tabIndex={0}
+                      onClick={() => setPreviewProduct(p)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" || e.key === " ") {
+                          e.preventDefault();
+                          setPreviewProduct(p);
+                        }
+                      }}
+                      className="cursor-pointer border-b border-secondary/40 last:border-0 hover:bg-background/40"
+                    >
                       <td className="px-3 py-1.5">
                         {img ? (
                           <OptimizedImage src={String(img)} alt="" width={32} height={32} className="h-8 w-8 rounded-lg object-cover" />
@@ -379,7 +395,10 @@ export default function AdminProductsPage() {
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
-                            onClick={() => openEdit(p)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEdit(p);
+                            }}
                             aria-label="ویرایش محصول"
                             className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                           >
@@ -387,7 +406,10 @@ export default function AdminProductsPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => remove(p)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void remove(p);
+                            }}
                             aria-label="حذف محصول"
                             className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
                           >
@@ -428,7 +450,18 @@ export default function AdminProductsPage() {
           const imageUrl = product.media?.main?.image?.url;
           const productName = String(product.name || "محصول بدون نام");
           return (
-            <article key={String(product.id)} className="flex min-w-0 items-center gap-3 rounded-2xl border border-secondary/60 bg-card p-3">
+            <article
+              key={String(product.id)}
+              tabIndex={0}
+              onClick={() => setPreviewProduct(product)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setPreviewProduct(product);
+                }
+              }}
+              className="flex min-w-0 cursor-pointer items-center gap-3 rounded-2xl border border-secondary/60 bg-card p-3 active:border-primary/60"
+            >
               {imageUrl ? (
                 <OptimizedImage src={String(imageUrl)} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-xl object-cover" />
               ) : (
@@ -437,10 +470,10 @@ export default function AdminProductsPage() {
               <div className="min-w-0 flex-1">
                 <h2 className="break-words font-display text-sm font-bold text-foreground">{productName}</h2>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => openEdit(product)} aria-label={`ویرایش ${productName}`} className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-secondary/70 px-2.5 text-xs text-muted-foreground hover:border-primary hover:text-primary">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); openEdit(product); }} aria-label={`ویرایش ${productName}`} className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-secondary/70 px-2.5 text-xs text-muted-foreground hover:border-primary hover:text-primary">
                     <Pencil className="h-4 w-4" /> <span>ویرایش</span>
                   </button>
-                  <button type="button" onClick={() => remove(product)} aria-label={`حذف ${productName}`} className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-secondary/70 px-2.5 text-xs text-muted-foreground hover:border-destructive hover:text-destructive">
+                  <button type="button" onClick={(e) => { e.stopPropagation(); void remove(product); }} aria-label={`حذف ${productName}`} className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-secondary/70 px-2.5 text-xs text-muted-foreground hover:border-destructive hover:text-destructive">
                     <Trash2 className="h-4 w-4" /> <span>حذف</span>
                   </button>
                 </div>
@@ -450,6 +483,35 @@ export default function AdminProductsPage() {
         })}
       </div>
 
+      {previewProduct ? (
+        <RecordPreviewDialog
+          open={Boolean(previewProduct)}
+          onOpenChange={(open) => {
+            if (!open) setPreviewProduct(null);
+          }}
+          title={previewProduct.name}
+          imageUrl={previewProduct.media?.main?.image?.url || null}
+          galleryUrls={extractGallery(previewProduct)}
+          items={[
+            ...(previewCategory ? [{ label: "دسته", value: previewCategory.name }] : []),
+            ...(previewProduct.plainDescription
+              ? [{ label: "توضیح", value: previewProduct.plainDescription, wide: true }]
+              : []),
+            { label: "وضعیت نمایش", value: previewProduct.visible === false ? "مخفی" : "نمایش در سایت" },
+          ]}
+          onEdit={() => {
+            const product = previewProduct;
+            setPreviewProduct(null);
+            openEdit(product);
+          }}
+          onDelete={() => {
+            const product = previewProduct;
+            setPreviewProduct(null);
+            void remove(product);
+          }}
+        />
+      ) : null}
+
       {editing !== null && (
         <div
           className="fixed inset-0 z-50 overflow-y-auto bg-black/80 p-2 sm:p-4 lg:p-6"
@@ -458,23 +520,23 @@ export default function AdminProductsPage() {
           <form
             onSubmit={save}
             onClick={(e) => e.stopPropagation()}
-            className="admin-shell mx-auto my-2 w-full max-w-4xl rounded-2xl border border-secondary/60 bg-card p-4 sm:my-6 sm:p-5"
+            className="admin-shell mx-auto my-2 w-full max-w-4xl rounded-2xl border border-secondary/60 bg-card p-3 sm:my-4 sm:p-4"
             noValidate
           >
-            <div className="mb-4 flex items-center justify-between">
+            <div className="mb-3 flex items-center justify-between gap-2">
               <h3 className="font-display text-base font-black text-foreground">
                 {editing?.id ? "ویرایش محصول" : "افزودن محصول"}
               </h3>
               <button
                 type="button"
                 onClick={closeModal}
-                className="flex h-9 w-9 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
+                className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                 aria-label="بستن"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-x-3.5 gap-y-3 xl:grid-cols-3">
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-2 sm:gap-y-2.5 xl:grid-cols-3">
               <div>
                 <label htmlFor="product-name" className="mb-1 block font-body text-[11px] text-muted-foreground">
                   نام *
@@ -503,25 +565,22 @@ export default function AdminProductsPage() {
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                  این دسته برای فروشگاه است و از دستهٔ کاتالوگ پرده جدا نگه داشته می‌شود.
-                </p>
               </div>
               <div className="col-span-2">
                 <label htmlFor="product-cover-file" className="mb-1 block font-body text-[11px] text-muted-foreground">
                   تصویر کاور
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="relative flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-secondary/60 bg-background">
+                  <div className="relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-secondary/60 bg-background">
                     {form.image ? (
-                                <OptimizedImage src={String(form.image)} alt="" fill className="object-cover" sizes="80px" />
+                                <OptimizedImage src={String(form.image)} alt="" fill className="object-cover" sizes="56px" />
                     ) : (
                       <Upload className="h-5 w-5 text-muted-foreground" />
                     )}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <label
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-primary/50 bg-primary/5 px-3 py-2.5 font-body text-xs font-bold text-primary"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-primary/50 bg-primary/5 px-3 py-1.5 font-body text-[11px] font-bold text-primary"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {uploadingCover ? (
@@ -547,7 +606,7 @@ export default function AdminProductsPage() {
                       type="button"
                       onClick={() => setCoverPickerOpen(true)}
                       aria-label="انتخاب تصویر کاور از کتابخانه"
-                      className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-secondary/60 bg-secondary/5 px-3 py-2.5 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-secondary/60 bg-secondary/5 px-3 py-1.5 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
                       disabled={uploadingCover}
                     >
                       <LibImage className="h-3.5 w-3.5" />
@@ -567,7 +626,7 @@ export default function AdminProductsPage() {
                       <button
                         type="button"
                         onClick={() => setForm((f) => ({ ...f, image: "" }))}
-                        className="rounded-xl border border-secondary/70 px-3 py-2.5 text-xs text-muted-foreground hover:border-destructive hover:text-destructive"
+                        className="rounded-lg border border-secondary/70 px-2.5 py-1.5 text-[11px] text-muted-foreground hover:border-destructive hover:text-destructive"
                       >
                         حذف
                       </button>
@@ -579,13 +638,13 @@ export default function AdminProductsPage() {
                 <label htmlFor="product-gallery-file" className="mb-1 block font-body text-[11px] text-muted-foreground">
                   گالری (تا {GALLERY_MAX} تصویر)
                 </label>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {(form.gallery || []).map((url, idx) => (
                     <div
                       key={`${url}-${idx}`}
-                      className="relative h-20 w-20 overflow-hidden rounded-xl border border-secondary/60"
+                      className="relative h-12 w-12 overflow-hidden rounded-lg border border-secondary/60"
                     >
-                      <OptimizedImage src={String(url)} alt="" fill className="object-cover" sizes="80px" />
+                      <OptimizedImage src={String(url)} alt="" fill className="object-cover" sizes="56px" />
                       <button
                         type="button"
                         onClick={() =>
@@ -594,7 +653,7 @@ export default function AdminProductsPage() {
                             gallery: (f.gallery || []).filter((_, i) => i !== idx),
                           }))
                         }
-                        className="absolute start-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-black/75 text-white opacity-100 shadow-sm"
+                        className="absolute start-1 top-1 flex h-6 w-6 items-center justify-center rounded-full bg-black/75 text-white opacity-100 shadow-sm"
                         aria-label="حذف"
                       >
                         <X className="h-3 w-3" />
@@ -604,7 +663,7 @@ export default function AdminProductsPage() {
                   {(form.gallery || []).length < GALLERY_MAX && (
                     <div className="flex gap-1">
                       <label
-                        className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border border-dashed border-primary/40 bg-primary/5 text-primary"
+                        className="flex h-12 w-12 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-primary/40 bg-primary/5 text-primary"
                         onClick={(e) => e.stopPropagation()}
                       >
                         {uploadingGallery ? (
@@ -612,7 +671,7 @@ export default function AdminProductsPage() {
                         ) : (
                           <>
                             <Upload className="h-4 w-4" />
-                            <span className="text-xs font-bold">افزودن</span>
+                            <span className="text-[10px] font-bold">افزودن</span>
                           </>
                         )}
                         <input
@@ -739,10 +798,10 @@ export default function AdminProductsPage() {
               {error && <p className="col-span-2 text-xs text-destructive">{error}</p>}
               {hint && <p className="col-span-2 text-xs text-muted-foreground">{hint}</p>}
               <div className="col-span-2 mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
-                <button type="button" onClick={closeModal} className="btn-ghost-gold flex-1">
+                <button type="button" onClick={closeModal} className="btn-ghost-gold min-h-9 flex-1 px-4 py-1.5 text-xs">
                   انصراف
                 </button>
-                <button type="submit" disabled={busy} className="btn-gold flex-1">
+                <button type="submit" disabled={busy} className="btn-gold min-h-9 flex-1 px-4 py-1.5 text-xs">
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {editing?.id ? "ذخیره تغییرات" : "ثبت"}
                 </button>

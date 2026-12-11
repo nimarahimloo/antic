@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback, useId, useRef } from "react";
+import { useEffect, useState, useCallback, useId, useRef, type ReactNode } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { api } from "@/api";
 import { request } from "@/api/core";
@@ -17,15 +17,80 @@ import CategoryTreeSelector from "@/components/admin/CategoryTreeSelector";
 import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
 import { buildEntityImagePrompt } from "@/lib/adminImagePrompts";
 import { AdminEntityRecordList, type ColumnConfig } from "@/components/admin/AdminEntityRecordList";
+import { RecordPreviewDialog, type PreviewItem } from "@/components/admin/RecordPreviewDialog";
 
 const inputCls =
-  "h-10 w-full min-w-0 rounded-lg border border-secondary bg-background px-3 py-1.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary sm:h-9 sm:text-sm";
+  "h-9 w-full min-w-0 rounded-lg border border-secondary bg-background px-3 py-1 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary sm:text-sm";
 const labelCls = "mb-1 block font-body text-[11px] text-muted-foreground";
 const WIDE_TYPES = ["textarea", "list", "sublist", "image", "gallery", "multiselect", "tree"];
 const GALLERY_MAX = 20;
 
 function faNumber(value: number): string {
   return Number.isFinite(value) ? value.toLocaleString("fa-IR") : "۰";
+}
+
+function formatPreviewValue(value: unknown): string | null {
+  if (value == null) return null;
+  if (typeof value === "boolean") return value ? "بله" : "خیر";
+  if (typeof value === "number") return String(value);
+  if (typeof value === "string") return value.trim() ? value : null;
+  if (Array.isArray(value)) {
+    if (!value.length) return null;
+    const parts = value
+      .map((v) => {
+        if (v == null) return "";
+        if (typeof v === "object") {
+          const o = v as Record<string, unknown>;
+          const s = o.name || o.title || o.slug || o.url;
+          return s ? String(s) : "";
+        }
+        return String(v);
+      })
+      .filter(Boolean);
+    return parts.length ? parts.join("، ") : null;
+  }
+  return null;
+}
+
+function buildRecordPreview(
+  record: Record<string, unknown>,
+  columns: ColumnConfig[],
+  fields: FieldConfig[],
+): { title: string; imageUrl: string | null; galleryUrls: string[]; items: PreviewItem[] } {
+  const titleKey = ["name", "title", "code", "slug"].find((key) => record[key] != null);
+  const titleValue = String(record.name || record.title || record.code || record.slug || "رکورد");
+  const imageColumn = columns.find((c) => /image|cover/i.test(c.key));
+  const items: PreviewItem[] = [];
+  const seen = new Set<string>();
+  for (const column of columns) {
+    if (column.key === titleKey || column === imageColumn) continue;
+    seen.add(column.key);
+    const raw = record[column.key];
+    if (column.render) {
+      const node: ReactNode = column.render(raw, record);
+      if (node != null && node !== "") {
+        items.push({ label: column.label, value: node, wide: typeof node === "string" && node.length > 40 });
+      }
+    } else {
+      const text = formatPreviewValue(raw);
+      if (text) items.push({ label: column.label, value: text, wide: text.length > 40 });
+    }
+  }
+  for (const field of fields) {
+    if (seen.has(field.key) || field.key === titleKey) continue;
+    if (field.type === "image" || field.type === "gallery") continue;
+    const text = formatPreviewValue(record[field.key]);
+    if (text) items.push({ label: field.label, value: text, wide: text.length > 40 });
+  }
+  const imageField = fields.find((f) => f.type === "image");
+  const imageRaw = imageColumn ? record[imageColumn.key] : imageField ? record[imageField.key] : undefined;
+  const imageUrl = typeof imageRaw === "string" && imageRaw.trim() ? imageRaw : null;
+  const galleryField = fields.find((f) => f.type === "gallery");
+  const galleryRaw = galleryField ? record[galleryField.key] : undefined;
+  const galleryUrls = Array.isArray(galleryRaw)
+    ? galleryRaw.filter((u): u is string => typeof u === "string" && Boolean(u))
+    : [];
+  return { title: titleValue, imageUrl, galleryUrls, items };
 }
 
 function parseEntityListResponse(response: unknown): Record<string, unknown>[] | null {
@@ -118,6 +183,7 @@ export default function AdminEntityPage({
     Object.fromEntries(filters.map((filter) => [filter.key, ""])),
   );
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
+  const [previewRecord, setPreviewRecord] = useState<Record<string, unknown> | null>(null);
   const [form, setForm] = useState<Record<string, unknown>>({});
   const [saving, setSaving] = useState(false);
   const [uploadingField, setUploadingField] = useState<string | null>(null);
@@ -335,7 +401,7 @@ export default function AdminEntityPage({
       return (
         <textarea
           id={fieldId}
-          rows={3}
+          rows={2}
           value={String(form[f.key] ?? "")}
           onChange={(e) => setForm((s) => ({ ...s, [f.key]: e.target.value }))}
           placeholder={f.placeholder}
@@ -368,20 +434,20 @@ export default function AdminEntityPage({
       return (
         <div
           id={fieldId}
-          className="flex flex-col items-start gap-3"
+          className="flex items-center gap-2.5"
           role="group"
           aria-labelledby={labelId}
           aria-describedby={fieldError ? fieldErrorId : undefined}
         >
-          <div className="relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-secondary/60 bg-background">
+          <div className="relative flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-secondary/60 bg-background">
             {form[f.key] ? (
-              <OptimizedImage src={String(form[f.key])} alt="" fill className="object-cover" sizes="64px" />
+              <OptimizedImage src={String(form[f.key])} alt="" fill className="object-cover" sizes="48px" />
             ) : (
               <Upload className="h-5 w-5 text-muted-foreground" />
             )}
           </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               <label
                 className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-primary/50 bg-primary/5 px-3 py-1.5 font-body text-[11px] font-bold text-primary"
               >
@@ -458,12 +524,12 @@ export default function AdminEntityPage({
       return (
         <div
           id={fieldId}
-          className="space-y-3"
+          className="space-y-2"
           role="group"
           aria-labelledby={labelId}
           aria-describedby={fieldError ? fieldErrorId : undefined}
         >
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-1.5">
             <label
               className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-primary/50 bg-primary/5 px-3 py-1.5 font-body text-[11px] font-bold text-primary"
             >
@@ -516,10 +582,10 @@ export default function AdminEntityPage({
                 }}
               />
             </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {(Array.isArray(form[f.key]) ? (form[f.key] as unknown[]) : []).map((url, i) => (
-              <div key={i} className="group relative h-16 w-16 overflow-hidden rounded-lg border border-secondary/60">
-                <ThumbnailImage src={String(url)} alt="" size={64} className="object-cover" />
+              <div key={i} className="group relative h-11 w-11 overflow-hidden rounded-md border border-secondary/60">
+                <ThumbnailImage src={String(url)} alt="" size={44} className="object-cover" />
                 <button
                   type="button"
                   aria-label={`حذف تصویر ${i + 1}`}
@@ -542,17 +608,17 @@ export default function AdminEntityPage({
     if (f.type === "multiselect") {
       return (
         <div
-          className="space-y-3"
+          className="space-y-2"
           role="group"
           aria-labelledby={labelId}
           aria-describedby={fieldError ? fieldErrorId : undefined}
         >
-          <div className="flex flex-wrap gap-2">
+          <div className="flex max-h-24 flex-wrap gap-1.5 overflow-y-auto pe-0.5">
             {(Array.isArray(form[f.key]) ? (form[f.key] as unknown[]) : []).map((val, i) => {
               const opt = fieldOptions.find((o) => o.value === String(val));
               return (
-                <div key={`${val}-${i}`} className="inline-flex items-center gap-1.5 rounded-lg border border-primary/50 bg-primary/5 px-3 py-1.5">
-                  <span className="font-body text-xs text-primary">{opt?.label || String(val)}</span>
+                <div key={`${val}-${i}`} className="inline-flex items-center gap-1 rounded-md border border-primary/50 bg-primary/5 px-2 py-1">
+                  <span className="font-body text-[11px] text-primary">{opt?.label || String(val)}</span>
                   <button
                     type="button"
                     aria-label={`حذف ${opt?.label || String(val)}`}
@@ -820,6 +886,7 @@ export default function AdminEntityPage({
   const emptyMessage = hasActiveFilter
     ? "نتیجه‌ای پیدا نشد."
     : "هنوز موردی ثبت نشده است.";
+  const previewData = previewRecord ? buildRecordPreview(previewRecord, columns, fields) : null;
 
   return (
     <Dialog.Root
@@ -959,8 +1026,32 @@ export default function AdminEntityPage({
         addLabel={addLabel}
         onEdit={openEdit}
         onDelete={remove}
+        onPreview={setPreviewRecord}
         emptyMessage={emptyMessage}
       />
+
+      {previewRecord && previewData ? (
+        <RecordPreviewDialog
+          open={Boolean(previewRecord)}
+          onOpenChange={(open) => {
+            if (!open) setPreviewRecord(null);
+          }}
+          title={previewData.title}
+          imageUrl={previewData.imageUrl}
+          galleryUrls={previewData.galleryUrls}
+          items={previewData.items}
+          onEdit={() => {
+            const record = previewRecord;
+            setPreviewRecord(null);
+            openEdit(record);
+          }}
+          onDelete={() => {
+            const record = previewRecord;
+            setPreviewRecord(null);
+            void remove(record);
+          }}
+        />
+      ) : null}
 
       {serverPagination && total > pageSize ? (
         <nav
@@ -1004,11 +1095,11 @@ export default function AdminEntityPage({
                 returnFocus.focus();
               }
             }}
-            className="admin-shell fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-secondary/60 bg-card p-4 text-foreground outline-none sm:p-5"
+            className="admin-shell fixed left-1/2 top-1/2 z-50 max-h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-4xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-secondary/60 bg-card p-3 text-foreground outline-none sm:p-4"
           >
             <form onSubmit={submit} noValidate aria-describedby={error ? `${idPrefix}-form-error` : undefined}>
-              <div className="mb-4 flex items-start justify-between gap-3">
-                <Dialog.Title ref={dialogTitleRef} tabIndex={-1} className="min-w-0 break-words pt-1.5 font-display text-base font-black text-foreground">
+              <div className="mb-3 flex items-start justify-between gap-2">
+                <Dialog.Title ref={dialogTitleRef} tabIndex={-1} className="min-w-0 break-words pt-1 font-display text-sm font-black text-foreground">
                   {editing?.id ? `ویرایش ${title}` : `افزودن ${title}`}
                 </Dialog.Title>
                 <Dialog.Description className="sr-only">
@@ -1019,13 +1110,13 @@ export default function AdminEntityPage({
                   onClick={closeModal}
                   disabled={saving || Boolean(uploadingField)}
                   aria-label="بستن پنجرهٔ ویرایش"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary disabled:opacity-50"
                 >
                   <X className="h-4 w-4" aria-hidden="true" />
                 </button>
               </div>
 
-              <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-3.5 xl:grid-cols-3">
+              <div className="grid grid-cols-2 gap-x-3 gap-y-2 sm:gap-x-3.5 sm:gap-y-2.5 xl:grid-cols-3">
                 {fields.map((f) => {
                   const fieldId = `${idPrefix}-${f.key}`;
                   const labelId = `${fieldId}-label`;
@@ -1059,11 +1150,11 @@ export default function AdminEntityPage({
               )}
               {error && <p id={`${idPrefix}-form-error`} className="mt-2 font-body text-[11px] text-destructive" role="alert" aria-live="assertive">{error}</p>}
 
-              <div className="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end sm:gap-3">
-                <button type="button" onClick={closeModal} disabled={saving || Boolean(uploadingField)} className="btn-ghost-gold w-full sm:w-auto">
+              <div className="mt-3 flex flex-col-reverse gap-1.5 sm:flex-row sm:justify-end sm:gap-2">
+                <button type="button" onClick={closeModal} disabled={saving || Boolean(uploadingField)} className="btn-ghost-gold min-h-9 w-full px-4 py-1.5 text-xs sm:w-auto">
                   انصراف
                 </button>
-                <button type="submit" disabled={saving} aria-busy={saving} className="btn-gold w-full justify-center sm:w-auto">
+                <button type="submit" disabled={saving} aria-busy={saving} className="btn-gold min-h-9 w-full justify-center px-4 py-1.5 text-xs sm:w-auto">
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                   {editing?.id ? "ذخیره تغییرات" : "ثبت"}
                 </button>
