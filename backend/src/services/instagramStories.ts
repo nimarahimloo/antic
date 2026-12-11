@@ -1,14 +1,20 @@
 /**
- * Instagram stories sync.
+ * Instagram stories + profile sync.
  *
  * Every hour the backend asks the Instagram Graph API for the currently
  * active stories of the brand account and mirrors them into the `Story`
- * table, so the public site can render them exactly like Instagram.
+ * table, so the public site can render them exactly like Instagram. The
+ * account profile (username, name, biography, avatar, followers count and
+ * media count) is refreshed at the same time into the `InstagramProfile`
+ * table and exposed through the public stories feed.
  *
  * Required server environment (all values stay server-side):
  * - INSTAGRAM_USER_ID    numeric id of the Instagram Business/Creator account
+ *   (not the @username; obtain it through the Graph API "me/accounts" flow)
  * - INSTAGRAM_ACCESS_TOKEN  long-lived Graph API token with
  *   instagram_basic + instagram_manage_insights (or pages_read_engagement)
+ * - INSTAGRAM_USERNAME   optional display fallback for the @username
+ *   (e.g. "pardeh_aantik") when the profile request lacks permission
  * - INSTAGRAM_GRAPH_VERSION optional, defaults to v21.0
  *
  * Without configuration the sync is a logged no-op and the site keeps
@@ -20,6 +26,7 @@ const SYNC_INTERVAL_MS = 60 * 60 * 1000;
 const INITIAL_DELAY_MS = 15_000;
 const FETCH_TIMEOUT_MS = 20_000;
 const STORY_TTL_MS = 24 * 60 * 60 * 1000;
+const PROFILE_ID = 1;
 
 export interface InstagramSyncResult {
   configured: boolean;
@@ -27,6 +34,8 @@ export interface InstagramSyncResult {
   upserted: number;
   expired: number;
   username?: string;
+  followersCount?: number;
+  mediaCount?: number;
   error?: string;
 }
 
@@ -38,6 +47,15 @@ interface GraphStory {
   permalink?: string;
   caption?: string;
   timestamp?: string;
+}
+
+interface GraphProfile {
+  username?: string;
+  name?: string;
+  biography?: string;
+  profile_picture_url?: string;
+  followers_count?: number;
+  media_count?: number;
 }
 
 function graphVersion(): string {
@@ -54,6 +72,10 @@ function userId(): string {
     process.env.INSTAGRAM_IG_USER_ID?.trim() ||
     ""
   );
+}
+
+function usernameFallback(): string {
+  return process.env.INSTAGRAM_USERNAME?.trim() || "";
 }
 
 export function isInstagramStoriesConfigured(): boolean {
@@ -82,6 +104,60 @@ async function graphGet<T>(path: string, params: Record<string, string>): Promis
   }
 }
 
+/**
+ * Fetch the full account profile. followers_count / media_count need extra
+ * permissions on some apps, so fall back to the core fields (username +
+ * avatar) when the extended request is rejected.
+ */
+async function fetchInstagramProfile(id: string): Promise<GraphProfile> {
+  try {
+    return await graphGet<GraphProfile>(id, {
+      fields: "username,name,biography,profile_picture_url,followers_count,media_count",
+    });
+  } catch {
+    return graphGet<GraphProfile>(id, {
+      fields: "username,profile_picture_url",
+    }).catch(() => ({} as GraphProfile));
+  }
+}
+
+/** Cache the latest fetched profile (best-effort; never fails the sync). */
+async function saveInstagramProfile(
+  profile: GraphProfile,
+  displayUsername: string | null,
+  now: Date,
+): Promise<void> {
+  try {
+    await prisma.instagramProfile.upsert({
+      where: { id: PROFILE_ID },
+      create: {
+        id: PROFILE_ID,
+        username: displayUsername,
+        name: profile.name || null,
+        biography: profile.biography || null,
+        avatarUrl: profile.profile_picture_url || null,
+        followersCount: typeof profile.followers_count === "number" ? profile.followers_count : null,
+        mediaCount: typeof profile.media_count === "number" ? profile.media_count : null,
+        syncedAt: now,
+      },
+      update: {
+        ...(displayUsername ? { username: displayUsername } : {}),
+        ...(profile.name ? { name: profile.name } : {}),
+        ...(profile.biography ? { biography: profile.biography } : {}),
+        ...(profile.profile_picture_url ? { avatarUrl: profile.profile_picture_url } : {}),
+        ...(typeof profile.followers_count === "number" ? { followersCount: profile.followers_count } : {}),
+        ...(typeof profile.media_count === "number" ? { mediaCount: profile.media_count } : {}),
+        syncedAt: now,
+      },
+    });
+  } catch (error) {
+    console.warn(
+      "[instagram-stories] profile save failed:",
+      error instanceof Error ? error.message : String(error),
+    );
+  }
+}
+
 let inFlight: Promise<InstagramSyncResult> | null = null;
 
 /** Fetch active stories from Instagram and mirror them into the database. */
@@ -97,10 +173,9 @@ export function syncInstagramStories(): Promise<InstagramSyncResult> {
         graphGet<{ data?: GraphStory[] }>(`${id}/stories`, {
           fields: "id,media_type,media_url,thumbnail_url,permalink,caption,timestamp",
         }),
-        graphGet<{ username?: string; profile_picture_url?: string }>(id, {
-          fields: "username,profile_picture_url",
-        }).catch(() => ({}) as { username?: string; profile_picture_url?: string }),
+        fetchInstagramProfile(id),
       ]);
+      const displayUsername = profile.username || usernameFallback() || null;
 
       const items = (storiesPayload.data || []).filter((s) => s.id && s.media_url);
       const now = new Date();
@@ -117,7 +192,7 @@ export function syncInstagramStories(): Promise<InstagramSyncResult> {
           thumbnailUrl: story.thumbnail_url || story.media_url || null,
           permalink: story.permalink || null,
           caption: story.caption || null,
-          username: profile.username || null,
+          username: displayUsername,
           avatarUrl: profile.profile_picture_url || null,
           publishedAt,
           expiresAt,
@@ -141,15 +216,20 @@ export function syncInstagramStories(): Promise<InstagramSyncResult> {
         data: { expiresAt: now },
       });
 
+      await saveInstagramProfile(profile, displayUsername, now);
+
       const result: InstagramSyncResult = {
         configured: true,
         fetched: items.length,
         upserted: items.length,
         expired: stale.count,
-        username: profile.username,
+        username: displayUsername || undefined,
+        ...(typeof profile.followers_count === "number" ? { followersCount: profile.followers_count } : {}),
+        ...(typeof profile.media_count === "number" ? { mediaCount: profile.media_count } : {}),
       };
       console.log(
-        `[instagram-stories] synced ${result.upserted} stories (${result.expired} expired)`,
+        `[instagram-stories] synced ${result.upserted} stories (${result.expired} expired)` +
+          (displayUsername ? ` for @${displayUsername}` : ""),
       );
       return result;
     } catch (error) {

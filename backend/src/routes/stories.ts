@@ -33,16 +33,32 @@ const storySelect = {
 router.get("/", storiesRateLimiter, async (_req, res) => {
   try {
     const now = new Date();
-    const stories = await prisma.story.findMany({
-      where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
-      orderBy: [{ publishedAt: "asc" }, { createdAt: "asc" }],
-      select: storySelect,
-    });
+    const [stories, profile] = await Promise.all([
+      prisma.story.findMany({
+        where: { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+        orderBy: [{ publishedAt: "asc" }, { createdAt: "asc" }],
+        select: storySelect,
+      }),
+      // Cached page info refreshed hourly by the Instagram sync (best-effort:
+      // deployments without the profile table simply omit it).
+      prisma.instagramProfile.findUnique({ where: { id: 1 } }).catch(() => null),
+    ]);
     res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
     res.json({
       stories,
-      username: stories.find((s) => s.username)?.username || null,
-      avatarUrl: stories.find((s) => s.avatarUrl)?.avatarUrl || null,
+      profile: profile
+        ? {
+            username: profile.username,
+            name: profile.name,
+            biography: profile.biography,
+            avatarUrl: profile.avatarUrl,
+            followersCount: profile.followersCount,
+            mediaCount: profile.mediaCount,
+            syncedAt: profile.syncedAt,
+          }
+        : null,
+      username: profile?.username || stories.find((s) => s.username)?.username || null,
+      avatarUrl: profile?.avatarUrl || stories.find((s) => s.avatarUrl)?.avatarUrl || null,
       instagramConfigured: isInstagramStoriesConfigured(),
     });
   } catch (error) {

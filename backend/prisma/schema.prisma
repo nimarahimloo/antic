@@ -259,6 +259,22 @@ model Story {
   @@index([source, expiresAt])
 }
 
+/// Cached Instagram account profile (singleton, id = 1), refreshed hourly
+/// together with the stories sync so the site always mirrors the page info:
+/// username, display name, biography, avatar, followers and media count.
+model InstagramProfile {
+  id             Int       @id @default(1)
+  username       String?
+  name           String?
+  biography      String?
+  avatarUrl      String?
+  followersCount Int?
+  mediaCount     Int?
+  syncedAt       DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+}
+
 /// Collection (مجموعه) — first-class entity for grouping products, categories, and projects
 model Collection {
   id          String   @id @default(cuid())
