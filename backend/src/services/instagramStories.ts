@@ -15,7 +15,7 @@
  *   instagram_basic + instagram_manage_insights (or pages_read_engagement)
  * - INSTAGRAM_USERNAME   optional display fallback for the @username
  *   (e.g. "pardeh_aantik") when the profile request lacks permission
- * - INSTAGRAM_GRAPH_VERSION optional, defaults to v21.0
+ * - INSTAGRAM_GRAPH_VERSION optional, defaults to v27.0
  *
  * Without configuration the sync is a logged no-op and the site keeps
  * showing manually managed stories (source = "manual") only.
@@ -59,7 +59,7 @@ interface GraphProfile {
 }
 
 function graphVersion(): string {
-  return process.env.INSTAGRAM_GRAPH_VERSION?.trim() || "v21.0";
+  return process.env.INSTAGRAM_GRAPH_VERSION?.trim() || "v27.0";
 }
 
 function accessToken(): string {
