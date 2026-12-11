@@ -29,11 +29,17 @@ function faNumber(value: number): string {
   return Number.isFinite(value) ? value.toLocaleString("fa-IR") : "۰";
 }
 
-function formatPreviewValue(value: unknown): string | null {
+function formatPreviewValue(
+  value: unknown,
+  labels?: Map<string, string>,
+): string | null {
   if (value == null) return null;
   if (typeof value === "boolean") return value ? "بله" : "خیر";
   if (typeof value === "number") return String(value);
-  if (typeof value === "string") return value.trim() ? value : null;
+  if (typeof value === "string") {
+    if (!value.trim()) return null;
+    return labels?.get(value) || value;
+  }
   if (Array.isArray(value)) {
     if (!value.length) return null;
     const parts = value
@@ -44,7 +50,7 @@ function formatPreviewValue(value: unknown): string | null {
           const s = o.name || o.title || o.slug || o.url;
           return s ? String(s) : "";
         }
-        return String(v);
+        return labels?.get(String(v)) || String(v);
       })
       .filter(Boolean);
     return parts.length ? parts.join("، ") : null;
@@ -56,6 +62,7 @@ function buildRecordPreview(
   record: Record<string, unknown>,
   columns: ColumnConfig[],
   fields: FieldConfig[],
+  optionMap: Record<string, Array<{ value: string; label: string }>> = {},
 ): { title: string; imageUrl: string | null; galleryUrls: string[]; items: PreviewItem[] } {
   const titleKey = ["name", "title", "code", "slug"].find((key) => record[key] != null);
   const titleValue = String(record.name || record.title || record.code || record.slug || "رکورد");
@@ -79,7 +86,11 @@ function buildRecordPreview(
   for (const field of fields) {
     if (seen.has(field.key) || field.key === titleKey) continue;
     if (field.type === "image" || field.type === "gallery") continue;
-    const text = formatPreviewValue(record[field.key]);
+    const choices = optionMap[field.key] || field.options || [];
+    const labels = choices.length
+      ? new Map(choices.map((choice) => [String(choice.value), choice.label]))
+      : undefined;
+    const text = formatPreviewValue(record[field.key], labels);
     if (text) items.push({ label: field.label, value: text, wide: text.length > 40 });
   }
   const imageField = fields.find((f) => f.type === "image");
@@ -116,6 +127,8 @@ interface FieldConfig {
   placeholder?: string;
   default?: unknown;
   getOptions?: (form: Record<string, unknown>, options: Record<string, unknown>) => Array<{ value: string; label: string }>;
+  /** Static choices for select/multiselect fields. */
+  options?: Array<{ value: string; label: string }>;
   // For tree type: compute initial value from the record being edited
   getInitialValue?: (record: Record<string, unknown>) => unknown;
   clearFields?: string[];
@@ -886,7 +899,7 @@ export default function AdminEntityPage({
   const emptyMessage = hasActiveFilter
     ? "نتیجه‌ای پیدا نشد."
     : "هنوز موردی ثبت نشده است.";
-  const previewData = previewRecord ? buildRecordPreview(previewRecord, columns, fields) : null;
+  const previewData = previewRecord ? buildRecordPreview(previewRecord, columns, fields, options) : null;
 
   return (
     <Dialog.Root

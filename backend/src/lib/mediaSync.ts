@@ -60,9 +60,14 @@ export async function syncMediaUsage(
   const created: number[] = [];
   const skipped: SyncFieldResult[] = [];
 
-  // Delete all existing usages for this entity (all fields) so we can rebuild cleanly.
+  // Rebuild only the fields included in this write. Partial updates (for
+  // example changing only the cover) must keep usage rows for other fields.
+  const fieldNames = Object.keys(fields);
+  if (fieldNames.length === 0) {
+    return { created: 0, skipped: [], totalSkipped: 0 };
+  }
   await prisma.mediaUsage.deleteMany({
-    where: { entityType, entityId },
+    where: { entityType, entityId, fieldName: { in: fieldNames } },
   });
 
   for (const [fieldName, urls] of Object.entries(fields)) {
@@ -119,8 +124,56 @@ export async function syncMediaUsage(
 }
 
 /**
+ * Collect media URLs from a JSON-ish value.
+ *
+ * Entity routes store JSON fields as strings (Prisma `String?` columns), so a
+ * gallery arrives here as `'["/uploads/a.jpg", ...]'` rather than an array.
+ * Settings fields can also be arrays/records of objects with an `image`/`url`
+ * key. Walk those shapes and return only the URL strings.
+ */
+function collectMediaUrls(value: unknown): string[] {
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return [];
+    if (trimmed.startsWith("[") || trimmed.startsWith("{")) {
+      try {
+        return collectMediaUrls(JSON.parse(trimmed));
+      } catch {
+        return [];
+      }
+    }
+    return /^(?:\/|https?:\/\/|data:)/i.test(trimmed) ? [trimmed] : [];
+  }
+
+  if (Array.isArray(value)) {
+    return value.flatMap((item) => collectMediaUrls(item));
+  }
+
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    for (const key of ["url", "image", "src", "mediaUrl"]) {
+      const direct = record[key];
+      if (typeof direct === "string" && direct.trim()) return [direct.trim()];
+    }
+    return Object.values(record).flatMap((item) => {
+      if (typeof item === "string") {
+        const trimmed = item.trim();
+        return trimmed.startsWith("/") || /^https?:\/\//i.test(trimmed) ? [trimmed] : [];
+      }
+      return collectMediaUrls(item);
+    });
+  }
+
+  return [];
+}
+
+/**
  * Extract image URLs from an entity record based on known image fields.
  * Returns Record<fieldName, string[]>.
+ *
+ * Fields absent from a partial update are skipped, so editing a title does
+ * not wipe the entity's existing MediaUsage rows. Explicit null/empty values
+ * still map to [] so clearing an image removes its usage.
  */
 export function extractImageUrls(
   entityType: string,
@@ -161,17 +214,19 @@ export function extractImageUrls(
 
   const specs = fieldSpec[entityType] ?? [];
   for (const { field, isArray } of specs) {
+    // Only sync fields included in this write. Partial updates (for example
+    // changing only a title) must preserve the entity's existing usages.
+    if (!(field in record)) continue;
+
     const val = record[field];
     if (val === null || val === undefined || val === "") {
       result[field] = [];
       continue;
     }
     if (isArray) {
-      result[field] = Array.isArray(val)
-        ? val.filter((v): v is string => typeof v === "string" && v.trim() !== "")
-        : [];
+      result[field] = collectMediaUrls(val);
     } else {
-      result[field] = typeof val === "string" && val.trim() !== "" ? [val] : [];
+      result[field] = typeof val === "string" && val.trim() !== "" ? [val.trim()] : [];
     }
   }
 

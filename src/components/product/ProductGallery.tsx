@@ -27,14 +27,30 @@ export default function ProductGallery({ images, focusUrl, productName, aspect =
   const [lightbox, setLightbox] = useState(false);
   const thumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const lightboxThumbRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const thumbRailRef = useRef<HTMLDivElement | null>(null);
+  const lightboxRailRef = useRef<HTMLDivElement | null>(null);
 
-  // Keep the active thumbnail visible in its rail (main view + lightbox).
+  // Keep the active thumbnail centered inside its own rail. Scrolling the
+  // rail directly (instead of scrollIntoView) avoids jumping the whole page
+  // down when the gallery is first rendered above the fold.
   useEffect(() => {
     const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
       ? "auto"
       : "smooth";
-    thumbRefs.current[activeIndex]?.scrollIntoView({ block: "nearest", inline: "center", behavior });
-    lightboxThumbRefs.current[activeIndex]?.scrollIntoView({ block: "nearest", inline: "center", behavior });
+    const centerThumb = (
+      rail: HTMLDivElement | null,
+      thumb: HTMLButtonElement | null,
+    ) => {
+      if (!rail || !thumb) return;
+      const railRect = rail.getBoundingClientRect();
+      const thumbRect = thumb.getBoundingClientRect();
+      const delta =
+        thumbRect.left + thumbRect.width / 2 - (railRect.left + railRect.width / 2);
+      if (Math.abs(delta) < 1) return;
+      rail.scrollTo({ left: rail.scrollLeft + delta, behavior });
+    };
+    centerThumb(thumbRailRef.current, thumbRefs.current[activeIndex]);
+    centerThumb(lightboxRailRef.current, lightboxThumbRefs.current[activeIndex]);
   }, [activeIndex]);
 
   useEffect(() => {
@@ -138,7 +154,7 @@ export default function ProductGallery({ images, focusUrl, productName, aspect =
         </div>
 
         {images.length > 1 && (
-          <div className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar sm:gap-3">
+          <div ref={thumbRailRef} className="flex gap-2.5 overflow-x-auto pb-1 no-scrollbar sm:gap-3">
             {images.map((img, i) => (
               <button
                 key={`${img.url}-${i}`}
@@ -221,7 +237,7 @@ export default function ProductGallery({ images, focusUrl, productName, aspect =
             تصویر {activeIndex + 1} از {images.length}
           </p>
 
-          <div className="mt-2 flex w-full max-w-full justify-center gap-2 overflow-x-auto no-scrollbar" onClick={(e) => e.stopPropagation()}>
+          <div ref={lightboxRailRef} className="mt-2 flex w-full max-w-full justify-center gap-2 overflow-x-auto no-scrollbar" onClick={(e) => e.stopPropagation()}>
             {images.map((img, i) => (
               <button
                 key={i}
