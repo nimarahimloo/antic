@@ -1150,11 +1150,11 @@ export default function AdminEntityPage({
               )}
               {error && <p id={`${idPrefix}-form-error`} className="mt-2 font-body text-[11px] text-destructive" role="alert" aria-live="assertive">{error}</p>}
 
-              <div className="mt-3 flex flex-col-reverse gap-1.5 sm:flex-row sm:justify-end sm:gap-2">
-                <button type="button" onClick={closeModal} disabled={saving || Boolean(uploadingField)} className="btn-ghost-gold min-h-9 w-full px-4 py-1.5 text-xs sm:w-auto">
+              <div className="mt-3 flex items-center justify-end gap-1.5 sm:gap-2">
+                <button type="button" onClick={closeModal} disabled={saving || Boolean(uploadingField)} className="btn-ghost-gold min-h-9 px-4 py-1.5 text-xs">
                   انصراف
                 </button>
-                <button type="submit" disabled={saving} aria-busy={saving} className="btn-gold min-h-9 w-full justify-center px-4 py-1.5 text-xs sm:w-auto">
+                <button type="submit" disabled={saving} aria-busy={saving} className="btn-gold min-h-9 px-4 py-1.5 text-xs">
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
                   {editing?.id ? "ذخیره تغییرات" : "ثبت"}
                 </button>

@@ -797,11 +797,11 @@ export default function AdminProductsPage() {
               </div>
               {error && <p className="col-span-2 text-xs text-destructive">{error}</p>}
               {hint && <p className="col-span-2 text-xs text-muted-foreground">{hint}</p>}
-              <div className="col-span-2 mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:gap-3">
-                <button type="button" onClick={closeModal} className="btn-ghost-gold min-h-9 flex-1 px-4 py-1.5 text-xs">
+              <div className="col-span-2 mt-2 flex items-center justify-end gap-1.5 sm:gap-2">
+                <button type="button" onClick={closeModal} className="btn-ghost-gold min-h-9 px-4 py-1.5 text-xs">
                   انصراف
                 </button>
-                <button type="submit" disabled={busy} className="btn-gold min-h-9 flex-1 px-4 py-1.5 text-xs">
+                <button type="submit" disabled={busy} className="btn-gold min-h-9 px-4 py-1.5 text-xs">
                   {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                   {editing?.id ? "ذخیره تغییرات" : "ثبت"}
                 </button>

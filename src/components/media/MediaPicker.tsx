@@ -481,7 +481,7 @@ export function MediaPicker({
           )}
         </div>
 
-        <DialogFooter className="shrink-0 gap-2 border-t border-secondary/60 bg-background px-0 py-3 sm:flex-row sm:items-center sm:justify-between">
+        <DialogFooter className="shrink-0 flex-row flex-wrap items-center gap-1.5 border-t border-secondary/60 bg-background px-0 py-2.5 sm:justify-between">
           {tab === "library" && selectedCount > 0 && (
             <div className="flex flex-wrap items-center gap-2 font-body text-xs text-primary sm:ms-auto">
               <CheckCircle2 className="h-4 w-4" /> {selectedCount} تصویر انتخاب شده
@@ -490,7 +490,7 @@ export function MediaPicker({
           <button
             type="button"
             onClick={() => onOpenChange(false)}
-            className="btn-ghost-gold min-h-11 w-full whitespace-normal px-3 sm:w-auto"
+            className="btn-ghost-gold min-h-9 whitespace-normal px-4 py-1.5 text-xs"
             disabled={tab === "upload" && uploading}
           >
             انصراف
@@ -499,7 +499,7 @@ export function MediaPicker({
             type="button"
             onClick={handleConfirm}
             disabled={selectedCount === 0 || (tab === "upload" && uploading)}
-            className="btn-gold min-h-11 w-full whitespace-normal px-3 sm:w-auto"
+            className="btn-gold min-h-9 whitespace-normal px-4 py-1.5 text-xs"
           >
             {selectedCount === 0 ? "انتخاب نشده" : mode === "multi" ? "تایید انتخاب" : "انتخاب تصویر"}
           </button>
