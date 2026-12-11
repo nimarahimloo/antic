@@ -32,6 +32,37 @@ export type AIWorkspaceProvider = {
   pricingNote: string;
   models: AIWorkspaceModel[];
   imageModels: AIWorkspaceImageModel[];
+  /** Only present for admin callers of GET /ai/providers. */
+  credentialSource?: "panel" | "env" | "none";
+  keyHint?: string | null;
+  enabled?: boolean;
+  accountId?: string | null;
+};
+
+export type AILiveModel = {
+  id: string;
+  name: string | null;
+  contextWindow: number | null;
+  maxOutputTokens: number | null;
+  free: boolean | null;
+  pricing: string | null;
+  supportsTools: boolean | null;
+};
+
+export type AIProviderQuota = {
+  isFreeTier: boolean | null;
+  usage: number | null;
+  limit: number | null;
+  limitRemaining: number | null;
+  notes: string[];
+};
+
+export type AIProviderLiveModels = {
+  providerId: AIProviderId;
+  fetchedAt: string;
+  source: "entered-key" | "stored-key" | "env-key" | "public";
+  models: AILiveModel[];
+  quota: AIProviderQuota;
 };
 
 export type AIWorkspaceConversation = {

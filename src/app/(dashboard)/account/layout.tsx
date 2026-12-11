@@ -10,8 +10,6 @@ import {
   Sheet,
   SheetClose,
   SheetContent,
-  SheetOverlay,
-  SheetPortal,
   SheetTrigger,
 } from "@/components/ui/sheet";
 
@@ -64,7 +62,7 @@ export default function AccountLayout({
 
   const sidebarContents = (isMobile: boolean) => (
     <>
-      <div className="flex h-16 items-center justify-between border-b border-secondary/60 px-4 lg:px-6">
+      <div className="flex h-16 items-center justify-between border-b border-border/70 px-4 lg:px-6">
         <Link href="/account" className="flex items-center gap-2" onClick={() => isMobile && setSidebarOpen(false)}>
           <span className="font-display text-lg font-bold text-foreground">حساب کاربری</span>
         </Link>
@@ -88,7 +86,7 @@ export default function AccountLayout({
           </div>
           <div className="min-w-0">
             <p className="font-display text-sm font-bold text-foreground truncate">{user?.fullName}</p>
-            <p className="font-body text-[11px] text-primary truncate">{user?.email}</p>
+            <p className="font-body text-xs text-primary truncate">{user?.email}</p>
           </div>
         </div>
 
@@ -116,7 +114,7 @@ export default function AccountLayout({
           })}
         </ul>
 
-        <div className="mt-6 border-t border-secondary/60 pt-6">
+        <div className="mt-6 border-t border-border/70 pt-6">
           <button
             type="button"
             onClick={handleLogout}
@@ -142,26 +140,24 @@ export default function AccountLayout({
 
         {/* Desktop sidebar remains a persistent, non-modal navigation landmark. */}
         <aside
-          className="hidden lg:flex lg:relative lg:w-64 lg:flex-col lg:border-l lg:border-secondary/60 lg:bg-background"
+          className="hidden lg:flex lg:relative lg:w-64 lg:flex-col lg:border-l lg:border-border/70 lg:bg-background"
           aria-label="منوی حساب کاربری"
         >
           {sidebarContents(false)}
         </aside>
 
         {/* On mobile, Radix Dialog supplies modal semantics, focus management, Escape handling, and focus return. */}
-        <SheetPortal>
-          <SheetOverlay className="fixed inset-0 z-40 bg-black/50 lg:hidden" />
-          <SheetContent
-            aria-labelledby="account-mobile-sidebar-title"
-            className="fixed inset-y-0 right-0 z-50 flex h-full w-64 flex-col border-l border-secondary/60 bg-background p-0 shadow-lg outline-none lg:hidden"
-          >
-            <h2 id="account-mobile-sidebar-title" className="sr-only">منوی حساب کاربری</h2>
-            {sidebarContents(true)}
-          </SheetContent>
-        </SheetPortal>
+        <SheetContent
+          overlayClassName="lg:hidden"
+          aria-labelledby="account-mobile-sidebar-title"
+          className="fixed inset-y-0 right-0 z-50 flex h-full w-64 flex-col border-l border-border/70 bg-card/30 p-0 shadow-lg outline-none lg:hidden"
+        >
+          <h2 id="account-mobile-sidebar-title" className="sr-only">منوی حساب کاربری</h2>
+          {sidebarContents(true)}
+        </SheetContent>
 
         <div className="flex-1 lg:ml-0 min-w-0">
-          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-secondary/60 bg-background/85 backdrop-blur-xl px-4 lg:px-6">
+          <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border/70 bg-background/85 backdrop-blur-xl px-4 lg:px-6">
             <SheetTrigger asChild>
               <button
                 type="button"

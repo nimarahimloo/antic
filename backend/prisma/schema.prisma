@@ -129,7 +129,6 @@ model CurtainCategory {
   seoTwitterImage  String?
 
   collections     CollectionCategory[]
-  catalogProducts Product[] @relation("ProductCurtainCategory")
 }
 
 model PortfolioCategory {
@@ -235,6 +234,29 @@ model SavedDesign {
   designerName     String?
   createdAt        DateTime @default(now())
   updatedAt        DateTime @updatedAt
+}
+
+/// Instagram-style story shown on the public site. Rows with source
+/// "instagram" are synced hourly from the Instagram Graph API; rows with
+/// source "manual" are managed through the admin API and never touched by sync.
+model Story {
+  id           String    @id @default(cuid())
+  source       String    @default("instagram")
+  externalId   String?   @unique
+  mediaType    String
+  mediaUrl     String
+  thumbnailUrl String?
+  permalink    String?
+  caption      String?
+  username     String?
+  avatarUrl    String?
+  publishedAt  DateTime?
+  expiresAt    DateTime?
+  syncedAt     DateTime  @default(now())
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([source, expiresAt])
 }
 
 /// Collection (مجموعه) — first-class entity for grouping products, categories, and projects
@@ -362,8 +384,6 @@ model Product {
   image          String?
   gallery        String?
   categoryId     String?
-  curtainCategoryId String?
-  curtainCategory CurtainCategory? @relation("ProductCurtainCategory", fields: [curtainCategoryId], references: [id], onDelete: SetNull)
   visible        Boolean  @default(true)
   ribbon         String?
   sortOrder      Int      @default(0)
@@ -387,7 +407,6 @@ model Product {
   collections       CollectionProduct[]
 
   @@index([categoryId])
-  @@index([curtainCategoryId])
   @@index([visible])
 }
 
@@ -543,6 +562,19 @@ model AIMemory {
   @@index([userId, importance])
   @@index([userId, createdAt])
   @@index([conversationId])
+}
+
+/// Admin-entered AI provider credentials (encrypted at rest, AES-256-GCM).
+/// Managed from /admin/model-connections. An env-var key remains the fallback
+/// when no panel row exists for a provider.
+model AIProviderCredential {
+  id               String   @id @default(cuid())
+  providerId       String   @unique // cloudflare | google | nvidia | openrouter | groq | vercel
+  apiKeyEncrypted  String
+  accountId        String? // Cloudflare only
+  enabled          Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
 }
 
 /// Central media library — one canonical record per uploaded image.

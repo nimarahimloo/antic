@@ -3,6 +3,9 @@ import type { Response } from "express";
 /** httpOnly session cookie name — Next.js middleware and API both use this. */
 export const AUTH_COOKIE = "antic_token";
 
+/** Readable, non-sensitive hint so client code can skip guest session probes. */
+export const SESSION_HINT_COOKIE = "antic_session";
+
 const isProd = process.env.NODE_ENV === "production";
 
 /** 7 days in seconds — matches JWT_EXPIRES in auth.ts */
@@ -21,12 +24,22 @@ function cookieAttrs(maxAge?: number): string {
  */
 export function setAuthCookie(res: Response, token: string) {
   const value = encodeURIComponent(token);
-  res.setHeader("Set-Cookie", `${AUTH_COOKIE}=${value}; ${cookieAttrs(MAX_AGE_SEC)}`);
+  const hintAttrs = ["Path=/", "SameSite=Lax", `Max-Age=${MAX_AGE_SEC}`];
+  if (isProd) hintAttrs.push("Secure");
+  res.setHeader("Set-Cookie", [
+    `${AUTH_COOKIE}=${value}; ${cookieAttrs(MAX_AGE_SEC)}`,
+    `${SESSION_HINT_COOKIE}=1; ${hintAttrs.join("; ")}`,
+  ]);
 }
 
-/** Clear the auth session cookie. */
+/** Clear the auth session cookie and its readable hint. */
 export function clearAuthCookie(res: Response) {
-  res.setHeader("Set-Cookie", `${AUTH_COOKIE}=; ${cookieAttrs(0)}`);
+  const expiredHint = ["Path=/", "SameSite=Lax", "Max-Age=0"];
+  if (isProd) expiredHint.push("Secure");
+  res.setHeader("Set-Cookie", [
+    `${AUTH_COOKIE}=; ${cookieAttrs(0)}`,
+    `${SESSION_HINT_COOKIE}=; ${expiredHint.join("; ")}`,
+  ]);
 }
 
 /**

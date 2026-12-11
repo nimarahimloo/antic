@@ -51,9 +51,37 @@ export function productImage(product: { media?: { main?: { image?: { url: string
   return storeImage(product?.media?.main?.image?.url) || storeImage(product?.image);
 }
 
-export function productGallery(product: { media?: { main?: { image?: { url: string } }; itemsInfo?: { items?: Array<{ altText?: string }> } }; name?: string } | undefined | null): Array<{ url: string; altText: string }> {
+/**
+ * Parse a stored image list that may be a real array, a JSON string, or a
+ * comma/newline separated string (legacy/imported catalog data).
+ */
+export function parseImageList(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value
+      .map((entry) => storeImage(entry))
+      .filter((url): url is string => Boolean(url));
+  }
+  if (typeof value !== "string") return [];
+  const trimmed = value.trim();
+  if (!trimmed) return [];
+  if (trimmed.startsWith("[")) {
+    try {
+      return parseImageList(JSON.parse(trimmed) as unknown);
+    } catch {
+      // fall through to separator splitting
+    }
+  }
+  return trimmed
+    .split(/[,\n;]+/)
+    .map((part) => part.trim())
+    .filter((part) => part.startsWith("/") || /^https?:\/\//.test(part))
+    .map((part) => storeImage(part))
+    .filter((url): url is string => Boolean(url));
+}
+
+export function productGallery(product: { media?: { main?: { image?: { url: string } }; itemsInfo?: { items?: Array<{ altText?: string }> } }; name?: string; image?: string; gallery?: unknown } | undefined | null): Array<{ url: string; altText: string }> {
   const items = product?.media?.itemsInfo?.items || [];
-  const urls = [productImage(product), ...items.map((i) => storeImage(i))];
+  const urls = [productImage(product), ...parseImageList(product?.gallery), ...items.map((i) => storeImage(i))];
   const seen = new Set<string>();
   return urls
     .map((url, i) => ({ url: url || "", altText: items[i - 1]?.altText || product?.name || "" }))

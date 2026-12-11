@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/api";
-import { apiErrorMessage } from "@/lib/apiError";
+import { errorInfo } from "@/lib/apiError";
 import { canonicalizeReturnTo } from "@/lib/authReturnTo";
 import {
   Dialog,
@@ -13,6 +13,13 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import {
+  FieldError,
+  FieldErrorSummary,
+  describedBy,
+  useFocusSignal,
+  type FieldErrorItem,
+} from "@/components/ui/field-error";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -28,9 +35,6 @@ export interface AuthModalProps {
   /** When false, closing the modal may force re-auth (token expiry). Host-only; UI treats as optional. */
   softClose?: boolean;
 }
-
-// Turnstile widget ID for explicit rendering and reset
-const TURNSTILE_SITEKEY = process.env.NEXT_PUBLIC_TURNSTILE_SITEKEY;
 
 function passwordStrength(pw: string): { score: number; label: string } {
   let score = 0;
@@ -96,58 +100,78 @@ export function AuthModal({
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [errorNonce, setErrorNonce] = useState(0);
+  const summaryRef = useRef<HTMLDivElement>(null);
+  useFocusSignal(summaryRef, errorNonce);
   const [forgotSent, setForgotSent] = useState(false);
   const firstFieldRef = useRef<HTMLInputElement>(null);
-  const loginTurnstileRef = useRef<HTMLDivElement>(null);
-  const registerTurnstileRef = useRef<HTMLDivElement>(null);
-  const loginWidgetId = useRef<number | null>(null);
-  const registerWidgetId = useRef<number | null>(null);
-  const errorId = `${formId}-error`;
 
   useEffect(() => {
     if (!open) return;
     const t = setTimeout(() => firstFieldRef.current?.focus(), 50);
     return () => clearTimeout(t);
-  }, [open, mode]);
-
-  // Render Turnstile widgets explicitly so we can get widget IDs for reset
-  useEffect(() => {
-    if (!TURNSTILE_SITEKEY || typeof window === "undefined" || !window.turnstile) return;
-
-    if (mode === "login" && loginTurnstileRef.current && !loginWidgetId.current) {
-      loginWidgetId.current = window.turnstile.render(loginTurnstileRef.current, {
-        sitekey: TURNSTILE_SITEKEY,
-        action: "login",
-      });
-    }
-    if (mode === "register" && registerTurnstileRef.current && !registerWidgetId.current) {
-      registerWidgetId.current = window.turnstile.render(registerTurnstileRef.current, {
-        sitekey: TURNSTILE_SITEKEY,
-        action: "register",
-      });
-    }
-  }, [mode, open]);
-
-  // Clean up widget IDs when modal closes
-  useEffect(() => {
-    if (!open) {
-      loginWidgetId.current = null;
-      registerWidgetId.current = null;
-    }
   }, [open]);
 
   const strength = passwordStrength(password);
-  const passwordsMatch = passwordConfirm.length === 0 || password === passwordConfirm;
+  const passwordsMismatch = passwordConfirm.length > 0 && password !== passwordConfirm;
+  const confirmErrorText =
+    fieldErrors.passwordConfirm ||
+    (passwordsMismatch ? "تکرار رمز عبور با رمز واردشده یکسان نیست" : "");
+
+  const fieldIdFor = (key: string): string => {
+    switch (key) {
+      case "name":
+        return `${formId}-name`;
+      case "password":
+        return mode === "register" ? `${formId}-reg-pw` : `${formId}-pw`;
+      case "passwordConfirm":
+        return `${formId}-reg-pw2`;
+      case "email":
+        return mode === "forgot"
+          ? `${formId}-forgot-email`
+          : mode === "register"
+            ? `${formId}-reg-email`
+            : `${formId}-email`;
+      default:
+        return key;
+    }
+  };
+  const fieldLabelFor: Record<string, string> = {
+    name: "نام و نام خانوادگی",
+    email: "ایمیل",
+    password: "رمز عبور",
+    passwordConfirm: "تکرار رمز عبور",
+  };
+  const summaryItems: FieldErrorItem[] = Object.entries(fieldErrors)
+    .filter(([, message]) => Boolean(message))
+    .map(([key, message]) => ({
+      fieldId: fieldIdFor(key),
+      message: `${fieldLabelFor[key] ?? key}: ${message}`,
+    }));
+
+  const failWithFieldErrors = (errs: Record<string, string>) => {
+    setFieldErrors(errs);
+    setError("");
+    setErrorNonce((n) => n + 1);
+  };
+  const failWithMessage = (msg: string) => {
+    setFieldErrors({});
+    setError(msg);
+    setErrorNonce((n) => n + 1);
+  };
 
   const switchMode = (next: AuthModalMode) => {
     setModeSelection({ initialMode, mode: next });
     setError("");
+    setFieldErrors({});
     setForgotSent(false);
   };
 
   const handleOpenChange = (nextOpen: boolean) => {
     setModeSelection(null);
     setError("");
+    setFieldErrors({});
     setForgotSent(false);
     onOpenChange(nextOpen);
   };
@@ -165,28 +189,28 @@ export function AuthModal({
     window.location.assign(dest);
   };
 
-  const getTurnstileToken = (widgetId: number | null): string | undefined => {
-    if (!widgetId || typeof window === "undefined" || !window.turnstile) return undefined;
-    return window.turnstile.getResponse(widgetId);
-  };
-
-  const resetTurnstile = (widgetId: number | null) => {
-    if (!widgetId || typeof window === "undefined" || !window.turnstile) return;
-    window.turnstile.reset(widgetId);
-  };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (!identifier.trim()) errs.email = "ایمیل را وارد کنید";
+    if (!password) errs.password = "رمز عبور را وارد کنید";
+    if (Object.keys(errs).length > 0) {
+      failWithFieldErrors(errs);
+      return;
+    }
     setLoading(true);
+    setFieldErrors({});
     setError("");
     try {
-      const turnstileToken = getTurnstileToken(loginWidgetId.current);
-      const res = await login(identifier.trim(), password, turnstileToken);
+      const res = await login(identifier.trim(), password);
       afterAuth((res as { user?: { role?: string } })?.user?.role);
     } catch (err) {
-      setError(err instanceof Error ? err.message : apiErrorMessage(err) || "ورود ناموفق بود");
-      // Reset Turnstile on failure so user can retry
-      resetTurnstile(loginWidgetId.current);
+      const info = errorInfo(err);
+      failWithMessage(
+        info.status === 401
+          ? "ایمیل یا رمز عبور درست نیست؛ دوباره تلاش کنید یا از «رمز عبور را فراموش کرده‌اید؟» استفاده کنید."
+          : info.message,
+      );
     } finally {
       setLoading(false);
     }
@@ -194,24 +218,30 @@ export function AuthModal({
 
   const handleRegister = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (password.length < 6) {
-      setError("رمز عبور باید حداقل ۶ کاراکتر باشد");
-      return;
-    }
+    const errs: Record<string, string> = {};
+    if (!fullName.trim()) errs.name = "نام و نام خانوادگی را وارد کنید";
+    if (!identifier.trim()) errs.email = "ایمیل را وارد کنید";
+    if (password.length < 6) errs.password = "رمز عبور باید حداقل ۶ کاراکتر باشد";
     if (password !== passwordConfirm) {
-      setError("تکرار رمز عبور با رمز واردشده یکسان نیست");
+      errs.passwordConfirm = "تکرار رمز عبور با رمز واردشده یکسان نیست";
+    }
+    if (Object.keys(errs).length > 0) {
+      failWithFieldErrors(errs);
       return;
     }
     setLoading(true);
+    setFieldErrors({});
     setError("");
     try {
-      const turnstileToken = getTurnstileToken(registerWidgetId.current);
-      await register(identifier.trim(), password, fullName.trim(), turnstileToken);
+      await register(identifier.trim(), password, fullName.trim());
       afterAuth();
     } catch (err) {
-      setError(err instanceof Error ? err.message : apiErrorMessage(err) || "ثبت‌نام ناموفق بود");
-      // Reset Turnstile on failure so user can retry
-      resetTurnstile(registerWidgetId.current);
+      const info = errorInfo(err);
+      failWithMessage(
+        info.status === 409
+          ? "حسابی با این ایمیل وجود دارد؛ وارد شوید یا با ایمیل دیگری ثبت‌نام کنید."
+          : info.message,
+      );
     } finally {
       setLoading(false);
     }
@@ -220,11 +250,16 @@ export function AuthModal({
   const handleForgot = async (e: React.FormEvent) => {
     e.preventDefault();
     const email = identifier.trim();
-    if (!email || !firstFieldRef.current?.checkValidity()) {
-      setError("لطفاً آدرس ایمیل معتبری وارد کنید");
+    if (!email) {
+      failWithFieldErrors({ email: "آدرس ایمیل را وارد کنید" });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      failWithFieldErrors({ email: "آدرس ایمیل معتبر نیست؛ مثلاً name@example.com" });
       return;
     }
     setLoading(true);
+    setFieldErrors({});
     setError("");
     try {
       await api.auth.requestPasswordReset(email);
@@ -239,7 +274,7 @@ export function AuthModal({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="max-w-md gap-0 overflow-hidden p-0 sm:rounded-2xl" dir="rtl">
-        <DialogHeader className="border-b border-border px-6 py-5 text-right">
+        <DialogHeader className="border-b border-border px-6 py-5 pe-14 text-right sm:text-right">
           <DialogTitle id={`${formId}-title`} className="font-display text-xl font-bold">
             {title}
           </DialogTitle>
@@ -278,10 +313,13 @@ export function AuthModal({
         )}
 
         <div className="space-y-4 px-6 py-5">
-          {error ? (
-            <p id={errorId} role="alert" className="rounded-lg bg-destructive/10 px-3 py-2 font-body text-sm text-destructive">
-              {error}
-            </p>
+          {error || summaryItems.length > 0 ? (
+            <FieldErrorSummary
+              ref={summaryRef}
+              message={error || undefined}
+              title={summaryItems.length ? undefined : "عملیات انجام نشد"}
+              items={summaryItems}
+            />
           ) : null}
 
           {mode === "login" && (
@@ -290,16 +328,22 @@ export function AuthModal({
                 <Input
                   ref={firstFieldRef}
                   id={`${formId}-email`}
+                  name="email"
                   type="email"
                   autoComplete="email"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
                   required
                   disabled={loading}
-                  placeholder="admin@antic.local"
+                  placeholder="name@example.com"
                   className="h-11 ps-10"
+                  aria-invalid={fieldErrors.email ? true : undefined}
+                  aria-describedby={describedBy(fieldErrors.email ? `${formId}-email-error` : undefined)}
                 />
               </Field>
+              {fieldErrors.email ? (
+                <FieldError id={`${formId}-email-error`}>{fieldErrors.email}</FieldError>
+              ) : null}
               <Field
                 id={`${formId}-pw`}
                 label="رمز عبور"
@@ -310,7 +354,7 @@ export function AuthModal({
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? "پنهان‌کردن" : "آشکارسازی"}
                     aria-pressed={showPassword}
-                    className="rounded-md p-1 text-muted-foreground"
+                    className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -318,6 +362,7 @@ export function AuthModal({
               >
                 <Input
                   id={`${formId}-pw`}
+                  name="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="current-password"
                   value={password}
@@ -325,16 +370,18 @@ export function AuthModal({
                   required
                   disabled={loading}
                   className="h-11 ps-10 pe-10"
+                  aria-invalid={fieldErrors.password ? true : undefined}
+                  aria-describedby={describedBy(fieldErrors.password ? `${formId}-pw-error` : undefined)}
                 />
               </Field>
-              <div className="flex justify-end">
+              {fieldErrors.password ? (
+                <FieldError id={`${formId}-pw-error`}>{fieldErrors.password}</FieldError>
+              ) : null}
+              <div className="flex justify-start">
                 <button type="button" className="font-body text-xs font-semibold text-primary" onClick={() => switchMode("forgot")}>
                   رمز عبور را فراموش کرده‌اید؟
                 </button>
               </div>
-              {TURNSTILE_SITEKEY && (
-                <div ref={loginTurnstileRef} />
-              )}
               <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>
                 {loading ? (
                   <>
@@ -354,17 +401,24 @@ export function AuthModal({
                 <Input
                   ref={firstFieldRef}
                   id={`${formId}-name`}
+                  name="fullName"
                   autoComplete="name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required
                   disabled={loading}
                   className="h-11 ps-10"
+                  aria-invalid={fieldErrors.name ? true : undefined}
+                  aria-describedby={describedBy(fieldErrors.name ? `${formId}-name-error` : undefined)}
                 />
               </Field>
+              {fieldErrors.name ? (
+                <FieldError id={`${formId}-name-error`}>{fieldErrors.name}</FieldError>
+              ) : null}
               <Field id={`${formId}-reg-email`} label="ایمیل" icon={<Mail className="h-4 w-4" />}>
                 <Input
                   id={`${formId}-reg-email`}
+                  name="email"
                   type="email"
                   autoComplete="email"
                   value={identifier}
@@ -372,8 +426,13 @@ export function AuthModal({
                   required
                   disabled={loading}
                   className="h-11 ps-10"
+                  aria-invalid={fieldErrors.email ? true : undefined}
+                  aria-describedby={describedBy(fieldErrors.email ? `${formId}-reg-email-error` : undefined)}
                 />
               </Field>
+              {fieldErrors.email ? (
+                <FieldError id={`${formId}-reg-email-error`}>{fieldErrors.email}</FieldError>
+              ) : null}
               <Field
                 id={`${formId}-reg-pw`}
                 label="رمز عبور"
@@ -384,7 +443,7 @@ export function AuthModal({
                     onClick={() => setShowPassword((v) => !v)}
                     aria-label={showPassword ? "پنهان‌کردن" : "آشکارسازی"}
                     aria-pressed={showPassword}
-                    className="rounded-md p-1 text-muted-foreground"
+                    className="flex h-11 w-11 items-center justify-center rounded-md text-muted-foreground"
                   >
                     {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                   </button>
@@ -392,6 +451,7 @@ export function AuthModal({
               >
                 <Input
                   id={`${formId}-reg-pw`}
+                  name="password"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   value={password}
@@ -399,8 +459,13 @@ export function AuthModal({
                   required
                   disabled={loading}
                   className="h-11 ps-10 pe-10"
+                  aria-invalid={fieldErrors.password ? true : undefined}
+                  aria-describedby={describedBy(fieldErrors.password ? `${formId}-reg-pw-error` : undefined)}
                 />
               </Field>
+              {fieldErrors.password ? (
+                <FieldError id={`${formId}-reg-pw-error`}>{fieldErrors.password}</FieldError>
+              ) : null}
               {password.length > 0 && (
                 <div
                   className="space-y-1"
@@ -427,6 +492,7 @@ export function AuthModal({
               <Field id={`${formId}-reg-pw2`} label="تکرار رمز عبور" icon={<Lock className="h-4 w-4" />}>
                 <Input
                   id={`${formId}-reg-pw2`}
+                  name="passwordConfirm"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
                   value={passwordConfirm}
@@ -434,12 +500,14 @@ export function AuthModal({
                   required
                   disabled={loading}
                   className="h-11 ps-10"
+                  aria-invalid={confirmErrorText ? true : undefined}
+                  aria-describedby={describedBy(confirmErrorText ? `${formId}-reg-pw2-error` : undefined)}
                 />
               </Field>
-              {TURNSTILE_SITEKEY && (
-                <div ref={registerTurnstileRef} />
-              )}
-              <Button type="submit" className="h-11 w-full font-semibold" disabled={loading || !passwordsMatch}>
+              {confirmErrorText ? (
+                <FieldError id={`${formId}-reg-pw2-error`}>{confirmErrorText}</FieldError>
+              ) : null}
+              <Button type="submit" className="h-11 w-full font-semibold" disabled={loading}>
                 {loading ? (
                   <>
                     <Loader2 className="me-2 h-4 w-4 animate-spin" aria-hidden="true" />
@@ -464,14 +532,23 @@ export function AuthModal({
                     <Input
                       ref={firstFieldRef}
                       id={`${formId}-forgot-email`}
+                      name="email"
                       type="email"
+                      autoComplete="email"
                       value={identifier}
                       onChange={(e) => setIdentifier(e.target.value)}
                       required
                       disabled={loading}
                       className="h-11 ps-10"
+                      aria-invalid={fieldErrors.email ? true : undefined}
+                      aria-describedby={describedBy(
+                        fieldErrors.email ? `${formId}-forgot-email-error` : undefined,
+                      )}
                     />
                   </Field>
+                  {fieldErrors.email ? (
+                    <FieldError id={`${formId}-forgot-email-error`}>{fieldErrors.email}</FieldError>
+                  ) : null}
                   <Button type="submit" className="h-11 w-full" disabled={loading}>
                     {loading ? (
                       <>

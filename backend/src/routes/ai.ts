@@ -14,8 +14,8 @@ import {
   type ToolSet,
   type UIMessage,
 } from "ai";
-import { requireAdmin, type AuthedRequest } from "../middleware/auth.js";
-import { HttpError, sendError } from "../lib/errors.js";
+import { optionalAuth, requireAdmin, type AuthedRequest } from "../middleware/auth.js";
+import { ErrorCode, HttpError, sendError } from "../lib/errors.js";
 import { prisma } from "../lib/prisma.js";
 import { routeParam } from "../lib/routeParams.js";
 import {
@@ -24,6 +24,13 @@ import {
   listAIProviders,
   type AIProviderId,
 } from "../services/aiProviders.js";
+import {
+  deleteProviderCredential,
+  resolveCloudflareCredentials,
+  saveProviderCredential,
+  setStoredProviderEnabled,
+} from "../services/providerCredentials.js";
+import { fetchProviderLiveModels } from "../services/providerLiveModels.js";
 import { AI_SYSTEM_PROMPT, createAITools } from "../services/aiTools.js";
 import {
   embedWorkersAITexts,
@@ -262,8 +269,105 @@ function maxOutputTokens() {
   return Number.isFinite(value) && value >= 256 ? Math.min(Math.floor(value), 8_000) : 2_500;
 }
 
-router.get("/providers", (_req, res) => {
-  res.json({ providers: listAIProviders() });
+const aiProviderIdSchema = z.enum([
+  "cloudflare",
+  "google",
+  "nvidia",
+  "openrouter",
+  "groq",
+  "vercel",
+]);
+
+function refreshedProvider(providerId: AIProviderId) {
+  return listAIProviders(true).find((item) => item.id === providerId) ?? null;
+}
+
+router.get("/providers", optionalAuth, (req: AuthedRequest, res) => {
+  const isAdmin = req.user?.role === "admin";
+  res.json({ providers: listAIProviders(isAdmin) });
+});
+
+/** Save (or replace) a panel-entered API key for one provider. Admin only. */
+router.put("/providers/:id/credential", requireAdmin, async (req: AuthedRequest, res) => {
+  try {
+    const providerId = aiProviderIdSchema.parse(req.params.id);
+    const body = z
+      .object({
+        apiKey: z.string().trim().min(8, "کلید API خیلی کوتاه است.").max(500),
+        accountId: z.string().trim().max(120).optional(),
+        enabled: z.boolean().optional(),
+      })
+      .parse(req.body || {});
+
+    const accountId =
+      providerId === "cloudflare"
+        ? body.accountId || resolveCloudflareCredentials().accountId
+        : undefined;
+    if (providerId === "cloudflare" && !accountId) {
+      throw new HttpError(400, ErrorCode.PROVIDER_ERROR, "برای Cloudflare واردکردن Account ID همراه کلید لازم است.");
+    }
+
+    const { keyHint } = await saveProviderCredential({
+      providerId,
+      apiKey: body.apiKey,
+      accountId,
+      enabled: body.enabled,
+    });
+    res.json({ provider: refreshedProvider(providerId), keyHint });
+  } catch (err) {
+    sendError(res, err instanceof z.ZodError ? new HttpError(400, ErrorCode.PROVIDER_ERROR, err.issues[0]?.message ?? "دادهٔ ارسالی نامعتبر است.") : err);
+  }
+});
+
+/** Toggle a provider on/off without touching its key. Admin only. */
+router.patch("/providers/:id/credential", requireAdmin, async (req: AuthedRequest, res) => {
+  try {
+    const providerId = aiProviderIdSchema.parse(req.params.id);
+    const body = z.object({ enabled: z.boolean() }).parse(req.body || {});
+    try {
+      await setStoredProviderEnabled(providerId, body.enabled);
+    } catch (err) {
+      if (err instanceof Error && err.message === "NO_KEY") {
+        throw new HttpError(400, ErrorCode.PROVIDER_ERROR, "برای این ارائه‌دهنده هنوز کلیدی ثبت نشده است؛ ابتدا کلید را وارد کنید.");
+      }
+      throw err;
+    }
+    res.json({ provider: refreshedProvider(providerId) });
+  } catch (err) {
+    sendError(res, err instanceof z.ZodError ? new HttpError(400, ErrorCode.PROVIDER_ERROR, err.issues[0]?.message ?? "دادهٔ ارسالی نامعتبر است.") : err);
+  }
+});
+
+/** Remove the panel-entered key; env-var key (if any) becomes effective again. */
+router.delete("/providers/:id/credential", requireAdmin, async (req: AuthedRequest, res) => {
+  try {
+    const providerId = aiProviderIdSchema.parse(req.params.id);
+    await deleteProviderCredential(providerId);
+    res.json({ provider: refreshedProvider(providerId) });
+  } catch (err) {
+    sendError(res, err instanceof z.ZodError ? new HttpError(400, ErrorCode.PROVIDER_ERROR, err.issues[0]?.message ?? "دادهٔ ارسالی نامعتبر است.") : err);
+  }
+});
+
+/**
+ * Fetch the provider's live model catalog with its own API. Uses the key in
+ * the body when provided (preview before saving), otherwise the stored/env
+ * key. Admin only.
+ */
+router.post("/providers/:id/fetch-models", requireAdmin, async (req: AuthedRequest, res) => {
+  try {
+    const providerId = aiProviderIdSchema.parse(req.params.id);
+    const body = z
+      .object({
+        apiKey: z.string().trim().max(500).optional(),
+        accountId: z.string().trim().max(120).optional(),
+      })
+      .parse(req.body || {});
+    const result = await fetchProviderLiveModels(providerId, body);
+    res.json(result);
+  } catch (err) {
+    sendError(res, err instanceof z.ZodError ? new HttpError(400, ErrorCode.PROVIDER_ERROR, err.issues[0]?.message ?? "دادهٔ ارسالی نامعتبر است.") : err);
+  }
 });
 
 router.get("/conversations", async (req: AuthedRequest, res) => {

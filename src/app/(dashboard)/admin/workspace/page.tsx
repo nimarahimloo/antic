@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import {
   DefaultChatTransport,
   type UIMessage,
@@ -638,72 +639,6 @@ export default function AIWorkspacePage() {
         </div>
       </header>
 
-      <section
-        dir="rtl"
-        aria-labelledby="ai-provider-status-title"
-        className="rounded-2xl border border-secondary/50 bg-card p-4 sm:p-5"
-      >
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h2 id="ai-provider-status-title" className="font-display font-bold text-foreground">
-              وضعیت اتصال مدل‌ها
-            </h2>
-            <p className="mt-1 text-xs leading-5 text-muted-foreground">
-              کلیدها فقط در backend می‌مانند. «آماده» به معنی فعال بودن route است، نه تضمین سهمیه یا رایگان‌بودن مصرف خارج از شرایط ثبت‌شده.
-            </p>
-          </div>
-          <span className="rounded-full border border-secondary/60 px-2.5 py-1 text-[11px] text-muted-foreground">
-            {configuredProviders.length.toLocaleString("fa-IR")} از {providers.length.toLocaleString("fa-IR")} آماده
-          </span>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 2xl:grid-cols-3">
-          {providers.map((provider) => (
-            <article key={provider.id} className="min-w-0 rounded-xl border border-secondary/50 bg-background/40 p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="min-w-0 flex-1 text-sm font-semibold text-foreground">{provider.label}</h3>
-                <span className="rounded-full border border-secondary/60 px-2 py-0.5 text-[11px] text-muted-foreground">
-                  {provider.kind === "gateway" ? "Gateway" : "Inference"}
-                </span>
-                <span
-                  className={cn(
-                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                    provider.configured
-                      ? "bg-emerald-500/10 text-emerald-700"
-                      : "bg-secondary/60 text-muted-foreground",
-                  )}
-                >
-                  {provider.configured ? "آماده" : "تنظیم نشده"}
-                </span>
-              </div>
-              <p className="mt-2 break-words text-[11px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">
-                {provider.configurationMessage}
-              </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {provider.models.map((model) => (
-                  <span
-                    key={model.id}
-                    className="rounded-md border border-secondary/50 bg-card px-2 py-1 text-[11px] text-foreground"
-                    title={model.id}
-                  >
-                    {model.label}
-                    {model.freeTier ? (
-                      <span className="mr-1 text-muted-foreground">
-                        · {model.freeTier === "zero-rated" ? "نرخ توکن صفر" : "سهمیهٔ محدود"}
-                      </span>
-                    ) : null}
-                  </span>
-                ))}
-              </div>
-              <details className="mt-3 border-t border-secondary/40 pt-2">
-                <summary className="cursor-pointer text-[11px] font-medium text-primary">
-                  جزئیات سهمیه و هزینه
-                </summary>
-                <p className="mt-2 break-words text-[11px] leading-5 text-muted-foreground [overflow-wrap:anywhere]">{provider.pricingNote}</p>
-              </details>
-            </article>
-          ))}
-        </div>
-      </section>
 
       {workspaceError ? (
         <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
@@ -723,8 +658,13 @@ export default function AIWorkspacePage() {
       {!configuredProviders.length ? (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm leading-7 text-amber-200">
           <strong className="block font-display text-base">اتصال ارائه‌دهنده لازم است.</strong>
-          {providers.find((provider) => provider.id === "cloudflare")?.configurationMessage ||
-            "CLOUDFLARE_ACCOUNT_ID و CLOUDFLARE_API_TOKEN را در backend/.env تنظیم کنید."}
+          <p>
+            {providers.find((provider) => provider.id === "cloudflare")?.configurationMessage ||
+              "هنوز هیچ ارائه‌دهنده‌ای متصل نیست."}{" "}
+            <Link href="/admin/model-connections" className="font-bold underline underline-offset-4 hover:text-amber-100">
+              مدیریت اتصال مدل‌ها و کلیدهای API
+            </Link>
+          </p>
         </div>
       ) : null}
 
@@ -817,7 +757,7 @@ export default function AIWorkspacePage() {
                       <span className="block truncate text-sm font-semibold text-foreground">
                         {conversation.title}
                       </span>
-                      <span className="mt-1 block text-[11px] text-muted-foreground">
+                      <span className="mt-1 block text-xs text-muted-foreground">
                         {conversation.messageCount || 0} پیام · {formatTime(conversation.updatedAt)}
                       </span>
                     </button>
@@ -868,7 +808,7 @@ export default function AIWorkspacePage() {
                     <span className="block font-semibold">
                       مدل ثابت · {selectedModelDetails.provider.label} · {selectedModelDetails.model.label}
                     </span>
-                    <span className="mt-1 block text-[11px] text-muted-foreground">
+                    <span className="mt-1 block text-xs text-muted-foreground">
                       در حالت انتخاب دستی، این پیام به مدل دیگری منتقل نمی‌شود.
                     </span>
                   </div>
@@ -1003,7 +943,7 @@ export default function AIWorkspacePage() {
                   </Button>
                 )}
               </div>
-              <p className="mt-2 text-[11px] text-muted-foreground">
+              <p className="mt-2 text-xs text-muted-foreground">
                 فایل‌های پیوست خصوصی هستند و فقط در پوشهٔ غیرعمومی backend ذخیره می‌شوند.
               </p>
             </form>
@@ -1060,7 +1000,7 @@ export default function AIWorkspacePage() {
                       ))}
                     </select>
                   </label>
-                  <p className="-mt-2 text-[11px] leading-5 text-muted-foreground">
+                  <p className="-mt-2 text-xs leading-5 text-muted-foreground">
                     {isUnavailablePinnedImageModel
                       ? "مدل قبلی در دسترس نیست؛ اکنون Auto فعال است."
                       : effectiveSelectedImageModel === "auto"
@@ -1092,7 +1032,7 @@ export default function AIWorkspacePage() {
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <span className="text-xs font-semibold text-foreground">تصاویر مرجع</span>
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {imageReferences.length} از ۴
                     </span>
                   </div>
@@ -1171,7 +1111,7 @@ export default function AIWorkspacePage() {
                 <div className="mb-2 flex items-center justify-between">
                   <span className="text-xs font-semibold text-foreground">خروجی‌های اخیر</span>
                   {imageOutputs.length ? (
-                    <span className="text-[11px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       {imageOutputs.length.toLocaleString("fa-IR")}
                     </span>
                   ) : null}
@@ -1200,7 +1140,7 @@ export default function AIWorkspacePage() {
                                 "این تصویر را به‌عنوان مرجع، با حفظ سبک و جزئیات، ویرایش کن.",
                               );
                             }}
-                            className="text-[11px] text-primary hover:underline"
+                            className="text-xs text-primary hover:underline"
                           >
                             استفاده به‌عنوان مرجع
                           </button>
@@ -1569,7 +1509,7 @@ export default function AIWorkspacePage() {
                               </span>
                             </div>
                             <p className="mt-1 break-words text-sm leading-6 text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">{memory.content}</p>
-                            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
+                            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                               <span>ایجاد: {formatDate(memory.createdAt)}</span>
                               {memory.updatedAt !== memory.createdAt && (
                                 <>

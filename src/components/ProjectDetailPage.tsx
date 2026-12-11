@@ -3,19 +3,24 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { ArrowLeft, AlertCircle, MessageCircle } from "lucide-react";
+import { ArrowLeft, ArrowRight, AlertCircle, Phone } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
+import { Breadcrumbs } from "@/components/ds/Breadcrumbs";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
+import { parseImageList } from "@/lib/storeImage";
+import ProductGallery from "@/components/product/ProductGallery";
+import { ConsultationButton } from "@/components/consultation/ConsultationModal";
 import { getCategoryProjects, RelatedProject } from "@/rest/store-catalog";
 import { ProjectsPageSkeleton } from "@/components/Skeletons";
-import ProductSlider from "@/components/sections/ProductSlider";
+import { SITE_PHONE_DISPLAY, SITE_PHONE_HREF } from "@/lib/siteContact";
 
 interface ProjectDetailProps {
   projectId: string;
+  categoryNames?: Record<string, string>;
 }
 
-export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
+export default function ProjectDetailPage({ projectId, categoryNames = {} }: ProjectDetailProps) {
   const searchParams = useSearchParams();
   const catalogCategorySlug = searchParams.get("catalogCategory") || undefined;
   const catalogSubcategory = searchParams.get("catalogSubcategory") || undefined;
@@ -68,7 +73,6 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
     const categorySlug = String(project.category_slug ?? project.categorySlug ?? "");
     const subcategory = (project.subcategory as string) || undefined;
 
-    // Don't fetch related projects if categorySlug is empty.
     if (!categorySlug) return;
 
     let cancelled = false;
@@ -80,9 +84,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
       try {
         const projects = await getCategoryProjects(categorySlug, subcategory, 6);
         if (!cancelled) {
-          // Filter out current project
-          const filtered = projects.filter((p) => p.id !== projectId);
-          setRelatedProjects(filtered);
+          setRelatedProjects(projects.filter((p) => p.id !== projectId));
         }
       } catch (err) {
         console.error("Failed to load related projects:", err);
@@ -104,20 +106,23 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
     };
   }, [project, projectId, relatedRetryCount]);
 
+
   if (loading) {
     return <ProjectsPageSkeleton />;
   }
 
   if (error || !project) {
     return (
-      <div className="mx-auto max-w-4xl px-5 py-24 text-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
-            <AlertCircle className="h-6 w-6 text-destructive" />
-          </div>
-          <p className="font-body text-sm text-muted-foreground">{error || "پروژه یافت نشد"}</p>
-          <Link href="/projects" className="btn-gold">بازگشت به نمونه‌های اجرا</Link>
-        </div>
+      <div className="ds-container flex min-h-[60vh] flex-col items-center justify-center gap-4 py-20 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+          <AlertCircle className="h-6 w-6" aria-hidden />
+        </span>
+        <p className="font-body text-sm text-muted-foreground" role="alert">
+          {error || "پروژه یافت نشد"}
+        </p>
+        <Link href="/projects" className="ds-btn ds-btn--outline ds-btn--sm">
+          بازگشت به نمونه‌های اجرا
+        </Link>
       </div>
     );
   }
@@ -127,6 +132,7 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
   const description = (project.description as string) || "";
   const subcategory = (project.subcategory as string) || "";
   const categorySlug = String(project.category_slug ?? project.categorySlug ?? "");
+  const categoryLabel = categoryNames[categorySlug] || "دسته پروژه‌ها";
   const returnCategorySlug = catalogCategorySlug || categorySlug;
   const returnSubcategory = catalogSubcategory ?? subcategory;
   const catalogParams = new URLSearchParams();
@@ -139,250 +145,225 @@ export default function ProjectDetailPage({ projectId }: ProjectDetailProps) {
     if (catalogSubcategory) query.set("catalogSubcategory", catalogSubcategory);
     return `/projects/${encodeURIComponent(id)}?${query.toString()}`;
   };
-  const images = (project.images as string[]) || [];
-  const coverImageUrl = coverImage || images[0] || "";
+  const parsedImages = parseImageList(project.images);
+  const coverImageUrl = coverImage || parsedImages[0] || "";
+  const allImages = [...new Set([coverImageUrl, ...parsedImages].filter(Boolean))];
+  const projectsHref = categorySlug
+    ? `/projects?category=${encodeURIComponent(categorySlug)}`
+    : "/projects";
 
   return (
-    <div className="bg-background pb-20">
-      <div className="mx-auto max-w-4xl px-5 py-8 lg:px-10 lg:py-12">
-        {/* Breadcrumb */}
-        <nav className="mb-8 flex flex-wrap items-center gap-2 font-body text-xs text-muted-foreground">
-          <Link href="/" className="hover:text-primary transition-colors">
-            خانه
-          </Link>
-          <ArrowLeft className="h-3 w-3" />
-          <Link href="/projects" className="hover:text-primary transition-colors">
-            نمونه‌های اجرا
-          </Link>
-          {categorySlug && (
-            <>
-              <ArrowLeft className="h-3 w-3" />
-              <Link href={`/projects/category/${categorySlug}`} className="hover:text-primary transition-colors">
-                {(categorySlug ? "دسته " : "") + "پروژه‌ها"}
-              </Link>
-            </>
-          )}
-          <ArrowLeft className="h-3 w-3" />
-          <span className="text-foreground truncate max-w-[200px]">{title}</span>
-        </nav>
+    <div className="bg-background pb-16">
+      <div className="ds-container pt-5 sm:pt-7">
+        <Breadcrumbs
+          items={[
+            { label: "نمونه‌های اجرا", href: "/projects" },
+            ...(categorySlug ? [{ label: categoryLabel, href: projectsHref }] : []),
+            { label: title },
+          ]}
+        />
+      </div>
 
-        {/* Hero Image */}
-        <div className="relative mb-12 aspect-[16/9] overflow-hidden rounded-3xl border border-secondary/60">
-          {coverImageUrl ? (
-            <OptimizedImage
-              src={coverImageUrl}
-              alt={title}
-              fill
-              sizes="(max-width: 1024px) 100vw, 896px"
-              className="h-full w-full object-cover"
-              priority
-            />
-          ) : (
-            <div className="aspect-[16/9] flex items-center justify-center bg-secondary/40">
-              <span className="font-display text-sm font-bold text-muted-foreground">{title}</span>
+      <header className="ds-container mt-5 sm:mt-7">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div className="min-w-0">
+            <p className="ds-eyebrow">نمونه اجرا</p>
+            <h1 className="ds-display mt-2 text-3xl leading-tight sm:text-4xl">
+              {title}
+            </h1>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {categorySlug ? (
+                <Link href={projectsHref} className="ds-chip text-xs" data-active="true">
+                  {categoryLabel}
+                </Link>
+              ) : null}
+              {subcategory ? (
+                <span className="rounded-full border border-border/70 px-3 py-1 font-body text-xs text-muted-foreground">
+                  {subcategory}
+                </span>
+              ) : null}
             </div>
-          )}
+          </div>
+          <Link href={projectsHref} className="ds-btn ds-btn--outline ds-btn--sm shrink-0">
+            همه نمونه‌ها
+            <ArrowLeft className="h-4 w-4" aria-hidden />
+          </Link>
         </div>
+      </header>
 
-        {/* Content */}
-        <div className="grid gap-8 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-            <div className="rounded-2xl border border-secondary/60 bg-card p-6 lg:p-8">
-              <h1 className="font-display text-2xl font-bold text-foreground lg:text-3xl">
-                {title}
-              </h1>
+      {allImages.length ? (
+        <div className="ds-container mt-6 sm:mt-8">
+          <ProductGallery
+            images={allImages.map((url) => ({ url, altText: title }))}
+            focusUrl={coverImageUrl || null}
+            productName={title}
+            aspect="wide"
+          />
+        </div>
+      ) : null}
 
-              {subcategory && (
-                <div className="mt-3 flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 px-3 py-1 text-xs font-medium text-primary">
-                    {subcategory}
-                  </span>
-                </div>
-              )}
-
-              {description && (
-                <div className="mt-6 font-body text-sm leading-8 text-muted-foreground">
-                  <p>{description}</p>
-                </div>
-              )}
-
-              {/* Gallery */}
-              {(images.length > 1 || (images.length === 1 && !coverImage)) && (
-                <div className="mt-8">
-                  <h2 className="mb-4 font-display text-lg font-bold text-foreground">
-                    گالری تصاویر
-                  </h2>
-                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {images.map((img, i) => (
-                      <Link
-                        key={i}
-                        href={img}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="group block"
-                      >
-                        <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-card shadow-[var(--ds-shadow-soft)] transition-all duration-250 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[var(--ds-shadow-gold)]">
-                          <div className="absolute inset-0">
-                            <OptimizedImage
-                              src={img}
-                              alt={`${title} - عکس ${i + 1}`}
-                              fill
-                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                              className="h-full w-full transition-transform duration-700 group-hover:scale-105"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
-                          </div>
-                          <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent opacity-90" />
-                          <div className="relative mt-auto flex flex-1 flex-col justify-end p-4">
-                            <span className="mb-2 font-display text-[11px] tracking-[0.35em] text-primary/90">
-                              نمونه اجرا
-                            </span>
-                            <h3 className="font-display text-base font-black text-foreground">{title}</h3>
-                          </div>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Similar Projects Section */}
-            <div className="mt-12">
-              <div className="mb-6 flex items-center justify-between">
-                <h2 className="font-display text-lg font-bold text-foreground">
-                  پروژه‌های مشابه
-                </h2>
-              </div>
-
-              {relatedLoading ? (
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {[...Array(3)].map((_, i) => (
-                    <div key={i} className="animate-pulse">
-                      <div className="aspect-[4/3] rounded-2xl bg-secondary/30" />
-                      <div className="mt-3 h-5 w-3/4 rounded bg-secondary/30" />
-                      <div className="h-4 w-1/2 rounded bg-secondary/30" />
-                    </div>
-                  ))}
-                </div>
-              ) : relatedError ? (
-                <div className="py-8 text-center">
-                  <p className="font-body text-sm text-muted-foreground">{relatedError}</p>
-                  <button
-                    type="button"
-                    onClick={() => setRelatedRetryCount((count) => count + 1)}
-                    className="mt-3 font-body text-sm text-primary hover:underline"
-                  >
-                    تلاش دوباره
-                  </button>
-                </div>
-              ) : relatedProjects.length === 0 ? (
-                <p className="font-body text-sm text-muted-foreground text-center py-8">
-                  پروژه مشابهی یافت نشد.
+      <div className="ds-container mt-8 sm:mt-10">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start">
+          <div className="space-y-8">
+            <div className="ds-card p-5 sm:p-7">
+              <p className="ds-eyebrow">درباره این پروژه</p>
+              <h2 className="ds-title mt-2 text-lg sm:text-xl">روایت اجرا</h2>
+              {description ? (
+                <p className="mt-4 font-body text-sm leading-8 text-muted-foreground">
+                  {description}
                 </p>
               ) : (
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                  {relatedProjects.map((rp) => (
-                    <Link
-                      key={rp.id}
-                      href={projectDetailHref(rp.id)}
-                      className="group block"
-                    >
-                      <div className="relative aspect-[4/3] overflow-hidden rounded-lg border border-border bg-card shadow-[var(--ds-shadow-soft)] transition-all duration-250 hover:-translate-y-1 hover:border-primary/40 hover:shadow-[var(--ds-shadow-gold)]">
-                        <div className="absolute inset-0">
-                          {rp.cover_image ? (
-                            <OptimizedImage
-                              src={rp.cover_image}
-                              alt={rp.title}
-                              fill
-                              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                              className="h-full w-full transition-transform duration-700 group-hover:scale-105"
-                            />
-                          ) : (
-                            <div className="h-full w-full bg-muted border border-border" />
-                          )}
-                          <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
-                        </div>
-                        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent opacity-90" />
-                        <div className="relative mt-auto flex flex-1 flex-col justify-end p-4">
-                          <span className="mb-2 font-display text-[11px] tracking-[0.35em] text-primary/90">
-                            نمونه اجرا
-                          </span>
-                          <h3 className="font-display text-lg font-black text-foreground">{rp.title}</h3>
-                          {rp.subcategory && (
-                            <p className="mt-1 font-body text-sm text-muted-foreground line-clamp-1">{rp.subcategory}</p>
-                          )}
-                        </div>
-                      </div>
-                    </Link>
-                  ))}
-                </div>
+                <p className="mt-4 font-body text-sm leading-8 text-muted-foreground">
+                  جزئیات این پروژه به‌زودی تکمیل می‌شود. برای مشاهده نمونه‌های مشابه یا
+                  دریافت مشاوره با ما در تماس باشید.
+                </p>
               )}
             </div>
-          </div>
 
-          {/* Sidebar - Project Info */}
-          <div className="lg:col-span-1">
-            <div className="sticky top-24 space-y-6">
-              <div className="rounded-2xl border border-secondary/60 bg-card p-6">
-                <h3 className="font-display text-lg font-bold text-foreground mb-4">
-                  اطلاعات پروژه
-                </h3>
-                <dl className="space-y-4">
-                  <div>
-                    <dt className="font-body text-xs text-muted-foreground mb-1">دسته‌بندی</dt>
-                    <dd className="font-body text-sm text-foreground">
-                      {categorySlug || "—"}
-                    </dd>
-                  </div>
-                  {subcategory && (
-                    <div>
-                      <dt className="font-body text-xs text-muted-foreground mb-1">زیردسته</dt>
-                      <dd className="font-body text-sm text-foreground">{subcategory}</dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt className="font-body text-xs text-muted-foreground mb-1">تعداد تصاویر</dt>
-                    <dd className="font-body text-sm text-foreground">{images.length || 0}</dd>
-                  </div>
-                </dl>
-              </div>
 
-              <div className="rounded-2xl border border-secondary/60 bg-card p-6">
-                <button
-                  onClick={() => window.location.href = "https://wa.me/989123456789"}
-                  className="btn-gold w-full justify-center"
-                >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span className="me-2">مشاوره در واتس‌اپ</span>
-                </button>
-                <a
-                  href={`tel:+989123456789`}
-                  className="btn-ghost-gold w-full justify-center mt-3"
-                >
-                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5a2 2 0 012-2h3.28a1 1 0 01.948.684l1.498 4.493a1 1 0 01-.502 1.21l-2.257 2.257a1 1 0 00-.311.903l-1.09 3.73a1 1 0 00.312 1.211l3.077 3.077a1 1 0 001.414 0l1.586-1.586a1 1 0 011.414 0l2.076 2.077a1 1 0 001.414 0l3.583-3.583a1 1 0 000-1.414l-2.25-2.25a1 1 0 00-1.414 0l-3.086 3.086a1 1 0 01-.904.312l-1.49-1.49a1 1 0 01-.312-.904l-.903-3.085a1 1 0 00-.903-.312l-3.086-3.086a1 1 0 00-1.414 0l-2.25 2.25a1 1 0 01-.312.904l-.903 3.085a1 1 0 01-.903.312l-3.086 3.086a1 1 0 01-.904-.312l-1.49-1.49a1 1 0 01-.312-.904L6.014 6.013a1 1 0 01.312-.904l2.25-2.25a1 1 0 011.414 0l3.584-3.584a1 1 0 011.414 0l3.086 3.086a1 1 0 010 1.414l-2.25 2.25a1 1 0 01-.904.312z" />
-                  </svg>
-                  <span className="me-2">تماس تلفنی</span>
-                </a>
+            <div className="relative overflow-hidden rounded-[calc(var(--radius)+0.35rem)] border border-primary/25 bg-[radial-gradient(ellipse_at_80%_0%,hsl(var(--primary)/0.14),transparent_55%),hsl(var(--card))] p-5 sm:p-7">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="ds-title text-base sm:text-lg">پارچهٔ همین دسته را ببینید</p>
+                  <p className="mt-1 font-body text-sm leading-7 text-muted-foreground">
+                    برای دیدن مدل‌ها و ترکیب رنگ‌های مرتبط، کاتالوگ را مرور کنید.
+                  </p>
+                </div>
+                <Link href={catalogHref} className="ds-btn ds-btn--primary ds-btn--sm shrink-0">
+                  مشاهده کاتالوگ
+                  <ArrowLeft className="h-4 w-4" aria-hidden />
+                </Link>
               </div>
             </div>
           </div>
+
+          <aside className="order-first space-y-4 lg:order-none lg:sticky lg:top-[calc(var(--ds-header-h)+1.25rem)]">
+            <div className="ds-card p-5">
+              <h2 className="ds-title text-base">اطلاعات پروژه</h2>
+              <dl className="mt-4 space-y-3.5">
+                <div className="flex items-center justify-between gap-3 border-b border-border/50 pb-3">
+                  <dt className="font-body text-xs text-muted-foreground">دسته‌بندی</dt>
+                  <dd className="font-body text-sm text-foreground">{categoryLabel}</dd>
+                </div>
+                {subcategory ? (
+                  <div className="flex items-center justify-between gap-3 border-b border-border/50 pb-3">
+                    <dt className="font-body text-xs text-muted-foreground">زیردسته</dt>
+                    <dd className="font-body text-sm text-foreground">{subcategory}</dd>
+                  </div>
+                ) : null}
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="font-body text-xs text-muted-foreground">تعداد تصاویر</dt>
+                  <dd className="font-body text-sm text-foreground">
+                    {(allImages.length || 1).toLocaleString("fa-IR")}
+                  </dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="ds-card p-5">
+              <p className="font-body text-sm leading-7 text-muted-foreground">
+                برای اجرای مشابه در فضای خود، مشاوره و برآورد رایگان بگیرید.
+              </p>
+              <a href={SITE_PHONE_HREF} className="ds-btn ds-btn--primary ds-btn--sm mt-4 w-full">
+                <Phone className="h-4 w-4" aria-hidden />
+                <span dir="ltr">{SITE_PHONE_DISPLAY}</span>
+              </a>
+              <ConsultationButton
+                className="ds-btn ds-btn--outline ds-btn--sm mt-2 w-full"
+                message={`برای اجرای مشابه با «${title}» مشاوره می‌خوام`}
+              >
+                درخواست مشاوره
+              </ConsultationButton>
+            </div>
+          </aside>
+        </div>
+
+        {/* Similar Projects */}
+        <section className="mt-12 border-t border-border/60 pt-8">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="ds-eyebrow">پیشنهاد بعدی</p>
+              <h2 className="ds-title mt-1 text-lg sm:text-xl">پروژه‌های مشابه</h2>
+            </div>
+            {relatedProjects.length > 0 ? (
+              <Link href={projectsHref} className="ds-arrow-link">
+                همه نمونه‌ها
+              </Link>
+            ) : null}
+          </div>
+
+          {relatedLoading ? (
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-3">
+              {[...Array(3)].map((_, index) => (
+                <div key={index} className="animate-pulse">
+                  <div className="aspect-[4/3] rounded-2xl bg-secondary/30" />
+                  <div className="mt-3 h-5 w-3/4 rounded bg-secondary/30" />
+                  <div className="mt-2 h-4 w-1/2 rounded bg-secondary/30" />
+                </div>
+              ))}
+            </div>
+          ) : relatedError ? (
+            <div className="py-6 text-center">
+              <p className="font-body text-sm text-muted-foreground">{relatedError}</p>
+              <button
+                type="button"
+                onClick={() => setRelatedRetryCount((count) => count + 1)}
+                className="ds-btn ds-btn--outline ds-btn--sm mt-3"
+              >
+                تلاش دوباره
+              </button>
+            </div>
+          ) : relatedProjects.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-border/70 py-10 text-center font-body text-sm text-muted-foreground">
+              پروژه مشابهی در این دسته ثبت نشده است.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-3">
+              {relatedProjects.map((related) => (
+                <Link
+                  key={related.id}
+                  href={projectDetailHref(related.id)}
+                  className="group block overflow-hidden rounded-2xl border border-border/70 bg-card transition-colors hover:border-primary/45"
+                >
+                  <div className="relative aspect-[4/3] overflow-hidden">
+                    {related.cover_image ? (
+                      <OptimizedImage
+                        src={related.cover_image}
+                        alt={related.title}
+                        fill
+                        sizes="(max-width: 640px) 50vw, 33vw"
+                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="absolute inset-0 bg-secondary/40" />
+                    )}
+                    <div className="ds-scrim" />
+                  </div>
+                  <div className="p-3.5 sm:p-4">
+                    <h3 className="font-display text-sm font-bold leading-6 text-foreground transition-colors group-hover:text-primary sm:text-base">
+                      {related.title}
+                    </h3>
+                    {related.subcategory ? (
+                      <p className="mt-1 line-clamp-1 font-body text-xs text-muted-foreground">
+                        {related.subcategory}
+                      </p>
+                    ) : null}
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-6">
+          <Link href={projectsHref} className="ds-arrow-link">
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+            بازگشت به نمونه‌های اجرا
+          </Link>
+          <span className="ds-meta">پرده آنتیک · نمونه اجرا</span>
         </div>
       </div>
 
-      <div className="mx-auto mt-8 flex w-full max-w-4xl flex-col items-start gap-4 px-5 sm:flex-row sm:items-center sm:justify-between lg:px-10">
-        <div>
-          <h2 className="font-display text-lg font-bold text-foreground">پارچهٔ همین دسته را انتخاب کنید</h2>
-          <p className="mt-1 font-body text-sm text-muted-foreground">برای دیدن پارچه‌ها و رندر پرده، به کاتالوگ برگردید.</p>
-        </div>
-        <Link href={catalogHref} className="btn-gold w-full justify-center sm:w-auto">
-          مشاهده کاتالوگ
-        </Link>
-      </div>
-      {returnCategorySlug && (
-        <ProductSlider curtainCategorySlug={returnCategorySlug} categoryName={returnCategorySlug} />
-      )}
     </div>
   );
 }

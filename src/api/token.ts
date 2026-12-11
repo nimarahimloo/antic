@@ -17,4 +17,7 @@ export function setToken(token: string | null) {
 
 export function clearToken() {
   setToken(null);
+  if (typeof document !== "undefined") {
+    document.cookie = "antic_session=; Path=/; Max-Age=0; SameSite=Lax";
+  }
 }

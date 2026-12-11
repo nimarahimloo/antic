@@ -12,7 +12,7 @@ export function ModelGrid({ gridItems, selectedModel, handleModelClick }: ModelG
   const items = gridItems as Array<Record<string, unknown>>;
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+    <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
       {items.map((item, _index) => {
         const itemId = String(item.id);
         const modelProps = {

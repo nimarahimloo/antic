@@ -6,11 +6,20 @@ import Link from "next/link";
 import { useProductDetail, type DetailProduct } from "@/hooks/useProductDetail";
 import { productGallery, storeImage } from "@/lib/storeImage";
 import ProductGallery from "@/components/product/ProductGallery";
+import { ConsultationButton } from "@/components/consultation/ConsultationModal";
 import ProductSpecs from "@/components/product/ProductSpecs";
 import RelatedProjects from "@/components/RelatedProjects";
 import ProductCard from "@/components/ProductCard";
+import { Breadcrumbs } from "@/components/ds/Breadcrumbs";
 import { searchProducts } from "@/rest/store-catalog";
-import { ArrowRight, Phone, Truck, ShieldCheck, Headphones, Store, BadgeCheck, AlertCircle } from "lucide-react";
+import {
+  AlertCircle,
+  Headphones,
+  Phone,
+  ShieldCheck,
+  Store,
+  Truck,
+} from "lucide-react";
 
 export default function ProductDetailPage({ product }: { product: Record<string, unknown> }) {
   const d = useProductDetail(
@@ -41,7 +50,7 @@ export default function ProductDetailPage({ product }: { product: Record<string,
 
     searchProducts({
       categoryId: similarCategoryId,
-      limit: 6,
+      limit: 8,
     })
       .then((res) => {
         if (cancelled) return;
@@ -57,7 +66,11 @@ export default function ProductDetailPage({ product }: { product: Record<string,
       })
       .catch((err) => {
         if (cancelled) return;
-        setSimilarResult({ key: similarKey, products: [], error: err.message || "خطا در بارگذاری محصولات مشابه" });
+        setSimilarResult({
+          key: similarKey,
+          products: [],
+          error: "بارگذاری محصولات مشابه انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.",
+        });
       });
 
     return () => { cancelled = true; };
@@ -73,36 +86,54 @@ export default function ProductDetailPage({ product }: { product: Record<string,
     [d.product]
   );
 
+  const friendlyError = (() => {
+    const raw = String(d.error ?? "");
+    if (/failed to fetch|network|load failed/i.test(raw)) {
+      return "اتصال به سرور برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.";
+    }
+    return /[\u0600-\u06FF]/.test(raw)
+      ? raw
+      : "بارگذاری محصول انجام نشد. دوباره تلاش کنید یا به فروشگاه بازگردید.";
+  })();
+
   if (d.error) {
     return (
-      <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-        <div className="flex flex-col items-center gap-4">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
-            <AlertCircle className="h-6 w-6 text-destructive" />
-          </div>
-          <p className="font-body text-sm text-muted-foreground">{d.error}</p>
-          <button onClick={d.retry} className="btn-ghost-gold">تلاش دوباره</button>
+      <div className="ds-container flex min-h-[60vh] flex-col items-center justify-center gap-4 py-20 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+          <AlertCircle className="h-6 w-6" aria-hidden />
+        </span>
+        <h1 className="ds-display text-2xl">بارگذاری محصول انجام نشد</h1>
+        <p className="font-body text-sm text-muted-foreground" role="alert">{friendlyError}</p>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button type="button" onClick={d.retry} className="ds-btn ds-btn--outline ds-btn--sm">
+            دوباره تلاش کنید
+          </button>
+          <Link href="/shop" className="ds-btn ds-btn--outline ds-btn--sm">
+            بازگشت به فروشگاه
+          </Link>
         </div>
       </div>
     );
   }
+
   if (d.notFound) {
     return (
-      <div className="mx-auto max-w-2xl px-5 py-24 text-center">
-        <div className="flex flex-col items-center gap-4">
-          <h1 className="font-display text-2xl font-black text-foreground">محصول پیدا نشد</h1>
-          <p className="font-body text-sm text-muted-foreground">محصول مورد نظر در دسترس نیست.</p>
-          <Link href="/shop" className="btn-gold">بازگشت به کاتالوگ</Link>
-        </div>
+      <div className="ds-container flex min-h-[60vh] flex-col items-center justify-center gap-3 py-20 text-center">
+        <h1 className="ds-display text-2xl">محصول پیدا نشد</h1>
+        <p className="ds-body text-muted-foreground">محصول مورد نظر در دسترس نیست.</p>
+        <Link href="/shop" className="ds-btn ds-btn--outline ds-btn--sm mt-2">
+          بازگشت به فروشگاه
+        </Link>
       </div>
     );
   }
+
   if (!d.product) {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" />
-          <p className="font-body text-xs text-muted-foreground">در حال بارگذاری...</p>
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary/30 border-t-primary" aria-hidden="true" />
+          <p className="font-body text-xs text-muted-foreground" role="status" aria-live="polite">در حال بارگذاری…</p>
         </div>
       </div>
     );
@@ -110,89 +141,92 @@ export default function ProductDetailPage({ product }: { product: Record<string,
 
   const specRows = [
     { key: "برند", value: "پرده آنتیک" },
-    { key: "نام محصول", value: d.product?.name ?? "" },
     ...(d.product?.categoryName ? [{ key: "دسته‌بندی", value: d.product.categoryName }] : []),
   ];
 
   return (
-    <div className="bg-background pb-24">
-      <div className="mx-auto max-w-7xl px-5 pt-8 lg:px-10 lg:pt-12">
-        <nav className="flex items-center gap-2 font-body text-xs text-muted-foreground">
-          <Link href="/" className="transition-colors hover:text-primary">
-            خانه
-          </Link>
-          <ArrowRight className="h-3 w-3" />
-          <Link href="/shop" className="transition-colors hover:text-primary">
-            کاتالوگ
-          </Link>
-          <ArrowRight className="h-3 w-3" />
-          <span className="text-foreground">{d.product.name}</span>
-        </nav>
+    <div className="bg-background pb-16">
+      <div className="ds-container pt-5 sm:pt-7">
+        <Breadcrumbs
+          items={[
+            { label: "فروشگاه", href: "/shop" },
+            { label: d.product.name },
+          ]}
+        />
       </div>
 
-      <div className="mx-auto max-w-7xl px-5 py-8 lg:px-10 lg:py-12">
-        <div className="grid gap-8 lg:grid-cols-12">
-          {/* Gallery - RTL: right side on desktop, top on mobile */}
-          <div className="lg:col-span-5 lg:order-2">
+      <div className="ds-container mt-5 sm:mt-7">
+        <div className="grid gap-7 lg:grid-cols-12 lg:gap-10">
+          {/* Gallery first in DOM and visually at every breakpoint */}
+          <div className="lg:col-span-5">
             <ProductGallery images={images} focusUrl={null} productName={d.product?.name ?? ""} />
           </div>
 
-          {/* Details - RTL: left side on desktop, bottom on mobile */}
-          <div className="lg:col-span-7 lg:order-1">
-            <div className="rounded-2xl border border-secondary/60 bg-card p-6 lg:p-8">
-              <div className="flex items-center gap-2 mb-4">
-                <Store className="h-4 w-4 text-primary" />
-                <span className="font-display text-xs font-bold text-primary">کاتالوگ پرده آنتیک</span>
-                <BadgeCheck className="h-4 w-4 text-primary" />
+          {/* Details second */}
+          <div className="lg:col-span-7">
+            <div className="lg:sticky lg:top-[calc(var(--ds-header-h)+1.25rem)]">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/10 px-3 py-1 font-body text-xs text-primary">
+                  <Store className="h-3.5 w-3.5" aria-hidden />
+                  فروشگاه پرده آنتیک
+                </span>
+                {d.product.categoryName ? (
+                  <span className="rounded-full border border-border/70 px-3 py-1 font-body text-xs text-muted-foreground">
+                    {d.product.categoryName}
+                  </span>
+                ) : null}
               </div>
-              <h1 className="font-display text-2xl font-black leading-snug text-foreground lg:text-3xl">
+
+              <h1 className="ds-display mt-4 text-[1.65rem] leading-snug sm:text-4xl">
                 {d.product.name}
               </h1>
 
-              {d.product.plainDescription && (
-                <div
-                  className="mt-7 font-body text-sm leading-8 text-muted-foreground"
-                >
-                  {d.product.plainDescription}
-                </div>
-              )}
-
-              <a
-                href={SITE_PHONE_HREF}
-                aria-label={`ثبت سفارش تلفنی ${d.product.name}`}
-                className="btn-gold mt-8 inline-flex w-full items-center justify-center gap-2"
-                style={{ minHeight: 48 }}
-              >
-                <Phone className="h-4 w-4" />
-                ثبت سفارش تلفنی
-              </a>
-
-              <div className="mt-8 grid grid-cols-3 gap-3 border-t border-secondary/60 pt-6">
-                <Trust icon={<Truck className="h-5 w-5" />} title="ارسال سریع" />
-                <Trust icon={<ShieldCheck className="h-5 w-5" />} title="ضمانت اصالت" />
-                <Trust icon={<Headphones className="h-5 w-5" />} title="پشتیبانی" />
+              <div className="mt-6 grid grid-cols-3 gap-2.5 border-y border-border/60 py-4 sm:gap-3">
+                <Trust icon={<Truck className="h-4 w-4" />} title="ارسال سریع" hint="تحویل منظم" />
+                <Trust icon={<ShieldCheck className="h-4 w-4" />} title="ضمانت اصالت" hint="تولید پرده آنتیک" />
+                <Trust icon={<Headphones className="h-4 w-4" />} title="پشتیبانی" hint="پاسخگویی در ساعات کاری" />
               </div>
+
+              <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
+                <a
+                  href={SITE_PHONE_HREF}
+                  aria-label={`ثبت سفارش تلفنی ${d.product.name}`}
+                  className="ds-btn ds-btn--primary w-full sm:w-auto"
+                >
+                  <Phone className="h-4 w-4" aria-hidden />
+                  ثبت سفارش تلفنی
+                </a>
+                <ConsultationButton
+                  className="ds-btn ds-btn--outline w-full sm:w-auto"
+                  aria-label={`درخواست مشاوره درباره ${d.product.name}`}
+                  message={`برای محصول «${d.product.name}» مشاوره می‌خوام`}
+                >
+                  درخواست مشاوره
+                </ConsultationButton>
+              </div>
+
+              <p className="mt-3 font-body text-xs leading-6 text-muted-foreground">
+                برای انتخاب رنگ، جنس و هماهنگی ارسال، کارشناس ما در ساعات کاری پاسخگو است.
+              </p>
             </div>
           </div>
         </div>
 
-        <div className="mt-14 grid gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-8">
-            <div className="rounded-2xl border border-secondary/60 bg-card p-6 lg:p-8">
-              <h2 className="font-display text-lg font-black text-foreground mb-4">معرفی محصول</h2>
-              <div className="gold-rule my-5 w-16" />
-              {d.product.plainDescription ? (
-                <div
-                  className="font-body text-sm leading-8 text-muted-foreground"
-                >
-                  {d.product.plainDescription}
-                </div>
-              ) : (
-                <p className="font-body text-sm text-muted-foreground">معرفی این محصول به‌زودی تکمیل می‌شود.</p>
-              )}
+        <div className="mt-12 grid gap-5 lg:mt-16 lg:grid-cols-12 lg:gap-8">
+          <div className="lg:col-span-7">
+            <div className="ds-card h-full p-5 sm:p-7">
+              <p className="ds-eyebrow">معرفی محصول</p>
+              <h2 className="ds-title mt-2 text-lg sm:text-xl">جزئیات و کاربرد</h2>
+              <div className="mt-4 font-body text-sm leading-8 text-muted-foreground">
+                {d.product.plainDescription ? (
+                  <p>{d.product.plainDescription}</p>
+                ) : (
+                  <p>معرفی این محصول به‌زودی تکمیل می‌شود. برای دریافت جزئیات با ما تماس بگیرید.</p>
+                )}
+              </div>
             </div>
           </div>
-          <div className="lg:col-span-4">
+          <div className="lg:col-span-5">
             <ProductSpecs rows={specRows} />
           </div>
         </div>
@@ -201,65 +235,81 @@ export default function ProductDetailPage({ product }: { product: Record<string,
       {/* Related Projects Section */}
       <RelatedProjects
         productId={d.product?.id ?? ""}
-        productCategorySlug={d.product?.categoryId ? undefined : undefined}
+        productCategorySlug={undefined}
         limit={6}
       />
 
       {/* Similar Products Section */}
-      <section className="border-t border-secondary/60 bg-background pt-16 pb-8">
-        <div className="mx-auto max-w-7xl px-5 lg:px-10">
-          <div className="mb-6 flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-foreground">
-              محصولات مشابه
-            </h2>
+      <section className="ds-container mt-12 sm:mt-16">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-t border-border/60 pt-8">
+          <div>
+            <p className="ds-eyebrow">ادامه انتخاب</p>
+            <h2 className="ds-title mt-1 text-lg sm:text-xl">محصولات مشابه</h2>
           </div>
+          <Link href="/shop" className="ds-arrow-link">
+            همه محصولات
+          </Link>
+        </div>
 
-          {similarLoading ? (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+        {similarLoading ? (
+          <>
+            <p className="sr-only" role="status">در حال بارگذاری محصولات مشابه…</p>
+            <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4" aria-hidden="true">
               {[...Array(4)].map((_, i) => (
-                <div key={i} className="animate-pulse rounded-2xl border border-secondary/50 bg-card/40 p-5">
-                  <div className="aspect-[4/5] rounded-xl bg-secondary/30 mb-3" />
-                  <div className="h-4 w-3/4 rounded bg-secondary/30 mb-1.5" />
+                <div key={i} className="animate-pulse rounded-2xl border border-border/60 bg-card p-4">
+                  <div className="mb-3 aspect-[4/5] rounded-xl bg-secondary/30" />
+                  <div className="mb-1.5 h-4 w-3/4 rounded bg-secondary/30" />
                   <div className="h-3 w-1/2 rounded bg-secondary/30" />
                 </div>
               ))}
             </div>
-          ) : similarError ? (
-            <div className="py-8 text-center" role="alert">
-              <p className="font-body text-sm text-destructive">{similarError}</p>
-              <button
-                type="button"
-                onClick={() => setSimilarRetryCount((count) => count + 1)}
-                className="mt-3 min-h-10 rounded-full border border-destructive/40 px-4 py-2 text-sm font-bold text-destructive underline-offset-4 hover:underline"
-              >
-                تلاش دوباره
-              </button>
-            </div>
-          ) : similarProducts.length === 0 ? (
-            <p className="font-body text-sm text-muted-foreground text-center py-8">
-              محصول مشابهی در این دسته ثبت نشده است.
-            </p>
-          ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-              {similarProducts.map((p) => (
-                <ProductCard
-                  key={p.id}
-                  product={p as { id: string; slug: string; name: string; image?: string; [key: string]: unknown }}
-                />
-              ))}
-            </div>
-          )}
-        </div>
+          </>
+        ) : similarError ? (
+          <div className="py-8 text-center" role="alert">
+            <p className="font-body text-sm text-destructive">{similarError}</p>
+            <button
+              type="button"
+              onClick={() => setSimilarRetryCount((count) => count + 1)}
+              className="ds-btn ds-btn--outline ds-btn--sm mt-3"
+            >
+              دوباره تلاش کنید
+            </button>
+          </div>
+        ) : similarProducts.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-border/70 py-10 text-center font-body text-sm text-muted-foreground">
+            محصول مشابهی در این دسته ثبت نشده است.
+          </p>
+        ) : (
+          <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
+            {similarProducts.map((p) => (
+              <ProductCard
+                key={p.id}
+                product={p as { id: string; slug: string; name: string; image?: string; [key: string]: unknown }}
+              />
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );
 }
 
-function Trust({ icon, title }: { icon: React.ReactNode; title: string }) {
+function Trust({
+  icon,
+  title,
+  hint,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  hint: string;
+}) {
   return (
-    <div className="flex flex-col items-center gap-2 text-center">
-      <span className="flex h-12 w-12 items-center justify-center rounded-full border border-primary/40 text-primary">{icon}</span>
-      <span className="font-display text-[11px] font-bold text-foreground">{title}</span>
+    <div className="flex flex-col items-center gap-1.5 text-center">
+      <span className="flex h-9 w-9 items-center justify-center rounded-full border border-primary/30 bg-primary/5 text-primary">
+        {icon}
+      </span>
+      <span className="font-display text-xs font-bold text-foreground">{title}</span>
+      <span className="font-body text-xs text-muted-foreground">{hint}</span>
     </div>
   );
 }

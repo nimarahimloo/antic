@@ -126,6 +126,7 @@ const ALLOWED: Record<string, Set<string>> = {
     "categorySlug",
     "subcategory",
     "collectionIds",
+    "relatedCurtainModelIds",
     "seoTitle",
     "seoDescription",
     "seoCanonicalUrl",
@@ -288,6 +289,11 @@ export function toApiForViewer(
     typeof row.installStatus === "string" ? row.installStatus : null,
     role,
   );
+  // Match /render/install masking: non-admins only see the approved state;
+  // pending/rejected reviews are an internal admin signal.
+  if (role !== "admin" && out.install_status !== "approved") {
+    out.install_status = null;
+  }
   return out;
 }
 

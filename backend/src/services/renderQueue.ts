@@ -197,21 +197,37 @@ export async function renderOneModel(modelId: string, opts?: { regenerate?: bool
 export async function runBatch(opts?: {
   regenerate?: boolean;
   limit?: number;
+  modelIds?: string[];
 }) {
   if (state.running) throw new Error("یک صف تولید از قبل در حال اجراست");
 
   const regenerate = !!opts?.regenerate;
   const limit = Math.min(opts?.limit || 200, 2000);
+  const requestedIds = [
+    ...new Set(
+      (opts?.modelIds || [])
+        .map((id) => String(id || "").trim())
+        .filter(Boolean),
+    ),
+  ].slice(0, 500);
 
   const all = await prisma.curtainModel.findMany({
+    where: requestedIds.length ? { id: { in: requestedIds } } : undefined,
     orderBy: { updatedAt: "desc" },
-    take: Math.min(limit * 4, 20000),
+    take: requestedIds.length ? requestedIds.length : Math.min(limit * 4, 20000),
   });
 
+  // Keep the admin's picker order when specific fabrics were selected.
+  const byId = new Map(all.map((m) => [m.id, m]));
+  const candidates = requestedIds.length
+    ? requestedIds.map((id) => byId.get(id)).filter((m): m is (typeof all)[number] => Boolean(m))
+    : all;
+
   const threshold = autoApproveThreshold();
-  const targets = all
+  const targets = candidates
     .filter((m) => {
       if (!m.image) return false;
+      if (requestedIds.length) return true;
       if (regenerate) return true;
       if (!m.installImage) return true;
       if (m.installStatus === "rejected") return true;
@@ -220,7 +236,7 @@ export async function runBatch(opts?: {
         return true;
       return false;
     })
-    .slice(0, limit);
+    .slice(0, requestedIds.length || limit);
 
   state.running = true;
   state.processed = 0;
@@ -237,7 +253,9 @@ export async function runBatch(opts?: {
     for (const m of targets) {
       state.currentModelId = m.id;
       try {
-        const r = await renderOneModel(m.id, { regenerate });
+        // Explicitly selected fabrics are always re-rendered; the picker is an
+        // explicit admin action, not a background queue sweep.
+        const r = await renderOneModel(m.id, { regenerate: regenerate || requestedIds.length > 0 });
         state.processed++;
         if (typeof r.score === "number") {
           scoreSum += r.score;

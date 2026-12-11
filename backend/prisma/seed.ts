@@ -94,15 +94,18 @@ async function seedAdmin() {
   const existing = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
   const passwordHash = await bcrypt.hash(password, 10);
   if (existing) {
-    if (existing.role !== "admin") {
-      await prisma.user.update({
-        where: { id: existing.id },
-        data: { role: "admin", passwordHash },
-      });
-      console.log(`Admin role updated for ${email}`);
-    } else {
-      console.log(`Admin exists: ${email} — unchanged`);
-    }
+    // Keep the seeded admin in sync with ADMIN_EMAIL/ADMIN_PASSWORD env vars
+    // (role, credentials, display name) so rotating env secrets takes effect
+    // on re-seed instead of silently keeping the first-ever password.
+    await prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        role: "admin",
+        passwordHash,
+        fullName: existing.fullName || "Admin",
+      },
+    });
+    console.log(`Admin synced: ${email}`);
     return;
   }
   await prisma.user.create({

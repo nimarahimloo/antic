@@ -35,6 +35,8 @@ interface PageState {
 
 interface UseShopReturn {
   categories: Category[];
+  categoriesError: string | null;
+  retryCategories: () => void;
   activeCategory: Category | null;
   setActiveCategory: (cat: Category | null) => void;
   sort: string;
@@ -64,6 +66,8 @@ export function useShop({
   initialNextCursor,
 }: UseShopOptions = {}): UseShopReturn {
   const [categories, setCategories] = useState<Category[]>(initialCategories || []);
+  const [categoriesError, setCategoriesError] = useState<string | null>(null);
+  const [categoriesAttempt, setCategoriesAttempt] = useState(0);
   const [activeCategory, setActiveCategory] = useState<Category | null>(null);
   const [sort, setSort] = useState("featured");
   const [filters, setFilters] = useState<Record<string, unknown>>({});
@@ -106,15 +110,23 @@ export function useShop({
       queryCategories({ limit: 100 })
     )
       .then(({ categories: list }) => {
-        if (alive) setCategories((list || []).filter((c) => c.visible !== false && c.slug !== SYSTEM_CATEGORY_SLUG));
+        if (alive) {
+          setCategoriesError(null);
+          setCategories((list || []).filter((c) => c.visible !== false && c.slug !== SYSTEM_CATEGORY_SLUG));
+        }
       })
-      .catch(() => {
-        if (alive) setCategories([]);
+      .catch((e) => {
+        if (alive) {
+          setCategoriesError(apiErrorMessage(e) || "بارگذاری دسته‌بندی‌ها انجام نشد.");
+          setCategories([]);
+        }
       });
     return () => {
       alive = false;
     };
-  }, []);
+  }, [categoriesAttempt]);
+
+  const retryCategories = useCallback(() => setCategoriesAttempt((n) => n + 1), []);
 
   useEffect(() => {
     if (initialProductsKey.current !== null) {
@@ -209,6 +221,8 @@ export function useShop({
   const current = page.key === key;
   return {
     categories,
+    categoriesError,
+    retryCategories,
     activeCategory,
     setActiveCategory,
     sort,

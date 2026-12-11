@@ -9,20 +9,14 @@ import { productImage } from "@/lib/storeImage";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
 import { autoplayRailStep, scrollRailBy } from "@/lib/rtl-scroll";
 
-interface ProductSliderProps {
-  /** Filters products explicitly assigned to a curtain catalog category. */
-  curtainCategorySlug?: string;
-  categoryName?: string;
-}
-
-export default function ProductSlider({ curtainCategorySlug, categoryName }: ProductSliderProps) {
+export default function ProductSlider() {
   const [productsResult, setProductsResult] = useState<{
     queryKey: string;
     products: Record<string, unknown>[];
     error: string | null;
   } | null>(null);
   const [retryCount, setRetryCount] = useState(0);
-  const queryKey = JSON.stringify([curtainCategorySlug || "__featured__", retryCount]);
+  const queryKey = JSON.stringify(["__featured__", retryCount]);
   const currentProductsResult = productsResult?.queryKey === queryKey ? productsResult : null;
   const products = currentProductsResult?.products ?? [];
   const loading = !currentProductsResult;
@@ -34,7 +28,7 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
 
   useEffect(() => {
     let alive = true;
-    searchProducts({ limit: 16, curtainCategorySlug })
+    searchProducts({ limit: 16 })
       .then((res) => {
         if (alive) {
           setProductsResult({
@@ -45,12 +39,12 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
         }
       })
       .catch(() => {
-        if (alive) setProductsResult({ queryKey, products: [], error: "بارگذاری محصولات مرتبط ناموفق بود." });
+        if (alive) setProductsResult({ queryKey, products: [], error: "محصولات بارگذاری نشدند. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید." });
       });
     return () => {
       alive = false;
     };
-  }, [curtainCategorySlug, queryKey]);
+  }, [queryKey]);
 
   const pauseAuto = useCallback(() => {
     setPaused(true);
@@ -116,8 +110,6 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
 
   const onPointerDown = (e: React.PointerEvent) => {
     const el = scrollerRef.current;
-    // Preserve native horizontal touch scrolling and let product links receive
-    // their clicks; mouse-drag remains available from the rail gap.
     if (!el || e.pointerType === "touch" || (e.target instanceof Element && e.target.closest("a, button"))) return;
     if (e.pointerType === "mouse" && e.button !== 0) return;
     dragRef.current = { active: true, startX: e.clientX, scrollLeft: el.scrollLeft, pointerId: e.pointerId };
@@ -144,26 +136,27 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
 
   if (!loading && !products.length && !error) return null;
 
+  // Responsive card widths: 44px mobile, 56px sm, 72px md, 84px lg
   return (
-    <section className="ds-section relative" aria-labelledby="product-rail-heading">
+    <section className="ds-section ds-section--line bg-card/20" aria-labelledby="product-rail-heading">
       <div className="ds-container">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 text-start">
             <p className="ds-eyebrow">فروشگاه</p>
-            <h2 id="product-rail-heading" className="ds-title mt-1">
-              {categoryName ? `محصولات مرتبط با ${categoryName}` : "محصولات منتخب"}
+            <h2 id="product-rail-heading" className="ds-title mt-2">
+              <span className="text-gold-gradient">اکسسوری‌ها</span>ی منتخب
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={() => scrollByDir(-1)} aria-label="قبلی" className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/40 bg-card text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
-              <ChevronRight className="h-4 w-4" aria-hidden />
+            <button type="button" onClick={() => scrollByDir(-1)} aria-label="قبلی" className="ds-icon-btn">
+              <ChevronRight className="h-4 w-4 rotate-180" aria-hidden />
             </button>
-            <button type="button" onClick={() => scrollByDir(1)} aria-label="بعدی" className="flex h-10 w-10 items-center justify-center rounded-full border border-primary/40 bg-card text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
-              <ChevronLeft className="h-4 w-4" aria-hidden />
+            <button type="button" onClick={() => scrollByDir(1)} aria-label="بعدی" className="ds-icon-btn">
+              <ChevronLeft className="h-4 w-4 rotate-180" aria-hidden />
             </button>
-            <Link href="/shop" className="ms-2 inline-flex items-center gap-2 font-display text-sm font-bold text-primary">
+            <Link href="/shop" className="ds-arrow-link ms-2 hidden sm:inline-flex">
               همه محصولات
-              <ArrowLeft className="h-4 w-4" aria-hidden />
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             </Link>
           </div>
         </div>
@@ -171,7 +164,7 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
         <div
           ref={scrollerRef}
           dir="rtl"
-          className="flex cursor-grab gap-5 overflow-x-auto pb-2 no-scrollbar active:cursor-grabbing"
+          className="-mx-[var(--ds-gutter)] flex cursor-grab gap-4 overflow-x-auto px-[var(--ds-gutter)] pb-4 no-scrollbar active:cursor-grabbing"
           style={{ touchAction: "pan-x" }}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
@@ -185,18 +178,18 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
               <button
                 type="button"
                 onClick={() => setRetryCount((attempt) => attempt + 1)}
-                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-destructive/40 px-4 py-2 font-body text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
+                className="ds-btn ds-btn--outline ds-btn--sm"
               >
-                تلاش دوباره
+                دوباره تلاش کنید
               </button>
             </div>
           )}
           {!error && loading && [1, 2, 3, 4].map((i) => (
-            <div key={i} className="w-56 shrink-0 overflow-hidden rounded-2xl border border-secondary/50 bg-card sm:w-64" aria-hidden="true">
-              <div className="aspect-[4/5] animate-pulse bg-secondary/30" />
+            <div key={i} className="w-44 shrink-0 overflow-hidden rounded-2xl border border-border/60 bg-card sm:w-56 md:w-64 lg:w-72" aria-hidden="true">
+              <div className="aspect-[4/5] animate-pulse bg-secondary/40" />
               <div className="space-y-3 p-4">
-                <div className="h-4 w-4/5 animate-pulse rounded bg-secondary/30" />
-                <div className="h-3 w-2/3 animate-pulse rounded bg-secondary/20" />
+                <div className="h-4 w-4/5 animate-pulse rounded bg-secondary/40" />
+                <div className="h-3 w-2/3 animate-pulse rounded bg-secondary/25" />
               </div>
             </div>
           ))}
@@ -204,29 +197,35 @@ export default function ProductSlider({ curtainCategorySlug, categoryName }: Pro
             const product = p as { id: string; slug: string; name: string };
             const img = productImage(p);
             return (
-              <article key={product.id} className="group flex w-56 shrink-0 flex-col overflow-hidden rounded-2xl border border-secondary/60 bg-card sm:w-64">
-                <Link href={`/product/${product.slug}`} className="relative aspect-[4/5] overflow-hidden bg-secondary/20">
+              <article key={product.id} className="group flex w-44 shrink-0 flex-col overflow-hidden rounded-2xl border border-border/70 bg-card transition-colors duration-300 hover:border-primary/40 sm:w-56 md:w-64 lg:w-72">
+                <Link href={`/product/${product.slug}`} className="ds-media block aspect-[4/5]">
                   {img ? (
                     <OptimizedImage
                       src={img}
                       alt={product.name}
                       fill
-                      sizes="(max-width: 640px) 224px, 256px"
-                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      sizes="(max-width: 640px) 176px, (max-width: 1024px) 224px, 280px"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
                     />
                   ) : (
                     <div className="flex h-full items-center justify-center font-body text-xs text-muted-foreground">بدون تصویر</div>
                   )}
                 </Link>
-                <div className="flex flex-1 flex-col p-4 text-start">
+                <div className="flex flex-1 flex-col p-3.5 text-start sm:p-4">
                   <Link href={`/product/${product.slug}`}>
-                    <h3 className="line-clamp-2 font-display text-sm font-bold leading-6 text-foreground">{product.name}</h3>
+                    <h3 className="line-clamp-2 font-display text-sm font-bold leading-6 text-foreground transition-colors group-hover:text-primary">
+                      {product.name}
+                    </h3>
                   </Link>
-                  <div className="mt-auto flex items-center justify-between gap-2 pt-4">
-                    <span className="font-body text-xs text-muted-foreground">ثبت سفارش تلفنی</span>
-                    <a href={SITE_PHONE_HREF} className="inline-flex items-center gap-1.5 rounded-full border border-primary/50 bg-primary/10 px-3 py-1.5 font-display text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground">
-                      <Phone className="h-3.5 w-3.5" aria-hidden />
-                      ثبت سفارش
+                  <div className="mt-auto flex items-center justify-between gap-2 pt-3">
+                    <span className="font-body text-xs text-muted-foreground">سفارش تلفنی</span>
+                    <a
+                      href={SITE_PHONE_HREF}
+                      aria-label={`تماس برای سفارش ${product.name}`}
+                      className="inline-flex items-center gap-1 rounded-full border border-primary/40 px-2.5 py-1 font-display text-xs font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
+                    >
+                      <Phone className="h-3 w-3" aria-hidden />
+                      تماس
                     </a>
                   </div>
                 </div>

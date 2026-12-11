@@ -112,6 +112,94 @@ const STYLE_HINTS: { keys: string[]; slugs: string[]; tip: string }[] = [
 
 const COLOR_WORDS = ["کرم", "بژ", "طوسی", "خاکستری", "سفید", "مشکی", "ذغالی", "قهوه", "طلایی", "نوک مدادی", "خاکی", "نسکافه", "آبی", "سبز"];
 
+/** Mirrors src/lib/siteContact.ts — the backend package cannot import the frontend source. */
+const SITE_PHONE_DISPLAY_FA = "۰۲۱-۹۱۰۰۰۰۰۰";
+const SITE_PHONE_TEL = "tel:02191000000";
+
+const MECHANISM_SLUGS = new Set([
+  "shade", "zebra", "roman", "pleated", "pleated-manual", "pleated-chain",
+  "turk-panel", "panel", "roller", "cubism",
+]);
+
+export type LightNeed = "dark" | "bright" | "control";
+export type StyleNeed = "modern" | "classic";
+
+export interface ConsultNeeds {
+  room: string | null;
+  light: LightNeed | null;
+  style: StyleNeed | null;
+  colors: string[];
+  mechanismNamed: boolean;
+}
+
+function lastMentionIndex(text: string, keys: string[]): number {
+  let best = -1;
+  for (const key of keys) {
+    const at = text.lastIndexOf(normalize(key));
+    if (at > best) best = at;
+  }
+  return best;
+}
+
+const ROOM_MENTIONS: Array<[string, string[]]> = [
+  ["اتاق خواب", ["اتاق خواب", "اتاقخواب", "خوابگاه"]],
+  ["آشپزخانه", ["آشپزخانه", "اشپزخانه", "kitchen"]],
+  ["فضای کاری", ["دفتر", "اداری", "شرکت", "office"]],
+  ["هتل", ["هتل", "hotel"]],
+  ["ویلا", ["ویلا", "villa"]],
+  ["نشیمن", ["نشیمن", "پذیرایی", "سالن", "لابی", "living"]],
+];
+
+/**
+ * Extract what the customer has actually told us so far (across the whole
+ * conversation). The most recent mention wins, so "روشن‌تر" after "تاریک"
+ * correctly overrides the earlier preference during refinement.
+ */
+export function extractConsultNeeds(fullNorm: string, namedCategorySlugs: string[]): ConsultNeeds {
+  let room: string | null = null;
+  let roomAt = -1;
+  for (const [label, keys] of ROOM_MENTIONS) {
+    const at = lastMentionIndex(fullNorm, keys);
+    if (at > roomAt) {
+      roomAt = at;
+      room = label;
+    }
+  }
+
+  const darkAt = lastMentionIndex(fullNorm, ["بلک اوت", "تاریک", "تاریکی", "نور نده", "نور نیاد"]);
+  const brightAt = lastMentionIndex(fullNorm, ["روشن", "دلباز", "شفاف", "نور طبیعی", "پرنور", "نورگیر"]);
+  const controlAt = lastMentionIndex(fullNorm, ["کنترل نور", "نور را کنترل", "نور رو کنترل"]);
+  let light: LightNeed | null = null;
+  let lightAt = -1;
+  if (darkAt >= 0) { light = "dark"; lightAt = darkAt; }
+  if (controlAt > lightAt) { light = "control"; lightAt = controlAt; }
+  if (brightAt > lightAt) { light = "bright"; lightAt = brightAt; }
+  if (lightAt < 0) {
+    const mechAt = lastMentionIndex(fullNorm, ["زبرا", "شید", "رولر", "zebra", "shade", "roller"]);
+    if (mechAt >= 0) light = "control";
+  }
+
+  const modernAt = lastMentionIndex(fullNorm, ["مدرن", "مینیمال", "modern", "minimal"]);
+  const classicAt = lastMentionIndex(fullNorm, ["کلاسیک", "لوکس", "مجلل", "سنتی", "classic"]);
+  let style: StyleNeed | null = null;
+  if (modernAt < 0 && classicAt < 0) style = null;
+  else style = classicAt > modernAt ? "classic" : "modern";
+
+  return {
+    room,
+    light,
+    style,
+    colors: COLOR_WORDS.filter((c) => fullNorm.includes(normalize(c))),
+    mechanismNamed: namedCategorySlugs.some((slug) => MECHANISM_SLUGS.has(slug)),
+  };
+}
+
+const LIGHT_PHRASE: Record<LightNeed, string> = {
+  dark: "تاریک و خصوصی (بلک‌اوت)",
+  bright: "روشن و دلباز",
+  control: "با کنترل نور",
+};
+
 function detectHints(text: string) {
   const t = expandText(text);
   return STYLE_HINTS.filter((h) => h.keys.some((k) => t.includes(normalize(k))));
@@ -222,6 +310,11 @@ type Intent =
   | "rude"
   | "process"
   | "material"
+  | "hours"
+  | "address"
+  | "delivery"
+  | "payment"
+  | "warranty"
   | "unknown";
 
 function detectIntent(raw: string): Intent {
@@ -230,17 +323,22 @@ function detectIntent(raw: string): Intent {
   if (/^(ممنون|مرسی|تشکر|thanks|thank you|خداحافظ|bye)[\s!.؟?]*$/i.test(n)) return "thanks";
   if (/^(آره|بله|باشه|اوکی|ok|yes|نه|نخیر|no)$/i.test(n)) return "yesno";
   if (/احمق|خر|لعنت|آشغال/.test(n)) return "rude";
+  if (/ساعت کاری|ساعت بازدید|چه روزی|شنبه|پنجشنبه|باز هستید|بازید/.test(n)) return "hours";
+  if (/آدرس|نشانی|لوکیشن|نمایشگاه کجا|کجا هستید/.test(n)) return "address";
+  if (/ارسال|شهرستان|تحویل|نصب در|اجرا در/.test(n)) return "delivery";
+  if (/پرداخت|قسطی|قسط|بیعانه|پیش.?پرداخت|شرایط پرداخت/.test(n)) return "payment";
+  if (/گارانتی|ضمانت|مرجوع|بازگشت|تعویض/.test(n)) return "warranty";
   if (/نمونه\s*کار|نمونه\s*اجرا|پروژه|گالری\s*کار|کارهای\s*(شما|قبلی)|اجرا\s*شده/.test(n)) return "projects";
   if (/قیمت|هزینه|مبلغ|بودجه|تخفیف|ارزان|گران|چقدر\s*(پول|هزینه|میشه|میشود)|چند\s*(تومان|میلیون|هزار|پول)|حساب\s*(میشه|میشود|کن)|هزینه\s*نصب/.test(n))
     return "price";
   if (/نصب|اندازه\s*گیری|بازدید|دوخت|نصاب|اندازه\s*بگیر/.test(n)) return "install";
   if (/فروشگاه|اکسسوری|یراق|قلاب|محصول\s*فروش|ریل\s*پرده/.test(n)) return "shop";
   if (/درباره\s*(ما|شرکت)|شرکت\s*آنتیک|سابقه|برند|کی\s*هستید|چند\s*سال/.test(n)) return "about";
-  if (/تماس|آدرس|تلفن|واتساپ|محل\s*نمایش|شعبه|شماره\s*تماس|هماهنگ|مشاوره\s*بگیر|زنگ|تماس\s*بگیر|کجا\s*هستید/.test(n))
+  if (/تماس|مدیریت|آدرس|تلفن|واتساپ|محل\s*نمایش|شعبه|شماره\s*تماس|هماهنگ|مشاوره\s*بگیر|زنگ|تماس\s*بگیر|کجا\s*هستید/.test(n))
     return "contact";
   if (/شستشو|نگهداری|تمیز|لکه|مراقبت|چطور\s*بشورم|چطور\s*تمیز/.test(n)) return "care";
   if (/تفاوت|فرق|مقایسه|کدام\s*بهتر|کدوم\s*بهتر/.test(n)) return "compare";
-  if (/دسته.?بندی|انواع\s*پرده|چه\s*سبک|لیست\s*دسته|چه\s*جور\s*پرده|چه\s*مدل.?هایی\s*دارید/.test(n)) return "categories";
+  if (/دسته.?بندی|انواع\s*پرده|چه\s*سبک|لیست\s*دسته|چه\s*جور\s*پرده|چه\s*مدل.?هایی\s*دارید|چه دسته|دسته هایی|دسته‌ها/.test(n)) return "categories";
   if (/کاتالوگ|همه\s*مدل|همه\s*رو\s*نشون|ببینم\s*کاتالوگ/.test(n)) return "catalog";
   if (/کمک|راهنما|چیکار\s*کنم|نمیدونم|نمی\s*دونم|چطور\s*شروع|از\s*کجا\s*شروع/.test(n)) return "help";
   if (/مراحل|فرآیند|روند|چطور\s*سفارش|چجوری\s*سفارش|از\s*سفارش\s*تا\s*نصب/.test(n)) return "process";
@@ -263,58 +361,78 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
   const terms = [...new Set([...extractTerms(userText), ...extractTerms(fullContext)])];
   const colors = COLOR_WORDS.filter((c) => fullNorm.includes(normalize(c)));
 
+  const namedCategorySlugs: string[] = [];
   for (const c of categories) {
-    if (fullNorm.includes(normalize(c.name)) || fullNorm.includes(normalize(c.slug))) preferred.push(c.slug);
+    if (fullNorm.includes(normalize(c.name)) || fullNorm.includes(normalize(c.slug))) {
+      preferred.push(c.slug);
+      namedCategorySlugs.push(c.slug);
+    }
   }
+
+  const needs = extractConsultNeeds(fullNorm, namedCategorySlugs);
+  const hasStrongSignal =
+    namedCategorySlugs.length > 0 ||
+    (needs.room !== null && needs.light !== null) ||
+    (needs.room !== null && needs.style !== null) ||
+    (needs.room !== null && needs.colors.length > 0) ||
+    (needs.style !== null && needs.light !== null) ||
+    hints.length >= 2;
 
   const contactBlocks = (): RichBlock[] => [
     {
       type: "link_buttons",
       items: [
-        { label: "درخواست مشاوره و قیمت", href: "/contact" },
+        { label: "تماس با مدیریت", href: SITE_PHONE_TEL },
+        { label: "فرم درخواست مشاوره و قیمت", href: "/contact" },
         { label: "کاتالوگ کامل", href: "/catalog" },
-        { label: "نمونه‌های اجرا", href: "/projects" },
-      ],
-    },
-    {
-      type: "quick_replies",
-      items: [
-        { label: "میخوام تماس بگیرن", message: "میخوام برای قیمت و بازدید تماس بگیرم" },
-        { label: "مدل‌های بیشتر", message: "مدل‌های بیشتری نشون بده" },
-        { label: "مراحل کار چیه؟", message: "مراحل از انتخاب تا نصب چیست؟" },
       ],
     },
   ];
 
-  if (intent === "greeting") {
-    return pack(
+  const knownBits: string[] = [];
+  if (needs.style) knownBits.push(needs.style === "modern" ? "سلیقه مدرن" : "سلیقه کلاسیک");
+  if (needs.light) knownBits.push(`نور **${LIGHT_PHRASE[needs.light]}**`);
+  if (needs.colors.length) knownBits.push(`رنگ **${needs.colors[0]}**`);
+  const knownAck = knownBits.length ? `گفتید: ${knownBits.join("، ")} — عالیه.\n\n` : "";
+
+  const roomQuestionReply = (): AssistantResult =>
+    pack(
       voice(
         tone,
-        `سلام، خیلی خوش اومدید 👋\n\nمن **دستیار طراحی پرده آنتیک** هستم و روی کاتالوگ واقعی سایت کار می‌کنم (حدود **${modelCount} مدل** و **${projectCount} نمونه اجرا**).\n\n**هر جور راحتید بنویسید** — رسمی، خودمونی، کوتاه یا بلند. مثلاً:\n• «برای نشیمن یه چیز روشن میخوام»\n• «اتاق خوابم نور زیاد میاد چی بذارم»\n• یا کد مدل اگر دارید\n\n**قیمت:** از روی عکس اعلام نمی‌شود؛ بعد از انتخاب مدل از صفحه تماس اقدام کنید.`,
-        `سلام و احترام. مشاور طراحی پرده آنتیک در خدمت شماست. بیش از ${modelCount} مدل موجود است. نوع فضا و نور را به هر بیانی بفرمایید.`,
-        `سلام! هر جوری بگی میفهمم 😊 بگو اتاق کجاست و نورش چی باشه.`
+        `سلام! خوش اومدید 🌿\n\n${knownAck}برای اینکه از **کاتالوگ واقعی** دقیق‌ترین مدل‌ها رو بیارم، بگید **برای کدام فضا** پرده می‌خواید؟ هر جور راحتید بنویسید — مثلاً «نشیمن روشن» یا «اتاق خواب تاریک».`,
+        `سلام و احترام. برای پیشنهاد دقیق از کاتالوگ، بفرمایید پرده برای کدام فضاست؟`,
+        `سلام! بگو پرده برای کدوم اتاقه تا سریع بهترین مدل‌ها رو برات بیارم 😊`,
       ),
-      [
-        {
-          type: "quick_replies",
-          items: [
-            { label: "نشیمن روشن", message: "نشیمن روشن و دلباز می‌خوام" },
-            { label: "خواب تاریک", message: "اتاق خواب تاریک بلک‌اوت" },
-            { label: "تفاوت شید و زبرا", message: "تفاوت شید و زبرا چیست؟" },
-            { label: "قیمت چطور؟", message: "قیمت پرده چطور حساب می‌شود؟" },
-          ],
-        },
-        {
-          type: "link_buttons",
-          items: [
-            { label: "کاتالوگ", href: "/catalog" },
-            { label: "نمونه‌های اجرا", href: "/projects" },
-            { label: "تماس", href: "/contact" },
-          ],
-        },
-      ]
     );
+
+  const lightQuestionReply = (): AssistantResult =>
+    pack(
+      voice(
+        tone,
+        `برای **${needs.room}** حتماً.\n\nحالا **نور**ش چطوره؟ روشنه و دوست دارید دلباز بمونه، **تاریک و خصوصی** می‌خواید، یا نور زیاد اذیت می‌کنه و **کنترل نور** مهمه؟`,
+        `برای ${needs.room} متوجه شدم. شرایط نور آن فضا چگونه است: روشن، تاریک یا نیازمند کنترل نور؟`,
+        `برای ${needs.room}، نورش چطوره؟ روشن دوست داری یا تاریک؟`,
+      ),
+    );
+
+  /** Honest fallback for off-topic questions: no irrelevant model dump. */
+  const unknownReply = (): AssistantResult =>
+    pack(
+      voice(
+        tone,
+        "حتماً، در خدمتم.\n\nمن روی انتخاب پرده، پارچه و نور، اندازه‌گیری و مسیر سفارش تا نصب مسلطم و از کاتالوگ واقعی سایت پیشنهاد می‌دم. سؤال‌تون رو دقیق‌تر بگید — مثلاً فضا و نورش چطوره، چه مکانیزمی مد نظرتونه، یا درباره قیمت و بازدید سؤال دارید.\n\nبرای پاسخ دقیق به سؤال‌های خاص، سریع‌ترین راه صحبت مستقیم با مدیریت مجموعه‌ست.",
+        "در خدمتم. موضوع سؤال را دقیق‌تر بفرمایید؛ درباره انتخاب پرده، پارچه، نور، اندازه‌گیری و قیمت راهنمایی می‌کنم.",
+        "حتماً! دقیق‌تر بگو دنبال چی هستی تا درست راهنماییت کنم 😊"
+      ),
+      contactBlocks(),
+    );
+
+  if (intent === "greeting" && !hasStrongSignal) {
+    return needs.room && !needs.light && !needs.mechanismNamed
+      ? lightQuestionReply()
+      : roomQuestionReply();
   }
+
 
   if (intent === "thanks") {
     return pack(
@@ -328,11 +446,13 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
   }
 
   const faqBits: string[] = [];
-  if (intent === "price" || intent === "install" || intent === "contact") {
+  if (intent === "contact") {
+    faqBits.push(`برای صحبت مستقیم با مدیریت: **${SITE_PHONE_DISPLAY_FA}** (شنبه تا پنجشنبه، ۱۰ تا ۱۹) یا ایمیل **info@antic-curtain.ir**. نمایشگاه دائمی پرده آنتیک در تهران است. یا فرم مشاوره را پر کنید تا تماس بگیریم.`);
+  } else if (intent === "price" || intent === "install") {
     faqBits.push(
       voice(
         tone,
-        `**قیمت و نصب** از روی عکس اعلام نمی‌شود و به ابعاد، پارچه و مکانیزم بستگی دارد.\nمسیر: انتخاب مدل → **صفحه تماس** (نام، موبایل، ابعاد تقریبی) → بازدید و قیمت نهایی.`,
+        `**قیمت و نصب** از روی عکس اعلام نمی‌شود و به ابعاد، پارچه و مکانیزم بستگی دارد.\nمسیر: انتخاب مدل ← تماس با مدیریت (**${SITE_PHONE_DISPLAY_FA}**) یا **صفحه تماس** (نام، موبایل، ابعاد تقریبی) ← بازدید و قیمت نهایی.`,
         "برای اعلام قیمت نیاز به ابعاد و بازدید است. از صفحه تماس اقدام فرمایید.",
         "قیمت از عکس نمیشه گفت؛ مدل بگو بعد از تماس اندازه‌گیری هماهنگ میشه."
       )
@@ -349,6 +469,11 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
   if (intent === "care") faqBits.push("### نگهداری\nگردگیری ملایم؛ شستشوی تخصصی برای مخمل و پارچه‌های خاص.");
   if (intent === "about") faqBits.push("**پرده آنتیک** روی طراحی تا اجرای پرده کار می‌کند. کاتالوگ و نمونه‌های اجرا در سایت است.");
   if (intent === "shop") faqBits.push("بخش **فروشگاه** برای اکسسوری است؛ پرده اصلی از کاتالوگ و همین چت انتخاب می‌شود.");
+  if (intent === "hours") faqBits.push("ساعت پاسخ‌گویی و بازدید نمایشگاه: **شنبه تا پنجشنبه، ۱۰ تا ۱۹**. برای هماهنگی بازدید فرم مشاوره را پر کنید یا با مدیریت تماس بگیرید.");
+  if (intent === "address") faqBits.push("نمایشگاه دائمی پرده آنتیک در **تهران** است. برای نشانی دقیق و هماهنگی بازدید با مدیریت صحبت کنید یا فرم مشاوره را پر کنید.");
+  if (intent === "delivery") faqBits.push("اندازه‌گیری و نصب نهایی بعد از هماهنگی با مدیریت انجام می‌شود. برای اطلاع از امکان اجرا و ارسال به شهر شما، مستقیم با مدیریت صحبت کنید.");
+  if (intent === "payment") faqBits.push("قیمت نهایی بعد از انتخاب مدل، پارچه و اندازه‌گیری مشخص می‌شود و شرایط پرداخت را مدیریت هنگام ثبت سفارش اعلام می‌کند؛ برای جزئیات با مدیریت صحبت کنید.");
+  if (intent === "warranty") faqBits.push("جزئیات ضمانت دوخت و نصب را مدیریت هنگام ثبت سفارش شفاف اعلام می‌کند؛ برای پاسخ دقیق درباره شرایط فعلی با مدیریت صحبت کنید.");
   if (intent === "material") faqBits.push("جنس پارچه روی نور و حس فضا اثر دارد (تور روشن‌تر؛ مخمل و بلک‌اوت سنگین‌تر).");
   if (intent === "help") faqBits.push("آزاد بنویسید: فضا، نور، سبک، کد مدل، یا سوال درباره قیمت/نصب/تفاوت مکانیزم‌ها.");
 
@@ -357,11 +482,7 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
     return pack(
       `### دسته‌های کاتالوگ\n\n${lines || "هنوز دسته‌ای ثبت نشده."}\n\nهر دسته یا فضایی را به زبان خودتان بگویید تا مدل همان بخش را با عکس بیاورم.`,
       [
-        { type: "link_buttons", items: [{ label: "باز کردن کاتالوگ", href: "/catalog" }] },
-        {
-          type: "quick_replies",
-          items: categories.slice(0, 5).map((c) => ({ label: c.name, message: `مدل‌های ${c.name}` })),
-        },
+        { type: "link_buttons", items: [{ label: "تماس با مدیریت", href: SITE_PHONE_TEL }, { label: "فرم درخواست مشاوره", href: "/contact" }, { label: "باز کردن کاتالوگ", href: "/catalog" }] },
       ]
     );
   }
@@ -394,6 +515,19 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
     );
   }
 
+  const faqOnlyIntent =
+    intent === "price" || intent === "install" || intent === "contact" ||
+    intent === "process" || intent === "care" || intent === "about" ||
+    intent === "compare" || intent === "shop" ||
+    intent === "hours" || intent === "address" || intent === "delivery" ||
+    intent === "payment" || intent === "warranty";
+  if (!faqOnlyIntent && !hasStrongSignal) {
+    const curtainDomain =
+      /پرده|مدل|پارچه|نور|فضا|اتاق|نشیمن|خانه|پنجره|دکور|رنگ|سبک|دسته|مخمل|کتان|حریر|شید|زبرا|رومن|پلیسه|کرکره|بلک|تور|ساتن|مبل|کاتالوگ|کالکشن/.test(fullNorm);
+    if (!curtainDomain && hints.length === 0 && preferred.length === 0) return unknownReply();
+    return needs.room ? lightQuestionReply() : roomQuestionReply();
+  }
+
   let top = scored.slice(0, 6).map((x) => x.m);
   let weakMatch = false;
   if (!top.length && models.length) {
@@ -408,10 +542,19 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
     intent === "process" ||
     intent === "care" ||
     intent === "about" ||
+    intent === "hours" ||
+    intent === "address" ||
+    intent === "delivery" ||
+    intent === "payment" ||
+    intent === "warranty" ||
     intent === "help";
 
-  if (pureFaq && weakMatch && faqBits.length && terms.length < 2 && preferred.length === 0) {
+  if (pureFaq && faqBits.length && !hasStrongSignal) {
     return pack(faqBits.join("\n\n"), contactBlocks());
+  }
+
+  if (weakMatch) {
+    return faqBits.length ? pack(faqBits.join("\n\n"), contactBlocks()) : unknownReply();
   }
 
   if (!top.length) {
@@ -429,47 +572,61 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
   const tipLine = hints.map((h) => h.tip).filter(Boolean)[0] || "";
   const faq = faqBits.length ? "\n\n" + faqBits.join("\n\n") : "";
 
+  const catNameBySlug = new Map(categories.map((c) => [c.slug, c.name]));
+  const top0 = top[0];
+  const reasonBits = top0
+    ? [
+        top0.fabric ? (top0.fabric.startsWith("پارچه") ? top0.fabric : `پارچه ${top0.fabric}`) : "",
+        top0.color ? `رنگ ${top0.color}` : "",
+        top0.categorySlug && catNameBySlug.get(top0.categorySlug)
+          ? `دسته ${catNameBySlug.get(top0.categorySlug)}`
+          : "",
+      ].filter(Boolean)
+    : [];
+  const topLine = top0
+    ? `\n\nپیشنهاد اولم **${top0.name || top0.code}** ـه${reasonBits.length ? ` — ${reasonBits.join(" و ")}` : ""}.`
+    : "";
+
+  const needsParts = [
+    needs.room ? `برای **${needs.room}**` : "",
+    needs.light ? LIGHT_PHRASE[needs.light] : "",
+    needs.style === "modern" ? "سلیقه مدرن" : needs.style === "classic" ? "سلیقه کلاسیک" : "",
+    needs.colors.length ? `رنگ **${needs.colors.join(" و ")}**` : "",
+  ].filter(Boolean);
+  const needsLine = needsParts.join("، ");
+
   const intro = weakMatch
     ? voice(
         tone,
-        `هر جور بگید سعی می‌کنم از روی **کاتالوگ واقعی** (${modelCount} مدل) کمک کنم.\n\n${tipLine ? tipLine + "\n\n" : ""}فعلاً چند مدل از کاتالوگ را می‌بینید. اگر بگویید **کدام اتاق** و **نور روشن یا تاریک**، دقیق‌تر فیلتر می‌کنم:`,
+        `چند مدل از کاتالوگ رو برات آوردم. اگه بگی **برای کدام فضا** و **نورش چطوره**، دقیق‌ترشون می‌کنم:`,
         `چند مدل از کاتالوگ نمایش داده شد. برای پیشنهاد دقیق‌تر فضا و نور را مشخص فرمایید.`,
-        `اینا چندتا از مدل‌های فعلی‌ان. بگو اتاق و نور تا دقیق‌تر کنم 😊`
+        `اینا چندتا از مدل‌های فعلی‌ان. بگو فضا و نور چطوره تا دقیق‌تر کنم 😊`
       )
     : voice(
         tone,
-        `### پیشنهاد بر اساس حرف شما\n\n${tipLine ? tipLine + "\n\n" : ""}این **${top.length} مدل** از کاتالوگ نزدیک‌تر به چیزی است که گفتید. روی کارت بزنید تا جزئیات را ببینید:`,
-        `### پیشنهادها\n\n${tipLine ? tipLine + "\n\n" : ""}موارد زیر بر اساس درخواست شما انتخاب شده‌اند:`,
-        `${tipLine ? tipLine + "\n\n" : ""}اینا نزدیک حرفات بودن — روی کارت بزن:`
+        `حتماً! ${needsLine ? `${needsLine} — ` : ""}این‌ها نزدیک‌ترین مدل‌ها از **کاتالوگ واقعی آنتیک** هستن:${topLine}\n\n${tipLine ? tipLine + "\n\n" : ""}روی هر کارت بزنید تا عکس و جزئیاتش رو ببینید:`,
+        `### پیشنهادها\n\n${needsLine ? needsLine + "\n\n" : ""}${tipLine ? tipLine + "\n\n" : ""}موارد زیر بر اساس درخواست شما انتخاب شده‌اند:${topLine}`,
+        `${needsLine ? needsLine + " — " : ""}این‌ها نزدیک‌ترین مدل‌ها به حرفت هستن:${topLine}\n\n${tipLine ? tipLine + "\n\n" : ""}روی کارت بزن:`
       );
 
   const close =
     "\n\n" +
     voice(
       tone,
-      `**قدم بعدی:** اگر یکی را پسندیدید از **صفحه تماس** نام، موبایل و ابعاد تقریبی را بفرستید.\n\nمی‌توانید آزادتر هم بنویسید — مثلاً «تاریک‌تر»، «مدرن‌تر»، «کرم باشه»، یا هر توضیح دیگری.`,
-      "در صورت تأیید مدل از صفحه تماس اقدام فرمایید. برای تغییر فیلتر همین‌جا بنویسید.",
-      "پسندیدی؟ برو تماس. یا همین‌جا بگو تاریک‌تر / روشن‌تر / رنگ دیگه."
+      `**قدم بعدی مهم‌تر از انتخاب مدله:** اندازه‌گیری و قیمت دقیق رو مدیریت مجموعه بعد از دیدن فضا مشخص می‌کنه. سریع‌ترین راه، صحبت مستقیم با مدیریت مجموعه‌ست — روی دکمه تماس زیر بزنید (**${SITE_PHONE_DISPLAY_FA}**) یا فرم مشاوره رو پر کنید تا برای بازدید هماهنگ کنیم.\n\nاگه هیچ‌کدوم دقیق نیست، همین‌جا بگید «تاریک‌تر»، «روشن‌تر» یا رنگ دیگه تا نزدیک‌ترش کنم.`,
+      "برای اندازه‌گیری و اعلام قیمت نهایی با مدیریت مجموعه در تماس باشید.",
+      "پسندیدی؟ سریع‌ترین راه تماس با مدیریت مجموعه‌ست. یا همین‌جا بگو تاریک‌تر / روشن‌تر / رنگ دیگه."
     );
 
-  return pack(`${intro}${close}${faq}`, [
+
+  return pack(`${intro}${faq}${close}`, [
     modelCards(top),
-    {
-      type: "quick_replies",
-      items: [
-        { label: "تماس برای قیمت", message: "میخوام برای قیمت و بازدید تماس بگیرم" },
-        { label: "تاریک‌تر", message: "نسخه تاریک‌تر یا بلک‌اوت میخوام" },
-        { label: "روشن‌تر", message: "نسخه روشن‌تر و شفاف" },
-        { label: "مدرن‌تر", message: "سبک مدرن‌تر نشون بده" },
-        { label: "کلاسیک‌تر", message: "سبک کلاسیک و لوکس" },
-      ],
-    },
     {
       type: "link_buttons",
       items: [
-        { label: "درخواست مشاوره و قیمت", href: "/contact" },
+        { label: "تماس با مدیریت", href: SITE_PHONE_TEL },
+        { label: "فرم درخواست مشاوره و قیمت", href: "/contact" },
         { label: "کاتالوگ کامل", href: "/catalog" },
-        { label: "نمونه‌های اجرا", href: "/projects" },
       ],
     },
   ], { intent, preferred, hits: scored.length, weakMatch, tone });

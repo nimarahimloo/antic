@@ -23,7 +23,7 @@ const FALLBACK_NAMES: Record<string, string> = {
 };
 
 const inputCls =
-  "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary sm:text-sm";
+  "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary sm:text-sm";
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
 
 export default function AdminFabricLibraryPage() {
@@ -137,7 +137,7 @@ export default function AdminFabricLibraryPage() {
                   </div>
                   <div>
                     <h3 className="font-display text-lg font-bold text-foreground">{FALLBACK_NAMES[slug]}</h3>
-                    <p className="font-body text-[11px] text-muted-foreground">اسلاگ: {slug}</p>
+                    <p className="font-body text-xs text-muted-foreground">اسلاگ: {slug}</p>
                   </div>
                 </div>
 
@@ -170,7 +170,7 @@ export default function AdminFabricLibraryPage() {
                           onClick={() => setPickerSlug(slug)}
                           aria-label="انتخاب تصویر پس‌زمینه از کتابخانه رسانه"
                           title="انتخاب از کتابخانه رسانه"
-                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-[11px] text-muted-foreground hover:border-primary/60 hover:text-primary"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-1 rounded-xl border border-secondary/60 bg-secondary/5 px-2 py-2 font-body text-xs text-muted-foreground hover:border-primary/60 hover:text-primary"
                           disabled={uploading === slug}
                         >
                           <LibImage className="h-3 w-3" />
@@ -210,7 +210,7 @@ export default function AdminFabricLibraryPage() {
                     placeholder="مثال: from-[#c4b59a]/90 via-[#a8926e]/40 to-transparent"
                     dir="ltr"
                   />
-                  <p className="mt-1 text-[11px] text-muted-foreground">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     اولویت با تصویر است. اگر تصویر تنظیم شده باشد، گرادیان نمایش داده نمی‌شود.
                   </p>
                 </div>
@@ -229,7 +229,7 @@ export default function AdminFabricLibraryPage() {
                     )}
                     <div className="absolute inset-0 bg-gradient-to-t from-background/90 via-background/20 to-transparent" />
                   </div>
-                  <div className="p-3 text-center font-body text-[11px] text-muted-foreground bg-background/50 border-t border-secondary/50">
+                  <div className="p-3 text-center font-body text-xs text-muted-foreground bg-background/50 border-t border-secondary/50">
                     پیش‌نمایش کارت
                   </div>
                 </div>

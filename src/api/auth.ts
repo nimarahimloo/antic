@@ -14,12 +14,11 @@ export const authApi = {
       return null;
     }
   },
-  async login(identifier: string, password: string, turnstileToken?: string) {
+  async login(identifier: string, password: string) {
     const body: Record<string, unknown> = { password };
     if (identifier.includes("@")) body.email = identifier;
     else body.phone = identifier;
     body.identifier = identifier;
-    if (turnstileToken) body["cf-turnstile-response"] = turnstileToken;
     const res = await request("/auth/login", {
       method: "POST",
       body,
@@ -35,7 +34,7 @@ export const authApi = {
     if (typeof window === "undefined") return;
     navigateTo(`/login${returnTo ? `?returnTo=${encodeURIComponent(returnTo)}` : ""}`);
   },
-  async register(emailOrOpts: string | Record<string, unknown>, password: string, full_name: string, turnstileToken?: string) {
+  async register(emailOrOpts: string | Record<string, unknown>, password: string, full_name: string) {
     let body: Record<string, unknown>;
     if (typeof emailOrOpts === "object" && emailOrOpts !== null) {
       body = {
@@ -47,7 +46,6 @@ export const authApi = {
     } else {
       body = { email: emailOrOpts, password, full_name };
     }
-    if (turnstileToken) body["cf-turnstile-response"] = turnstileToken;
     const res = await request("/auth/register", {
       method: "POST",
       body,

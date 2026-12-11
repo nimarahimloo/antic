@@ -21,14 +21,24 @@ router.post("/:name", requireAdmin, async (req: AuthedRequest, res) => {
     if (name === "generateInstallImage") {
       const modelId = String(body.model_id || body.modelId || "");
       if (!modelId) throw new HttpError(400, "model_id required");
-      const result = await renderOneModel(modelId, { regenerate: !!body.regenerate });
-      return res.json({ data: result });
+      try {
+        const result = await renderOneModel(modelId, { regenerate: !!body.regenerate });
+        return res.json({ data: result });
+      } catch (err) {
+        // Keep the 409 mapping for concurrent runs (handled below); surface
+        // other Persian generation errors instead of a generic 500.
+        if (err instanceof Error && !/در حال اجرا/.test(err.message) && /[\u0600-\u06FF]/.test(err.message)) {
+          throw new HttpError(400, "RENDER_ERROR", err.message);
+        }
+        throw err;
+      }
     }
 
     if (name === "startInstallBatch") {
       const result = await runBatch({
         regenerate: !!body.regenerate,
         limit: body.limit ? Number(body.limit) : 200,
+        modelIds: Array.isArray(body.model_ids) ? body.model_ids.map(String) : undefined,
       });
       return res.json({ data: { ...result, state: getQueueState() } });
     }

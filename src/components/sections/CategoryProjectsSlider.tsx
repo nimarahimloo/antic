@@ -57,7 +57,7 @@ export default function CategoryProjectsSlider({
       {error ? (
         <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
           <p>{error}</p>
-          {onRetry && <button type="button" onClick={onRetry} className="mt-2 rounded-lg border border-destructive/40 px-3 py-2 font-bold">تلاش دوباره</button>}
+          {onRetry && <button type="button" onClick={onRetry} className="mt-2 rounded-lg border border-destructive/40 px-3 py-2 font-bold">دوباره تلاش کنید</button>}
         </div>
       ) : <div ref={railRef} dir="rtl" className="flex snap-x snap-mandatory gap-4 overflow-x-auto pb-3 no-scrollbar" role="region" aria-label="پروژه‌های اجراشدهٔ دسته">
         {loading

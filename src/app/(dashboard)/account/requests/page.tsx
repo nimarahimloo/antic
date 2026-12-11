@@ -85,11 +85,11 @@ export default function AccountRequestsPage() {
               <li key={String(r.id)} className="px-4 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-body text-xs font-bold text-foreground">{String(r.name)}</p>
-                  <span className="rounded-full border border-secondary px-2 py-0.5 text-[11px] text-muted-foreground">
+                  <span className="rounded-full border border-secondary px-2 py-0.5 text-xs text-muted-foreground">
                     {STATUS[String(r.status) as keyof typeof STATUS] || String(r.status || "new")}
                   </span>
                 </div>
-                <p className="mt-1 font-body text-[11px] text-muted-foreground">
+                <p className="mt-1 font-body text-xs text-muted-foreground">
                   {String(r.space_type || r.spaceType || "—")}
                   {" · "}
                   {r.created_date || r.createdAt

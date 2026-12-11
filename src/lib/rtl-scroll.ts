@@ -14,29 +14,30 @@ export function scrollRailBy(el: HTMLElement, dir: 1 | -1, step: number, smooth 
 }
 
 /**
- * Continuous autoplay. Advances toward the end of the reading order, then wraps.
+ * Continuous autoplay. Advances toward the end of the reading order, then
+ * wraps back to the start.
+ *
+ * Modern RTL engines (Chromium, Firefox, Safari) expose negative scrollLeft:
+ * 0 is the start (right edge) and -max is the end (left edge).
  */
-export function autoplayRailStep(el: HTMLElement, px: number) {
+export function autoplayRailStep(el: HTMLElement, px: number, smooth = true) {
   const max = el.scrollWidth - el.clientWidth;
   if (max <= 4) return;
 
-  const rtl = isElementRtl(el);
-  const before = el.scrollLeft;
+  const behavior: ScrollBehavior = smooth ? "smooth" : "auto";
 
-  if (!rtl) {
-    if (before >= max - 2) el.scrollLeft = 0;
-    else el.scrollLeft = before + px;
+  if (!isElementRtl(el)) {
+    if (el.scrollLeft >= max - 2) {
+      el.scrollTo({ left: 0, behavior });
+    } else {
+      el.scrollTo({ left: Math.min(el.scrollLeft + px, max), behavior });
+    }
     return;
   }
 
-  // RTL: try decreasing scrollLeft first (common in Chromium with dir=rtl).
-  el.scrollLeft = before - px;
-  if (el.scrollLeft !== before) {
-    if (el.scrollLeft <= 1) el.scrollLeft = max;
-    return;
+  if (el.scrollLeft <= -(max - 2)) {
+    el.scrollTo({ left: 0, behavior });
+  } else {
+    el.scrollTo({ left: Math.max(el.scrollLeft - px, -max), behavior });
   }
-
-  // Fallback engines that grow scrollLeft in RTL
-  el.scrollLeft = before + px;
-  if (el.scrollLeft >= max - 2) el.scrollLeft = 0;
 }

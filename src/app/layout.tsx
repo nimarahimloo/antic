@@ -1,10 +1,9 @@
 import type { Metadata, Viewport } from "next";
 import { Providers } from "@/lib/providers";
 import { ThemeTokens } from "@/components/ThemeTokens";
-import { vazirmatn } from "@/lib/fonts";
+import { dastkhat } from "@/lib/fonts";
 import "@/app/globals.css";
 import "@/app/motion.css";
-import "@/styles/design-system.css";
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://antic-curtain.ir";
 
@@ -67,14 +66,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fa" dir="rtl" className={`${vazirmatn.variable} scroll-smooth`} data-scroll-behavior="smooth">
+    <html lang="fa" dir="rtl" className={`${dastkhat.variable} scroll-smooth`} data-scroll-behavior="smooth">
       <head>
         <link rel="manifest" href="/manifest.json" />
-        <script
-          src="https://challenges.cloudflare.com/turnstile/v0/api.js"
-          async
-          defer
-        ></script>
       </head>
       <body className="bg-background text-foreground font-body antialiased min-h-dvh">
         <ThemeTokens />

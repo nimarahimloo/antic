@@ -111,6 +111,7 @@ export default function AdminCategoriesPage() {
       label: "شناسه انگلیسی",
       required: true,
       placeholder: "shade",
+      help: "در آدرس سایت استفاده می‌شود؛ فقط حروف انگلیسی کوچک، عدد و خط تیره (-) بنویسید.",
     },
     {
       key: "parentSlug",
@@ -120,7 +121,7 @@ export default function AdminCategoriesPage() {
       getInitialValue: (record: Record<string, unknown>) => String(parentSlugMap.get(record.id as string) || ""),
       treeOptions,
     },
-    { key: "order", label: "ترتیب", type: "number", placeholder: "1" },
+    { key: "order", label: "ترتیب", type: "number", placeholder: "1", help: "عدد کوچک‌تر زودتر نمایش داده می‌شود؛ خالی یعنی انتهای فهرست." },
     {
       key: "in_catalog",
       label: "کاتالوگ دارد",
@@ -145,8 +146,8 @@ export default function AdminCategoriesPage() {
       label: "کاور",
       render: (v: unknown) =>
         v ? (
-          <div className="relative h-10 w-10 overflow-hidden rounded-lg">
-            <OptimizedImage src={String(v)} alt="" fill className="object-cover" priority sizes="40px" />
+          <div className="relative aspect-square w-full overflow-hidden rounded-lg sm:aspect-auto sm:h-8 sm:w-8">
+            <OptimizedImage src={String(v)} alt="" fill className="object-cover" priority sizes="(max-width: 640px) 100vw, 40px" />
           </div>
         ) : "—",
     },
@@ -170,7 +171,7 @@ export default function AdminCategoriesPage() {
               </span>
             )}
             {descendantCount > 0 && (
-              <span className="font-body text-[11px] text-muted-foreground block">
+              <span className="font-body text-xs text-muted-foreground block">
                 {descendantCount} زیردسته
               </span>
             )}
@@ -195,7 +196,10 @@ export default function AdminCategoriesPage() {
   return (
     <AdminEntityPage
       title="دسته‌بندی"
+      description="دسته‌های اصلی و زیردسته‌های کاتالوگ؛ ترتیب نمایش در سایت و اینکه هر دسته در کاتالوگ باشد یا نه، از همین‌جا تنظیم می‌شود."
+      addLabel="افزودن دسته جدید"
       entity="CurtainCategory"
+      serverPagination
       fields={fields}
       columns={columns}
       sortBy="order"

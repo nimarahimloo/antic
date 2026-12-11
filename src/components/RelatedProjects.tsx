@@ -108,7 +108,7 @@ export default function RelatedProjects({ productId, productCategorySlug, limit 
                 </div>
                 <div className="absolute inset-0 bg-gradient-to-t from-background via-background/20 to-transparent opacity-90" />
                 <div className="relative mt-auto flex flex-1 flex-col justify-end p-6">
-                  <span className="mb-2 font-display text-[11px] tracking-[0.35em] text-primary/90">
+                  <span className="mb-2 font-display text-xs tracking-[0.35em] text-primary/90">
                     نمونه اجرا
                   </span>
                   <h3 className="font-display text-lg font-black text-foreground">{project.title}</h3>

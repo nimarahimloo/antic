@@ -27,10 +27,16 @@ function normalizeUser(data: unknown): User | null {
   if (!data || typeof data !== "object") return null;
   const d = data as Record<string, unknown>;
   const id = typeof d.id === "string" ? d.id : null;
-  const fullName = typeof d.fullName === "string" ? d.fullName : typeof d.full_name === "string" ? d.full_name : typeof d.name === "string" ? d.name : null;
   const role = typeof d.role === "string" ? d.role : null;
-  if (!id || !fullName || !role) return null;
-  const email = typeof d.email === "string" ? d.email : null;
+  if (!id || !role) return null;
+  const email = typeof d.email === "string" && d.email ? d.email : null;
+  // A missing display name must never block an otherwise valid session
+  // (e.g. legacy rows seeded without fullName) — fall back to the email
+  // local-part, then a generic label.
+  const rawName = [d.fullName, d.full_name, d.name].find(
+    (v): v is string => typeof v === "string" && v.trim().length > 0,
+  );
+  const fullName = rawName ?? email?.split("@")[0] ?? "کاربر";
   const phone = typeof d.phone === "string" ? d.phone : undefined;
   const createdDate = typeof d.createdDate === "string" ? d.createdDate : typeof d.created_date === "string" ? d.created_date : undefined;
   return { id, email, fullName, role, phone, createdDate };
@@ -72,8 +78,8 @@ interface AuthContextType {
   authError: AuthError;
   appPublicSettings: PublicSettings | null;
   authChecked: boolean;
-  login: (email: string, password: string, turnstileToken?: string) => Promise<unknown>;
-  register: (email: string, password: string, fullName: string, turnstileToken?: string) => Promise<unknown>;
+  login: (email: string, password: string) => Promise<unknown>;
+  register: (email: string, password: string, fullName: string) => Promise<unknown>;
   logout: (shouldRedirect?: boolean) => Promise<void>;
   navigateToLogin: (returnUrl?: string) => void;
   initializeAuth: () => Promise<void>;
@@ -123,7 +129,17 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       // These requests are independent. Start them together so public pages do
       // not wait for the settings response before probing the current session.
       const settingsRequest = api.app.getPublicSettings();
-      const authRequest = api.auth.me();
+
+      // The canonical session cookie is HTTP-only. The backend also writes a
+      // readable, non-sensitive hint cookie so guests do not make a doomed
+      // /auth/me request on every page. api.auth.me still handles expired tokens.
+      const hasSessionHint =
+        typeof document !== "undefined" &&
+        document.cookie
+          .split("; ")
+          .some((cookie) => cookie.startsWith("antic_session="));
+
+      const authRequest: Promise<unknown> | null = hasSessionHint ? api.auth.me() : null;
 
       try {
         const settings = await settingsRequest;
@@ -137,37 +153,36 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
       // Probe /auth/me with credentials:include so httpOnly cookie sessions work.
       // api.auth.me uses suppressAuthEvent — guest 401 must not redirect public pages.
-      try {
-        const currentUser = await authRequest;
-        const nextUser = normalizeUser(currentUser);
-        if (nextUser) {
-          setUser(nextUser);
-          setIsAuthenticated(true);
-          wasAuthenticatedRef.current = true;
-        } else {
-          clearToken();
-          setUser(null);
-          setIsAuthenticated(false);
-          wasAuthenticatedRef.current = false;
-        }
-        setIsLoadingAuth(false);
-        setAuthChecked(true);
-      } catch (error) {
-        if (isApiError(error) && error.isAuthError) {
-          clearToken();
-          setUser(null);
-          setIsAuthenticated(false);
-          wasAuthenticatedRef.current = false;
-          setIsLoadingAuth(false);
-          setAuthChecked(true);
-        } else {
-          setUser(null);
-          setIsAuthenticated(false);
-          wasAuthenticatedRef.current = false;
-          setIsLoadingAuth(false);
-          setAuthChecked(true);
+      if (authRequest) {
+        try {
+          const currentUser = await authRequest;
+          const nextUser = normalizeUser(currentUser);
+          if (nextUser) {
+            setUser(nextUser);
+            setIsAuthenticated(true);
+            wasAuthenticatedRef.current = true;
+          } else {
+            clearToken();
+            setUser(null);
+            setIsAuthenticated(false);
+            wasAuthenticatedRef.current = false;
+          }
+        } catch (error) {
+          if (isApiError(error) && error.isAuthError) {
+            clearToken();
+            setUser(null);
+            setIsAuthenticated(false);
+            wasAuthenticatedRef.current = false;
+          } else {
+            setUser(null);
+            setIsAuthenticated(false);
+            wasAuthenticatedRef.current = false;
+          }
         }
       }
+
+      setIsLoadingAuth(false);
+      setAuthChecked(true);
     } catch (error) {
       setAuthError({
         type: "initialization_failed",
@@ -217,11 +232,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     };
   }, [navigateToLogin]);
 
-  const login = useCallback(async (email: string, password: string, turnstileToken?: string) => {
+  const login = useCallback(async (email: string, password: string) => {
     setIsLoggingIn(true);
     setAuthError(null);
     try {
-      const res = await api.auth.login(email, password, turnstileToken);
+      const res = await api.auth.login(email, password);
       const userData = res && typeof res === "object" && "user" in res ? (res as { user: unknown }).user : res;
       const nextUser = normalizeUser(userData);
       if (!nextUser) throw new Error("Invalid user data from server");
@@ -242,11 +257,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   }, []);
 
-  const register = useCallback(async (email: string, password: string, fullName: string, turnstileToken?: string) => {
+  const register = useCallback(async (email: string, password: string, fullName: string) => {
     setIsRegistering(true);
     setAuthError(null);
     try {
-      const res = await api.auth.register(email, password, fullName, turnstileToken);
+      const res = await api.auth.register(email, password, fullName);
       const userData = res && typeof res === "object" && "user" in res ? (res as { user: unknown }).user : res;
       const nextUser = normalizeUser(userData);
       if (!nextUser) throw new Error("Invalid user data from server");

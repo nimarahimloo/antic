@@ -1,22 +1,28 @@
 import { Suspense } from "react";
 import HeroSlider from "@/components/sections/HeroSlider";
 import CategoryCarousel from "@/components/sections/CategoryCarousel";
-import PremiumShowcase from "@/components/sections/PremiumShowcase";
 import FabricLibrary from "@/components/sections/FabricLibrary";
 import ProductSlider from "@/components/sections/ProductSlider";
-import CatalogTeaser from "@/components/sections/CatalogTeaser";
 import ContactCTA from "@/components/sections/ContactCTA";
+import { StoriesRail } from "@/components/stories/StoriesRail";
 import CollectionsSection from "@/components/sections/CollectionsSection";
+
+import ShowroomSection from "@/components/sections/ShowroomSection";
+import NewsletterSection from "@/components/sections/NewsletterSection";
 import {
   HeroSliderSkeleton,
   CategoryCarouselSkeleton,
-  PremiumShowcaseSkeleton,
   FabricLibrarySkeleton,
   ProductSliderSkeleton,
-  CatalogTeaserSkeleton,
   ContactCTASkeleton,
 } from "@/components/Skeletons";
-import { getCollections, getCurtainCategories, getPublicSettings, withTimeout } from "@/lib/server-data";
+import {
+  getCollections,
+  getCurtainCategories,
+  getPublicSettings,
+  getStories,
+  withTimeout,
+} from "@/lib/server-data";
 
 type HeroSlide = { space: string; title: string; subtitle: string; image: string };
 
@@ -46,13 +52,15 @@ export default async function HomePage() {
   let collections: Awaited<ReturnType<typeof getCollections>> = [];
   let categories: Awaited<ReturnType<typeof getCurtainCategories>> = [];
   let initialHeroSlides: HeroSlide[] = [];
+  let initialStories: Awaited<ReturnType<typeof getStories>> = [];
 
   // Fetch the first hero slide alongside the page's existing ISR data. This
   // lets Next.js emit the real LCP image in the initial HTML instead of
   // preloading a fallback and replacing it after AuthProvider hydrates.
-  const [catalogResult, settingsResult] = await Promise.allSettled([
+  const [catalogResult, settingsResult, storiesResult] = await Promise.allSettled([
     withTimeout(Promise.all([getCollections(true), getCurtainCategories(true)])),
     withTimeout(getPublicSettings(), { timeoutMs: 1000 }),
+    withTimeout(getStories(), { timeoutMs: 3000 }),
   ]);
 
   if (catalogResult.status === "fulfilled") {
@@ -63,22 +71,33 @@ export default async function HomePage() {
     initialHeroSlides = normalizeHeroSlides(settingsResult.value);
   }
 
+  if (storiesResult.status === "fulfilled") {
+    initialStories = storiesResult.value;
+  }
+
   return (
     <div className="bg-background" dir="rtl">
-      <Suspense fallback={<HeroSliderSkeleton />}><HeroSlider initialSlides={initialHeroSlides} /></Suspense>
+      <div className="relative">
+        <StoriesRail initialStories={initialStories} overlay />
+        <Suspense fallback={<HeroSliderSkeleton />}>
+          <HeroSlider initialSlides={initialHeroSlides} />
+        </Suspense>
+      </div>
       <Suspense fallback={<CategoryCarouselSkeleton />}>
         <CategoryCarousel initialCategories={categories} />
       </Suspense>
-      <Suspense fallback={<PremiumShowcaseSkeleton />}>
-        <PremiumShowcase initialCategories={categories} />
-      </Suspense>
+      <CollectionsSection collections={collections} />
       <Suspense fallback={<FabricLibrarySkeleton />}>
         <FabricLibrary initialCategories={categories} />
       </Suspense>
-      <Suspense fallback={<ProductSliderSkeleton />}><ProductSlider /></Suspense>
-      <Suspense fallback={<CatalogTeaserSkeleton />}><CatalogTeaser /></Suspense>
-      <CollectionsSection collections={collections} />
-      <Suspense fallback={<ContactCTASkeleton />}><ContactCTA /></Suspense>
+      <Suspense fallback={<ProductSliderSkeleton />}>
+        <ProductSlider />
+      </Suspense>
+      <ShowroomSection />
+      <NewsletterSection />
+      <Suspense fallback={<ContactCTASkeleton />}>
+        <ContactCTA />
+      </Suspense>
     </div>
   );
 }

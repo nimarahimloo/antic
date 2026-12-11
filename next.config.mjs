@@ -37,6 +37,9 @@ const imageRemotePatterns = [
 ];
 
 const nextConfig = {
+  // Allow the local numeric-loopback origin (e.g. http://127.0.0.1:9000) to
+  // reach dev resources such as HMR; 'localhost' is allowed by default.
+  allowedDevOrigins: ['127.0.0.1'],
   trailingSlash: true,
   reactStrictMode: true,
   poweredByHeader: false,
@@ -48,7 +51,7 @@ const nextConfig = {
     deviceSizes: [640, 750, 828, 1080, 1200],
     imageSizes: [16, 32, 48, 64, 96, 128, 256, 384],
     minimumCacheTTL: 60 * 60 * 24 * 7,
-    qualities: [75, 80, 85, 90]
+    qualities: [75, 80, 84, 85, 90]
   },
   experimental: {
     serverActions: {
@@ -73,18 +76,13 @@ const nextConfig = {
           },
         ],
       },
-      {
-        source: '/_next/static/:path*',
-        headers: [
-          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
-        ],
-      },
-      {
-        source: '/_next/image/:path*',
-        headers: [
-          { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
-        ],
-      },
+      // No custom Cache-Control for /_next/static/* or /_next/image/*:
+      // Next.js already serves hashed production chunks as immutable and
+      // derives image caching from minimumCacheTTL above. Pinning
+      // Cache-Control here is redundant in production and breaks Turbopack
+      // dev, where chunk URLs are reused while editing modules — Next.js
+      // warns about this and an immutable header makes browsers execute
+      // stale chunks ("module factory is not available") for a year.
       {
         source: '/',
         headers: [

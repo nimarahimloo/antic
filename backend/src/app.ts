@@ -15,6 +15,7 @@ import agentRoutes from "./routes/agents.js";
 import mcpRoutes from "./routes/mcp.js";
 import renderRoutes from "./routes/render.js";
 import searchRoutes from "./routes/search.js";
+import storyRoutes from "./routes/stories.js";
 import accountRoutes from "./routes/account.js";
 import aiRoutes from "./routes/ai.js";
 import diagnosticRoutes from "./routes/diagnostic.js";
@@ -437,26 +438,26 @@ app.get("/api/ready", async (_req, res) => {
 const DEFAULT_HERO = [
   {
     space: "پذیرایی",
-    title: "فضای پذیرایی",
-    subtitle: "پرده‌های شیک برای فضای پذیرایی",
+    title: "پرده‌هایی که فضا را تعریف می‌کنند",
+    subtitle: "طراحی، بافت و نور؛ با مشاوره تخصصی تیم آنتیک.",
     image: "/images/migrated/2be489b62_generated_image.png",
   },
   {
     space: "آشپزخانه",
-    title: "آشپزخانه",
-    subtitle: "کنترل نور و هماهنگی با دکوراسیون آشپزخانه",
+    title: "نور را کنترل کنید، زیبایی را نگه دارید",
+    subtitle: "راهکاری عملی و هماهنگ با دکوراسیون آشپزخانه.",
     image: "/images/migrated/e29f4aed1_generated_image.png",
   },
   {
     space: "اتاق خواب",
-    title: "اتاق خواب",
-    subtitle: "حریم خصوصی و آرامش برای اتاق خواب",
+    title: "آرامش در سکوت مخمل",
+    subtitle: "حریم خصوصی و بافتی نرم برای آرام‌ترین اتاق خانه.",
     image: "/images/migrated/58350d5ba_generated_image.png",
   },
   {
     space: "فضاهای ویژه",
-    title: "فضاهای ویژه",
-    subtitle: "راهکار اختصاصی برای فضاهای خاص",
+    title: "برای هر فضا، یک راهکار اختصاصی",
+    subtitle: "از پنجره‌های نامتعارف تا پروژه‌های تجاری و اداری.",
     image: "/images/migrated/7480c6599_generated_image.png",
   },
 ];
@@ -530,6 +531,7 @@ app.use("/api/agents", agentRoutes);
 app.use("/api/mcp", mcpRoutes);
 app.use("/api/render", renderRoutes);
 app.use("/api/search", searchRoutes);
+app.use("/api/stories", storyRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/diagnostic", diagnosticRoutes);
 

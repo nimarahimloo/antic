@@ -20,7 +20,7 @@
     "smoke": "bun scripts/smoke-test.ts",
     "test:functional": "bun scripts/functional-test.ts",
     "test:mcp:integration": "bun test scripts/mcp-integration.test.ts",
-    "test": "bun test scripts/confirmation-toast.test.ts scripts/mailer-transport.test.ts tests/error-handling.test.ts tests/install-access.test.ts && bun scripts/media-validation.test.ts && bun scripts/media-security.test.ts && bun tests/ai-routing.test.ts && bun test tests/cloudflare-web-search.test.ts && bun run test:diagnostic-events && bun run test:diagnostic-capture",
+    "test": "bun test scripts/confirmation-toast.test.ts scripts/mailer-transport.test.ts tests/error-handling.test.ts tests/install-access.test.ts tests/provider-live-models.test.ts && bun scripts/media-validation.test.ts && bun scripts/media-security.test.ts && bun tests/ai-routing.test.ts && bun test tests/cloudflare-web-search.test.ts && bun run test:diagnostic-events && bun run test:diagnostic-capture && bun test tests/search-text.test.ts && bun test tests/consultant-needs.test.ts",
     "render:batch": "bun scripts/run-batch.ts",
     "chroma:ensure": "bun scripts/ensure-chroma.ts",
     "typecheck": "tsc --noEmit",

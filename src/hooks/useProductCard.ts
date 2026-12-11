@@ -95,8 +95,7 @@ export function useProductCard(product: Product): UseProductCardReturn {
         colors.push(...swatches);
         continue;
       }
-      const n = o.name.toLowerCase();
-      labels.push(`${choices.length} ${choices.length === 1 || n.endsWith("s") ? n : `${n}s`}`);
+      labels.push(`${choices.length.toLocaleString("fa-IR")} گزینه`);
     }
     const optionLabel = labels.join(" · ");
     const hasOptions = (product?.options?.length || 0) > 0;
