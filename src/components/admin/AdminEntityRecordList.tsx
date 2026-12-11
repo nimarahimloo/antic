@@ -59,40 +59,40 @@ export function AdminEntityRecordList({
         )}
         aria-busy={loading || refreshing}
       >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px]">
+        <div className="max-h-[calc(100dvh-13rem)] overflow-auto">
+          <table className="w-full min-w-[560px]">
             <thead>
               <tr className="border-b border-secondary/60">
                 {columns.map((c) => (
-                  <th key={c.key} className="px-4 py-3 text-right font-body text-xs text-muted-foreground">
+                  <th key={c.key} className="sticky top-0 z-10 bg-card px-3 py-2 text-right font-body text-[11px] font-bold text-muted-foreground">
                     {c.label}
                   </th>
                 ))}
-                <th className="px-4 py-3 text-left font-body text-xs text-muted-foreground">عملیات</th>
+                <th className="sticky top-0 z-10 bg-card px-3 py-2 text-left font-body text-[11px] font-bold text-muted-foreground">عملیات</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <>
                   <tr>
-                    <td colSpan={columns.length + 1} className="px-4 pb-1 pt-4" role="status">
+                    <td colSpan={columns.length + 1} className="px-3 pb-0.5 pt-3" role="status">
                       <span className="sr-only">در حال بارگذاری اطلاعات…</span>
                     </td>
                   </tr>
                   {[0, 1, 2, 3, 4].map((row) => (
                     <tr key={row} aria-hidden="true" className="border-b border-secondary/40 last:border-0">
                       {columns.map((c) => (
-                        <td key={c.key} className="px-4 py-3">
+                        <td key={c.key} className="px-3 py-1.5">
                           <div
-                            className="h-4 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none"
+                            className="h-3.5 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none"
                             style={{ width: `${55 + ((row * 7 + c.key.length * 3) % 40)}%`, animationDelay: `${row * 90}ms` }}
                           />
                         </td>
                       ))}
-                      <td className="px-4 py-3">
-                        <div className="flex items-center justify-end gap-2">
-                          <div className="h-8 w-8 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
-                          <div className="h-8 w-8 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                      <td className="px-3 py-1.5">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <div className="h-7 w-7 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                          <div className="h-7 w-7 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
                         </div>
                       </td>
                     </tr>
@@ -100,13 +100,13 @@ export function AdminEntityRecordList({
                 </>
               ) : tableError ? (
                 <tr>
-                  <td colSpan={columns.length + 1} className="px-4 py-16 text-center font-body text-sm text-destructive">
+                  <td colSpan={columns.length + 1} className="px-3 py-10 text-center font-body text-xs text-destructive">
                     بارگذاری اطلاعات ناموفق بود. برای تلاش دوباره از پیام خطای بالا استفاده کنید.
                   </td>
                 </tr>
               ) : filteredRecords.length === 0 ? (
                 <tr>
-                  <td colSpan={columns.length + 1} className="px-4 py-16 text-center font-body text-sm text-muted-foreground">
+                  <td colSpan={columns.length + 1} className="px-3 py-10 text-center font-body text-xs text-muted-foreground">
                     <p>{emptyText}</p>
                     {addButton}
                   </td>
@@ -115,27 +115,27 @@ export function AdminEntityRecordList({
                 filteredRecords.map((record) => (
                   <tr key={String(record.id)} className="border-b border-secondary/40 last:border-0 hover:bg-background/40">
                     {columns.map((c) => (
-                      <td key={c.key} className="px-4 py-3 align-middle font-body text-xs text-foreground">
+                      <td key={c.key} className="px-3 py-1.5 align-middle font-body text-xs text-foreground">
                         {c.render ? c.render(record[c.key], record) : (record[c.key] != null ? String(record[c.key]) : "—")}
                       </td>
                     ))}
-                    <td className="px-4 py-3">
-                      <div className="flex items-center justify-end gap-2">
+                    <td className="px-3 py-1.5">
+                      <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
                           onClick={() => onEdit(record)}
                           aria-label={`ویرایش ${String(record.name || record.title || record.code || "این مورد")}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                         >
-                          <Pencil className="h-3.5 w-3.5" />
+                          <Pencil className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
                           onClick={() => onDelete(record)}
                           aria-label={`حذف ${String(record.name || record.title || record.code || "این مورد")}`}
-                          className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
+                          className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
                     </td>
@@ -186,23 +186,23 @@ export function AdminEntityRecordList({
                 </div>
               ) : null}
               <div className="flex min-w-0 items-start justify-between gap-1.5">
-                <h2 className="min-w-0 line-clamp-2 font-display text-[13px] font-bold leading-5 text-foreground">{titleValue}</h2>
+                <h2 className="min-w-0 line-clamp-2 font-display text-[12px] font-bold leading-5 text-foreground">{titleValue}</h2>
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
                     onClick={() => onEdit(record)}
                     aria-label={`ویرایش ${titleValue}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Pencil className="h-3 w-3" />
                   </button>
                   <button
                     type="button"
                     onClick={() => onDelete(record)}
                     aria-label={`حذف ${titleValue}`}
-                    className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
+                    className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <Trash2 className="h-3 w-3" />
                   </button>
                 </div>
               </div>

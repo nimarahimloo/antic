@@ -290,7 +290,7 @@ export default function AdminProductsPage() {
   }
 
   const inputCls =
-    "min-h-11 w-full min-w-0 rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary sm:text-sm";
+    "h-10 w-full min-w-0 rounded-lg border border-secondary bg-background px-3 py-1.5 font-body text-base text-foreground outline-none transition-colors placeholder:text-muted-foreground/75 focus:border-primary sm:h-9 sm:text-sm";
   const busy = uploadingCover || uploadingGallery || saving;
 
   return (
@@ -298,12 +298,12 @@ export default function AdminProductsPage() {
       <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="ds-eyebrow">پنل مدیریت</p>
-          <h1 className="mt-1.5 font-display text-2xl font-black text-foreground">کاتالوگ محصولات</h1>
-          <p className="mt-1.5 max-w-xl font-body text-sm leading-6 text-muted-foreground">
+          <h1 className="mt-1 font-display text-xl font-black text-foreground">کاتالوگ محصولات</h1>
+          <p className="mt-1 max-w-2xl font-body text-xs leading-5 text-muted-foreground">
             محصولات فروشگاه (اکسسوری‌ها) را از همین‌جا اضافه، ویرایش یا حذف کنید.
           </p>
           <p
-            className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-body text-xs text-muted-foreground"
+            className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-0.5 font-body text-[11px] text-muted-foreground"
             role="status"
             aria-live="polite"
           >
@@ -317,44 +317,44 @@ export default function AdminProductsPage() {
 
       {error && !editing && <p className="mb-4 text-xs text-destructive">{error}</p>}
       {loadError && (
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
           <p className="text-xs text-destructive">{loadError}</p>
-          <button type="button" onClick={load} className="btn-ghost-gold px-3 py-1.5 text-xs">
+          <button type="button" onClick={load} className="btn-ghost-gold px-2.5 py-1 text-[11px]">
             تلاش دوباره
           </button>
         </div>
       )}
 
       <div className="hidden overflow-hidden rounded-2xl border border-secondary/60 bg-card md:block">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px]">
+        <div className="max-h-[calc(100dvh-13rem)] overflow-auto">
+          <table className="w-full min-w-[560px]">
             <thead>
               <tr className="border-b border-secondary/60">
-                <th className="px-4 py-3 text-right font-body text-xs text-muted-foreground">تصویر</th>
-                <th className="px-4 py-3 text-right font-body text-xs text-muted-foreground">نام</th>
-                                <th className="px-4 py-3 text-left font-body text-xs text-muted-foreground">عملیات</th>
+                <th className="sticky top-0 z-10 bg-card px-3 py-2 text-right font-body text-[11px] font-bold text-muted-foreground">تصویر</th>
+                <th className="sticky top-0 z-10 bg-card px-3 py-2 text-right font-body text-[11px] font-bold text-muted-foreground">نام</th>
+                                <th className="sticky top-0 z-10 bg-card px-3 py-2 text-left font-body text-[11px] font-bold text-muted-foreground">عملیات</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <>
                   <tr>
-                    <td colSpan={3} className="px-4 pb-1 pt-4" role="status">
+                    <td colSpan={3} className="px-3 pb-0.5 pt-3" role="status">
                       <span className="sr-only">در حال بارگذاری محصولات…</span>
                     </td>
                   </tr>
                   {[0, 1, 2, 3].map((row) => (
                     <tr key={row} aria-hidden="true" className="border-b border-secondary/40 last:border-0">
-                      <td className="px-4 py-3">
-                        <div className="h-10 w-10 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" style={{ animationDelay: `${row * 90}ms` }} />
+                      <td className="px-3 py-1.5">
+                        <div className="h-7 w-7 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" style={{ animationDelay: `${row * 90}ms` }} />
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="h-4 w-2/5 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none" />
+                      <td className="px-3 py-1.5">
+                        <div className="h-3.5 w-2/5 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none" />
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-1.5">
                         <div className="flex items-center justify-end gap-2">
-                          <div className="h-8 w-8 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
-                          <div className="h-8 w-8 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                          <div className="h-7 w-7 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                          <div className="h-7 w-7 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
                         </div>
                       </td>
                     </tr>
@@ -362,7 +362,7 @@ export default function AdminProductsPage() {
                 </>
               ) : rows.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="px-4 py-16 text-center text-sm text-muted-foreground">
+                  <td colSpan={3} className="px-3 py-10 text-center text-xs text-muted-foreground">
                     محصولی نیست.
                   </td>
                 </tr>
@@ -371,31 +371,31 @@ export default function AdminProductsPage() {
                   const img = p.media?.main?.image?.url;
                   return (
                     <tr key={String(p.id)} className="border-b border-secondary/40 last:border-0">
-                      <td className="px-4 py-3">
+                      <td className="px-3 py-1.5">
                         {img ? (
-                          <OptimizedImage src={String(img)} alt="" width={40} height={40} className="h-10 w-10 rounded-lg object-cover" />
+                          <OptimizedImage src={String(img)} alt="" width={32} height={32} className="h-8 w-8 rounded-lg object-cover" />
                         ) : (
                           "—"
                         )}
                       </td>
-                      <td className="px-4 py-3 font-display text-sm font-bold">{String(p.name)}</td>
-                                            <td className="px-4 py-3">
+                      <td className="px-3 py-1.5 font-display text-xs font-bold">{String(p.name)}</td>
+                                            <td className="px-3 py-1.5">
                         <div className="flex justify-end gap-2">
                           <button
                             type="button"
                             onClick={() => openEdit(p)}
                             aria-label="ویرایش محصول"
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <Pencil className="h-3 w-3" />
                           </button>
                           <button
                             type="button"
                             onClick={() => remove(p)}
                             aria-label="حذف محصول"
-                            className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
+                            className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <Trash2 className="h-3 w-3" />
                           </button>
                         </div>
                       </td>
@@ -441,10 +441,10 @@ export default function AdminProductsPage() {
               <div className="min-w-0 flex-1">
                 <h2 className="break-words font-display text-sm font-bold text-foreground">{productName}</h2>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" onClick={() => openEdit(product)} aria-label={`ویرایش ${productName}`} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-secondary/70 px-3 text-sm text-muted-foreground hover:border-primary hover:text-primary">
+                  <button type="button" onClick={() => openEdit(product)} aria-label={`ویرایش ${productName}`} className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-secondary/70 px-2.5 text-xs text-muted-foreground hover:border-primary hover:text-primary">
                     <Pencil className="h-4 w-4" /> <span>ویرایش</span>
                   </button>
-                  <button type="button" onClick={() => remove(product)} aria-label={`حذف ${productName}`} className="flex h-11 items-center justify-center gap-2 rounded-lg border border-secondary/70 px-3 text-sm text-muted-foreground hover:border-destructive hover:text-destructive">
+                  <button type="button" onClick={() => remove(product)} aria-label={`حذف ${productName}`} className="flex h-9 items-center justify-center gap-1.5 rounded-lg border border-secondary/70 px-2.5 text-xs text-muted-foreground hover:border-destructive hover:text-destructive">
                     <Trash2 className="h-4 w-4" /> <span>حذف</span>
                   </button>
                 </div>
@@ -462,25 +462,25 @@ export default function AdminProductsPage() {
           <form
             onSubmit={save}
             onClick={(e) => e.stopPropagation()}
-            className="admin-shell mx-auto my-2 w-full max-w-4xl rounded-2xl border border-secondary/60 bg-card p-4 sm:my-8 sm:p-6"
+            className="admin-shell mx-auto my-2 w-full max-w-4xl rounded-2xl border border-secondary/60 bg-card p-4 sm:my-6 sm:p-5"
             noValidate
           >
-            <div className="mb-6 flex items-center justify-between">
-              <h3 className="font-display text-lg font-black text-foreground">
+            <div className="mb-4 flex items-center justify-between">
+              <h3 className="font-display text-base font-black text-foreground">
                 {editing?.id ? "ویرایش محصول" : "افزودن محصول"}
               </h3>
               <button
                 type="button"
                 onClick={closeModal}
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
+                className="flex h-9 w-9 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                 aria-label="بستن"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <div className="grid grid-cols-2 gap-x-4 gap-y-5">
+            <div className="grid grid-cols-2 gap-x-3.5 gap-y-3 xl:grid-cols-3">
               <div>
-                <label htmlFor="product-name" className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-name" className="mb-1 block font-body text-[11px] text-muted-foreground">
                   نام *
                 </label>
                 <input
@@ -491,7 +491,7 @@ export default function AdminProductsPage() {
                 />
               </div>
               <div>
-                <label htmlFor="product-category" className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-category" className="mb-1 block font-body text-[11px] text-muted-foreground">
                   دسته
                 </label>
                 <select
@@ -512,7 +512,7 @@ export default function AdminProductsPage() {
                 </p>
               </div>
               <div className="col-span-2">
-                <label htmlFor="product-cover-file" className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-cover-file" className="mb-1 block font-body text-[11px] text-muted-foreground">
                   تصویر کاور
                 </label>
                 <div className="flex flex-wrap items-center gap-3">
@@ -580,7 +580,7 @@ export default function AdminProductsPage() {
                 </div>
               </div>
               <div className="col-span-2">
-                <label htmlFor="product-gallery-file" className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-gallery-file" className="mb-1 block font-body text-[11px] text-muted-foreground">
                   گالری (تا {GALLERY_MAX} تصویر)
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -598,7 +598,7 @@ export default function AdminProductsPage() {
                             gallery: (f.gallery || []).filter((_, i) => i !== idx),
                           }))
                         }
-                        className="absolute start-1 top-1 flex h-10 w-10 items-center justify-center rounded-full bg-black/75 text-white opacity-100 shadow-sm"
+                        className="absolute start-1 top-1 flex h-8 w-8 items-center justify-center rounded-full bg-black/75 text-white opacity-100 shadow-sm"
                         aria-label="حذف"
                       >
                         <X className="h-3 w-3" />
@@ -664,7 +664,7 @@ export default function AdminProductsPage() {
                 </p>
               </div>
               <div className="col-span-2">
-                <label htmlFor="product-collections" className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-collections" className="mb-1 block font-body text-[11px] text-muted-foreground">
                   مجموعه‌ها
                 </label>
                 <div className="flex flex-wrap gap-2">
@@ -716,7 +716,7 @@ export default function AdminProductsPage() {
                 </select>
               </div>
               <div className="col-span-2">
-                <label htmlFor="product-description" className="mb-1.5 block font-body text-xs text-muted-foreground">
+                <label htmlFor="product-description" className="mb-1 block font-body text-[11px] text-muted-foreground">
                   توضیح
                 </label>
                 <textarea

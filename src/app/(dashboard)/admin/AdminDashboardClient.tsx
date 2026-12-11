@@ -116,12 +116,12 @@ export default function AdminDashboardClient({
   ];
 
   return (
-    <div className="space-y-7">
-      <header className="flex flex-col gap-4 rounded-2xl border border-border/70 bg-card/50 p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6">
+    <div className="space-y-4">
+      <header className="flex flex-col gap-3 rounded-2xl border border-border/70 bg-card/50 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="ds-eyebrow">پنل مدیریت</p>
-          <h1 className="ds-display mt-2 text-3xl">داشبورد</h1>
-          <p className="mt-2 max-w-xl font-body text-sm leading-7 text-muted-foreground">
+          <h1 className="ds-display mt-1 text-2xl">داشبورد</h1>
+          <p className="mt-1 max-w-xl font-body text-xs leading-5 text-muted-foreground">
             آمار کلی سایت و میانبر همه بخش‌های پنل. برای مدیریت هر بخش، روی کارت آن کلیک کنید.
           </p>
         </div>
@@ -148,19 +148,19 @@ export default function AdminDashboardClient({
         </div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+      <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
         {statCards.map((card) => {
           const Icon = card.icon;
           const inner = (
             <>
-              <div className="mb-3 flex items-center justify-between">
+              <div className="mb-1.5 flex items-center justify-between">
                 <span className="font-body text-xs text-muted-foreground">{card.title}</span>
                 <Icon className="h-4 w-4 text-primary" aria-hidden />
               </div>
               {isLoading ? (
-                <span className="block h-7 w-14 animate-pulse rounded-md bg-secondary/60 motion-reduce:animate-none" aria-hidden="true" />
+                <span className="block h-6 w-12 animate-pulse rounded-md bg-secondary/60 motion-reduce:animate-none" aria-hidden="true" />
               ) : (
-                <p className="font-display text-2xl font-bold text-foreground">
+                <p className="font-display text-xl font-bold text-foreground">
                   {typeof card.value === "number" ? formatCount(card.value) : "—"}
                 </p>
               )}
@@ -170,13 +170,13 @@ export default function AdminDashboardClient({
             <Link
               key={card.title}
               href={card.href}
-              className="ds-card block p-5 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="ds-card block p-3.5 transition-colors hover:border-primary/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label={`مدیریت ${card.title}`}
             >
               {inner}
             </Link>
           ) : (
-            <div key={card.title} className="ds-card p-5">
+            <div key={card.title} className="ds-card p-3.5">
               {inner}
             </div>
           );
@@ -185,8 +185,8 @@ export default function AdminDashboardClient({
       {isLoading ? <span className="sr-only" role="status">در حال بارگذاری آمار…</span> : null}
 
       <section aria-labelledby="recent-requests-heading">
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 id="recent-requests-heading" className="font-display text-lg font-bold text-foreground">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="recent-requests-heading" className="font-display text-base font-bold text-foreground">
             آخرین درخواست‌های مشاوره
           </h2>
           <Link href="/admin/requests" className="ds-arrow-link">
@@ -196,7 +196,7 @@ export default function AdminDashboardClient({
         </div>
         <div className="overflow-hidden rounded-2xl border border-border/70 bg-card">
           {recentRequests === null ? (
-            <div className="space-y-3 p-4" role="status" aria-label="در حال بارگذاری درخواست‌ها">
+            <div className="space-y-2 p-3" role="status" aria-label="در حال بارگذاری درخواست‌ها">
               {[0, 1, 2].map((row) => (
                 <div key={row} aria-hidden="true" className="flex items-center gap-3">
                   <div className="h-4 w-24 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none" style={{ animationDelay: `${row * 120}ms` }} />
@@ -206,7 +206,7 @@ export default function AdminDashboardClient({
               ))}
             </div>
           ) : recentRequests.length === 0 ? (
-            <p className="px-4 py-6 text-center font-body text-sm text-muted-foreground">
+            <p className="px-3 py-5 text-center font-body text-xs text-muted-foreground">
               هنوز درخواستی ثبت نشده است.
             </p>
           ) : (
@@ -218,9 +218,9 @@ export default function AdminDashboardClient({
                   <li key={String(request.id)}>
                     <Link
                       href="/admin/requests"
-                      className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+                      className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-3 py-2 transition-colors hover:bg-secondary/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                     >
-                      <span className="font-display text-sm font-bold text-foreground">
+                      <span className="font-display text-xs font-bold text-foreground">
                         {String(request.name || "بدون نام")}
                       </span>
                       {request.phone ? (
@@ -246,25 +246,25 @@ export default function AdminDashboardClient({
       </section>
 
       <div>
-        <h2 className="mb-4 font-display text-lg font-bold text-foreground">میانبرها</h2>
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <h2 className="mb-2.5 font-display text-base font-bold text-foreground">میانبرها</h2>
+        <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {QUICK_LINKS.map((item) => {
             const Icon = item.icon;
             return (
               <Link
                 key={item.href}
                 href={item.href}
-                className="group flex items-start gap-3 rounded-2xl border border-border/70 bg-card p-4 transition-colors hover:border-primary/40"
+                className="group flex items-start gap-2.5 rounded-xl border border-border/70 bg-card p-3 transition-colors hover:border-primary/40"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                  <Icon className="h-5 w-5" />
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Icon className="h-4 w-4" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1 font-display text-sm font-bold text-foreground">
+                  <span className="flex items-center gap-1 font-display text-xs font-bold text-foreground">
                     {item.label}
                     <ArrowLeft className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
                   </span>
-                  <span className="mt-0.5 block font-body text-xs text-muted-foreground">
+                  <span className="mt-0.5 block font-body text-[11px] leading-4 text-muted-foreground">
                     {item.desc}
                   </span>
                 </span>

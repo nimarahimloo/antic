@@ -31,7 +31,7 @@ export default function AdminCollectionsPage() {
       label: "کاور",
       render: (v: unknown) =>
         v ? (
-          <div className="relative aspect-square w-full overflow-hidden rounded-lg sm:aspect-auto sm:h-10 sm:w-10">
+          <div className="relative aspect-square w-full overflow-hidden rounded-lg sm:aspect-auto sm:h-8 sm:w-8">
             <OptimizedImage src={String(v)} alt="" fill className="object-cover" priority sizes="(max-width: 640px) 100vw, 40px" />
           </div>
         ) : "—",

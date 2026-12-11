@@ -87,12 +87,12 @@ export default function AdminRequestsPage() {
     <div>
       <div className="mb-6">
         <p className="ds-eyebrow">پنل مدیریت</p>
-        <h1 className="mt-1.5 font-display text-2xl font-black text-foreground">درخواست‌های مشاوره</h1>
-        <p className="mt-1.5 max-w-xl font-body text-sm leading-6 text-muted-foreground">
+        <h1 className="mt-1 font-display text-xl font-black text-foreground">درخواست‌های مشاوره</h1>
+        <p className="mt-1 max-w-2xl font-body text-xs leading-5 text-muted-foreground">
           درخواست‌هایی که مشتریان از سایت فرستاده‌اند؛ وضعیت هر درخواست را از همین‌جا تغییر دهید یا آن را حذف کنید.
         </p>
         <p
-          className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-body text-xs text-muted-foreground"
+          className="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-border/70 bg-card px-2.5 py-0.5 font-body text-[11px] text-muted-foreground"
           role="status"
           aria-live="polite"
         >
@@ -101,21 +101,21 @@ export default function AdminRequestsPage() {
       </div>
 
       {error && (
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
           <p className="font-body text-xs text-destructive">{error}</p>
-          <button type="button" onClick={load} className="btn-ghost-gold px-3 py-1.5 text-xs">
+          <button type="button" onClick={load} className="btn-ghost-gold px-2.5 py-1 text-[11px]">
             تلاش دوباره
           </button>
         </div>
       )}
 
-      <div className="mb-5 flex flex-wrap gap-2">
+      <div className="mb-3 flex flex-wrap gap-1.5">
         {chips.map((s) => (
           <button
             type="button"
             key={s.value}
             onClick={() => setFilter(s.value)}
-            className={`rounded-full border px-4 py-2 font-body text-xs transition-colors ${
+            className={`rounded-full border px-3 py-1.5 font-body text-[11px] transition-colors ${
               filter === s.value
                 ? "border-primary bg-primary/10 text-primary"
                 : "border-secondary/60 text-muted-foreground hover:border-primary/50"
@@ -127,12 +127,12 @@ export default function AdminRequestsPage() {
       </div>
 
       <div className="hidden overflow-hidden rounded-2xl border border-secondary/60 bg-card xl:block">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px]">
+        <div className="max-h-[calc(100dvh-13rem)] overflow-auto">
+          <table className="w-full min-w-[680px]">
             <thead>
               <tr className="border-b border-secondary/60">
                 {["نام", "شماره تماس", "مرجع", "نوع فضا", "توضیحات", "تاریخ", "وضعیت", ""].map((h) => (
-                  <th key={h} className="px-4 py-3 text-right font-body text-xs text-muted-foreground">
+                  <th key={h} className="sticky top-0 z-10 bg-card px-3 py-2 text-right font-body text-[11px] font-bold text-muted-foreground">
                     {h}
                   </th>
                 ))}
@@ -142,32 +142,32 @@ export default function AdminRequestsPage() {
               {loading ? (
                 <>
                   <tr>
-                    <td colSpan={8} className="px-4 pb-1 pt-4" role="status">
+                    <td colSpan={8} className="px-3 pb-0.5 pt-3" role="status">
                       <span className="sr-only">در حال بارگذاری درخواست‌ها…</span>
                     </td>
                   </tr>
                   {[0, 1, 2, 3].map((row) => (
                     <tr key={row} aria-hidden="true" className="border-b border-secondary/40 last:border-0">
                       {[0, 1, 2, 3, 4, 5].map((cell) => (
-                        <td key={cell} className="px-4 py-3">
+                        <td key={cell} className="px-3 py-1.5">
                           <div
-                            className="h-4 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none"
+                            className="h-3.5 animate-pulse rounded-md bg-secondary/50 motion-reduce:animate-none"
                             style={{ width: `${50 + ((row * 11 + cell * 7) % 45)}%`, animationDelay: `${row * 90}ms` }}
                           />
                         </td>
                       ))}
-                      <td className="px-4 py-3">
-                        <div className="h-8 w-24 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                      <td className="px-3 py-1.5">
+                        <div className="h-7 w-20 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
                       </td>
-                      <td className="px-4 py-3">
-                        <div className="ms-auto h-8 w-8 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
+                      <td className="px-3 py-1.5">
+                        <div className="ms-auto h-7 w-7 animate-pulse rounded-lg bg-secondary/50 motion-reduce:animate-none" />
                       </td>
                     </tr>
                   ))}
                 </>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-16 text-center font-body text-sm text-muted-foreground">
+                  <td colSpan={8} className="px-3 py-10 text-center font-body text-xs text-muted-foreground">
                     درخواستی یافت نشد.
                   </td>
                 </tr>
@@ -177,25 +177,25 @@ export default function AdminRequestsPage() {
                     key={String(r.id)}
                     className="border-b border-secondary/40 transition-colors last:border-0 hover:bg-background/40"
                   >
-                    <td className="px-4 py-3 font-display text-xs font-bold text-foreground">{String(r.name)}</td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-1.5 font-display text-xs font-bold text-foreground">{String(r.name)}</td>
+                    <td className="px-3 py-1.5">
                       <a href={`tel:${String(r.phone)}`} dir="ltr" className="font-body text-xs text-primary">
                         {String(r.phone)}
                       </a>
                     </td>
-                    <td className="px-4 py-3 font-body text-xs text-muted-foreground">{String(r.reference || "—")}</td>
-                    <td className="px-4 py-3 font-body text-xs text-muted-foreground">{String(r.space_type || "—")}</td>
-                    <td className="max-w-[200px] truncate px-4 py-3 font-body text-xs text-muted-foreground" title={String(r.message)}>
+                    <td className="px-3 py-1.5 font-body text-xs text-muted-foreground">{String(r.reference || "—")}</td>
+                    <td className="px-3 py-1.5 font-body text-xs text-muted-foreground">{String(r.space_type || "—")}</td>
+                    <td className="max-w-[200px] truncate px-3 py-1.5 font-body text-xs text-muted-foreground" title={String(r.message)}>
                       {String(r.message || "—")}
                     </td>
-                    <td className="px-4 py-3 font-body text-xs text-muted-foreground">
+                    <td className="px-3 py-1.5 font-body text-xs text-muted-foreground">
                       {r.created_date ? new Date(String(r.created_date)).toLocaleDateString("fa-IR") : "—"}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3 py-1.5">
                       <select
                         value={String(r.status || "new")}
                         onChange={(e) => setStatus(r, e.target.value)}
-                        className="rounded-lg border border-secondary bg-background px-2.5 py-1.5 font-body text-xs text-foreground outline-none focus:border-primary"
+                        className="rounded-lg border border-secondary bg-background px-2 py-1 font-body text-[11px] text-foreground outline-none focus:border-primary"
                       >
                         {STATUS_OPTIONS.map((s) => (
                           <option key={s.value} value={s.value}>
@@ -204,14 +204,14 @@ export default function AdminRequestsPage() {
                         ))}
                       </select>
                     </td>
-                    <td className="px-4 py-3 text-left">
+                    <td className="px-3 py-1.5 text-left">
                       <button
                         type="button"
                         onClick={() => remove(r)}
                         aria-label="حذف"
-                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
+                        className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground transition-colors hover:border-destructive hover:text-destructive"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3" />
                       </button>
                     </td>
                   </tr>
