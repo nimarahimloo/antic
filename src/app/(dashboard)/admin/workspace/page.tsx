@@ -601,16 +601,9 @@ export default function AIWorkspacePage() {
     <div className="mx-auto min-w-0 max-w-[1800px] space-y-5">
       <header className="flex flex-col gap-4 rounded-2xl border border-secondary/50 bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-primary">
-            <Sparkles className="h-5 w-5" />
-            <span className="eyebrow">AI Workspace</span>
-          </div>
-          <h1 className="mt-2 font-display text-2xl font-black text-foreground">
+          <h1 className="font-display text-2xl font-black text-foreground">
             فضای کاری هوش مصنوعی
           </h1>
-          <p className="mt-1 max-w-2xl break-words text-sm leading-6 text-muted-foreground [overflow-wrap:anywhere]">
-            گفتگوی ابزارمحور، جستجوی دانش سایت، تولید تصویر، رونویسی صوت و حافظه بلندمدت.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {usage ? (

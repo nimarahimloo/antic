@@ -33,7 +33,6 @@ export default function AdminProjectsPage() {
       key: "images",
       label: "گالری (اختیاری)",
       type: "gallery",
-      help: "مانند کاور — تا ۲۰ تصویر، انتخاب چندتایی از دستگاه",
     },
     {
       key: "collectionIds",
@@ -76,7 +75,6 @@ export default function AdminProjectsPage() {
       <ProjectInstallGenerator />
       <AdminEntityPage
         title="نمونه‌های اجرا"
-        description="نمونه‌کارهای اجراشده که در صفحه نمونه‌ها نمایش داده می‌شوند؛ کاور، گالری و دسته هر نمونه از همین‌جا مدیریت می‌شود."
         addLabel="افزودن نمونه جدید"
         entity="Project"
         serverPagination

@@ -19,6 +19,8 @@ interface AdminEntityRecordListProps {
   tableError: string;
   onEdit: (record: Record<string, unknown>) => void;
   onDelete: (record: Record<string, unknown>) => void;
+  /** Clicking a row/card opens a read-only preview of the record. */
+  onPreview?: (record: Record<string, unknown>) => void;
   /** Override the empty-state copy (server search can have zero rows on page 1). */
   emptyMessage?: string;
   /** True during a background refresh: rows stay visible, slightly dimmed. */
@@ -37,13 +39,14 @@ export function AdminEntityRecordList({
   tableError,
   onEdit,
   onDelete,
+  onPreview,
   emptyMessage,
   refreshing = false,
   onAdd,
   addLabel,
 }: AdminEntityRecordListProps) {
   const emptyText =
-    emptyMessage || (records.length === 0 ? "هنوز موردی ثبت نشده است." : "نتیجه‌ای برای این جستجو پیدا نشد.");
+    emptyMessage || (records.length === 0 ? "هنوز موردی ثبت نشده است." : "نتیجه‌ای پیدا نشد.");
 
   const addButton = onAdd ? (
     <button type="button" onClick={onAdd} className="ds-btn ds-btn--primary ds-btn--sm mt-3">
@@ -101,7 +104,7 @@ export function AdminEntityRecordList({
               ) : tableError ? (
                 <tr>
                   <td colSpan={columns.length + 1} className="px-3 py-10 text-center font-body text-xs text-destructive">
-                    بارگذاری اطلاعات ناموفق بود. برای تلاش دوباره از پیام خطای بالا استفاده کنید.
+                    بارگذاری ناموفق بود.
                   </td>
                 </tr>
               ) : filteredRecords.length === 0 ? (
@@ -113,7 +116,25 @@ export function AdminEntityRecordList({
                 </tr>
               ) : (
                 filteredRecords.map((record) => (
-                  <tr key={String(record.id)} className="border-b border-secondary/40 last:border-0 hover:bg-background/40">
+                  <tr
+                    key={String(record.id)}
+                    tabIndex={onPreview ? 0 : undefined}
+                    onClick={onPreview ? () => onPreview(record) : undefined}
+                    onKeyDown={
+                      onPreview
+                        ? (e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              onPreview(record);
+                            }
+                          }
+                        : undefined
+                    }
+                    className={cn(
+                      "border-b border-secondary/40 last:border-0 hover:bg-background/40",
+                      onPreview && "cursor-pointer",
+                    )}
+                  >
                     {columns.map((c) => (
                       <td key={c.key} className="px-3 py-1.5 align-middle font-body text-xs text-foreground">
                         {c.render ? c.render(record[c.key], record) : (record[c.key] != null ? String(record[c.key]) : "—")}
@@ -123,7 +144,10 @@ export function AdminEntityRecordList({
                       <div className="flex items-center justify-end gap-1.5">
                         <button
                           type="button"
-                          onClick={() => onEdit(record)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEdit(record);
+                          }}
                           aria-label={`ویرایش ${String(record.name || record.title || record.code || "این مورد")}`}
                           className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                         >
@@ -131,7 +155,10 @@ export function AdminEntityRecordList({
                         </button>
                         <button
                           type="button"
-                          onClick={() => onDelete(record)}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(record);
+                          }}
                           aria-label={`حذف ${String(record.name || record.title || record.code || "این مورد")}`}
                           className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
                         >
@@ -179,7 +206,25 @@ export function AdminEntityRecordList({
           const imageColumn = columns.find((c) => /image|cover/i.test(c.key));
           const detailColumns = columns.filter((c) => c !== imageColumn && c.key !== titleKey);
           return (
-            <article key={String(record.id)} className="flex min-w-0 flex-col gap-1.5 rounded-xl border border-secondary/60 bg-card p-2.5">
+            <article
+              key={String(record.id)}
+              tabIndex={onPreview ? 0 : undefined}
+              onClick={onPreview ? () => onPreview(record) : undefined}
+              onKeyDown={
+                onPreview
+                  ? (e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onPreview(record);
+                      }
+                    }
+                  : undefined
+              }
+              className={cn(
+                "flex min-w-0 flex-col gap-1.5 rounded-xl border border-secondary/60 bg-card p-2",
+                onPreview && "cursor-pointer active:border-primary/60",
+              )}
+            >
               {imageColumn && record[imageColumn.key] ? (
                 <div className="min-w-0">
                   {imageColumn.render ? imageColumn.render(record[imageColumn.key], record) : null}
@@ -190,7 +235,10 @@ export function AdminEntityRecordList({
                 <div className="flex shrink-0 items-center gap-1">
                   <button
                     type="button"
-                    onClick={() => onEdit(record)}
+                    onClick={(e) => {
+                            e.stopPropagation();
+                            onEdit(record);
+                          }}
                     aria-label={`ویرایش ${titleValue}`}
                     className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-primary hover:text-primary"
                   >
@@ -198,7 +246,10 @@ export function AdminEntityRecordList({
                   </button>
                   <button
                     type="button"
-                    onClick={() => onDelete(record)}
+                    onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(record);
+                          }}
                     aria-label={`حذف ${titleValue}`}
                     className="flex h-7 w-7 items-center justify-center rounded-lg border border-secondary/70 text-muted-foreground hover:border-destructive hover:text-destructive"
                   >

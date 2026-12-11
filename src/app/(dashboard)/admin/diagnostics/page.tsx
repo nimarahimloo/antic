@@ -384,10 +384,6 @@ export default function DiagnosticsPage() {
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
         <div>
           <h1 className="font-display text-xl font-black text-foreground">تشخیص مشکلات</h1>
-          <p className="mt-1 font-body text-xs leading-6 text-muted-foreground">
-            سلامت سایت و خطاهای ثبت‌شده را اینجا می‌بینید. برای دیدن جزئیات هر مورد، روی آن بزنید؛
-            لازم نیست کل صفحه را اسکرول کنید.
-          </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-2 rounded-full border border-green/30 bg-green/10 px-3 py-1.5 text-xs text-green-foreground">
