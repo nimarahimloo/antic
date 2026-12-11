@@ -38,7 +38,7 @@ Auth endpoints are rate-limited:
 `,
       contact: {
         name: "Antic Curtain Support",
-        email: "support@antic-curtain.ir",
+        email: "info@pardehantic.ir",
       },
       license: {
         name: "Private",

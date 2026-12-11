@@ -113,8 +113,9 @@ const STYLE_HINTS: { keys: string[]; slugs: string[]; tip: string }[] = [
 const COLOR_WORDS = ["کرم", "بژ", "طوسی", "خاکستری", "سفید", "مشکی", "ذغالی", "قهوه", "طلایی", "نوک مدادی", "خاکی", "نسکافه", "آبی", "سبز"];
 
 /** Mirrors src/lib/siteContact.ts — the backend package cannot import the frontend source. */
-const SITE_PHONE_DISPLAY_FA = "۰۲۱-۹۱۰۰۰۰۰۰";
-const SITE_PHONE_TEL = "tel:02191000000";
+const SITE_PHONE_DISPLAY_FA = "۰۹۳۶-۲۹۴-۱۲۹۲";
+const SITE_PHONE_SECONDARY_DISPLAY_FA = "۰۹۳۷-۳۳۱-۷۲۲۷";
+const SITE_PHONE_TEL = "tel:+989362941292";
 
 const MECHANISM_SLUGS = new Set([
   "shade", "zebra", "roman", "pleated", "pleated-manual", "pleated-chain",
@@ -447,7 +448,7 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
 
   const faqBits: string[] = [];
   if (intent === "contact") {
-    faqBits.push(`برای صحبت مستقیم با مدیریت: **${SITE_PHONE_DISPLAY_FA}** (شنبه تا پنجشنبه، ۱۰ تا ۱۹) یا ایمیل **info@antic-curtain.ir**. نمایشگاه دائمی پرده آنتیک در تهران است. یا فرم مشاوره را پر کنید تا تماس بگیریم.`);
+    faqBits.push(`برای صحبت مستقیم با مدیریت: **${SITE_PHONE_DISPLAY_FA}** یا **${SITE_PHONE_SECONDARY_DISPLAY_FA}** (شنبه تا پنجشنبه، ۹ تا ۲۲) یا ایمیل **info@pardehantic.ir**. نمایشگاه دائمی پرده آنتیک در قزوین، پونک، بلوار امیرکبیر، خیابان قائم جنوبی (نبش شهدای غواص) است. یا فرم مشاوره را پر کنید تا تماس بگیریم.`);
   } else if (intent === "price" || intent === "install") {
     faqBits.push(
       voice(
@@ -469,8 +470,8 @@ export async function buildConsultantReply(userText: string, history: ChatMessag
   if (intent === "care") faqBits.push("### نگهداری\nگردگیری ملایم؛ شستشوی تخصصی برای مخمل و پارچه‌های خاص.");
   if (intent === "about") faqBits.push("**پرده آنتیک** روی طراحی تا اجرای پرده کار می‌کند. کاتالوگ و نمونه‌های اجرا در سایت است.");
   if (intent === "shop") faqBits.push("بخش **فروشگاه** برای اکسسوری است؛ پرده اصلی از کاتالوگ و همین چت انتخاب می‌شود.");
-  if (intent === "hours") faqBits.push("ساعت پاسخ‌گویی و بازدید نمایشگاه: **شنبه تا پنجشنبه، ۱۰ تا ۱۹**. برای هماهنگی بازدید فرم مشاوره را پر کنید یا با مدیریت تماس بگیرید.");
-  if (intent === "address") faqBits.push("نمایشگاه دائمی پرده آنتیک در **تهران** است. برای نشانی دقیق و هماهنگی بازدید با مدیریت صحبت کنید یا فرم مشاوره را پر کنید.");
+  if (intent === "hours") faqBits.push("ساعت پاسخ‌گویی و بازدید نمایشگاه: **شنبه تا پنجشنبه، ۹ تا ۲۲**. برای هماهنگی بازدید فرم مشاوره را پر کنید یا با مدیریت تماس بگیرید.");
+  if (intent === "address") faqBits.push("نمایشگاه دائمی پرده آنتیک در **قزوین، پونک، بلوار امیرکبیر، خیابان قائم جنوبی (نبش شهدای غواص)** است. برای هماهنگی بازدید با مدیریت صحبت کنید یا فرم مشاوره را پر کنید.");
   if (intent === "delivery") faqBits.push("اندازه‌گیری و نصب نهایی بعد از هماهنگی با مدیریت انجام می‌شود. برای اطلاع از امکان اجرا و ارسال به شهر شما، مستقیم با مدیریت صحبت کنید.");
   if (intent === "payment") faqBits.push("قیمت نهایی بعد از انتخاب مدل، پارچه و اندازه‌گیری مشخص می‌شود و شرایط پرداخت را مدیریت هنگام ثبت سفارش اعلام می‌کند؛ برای جزئیات با مدیریت صحبت کنید.");
   if (intent === "warranty") faqBits.push("جزئیات ضمانت دوخت و نصب را مدیریت هنگام ثبت سفارش شفاف اعلام می‌کند؛ برای پاسخ دقیق درباره شرایط فعلی با مدیریت صحبت کنید.");

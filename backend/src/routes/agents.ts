@@ -52,7 +52,7 @@ function welcome(agent: string): ChatMessage {
       {
         type: "link_buttons",
         items: [
-          { label: "تماس با مدیریت", href: "tel:02191000000" },
+          { label: "تماس با مدیریت", href: "tel:+989362941292" },
           { label: "فرم درخواست مشاوره", href: "/contact" },
         ],
       },

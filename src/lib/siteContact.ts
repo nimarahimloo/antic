@@ -1,5 +1,28 @@
-/** Single source for public contact info — change once for the whole site. */
-export const SITE_PHONE = "02191000000";
-export const SITE_PHONE_DISPLAY = "۰۲۱-۹۱۰۰۰۰۰۰";
+/**
+ * Single source for public contact info — change once for the whole site.
+ *
+ * Verified against the brand's Instagram profile (@pardeh_aantik):
+ * - both mobile numbers are listed in the profile bio
+ * - the showroom address (Qazvin) is in the bio and post captions
+ * Working hours are set by the owner. The official domain is
+ * pardehantic.ir (antic-curtain.ir has no DNS records).
+ */
+export const SITE_URL = "https://pardehantic.ir";
+
+export const SITE_PHONE = "09362941292";
+export const SITE_PHONE_DISPLAY = "۰۹۳۶-۲۹۴-۱۲۹۲";
 export const SITE_PHONE_HREF = `tel:${SITE_PHONE}`;
-export const SITE_EMAIL = "info@antic-curtain.ir";
+
+export const SITE_PHONE_SECONDARY = "09373317227";
+export const SITE_PHONE_SECONDARY_DISPLAY = "۰۹۳۷-۳۳۱-۷۲۲۷";
+export const SITE_PHONE_SECONDARY_HREF = `tel:${SITE_PHONE_SECONDARY}`;
+
+export const SITE_EMAIL = "info@pardehantic.ir";
+
+export const SITE_ADDRESS =
+  "قزوین، پونک، بلوار امیرکبیر، خیابان قائم جنوبی (نبش شهدای غواص)";
+
+export const SITE_HOURS = "شنبه تا پنجشنبه، ۹ تا ۲۲";
+
+export const SITE_INSTAGRAM_URL = "https://www.instagram.com/pardeh_aantik/";
+export const SITE_INSTAGRAM_HANDLE = "@pardeh_aantik";

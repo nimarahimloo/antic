@@ -12,6 +12,7 @@ import {
   submitConsultationAction,
   type ContactActionState,
 } from "@/actions/contact";
+import { SITE_PHONE_DISPLAY, SITE_PHONE_HREF } from "@/lib/siteContact";
 
 interface ContactFormProps {
   phoneDisplay?: string;
@@ -19,8 +20,8 @@ interface ContactFormProps {
 }
 
 export default function ContactForm({
-  phoneDisplay = "۰۲۱-۹۱۰۰۰۰۰۰",
-  phoneHref = "tel:02191000000",
+  phoneDisplay = SITE_PHONE_DISPLAY,
+  phoneHref = SITE_PHONE_HREF,
 }: ContactFormProps) {
   const [state, formAction, pending] = useActionState<
     ContactActionState | undefined,

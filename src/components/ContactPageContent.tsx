@@ -1,11 +1,15 @@
 "use client";
 
-import { Phone, Mail, MapPin } from "lucide-react";
+import { Phone, Mail, MapPin, Clock } from "lucide-react";
 import type { SiteContact } from "@/lib/server-data";
 import {
   SITE_PHONE_HREF as FALLBACK_PHONE_HREF,
   SITE_PHONE_DISPLAY as FALLBACK_PHONE_DISPLAY,
+  SITE_PHONE_SECONDARY_HREF as FALLBACK_PHONE2_HREF,
+  SITE_PHONE_SECONDARY_DISPLAY as FALLBACK_PHONE2_DISPLAY,
   SITE_EMAIL as FALLBACK_EMAIL,
+  SITE_ADDRESS as FALLBACK_ADDRESS,
+  SITE_HOURS,
 } from "@/lib/siteContact";
 import PageHero from "@/components/PageHero";
 import ContactForm from "@/components/ContactForm";
@@ -22,8 +26,12 @@ interface ContactPageContentProps {
 export function ContactPageContent({ contact }: ContactPageContentProps) {
   const phoneDisplay = contact?.phoneDisplay || FALLBACK_PHONE_DISPLAY;
   const phoneHref = contact?.phone ? toTelHref(contact.phone) : FALLBACK_PHONE_HREF;
+  const phone2Display = contact?.phoneSecondaryDisplay || FALLBACK_PHONE2_DISPLAY;
+  const phone2Href = contact?.phoneSecondary
+    ? toTelHref(contact.phoneSecondary)
+    : FALLBACK_PHONE2_HREF;
   const email = contact?.email || FALLBACK_EMAIL;
-  const address = contact?.address || "تهران، نمایشگاه دائمی پرده آنتیک";
+  const address = contact?.address || FALLBACK_ADDRESS;
 
   return (
     <div className="bg-background">
@@ -56,15 +64,34 @@ export function ContactPageContent({ contact }: ContactPageContentProps) {
               </p>
 
               <div className="mt-8 space-y-4">
-                <a href={phoneHref} aria-label={`تماس با آنتیک: ${phoneDisplay}`} className="group flex items-center gap-4 rounded-xl border border-transparent p-1 transition-colors hover:border-border/60">
-                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
+                <div className="flex items-center gap-4 rounded-xl border border-transparent p-1">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary">
                     <Phone className="h-5 w-5" aria-hidden />
                   </div>
                   <div className="min-w-0">
                     <p className="font-body text-xs text-muted-foreground">تماس مستقیم</p>
-                    <p className="font-display text-base font-bold text-foreground" dir="ltr">{phoneDisplay}</p>
+                    <p className="font-display text-base font-bold text-foreground">
+                      <a
+                        href={phoneHref}
+                        aria-label={`تماس با آنتیک: ${phoneDisplay}`}
+                        className="transition-colors hover:text-primary"
+                        dir="ltr"
+                      >
+                        {phoneDisplay}
+                      </a>
+                    </p>
+                    <p className="font-display text-base font-bold text-foreground">
+                      <a
+                        href={phone2Href}
+                        aria-label={`تماس با آنتیک: ${phone2Display}`}
+                        className="transition-colors hover:text-primary"
+                        dir="ltr"
+                      >
+                        {phone2Display}
+                      </a>
+                    </p>
                   </div>
-                </a>
+                </div>
                 <a href={`mailto:${email}`} aria-label={`ارسال ایمیل به ${email}`} className="group flex items-center gap-4 rounded-xl border border-transparent p-1 transition-colors hover:border-border/60">
                   <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-primary/30 bg-primary/10 text-primary transition-colors group-hover:bg-primary group-hover:text-primary-foreground">
                     <Mail className="h-5 w-5" aria-hidden />
@@ -81,6 +108,15 @@ export function ContactPageContent({ contact }: ContactPageContentProps) {
                   <div>
                     <p className="font-body text-xs text-muted-foreground">نمایشگاه دائمی</p>
                     <p className="font-display text-base font-bold text-foreground">{address}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4 p-1">
+                  <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-border/70 bg-card text-muted-foreground">
+                    <Clock className="h-5 w-5" aria-hidden />
+                  </div>
+                  <div>
+                    <p className="font-body text-xs text-muted-foreground">ساعت بازدید</p>
+                    <p className="font-display text-base font-bold text-foreground">{SITE_HOURS}</p>
                   </div>
                 </div>
               </div>

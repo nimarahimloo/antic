@@ -12,7 +12,17 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { useCurtainCategories } from "@/hooks/useCurtainCategories";
-import { SITE_PHONE_HREF, SITE_PHONE_DISPLAY, SITE_EMAIL } from "@/lib/siteContact";
+import {
+  SITE_PHONE_HREF,
+  SITE_PHONE_DISPLAY,
+  SITE_PHONE_SECONDARY_DISPLAY,
+  SITE_PHONE_SECONDARY_HREF,
+  SITE_EMAIL,
+  SITE_ADDRESS,
+  SITE_HOURS,
+  SITE_INSTAGRAM_URL,
+  SITE_INSTAGRAM_HANDLE,
+} from "@/lib/siteContact";
 import { useAuth } from "@/lib/AuthContext";
 import { ThumbnailImage } from "@/components/ui/image";
 
@@ -37,13 +47,30 @@ export default function Footer() {
   const topCats = (categories || []).slice(0, 5);
   const { appPublicSettings } = useAuth();
   const contactSettings = appPublicSettings?.public_settings as
-    | { contact?: { phone?: unknown; phone_display?: unknown } }
+    | {
+        contact?: {
+          phone?: unknown;
+          phone_display?: unknown;
+          phone_secondary?: unknown;
+          phone_secondary_display?: unknown;
+        };
+      }
     | undefined;
   const configuredPhone = String(contactSettings?.contact?.phone || "");
   const phoneDisplay = String(
     contactSettings?.contact?.phone_display || SITE_PHONE_DISPLAY,
   );
   const phoneHref = configuredPhone ? toTelHref(configuredPhone) : SITE_PHONE_HREF;
+  const configuredPhoneSecondary = String(
+    contactSettings?.contact?.phone_secondary || "",
+  );
+  const phoneSecondaryDisplay = String(
+    contactSettings?.contact?.phone_secondary_display ||
+      SITE_PHONE_SECONDARY_DISPLAY,
+  );
+  const phoneSecondaryHref = configuredPhoneSecondary
+    ? toTelHref(configuredPhoneSecondary)
+    : SITE_PHONE_SECONDARY_HREF;
   const logoSrc =
     appPublicSettings?.public_settings?.logo_url ||
     appPublicSettings?.public_settings?.logoUrl ||
@@ -102,13 +129,16 @@ export default function Footer() {
               دقیق در فضای شما.
             </p>
             <a
-              href="https://instagram.com"
+              href={SITE_INSTAGRAM_URL}
               target="_blank"
               rel="noreferrer"
               className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-border px-3.5 py-2 font-body text-xs text-foreground/75 transition-colors hover:border-primary/60 hover:text-primary"
             >
               <Instagram className="h-4 w-4" aria-hidden />
               اینستاگرام پرده آنتیک
+              <span dir="ltr" className="ds-latin text-primary/90">
+                {SITE_INSTAGRAM_HANDLE}
+              </span>
             </a>
           </div>
 
@@ -172,6 +202,15 @@ export default function Footer() {
               </li>
               <li>
                 <a
+                  href={phoneSecondaryHref}
+                  className="flex min-h-11 items-center gap-2.5 transition-colors hover:text-primary"
+                >
+                  <Phone className="h-4 w-4 shrink-0 text-primary" aria-hidden />
+                  <span dir="ltr">{phoneSecondaryDisplay}</span>
+                </a>
+              </li>
+              <li>
+                <a
                   href={`mailto:${SITE_EMAIL}`}
                   className="flex min-h-11 items-center gap-2.5 transition-colors hover:text-primary"
                 >
@@ -183,11 +222,11 @@ export default function Footer() {
               </li>
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-1 h-4 w-4 shrink-0 text-primary" aria-hidden />
-                <span className="leading-7">تهران، نمایشگاه دائمی پرده آنتیک</span>
+                <span className="leading-7">{SITE_ADDRESS}</span>
               </li>
               <li className="flex items-start gap-2.5">
                 <Clock className="mt-1 h-4 w-4 shrink-0 text-primary" aria-hidden />
-                <span className="leading-7">شنبه تا پنجشنبه، ۱۰ تا ۱۹</span>
+                <span className="leading-7">{SITE_HOURS}</span>
               </li>
             </ul>
           </div>
@@ -200,7 +239,7 @@ export default function Footer() {
             © ۱۴۰۵ پرده آنتیک — تمامی حقوق محفوظ است.
           </p>
           <p className="ds-latin font-body text-[9px] text-primary/70">
-            ANTIQUE DRAPERY · TEHRAN
+            ANTIQUE DRAPERY · QAZVIN
           </p>
         </div>
       </div>

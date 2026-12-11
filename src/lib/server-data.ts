@@ -1,6 +1,13 @@
 import { cache } from "react";
 import type { StoryItem } from "@/lib/stories";
-import { SITE_PHONE, SITE_PHONE_DISPLAY } from "@/lib/siteContact";
+import {
+  SITE_PHONE,
+  SITE_PHONE_DISPLAY,
+  SITE_PHONE_SECONDARY,
+  SITE_PHONE_SECONDARY_DISPLAY,
+  SITE_EMAIL,
+  SITE_ADDRESS,
+} from "@/lib/siteContact";
 
 /**
  * Canonical server-side data layer for the Next.js App Router.
@@ -102,6 +109,8 @@ export type Collection = {
 export type SiteContact = {
   phone: string;
   phoneDisplay: string;
+  phoneSecondary: string;
+  phoneSecondaryDisplay: string;
   email: string;
   address: string;
 };
@@ -489,15 +498,21 @@ export const getSiteContact = cache(async (): Promise<SiteContact> => {
     return {
       phone: String(contact.phone || SITE_PHONE),
       phoneDisplay: String(contact.phone_display || SITE_PHONE_DISPLAY),
-      email: String(contact.email || "info@antic-curtain.ir"),
-      address: String(contact.address || "تهران، نمایشگاه دائمی پرده"),
+      phoneSecondary: String(contact.phone_secondary || SITE_PHONE_SECONDARY),
+      phoneSecondaryDisplay: String(
+        contact.phone_secondary_display || SITE_PHONE_SECONDARY_DISPLAY,
+      ),
+      email: String(contact.email || SITE_EMAIL),
+      address: String(contact.address || SITE_ADDRESS),
     };
   } catch {
     return {
       phone: SITE_PHONE,
       phoneDisplay: SITE_PHONE_DISPLAY,
-      email: "info@antic-curtain.ir",
-      address: "تهران، نمایشگاه دائمی پرده",
+      phoneSecondary: SITE_PHONE_SECONDARY,
+      phoneSecondaryDisplay: SITE_PHONE_SECONDARY_DISPLAY,
+      email: SITE_EMAIL,
+      address: SITE_ADDRESS,
     };
   }
 });

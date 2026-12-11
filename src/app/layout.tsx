@@ -2,10 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { Providers } from "@/lib/providers";
 import { ThemeTokens } from "@/components/ThemeTokens";
 import { dastkhat } from "@/lib/fonts";
+import { SITE_URL } from "@/lib/siteContact";
 import "@/app/globals.css";
 import "@/app/motion.css";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://antic-curtain.ir";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || SITE_URL;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),

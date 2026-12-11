@@ -36,6 +36,7 @@ import {
   SITE_PHONE_DISPLAY,
   SITE_PHONE_HREF,
   SITE_EMAIL,
+  SITE_HOURS,
 } from "@/lib/siteContact";
 import { cn } from "@/lib/utils";
 
@@ -338,7 +339,7 @@ export default function Header() {
               </a>
               <p className="mt-2 flex items-center gap-1.5 font-body text-xs text-muted-foreground">
                 <Clock3 className="h-3.5 w-3.5" aria-hidden />
-                شنبه تا پنجشنبه، ۱۰ تا ۱۹
+                {SITE_HOURS}
               </p>
             </div>
 

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { BRAND } from "@/lib/brand";
+import { SITE_URL } from "@/lib/siteContact";
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://antic-curtain.ir";
+const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || SITE_URL;
 
 type PageSeo = {
   title: string;

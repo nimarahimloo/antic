@@ -13,7 +13,7 @@ export const BRAND_STATS = [
 export const BRAND_FEATURES = [
   {
     title: "مشاوره و اندازه‌گیری",
-    description: "بازدید رایگان در تهران و برآورد دقیق ابعاد دهانه و محل نصب.",
+    description: "بازدید رایگان در قزوین و برآورد دقیق ابعاد دهانه و محل نصب.",
   },
   {
     title: "انتخاب بافت",

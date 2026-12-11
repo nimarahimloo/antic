@@ -1,10 +1,11 @@
 import { ArrowLeft, Clock3, MapPin, Navigation, Phone } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
-import { SITE_PHONE_DISPLAY, SITE_PHONE_HREF } from "@/lib/siteContact";
+import { SITE_PHONE_DISPLAY, SITE_PHONE_HREF, SITE_ADDRESS, SITE_HOURS } from "@/lib/siteContact";
 import { ConsultationButton } from "@/components/consultation/ConsultationModal";
 
-const MAPS_URL =
-  "https://www.google.com/maps/search/?api=1&query=%D8%AA%D9%87%D8%B1%D8%A7%D9%86%20%D9%86%D9%85%D8%A7%DB%8C%D8%B4%DA%AF%D8%A7%D9%87%20%D9%BE%D8%B1%D8%AF%D9%87%20%D8%A2%D9%86%D8%AA%DB%8C%DA%A9";
+const MAPS_URL = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+  "پرده آنتیک قزوین بلوار امیرکبیر خیابان قائم جنوبی",
+)}`;
 
 /**
  * Physical-showroom invitation. A curtain purchase is tactile; giving the
@@ -34,7 +35,7 @@ export default function ShowroomSection() {
                 <div>
                   <p className="font-display text-sm font-bold text-foreground">نشانی</p>
                   <p className="mt-1 font-body text-[0.8125rem] leading-6 text-muted-foreground">
-                    تهران، نمایشگاه دائمی پرده آنتیک
+                    {SITE_ADDRESS}
                   </p>
                 </div>
               </li>
@@ -43,7 +44,7 @@ export default function ShowroomSection() {
                 <div>
                   <p className="font-display text-sm font-bold text-foreground">ساعت بازدید</p>
                   <p className="mt-1 font-body text-[0.8125rem] leading-6 text-muted-foreground">
-                    شنبه تا پنجشنبه، ۱۰ تا ۱۹
+                    {SITE_HOURS}
                   </p>
                 </div>
               </li>

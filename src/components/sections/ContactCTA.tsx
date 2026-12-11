@@ -6,6 +6,8 @@ import {
   SITE_PHONE_HREF,
   SITE_PHONE_DISPLAY,
   SITE_EMAIL,
+  SITE_ADDRESS,
+  SITE_HOURS,
 } from "@/lib/siteContact";
 import {
   FieldError,
@@ -21,8 +23,8 @@ import {
 const DETAILS = [
   { icon: Phone, label: "تلفن", value: SITE_PHONE_DISPLAY, href: SITE_PHONE_HREF, ltr: true },
   { icon: Mail, label: "ایمیل", value: SITE_EMAIL, href: `mailto:${SITE_EMAIL}`, ltr: true },
-  { icon: MapPin, label: "نمایشگاه", value: "تهران، نمایشگاه دائمی پرده آنتیک" },
-  { icon: Clock, label: "ساعت پاسخ‌گویی", value: "شنبه تا پنجشنبه، ۱۰ تا ۱۹" },
+  { icon: MapPin, label: "نمایشگاه", value: SITE_ADDRESS },
+  { icon: Clock, label: "ساعت پاسخ‌گویی", value: SITE_HOURS },
 ];
 
 /**
