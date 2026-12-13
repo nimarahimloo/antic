@@ -9,7 +9,6 @@ import CategoryModelGrid from "@/components/catalog/CategoryModelGrid";
 import CatalogPagination from "@/components/catalog/CatalogPagination";
 import CatalogToolbar from "@/components/catalog/CatalogToolbar";
 import {
-  getCurtainCategories,
   getCurtainCategory,
   getCurtainModelsPage,
   getModelCounts,
@@ -17,25 +16,14 @@ import {
 import { parseCatalogQuery, pathWithCatalogQuery, toSearchParams } from "@/lib/catalogParams";
 import { pageMetadata } from "@/lib/seo";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
-import { getRootCategories } from "@/lib/categoryTree";
 
-export const revalidate = 3600;
-
+// No generateStaticParams/revalidate here: this page reads searchParams
+// (q/sort/page/size), and combining SSG with searchParams access throws
+// DYNAMIC_SERVER_USAGE at runtime in Next 16. Rendering stays cheap
+// because server-data fetches are cached by tag/revalidate underneath.
 interface CatalogCategoryPageProps {
   params: Promise<{ category: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-/** First paint is dynamic; known categories are statically prerendered. */
-export async function generateStaticParams() {
-  try {
-    const categories = await getCurtainCategories(true);
-    return getRootCategories(categories, { includeSpace: false }).map((category) => ({
-      category: category.slug,
-    }));
-  } catch {
-    return [];
-  }
 }
 
 export async function generateMetadata({

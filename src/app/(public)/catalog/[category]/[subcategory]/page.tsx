@@ -9,7 +9,6 @@ import CategoryModelGrid from "@/components/catalog/CategoryModelGrid";
 import CatalogPagination from "@/components/catalog/CatalogPagination";
 import CatalogToolbar from "@/components/catalog/CatalogToolbar";
 import {
-  getCurtainCategories,
   getCurtainCategory,
   getCurtainModelsPage,
   getModelCounts,
@@ -17,28 +16,14 @@ import {
 import { parseCatalogQuery, pathWithCatalogQuery, toSearchParams } from "@/lib/catalogParams";
 import { pageMetadata } from "@/lib/seo";
 import { SITE_PHONE_HREF } from "@/lib/siteContact";
-import { getRootCategories, parseSubs } from "@/lib/categoryTree";
 
-export const revalidate = 3600;
-
+// No generateStaticParams/revalidate here: this page reads searchParams
+// (q/sort/page/size), and combining SSG with searchParams access throws
+// DYNAMIC_SERVER_USAGE at runtime in Next 16. Data fetches remain cached
+// by tag/revalidate in server-data underneath.
 interface CatalogSubcategoryPageProps {
   params: Promise<{ category: string; subcategory: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
-}
-
-/** First paint is dynamic; known subcategories are statically prerendered. */
-export async function generateStaticParams() {
-  try {
-    const categories = await getCurtainCategories(true);
-    return getRootCategories(categories, { includeSpace: false }).flatMap((category) =>
-      parseSubs(category.subcategories).map((sub) => ({
-        category: category.slug,
-        subcategory: sub.slug,
-      })),
-    );
-  } catch {
-    return [];
-  }
 }
 
 async function getCategoryAndSubcategory(slug: string, subcategorySlug: string) {
