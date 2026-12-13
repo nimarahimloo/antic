@@ -77,7 +77,7 @@ for required_command in bun pm2 pg_dump pg_isready curl git node df awk find; do
 done
 
 
-pg_isready --dbname="${DATABASE_URL%%?*}" --quiet ||
+pg_isready --dbname="${DATABASE_URL%%\?*}" --quiet ||
   fail "PostgreSQL is not accepting connections; no deployment changes were made."
 pm2 ping >/dev/null 2>&1 || fail "PM2 daemon is not responding."
 
@@ -179,7 +179,7 @@ mkdir -p "$BACKUP_DIR"
 # Verify production prerequisites and take backups before database/schema work.
 echo "==> Pre-deploy PostgreSQL backup"
 umask 077
-pg_dump --format=custom --no-owner --no-acl "${DATABASE_URL%%?*}" > "$BACKUP_DIR/postgres-$STAMP.dump"
+pg_dump --format=custom --no-owner --no-acl "${DATABASE_URL%%\?*}" > "$BACKUP_DIR/postgres-$STAMP.dump"
 [[ -s "$BACKUP_DIR/postgres-$STAMP.dump" ]] || fail "PostgreSQL backup is empty."
 
 echo "==> Backup deployment metadata and uploads"
