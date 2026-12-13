@@ -19,12 +19,26 @@
  *
  * Without configuration the sync is a logged no-op and the site keeps
  * showing manually managed stories (source = "manual") only.
+ *
+ * Media files are localized: the bytes behind media_url/thumbnail_url are
+ * downloaded verbatim (no recompression, so quality is exactly the CDN
+ * original) into uploads/stories/instagram/ and the database stores the
+ * local /uploads path. Already-downloaded files are reused across hourly
+ * syncs, and any download failure falls back to the remote CDN URL so the
+ * feed never breaks because of one bad file.
  */
+import fs from "fs";
+import path from "path";
+import { Readable, Transform } from "stream";
+import { pipeline } from "stream/promises";
 import { prisma } from "../lib/prisma.js";
+import { uploadsRoot } from "../lib/uploadPaths.js";
 
 const SYNC_INTERVAL_MS = 60 * 60 * 1000;
 const INITIAL_DELAY_MS = 15_000;
 const FETCH_TIMEOUT_MS = 20_000;
+const DOWNLOAD_TIMEOUT_MS = 120_000;
+const MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024;
 const STORY_TTL_MS = 24 * 60 * 60 * 1000;
 const PROFILE_ID = 1;
 
@@ -33,6 +47,8 @@ export interface InstagramSyncResult {
   fetched: number;
   upserted: number;
   expired: number;
+  /** Stories whose media bytes were downloaded to local disk this sync. */
+  localized?: number;
   username?: string;
   followersCount?: number;
   mediaCount?: number;
@@ -76,6 +92,100 @@ function userId(): string {
 
 function usernameFallback(): string {
   return process.env.INSTAGRAM_USERNAME?.trim() || "";
+}
+
+const IMAGE_EXTENSIONS: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+};
+
+/** File extension for a downloaded Instagram media file. */
+export function instagramExtensionFor(
+  contentType: string | null | undefined,
+  mediaType: string,
+): string {
+  if (mediaType === "VIDEO") return ".mp4";
+  const ct = (contentType || "").split(";")[0].trim().toLowerCase();
+  return IMAGE_EXTENSIONS[ct] || ".jpg";
+}
+
+/** Filesystem-safe base name derived from an Instagram media id. */
+export function instagramFileBase(externalId: string): string {
+  return String(externalId || "media").replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
+function existingLocalFile(dir: string, base: string): string | null {
+  for (const ext of [".mp4", ".jpg", ".png", ".webp", ".gif"]) {
+    const candidate = path.join(dir, `${base}${ext}`);
+    try {
+      if (fs.existsSync(candidate) && fs.statSync(candidate).size > 1000) return candidate;
+    } catch {
+      // keep searching
+    }
+  }
+  return null;
+}
+
+/**
+ * Download one Instagram media file verbatim into `dir` (no recompression —
+ * quality stays exactly at the CDN original). Returns the local file path,
+ * the previously downloaded file when one already exists, or null when the
+ * download failed (callers then keep the remote URL).
+ */
+export async function downloadInstagramFile(opts: {
+  url: string;
+  dir: string;
+  base: string;
+  mediaType: string;
+  force?: boolean;
+}): Promise<string | null> {
+  const existing = existingLocalFile(opts.dir, opts.base);
+  if (existing && !opts.force) return existing;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), DOWNLOAD_TIMEOUT_MS);
+  const tmpPath = path.join(opts.dir, `.${opts.base}.tmp-${process.pid}`);
+  try {
+    const res = await fetch(opts.url, { signal: controller.signal });
+    if (!res.ok || !res.body) throw new Error(`download responded ${res.status}`);
+    const ext = instagramExtensionFor(res.headers.get("content-type"), opts.mediaType);
+    const dest = path.join(opts.dir, `${opts.base}${ext}`);
+    fs.mkdirSync(opts.dir, { recursive: true });
+    let bytes = 0;
+    const counter = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        bytes += chunk.length;
+        if (bytes > MAX_DOWNLOAD_BYTES) {
+          callback(new Error("download exceeds size limit"));
+          return;
+        }
+        callback(null, chunk);
+      },
+    });
+    await pipeline(
+      Readable.fromWeb(res.body as never),
+      counter,
+      fs.createWriteStream(tmpPath),
+    );
+    if (bytes < 1000) throw new Error("downloaded file too small");
+    fs.renameSync(tmpPath, dest);
+    return dest;
+  } catch (error) {
+    try {
+      fs.rmSync(tmpPath, { force: true });
+    } catch {
+      // best-effort cleanup
+    }
+    console.warn(
+      `[instagram-stories] localize failed for ${opts.base}:`,
+      error instanceof Error ? error.message : String(error),
+    );
+    return existing;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export function isInstagramStoriesConfigured(): boolean {
@@ -180,20 +290,67 @@ export function syncInstagramStories(): Promise<InstagramSyncResult> {
       const items = (storiesPayload.data || []).filter((s) => s.id && s.media_url);
       const now = new Date();
       const externalIds: string[] = [];
+      const localDir = path.join(uploadsRoot(), "stories", "instagram");
+      fs.mkdirSync(localDir, { recursive: true });
+      let localized = 0;
+
+      // Avatar is tiny and changes rarely; still keep a local copy so the
+      // rail does not depend on the CDN URL staying valid.
+      let avatarUrl = profile.profile_picture_url || null;
+      if (profile.profile_picture_url) {
+        const localAvatar = await downloadInstagramFile({
+          url: profile.profile_picture_url,
+          dir: localDir,
+          base: "avatar",
+          mediaType: "IMAGE",
+          force: true,
+        });
+        if (localAvatar) avatarUrl = `/uploads/stories/instagram/${path.basename(localAvatar)}`;
+      }
 
       for (const story of items) {
         const publishedAt = story.timestamp ? new Date(story.timestamp) : now;
         const expiresAt = new Date(publishedAt.getTime() + STORY_TTL_MS);
         externalIds.push(story.id);
+        const mediaType = story.media_type === "VIDEO" ? "VIDEO" : "IMAGE";
+        const base = instagramFileBase(story.id);
+
+        let mediaUrl = story.media_url as string;
+        let thumbnailUrl: string | null = story.thumbnail_url || story.media_url || null;
+
+        const localMedia = await downloadInstagramFile({
+          url: story.media_url as string,
+          dir: localDir,
+          base,
+          mediaType,
+        });
+        if (localMedia) {
+          mediaUrl = `/uploads/stories/instagram/${path.basename(localMedia)}`;
+          localized++;
+        }
+        if (mediaType === "IMAGE") {
+          thumbnailUrl = mediaUrl;
+        } else if (story.thumbnail_url) {
+          const localThumb = await downloadInstagramFile({
+            url: story.thumbnail_url,
+            dir: localDir,
+            base: `${base}-poster`,
+            mediaType: "IMAGE",
+          });
+          if (localThumb) {
+            thumbnailUrl = `/uploads/stories/instagram/${path.basename(localThumb)}`;
+          }
+        }
+
         const data = {
           source: "instagram",
-          mediaType: story.media_type === "VIDEO" ? "VIDEO" : "IMAGE",
-          mediaUrl: story.media_url as string,
-          thumbnailUrl: story.thumbnail_url || story.media_url || null,
+          mediaType,
+          mediaUrl,
+          thumbnailUrl,
           permalink: story.permalink || null,
           caption: story.caption || null,
           username: displayUsername,
-          avatarUrl: profile.profile_picture_url || null,
+          avatarUrl,
           publishedAt,
           expiresAt,
           syncedAt: now,
@@ -216,19 +373,24 @@ export function syncInstagramStories(): Promise<InstagramSyncResult> {
         data: { expiresAt: now },
       });
 
-      await saveInstagramProfile(profile, displayUsername, now);
+      await saveInstagramProfile(
+        avatarUrl ? { ...profile, profile_picture_url: avatarUrl } : profile,
+        displayUsername,
+        now,
+      );
 
       const result: InstagramSyncResult = {
         configured: true,
         fetched: items.length,
         upserted: items.length,
         expired: stale.count,
+        localized,
         username: displayUsername || undefined,
         ...(typeof profile.followers_count === "number" ? { followersCount: profile.followers_count } : {}),
         ...(typeof profile.media_count === "number" ? { mediaCount: profile.media_count } : {}),
       };
       console.log(
-        `[instagram-stories] synced ${result.upserted} stories (${result.expired} expired)` +
+        `[instagram-stories] synced ${result.upserted} stories (${result.localized} localized, ${result.expired} expired)` +
           (displayUsername ? ` for @${displayUsername}` : ""),
       );
       return result;

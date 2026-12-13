@@ -8,6 +8,12 @@ import {
   SITE_EMAIL,
   SITE_ADDRESS,
 } from "@/lib/siteContact";
+import {
+  CATALOG_SORTS,
+  catalogTotalPages,
+  DEFAULT_CATALOG_PAGE_SIZE,
+  type CatalogSortKey,
+} from "@/lib/catalogParams";
 
 /**
  * Canonical server-side data layer for the Next.js App Router.
@@ -274,12 +280,34 @@ export const getCurtainCategory = cache(async (slug: string): Promise<CurtainCat
   return categories.find((c) => c.slug === slug) ?? null;
 });
 
+export interface ModelCounts {
+  total: number;
+  byCategory: Record<string, number>;
+  bySubcategory: Record<string, Record<string, number>>;
+}
+
 /**
- * Lightweight map of model counts per category slug.
- * Backend has no dedicated endpoint yet → empty map (callers degrade gracefully).
+ * Real fabric counts grouped by category/subcategory (backend groupBy).
+ * Powers the catalog navigation badges; degrades to {} when unavailable.
  */
+export const getModelCounts = cache(async (): Promise<ModelCounts> => {
+  try {
+    const data = await fetchJson<ModelCounts>(
+      "/api/entities/CurtainModel/category-counts",
+      ["entity:CurtainModel", "model-counts"],
+    );
+    return {
+      total: data.total ?? 0,
+      byCategory: data.byCategory ?? {},
+      bySubcategory: data.bySubcategory ?? {},
+    };
+  } catch {
+    return { total: 0, byCategory: {}, bySubcategory: {} };
+  }
+});
+
 export const getCategoryCounts = cache(async (): Promise<Record<string, number>> => {
-  return {};
+  return (await getModelCounts()).byCategory;
 });
 
 // ---------------------------------------------------------------------------
@@ -315,6 +343,74 @@ export const getModelsByCategory = cache(async (categorySlug: string, subcategor
   if (subcategory) filter.subcategory = subcategory;
   return getCurtainModels(filter, 100);
 });
+
+export interface CurtainModelsPageResult {
+  items: Record<string, unknown>[];
+  total: number;
+  page: number;
+  size: number;
+  totalPages: number;
+}
+
+/**
+ * One server-rendered page of fabrics for the dedicated category pages.
+ * Uses the entities list endpoint (limit/skip/sort/search) plus the count
+ * endpoint for the total, so categories with hundreds of fabrics stay
+ * browsable instead of being truncated.
+ */
+export async function getCurtainModelsPage(opts: {
+  categorySlug?: string;
+  subcategory?: string;
+  q?: string;
+  sort?: CatalogSortKey;
+  page?: number;
+  size?: number;
+}): Promise<CurtainModelsPageResult> {
+  const page = Math.max(1, Math.floor(opts.page || 1));
+  const size = opts.size && opts.size > 0 ? Math.floor(opts.size) : DEFAULT_CATALOG_PAGE_SIZE;
+  const skip = (page - 1) * size;
+  const sort = opts.sort && CATALOG_SORTS[opts.sort] ? opts.sort : "new";
+
+  const filter: Record<string, string> = {};
+  if (opts.categorySlug) filter.category_slug = opts.categorySlug;
+  if (opts.subcategory) filter.subcategory = opts.subcategory;
+  const q = (opts.q || "").trim();
+
+  const params = new URLSearchParams({
+    sort_by: CATALOG_SORTS[sort].apiSort,
+    limit: String(size),
+  });
+  if (skip > 0) params.set("skip", String(skip));
+  if (Object.keys(filter).length) params.set("filter", JSON.stringify(filter));
+  if (q) params.set("search", q);
+
+  const items = (await fetchEntities("CurtainModel", params, [
+    "entity:CurtainModel",
+    "curtain-models",
+  ])) as Record<string, unknown>[];
+
+  let total: number | null = null;
+  try {
+    const countParams = new URLSearchParams();
+    if (Object.keys(filter).length) countParams.set("filter", JSON.stringify(filter));
+    if (q) countParams.set("search", q);
+    const suffix = countParams.toString() ? `?${countParams.toString()}` : "";
+    const data = await fetchJson<{ count?: number }>(
+      `/api/entities/CurtainModel/count${suffix}`,
+      ["entity:CurtainModel", "curtain-models"],
+    );
+    total = typeof data.count === "number" ? data.count : null;
+  } catch {
+    total = null;
+  }
+  if (total === null) {
+    // Lower-bound fallback keeps pagination conservative when the count
+    // endpoint is unreachable but the list itself loaded.
+    total = items.length < size ? skip + items.length : skip + items.length + 1;
+  }
+
+  return { items, total, page, size, totalPages: catalogTotalPages(total, size) };
+}
 
 // ---------------------------------------------------------------------------
 // Projects

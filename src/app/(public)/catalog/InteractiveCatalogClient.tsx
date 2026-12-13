@@ -2,8 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { Check, ChevronLeft, Layers, Phone, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Check, Layers, Phone, X } from "lucide-react";
 import CurtainPreview from "@/components/catalog/CurtainPreview";
 import PageHero from "@/components/PageHero";
 import { preloadCurtainRenderTemplates } from "@/components/catalog/LiveChromaPreview";
@@ -13,28 +13,67 @@ import { SITE_PHONE_HREF } from "@/lib/siteContact";
 import { getRootCategories } from "@/lib/categoryTree";
 import { getCategoryProjects, getCurtainModelRelatedProjects, RelatedProject } from "@/rest/store-catalog";
 import { api } from "@/api";
-import { CatalogCardSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 import { ModelGrid } from "./ModelGrid";
+import CatalogPagination from "@/components/catalog/CatalogPagination";
+import CatalogToolbar from "@/components/catalog/CatalogToolbar";
+import {
+  CATALOG_SORTS,
+  catalogHref,
+  catalogTotalPages,
+  parseCatalogQuery,
+  type CatalogQueryPatch,
+} from "@/lib/catalogParams";
 import { cn } from "@/lib/utils";
 import { OptimizedImage } from "@/components/ui/image";
 import CategoryProjectsSlider from "@/components/sections/CategoryProjectsSlider";
 import ProductSlider from "@/components/sections/ProductSlider";
-interface InteractiveCatalogClientProps {
 
+interface InteractiveCatalogClientProps {
   /** Normalized categories from `@/lib/server-data` (RSC). */
   initialCategories?: CurtainCategory[];
-  initialCategory?: string;
   initialCategoryCounts: Record<string, number>;
-  initialSubcategory?: string;
+  initialSubcategoryCounts?: Record<string, Record<string, number>>;
+  initialTotalModels?: number;
 }
 
+function normalizeModelItem(item: Record<string, unknown>): Record<string, unknown> {
+  return {
+    ...item,
+    image: item.image ?? null,
+    install_image: item.install_image ?? null,
+    color: item.color ?? null,
+    color_code: item.color_code ?? null,
+    fabric: item.fabric ?? null,
+    texture: item.texture ?? null,
+    material: item.material ?? null,
+    description: item.description ?? null,
+    category_slug: item.category_slug ?? null,
+    subcategory: item.subcategory ?? null,
+  };
+}
+
+/**
+ * URL-driven catalog explorer.
+ *
+ * The query string is the single source of truth (`?category=&subcategory=
+ * &q=&sort=&page=&size=&model=`), so selecting a category changes the URL,
+ * refresh/back/share restore the exact view, and fabric lists are paged
+ * server-side (limit/skip/search) instead of being truncated to the first
+ * records. Category navigation is a sticky sidebar on desktop and chip
+ * rails on mobile; related projects and accessories stay below the grid.
+ */
 export default function InteractiveCatalogClient({
   initialCategories,
-  initialCategory,
   initialCategoryCounts,
-  initialSubcategory,
+  initialSubcategoryCounts = {},
+  initialTotalModels = 0,
 }: InteractiveCatalogClientProps) {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const query = useMemo(() => parseCatalogQuery(searchParams), [searchParams]);
+  const spString = searchParams.toString();
+
   const {
     categories: allCats,
     loading: catsLoading,
@@ -44,17 +83,17 @@ export default function InteractiveCatalogClient({
     initialData: initialCategories,
   });
 
-  const [selectedCategory, setSelectedCategory] = useState<string>(initialCategory || "");
-  const [selectedSubcategory, setSelectedSubcategory] = useState<string>(initialSubcategory || "");
   const [modelFetchAttempt, setModelFetchAttempt] = useState(0);
-
   const [modelsResult, setModelsResult] = useState<{
     queryKey: string;
     items: Record<string, unknown>[];
+    total: number;
     error: string | null;
   } | null>(null);
-  const [selectedModel, setSelectedModel] = useState<Record<string, unknown> | null>(null);
-  const categoryCounts = initialCategoryCounts;
+  const [fetchedModel, setFetchedModel] = useState<{
+    key: string;
+    model: Record<string, unknown> | null;
+  } | null>(null);
   const [relatedProjectsResult, setRelatedProjectsResult] = useState<{
     modelId: string;
     projects: RelatedProject[];
@@ -65,24 +104,6 @@ export default function InteractiveCatalogClient({
     error: string | null;
   } | null>(null);
   const [categoryProjectsAttempt, setCategoryProjectsAttempt] = useState(0);
-
-  useEffect(() => {
-    setSelectedCategory(initialCategory || ""); // eslint-disable-line react-hooks/set-state-in-effect
-    setSelectedSubcategory(initialSubcategory || "");
-    setSelectedModel(null);
-  }, [initialCategory, initialSubcategory]);
-
-  // A catalog with nothing selected looks broken. Open the first available
-  // root category so visitors immediately see fabrics. Only run once on mount.
-  const autoSelectedRef = useRef(false);
-  useEffect(() => {
-    if (autoSelectedRef.current || selectedCategory) return;
-    const firstRoot = getRootCategories(allCats, { includeSpace: false })[0];
-    if (firstRoot) {
-      autoSelectedRef.current = true;
-      setSelectedCategory(firstRoot.slug); // eslint-disable-line react-hooks/set-state-in-effect
-    }
-  }, [allCats, selectedCategory]);
 
   const categories = useMemo(() => {
     const cats: Category[] =
@@ -115,196 +136,165 @@ export default function InteractiveCatalogClient({
     return flat;
   }, [allCats, initialCategories]);
 
-  // Find the selected category and subcategory info from the flat categories list
-  // Also get full category info (description, background image, etc.) from allCats
+  const rootCategories = useMemo(() => categories.filter((c) => !c.isSub), [categories]);
+  const firstRootSlug = rootCategories[0]?.slug || "";
+
+  // Resolve the URL selection: a subcategory slug passed as ?category= (old
+  // links) is normalized to its parent; unknown subcategories are dropped.
+  const resolved = useMemo(() => {
+    const flat = new Map(categories.map((c) => [c.slug, c]));
+    let category = query.category;
+    let subcategory = query.subcategory;
+
+    const catEntry = category ? flat.get(category) : undefined;
+    if (catEntry?.isSub && catEntry.parentSlug) {
+      subcategory = category;
+      category = catEntry.parentSlug;
+    } else if (subcategory && !category) {
+      const subEntry = flat.get(subcategory);
+      if (subEntry?.isSub) category = subEntry.parentSlug || "";
+    }
+
+    if (category && subcategory) {
+      const parent = allCats.find((c) => c.slug === category);
+      const valid = parent
+        ? parseSubs(parent.subcategories).some((s) => s.slug === subcategory)
+        : false;
+      if (!valid) subcategory = "";
+    }
+    return { category, subcategory };
+  }, [query.category, query.subcategory, categories, allCats]);
+
+  const effCategory = resolved.category;
+  const effSubcategory = resolved.subcategory;
+
+  const navigate = useCallback(
+    (patch: CatalogQueryPatch, mode: "push" | "replace" = "push") => {
+      const href = catalogHref(searchParams, patch);
+      if (mode === "replace") router.replace(href, { scroll: false });
+      else router.push(href, { scroll: false });
+    },
+    [router, searchParams],
+  );
+
+  // "All categories" keeps an explicit empty ?category= so a refresh stays in
+  // all-mode instead of looking like a bare landing (which auto-opens the
+  // first category below).
+  const allCategoriesHref = useMemo(() => {
+    const params = new URLSearchParams(searchParams);
+    params.delete("subcategory");
+    params.delete("model");
+    params.delete("page");
+    params.set("category", "");
+    return `/catalog/?${params.toString()}`;
+  }, [searchParams]);
+
+  // Bare landing (/catalog/ with no params at all) opens the first category
+  // and writes it to the URL, so refresh/share keep that exact section.
+  // An unknown ?category= (removed/renamed slug) also falls back to it.
+  const autoRedirectRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!categories.length || !firstRootSlug) return;
+    let patch: CatalogQueryPatch | null = null;
+    if (!spString) {
+      patch = { category: firstRootSlug };
+    } else if (query.category && !categories.some((c) => c.slug === query.category)) {
+      patch = { category: firstRootSlug, subcategory: null, model: null };
+    }
+    if (!patch) return;
+    const target = catalogHref(searchParams, patch);
+    if (autoRedirectRef.current === target) return;
+    autoRedirectRef.current = target;
+    router.replace(target, { scroll: false });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [categories, firstRootSlug, spString, query.category]);
+
   const selectedCategoryInfo = useMemo(() => {
-    if (!selectedCategory) return null;
-    
-    // Find in flat categories to check if it's a subcategory
-    const flatCat = categories.find((c) => c.slug === selectedCategory);
-    const isSub = flatCat?.isSub ?? false;
-    const parentSlug = flatCat?.parentSlug;
-    
-    // For subcategories, we display using the parent category's info
-    // and the subcategory name as the title
-    if (isSub && parentSlug) {
-      const parentCat = allCats.find((c) => c.slug === parentSlug);
+    if (!effCategory) return null;
+    const parentCat = allCats.find((c) => c.slug === effCategory);
+    if (effSubcategory) {
+      const sub = parseSubs(parentCat?.subcategories).find((s) => s.slug === effSubcategory);
       return {
         id: parentCat?.id ?? "",
-        name: flatCat.name,
-        slug: selectedCategory,
-        image: parentCat?.image ?? null,
+        name: sub?.name || effSubcategory,
+        slug: effSubcategory,
         description: parentCat?.description ?? "",
-        order: parentCat?.order ?? 0,
-        subcategories: parentCat?.subcategories ?? [],
-        inCatalog: parentCat?.inCatalog ?? true,
-        in_catalog: parentCat?.in_catalog ?? true,
-        backgroundImage: parentCat?.backgroundImage,
-        backgroundGradient: parentCat?.backgroundGradient,
-        parent_slug: parentSlug,
+        parent_slug: effCategory,
         isSub: true,
       };
     }
-    
-    // For main categories, return full info directly
-    const cat = allCats.find((c) => c.slug === selectedCategory);
-    if (!cat) return null;
-    
+    if (!parentCat) return null;
     return {
-      ...cat,
+      id: parentCat.id,
+      name: parentCat.name,
+      slug: parentCat.slug,
+      description: parentCat.description ?? "",
+      parent_slug: "",
       isSub: false,
     };
-  }, [selectedCategory, categories, allCats]);
+  }, [effCategory, effSubcategory, allCats]);
 
-  const scrollerRef = useRef<HTMLDivElement>(null);
-  const dragRef = useRef({
-    active: false,
-    startX: 0,
-    scrollLeft: 0,
-    moved: false,
-    pointerId: null as number | null,
-  });
-  const resumeTimer = useRef<NodeJS.Timeout | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [_isDragging, _setIsDragging] = useState(false);
+  const activeSubcategories = useMemo(() => {
+    if (!effCategory) return [];
+    const parent = allCats.find((c) => c.slug === effCategory);
+    return parent ? parseSubs(parent.subcategories) : [];
+  }, [effCategory, allCats]);
 
   useEffect(() => {
-    if (selectedCategory) preloadCurtainRenderTemplates();
-  }, [selectedCategory]);
+    if (effCategory) preloadCurtainRenderTemplates();
+  }, [effCategory]);
 
-  const pauseAuto = useCallback(() => {
-    setPaused(true);
-    if (resumeTimer.current) clearTimeout(resumeTimer.current);
-    resumeTimer.current = setTimeout(() => setPaused(false), 2500);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (resumeTimer.current) clearTimeout(resumeTimer.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    const element = scrollerRef.current;
-    if (!categories.length || !element) return;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let isVisible = false;
-    let timer: ReturnType<typeof setInterval> | null = null;
-    const syncAutoplay = () => {
-      if (timer) clearInterval(timer);
-      timer = null;
-      if (!isVisible || document.visibilityState !== "visible" || reducedMotion.matches || paused) return;
-      timer = setInterval(() => {
-        const el = scrollerRef.current;
-        if (!el || dragRef.current.active) return;
-        const max = el.scrollWidth - el.clientWidth;
-        if (max <= 4) return;
-        if (el.scrollLeft >= max - 2) el.scrollLeft = 0;
-        else el.scrollLeft += 0.75;
-      }, 24);
-    };
-    const observer = new IntersectionObserver(([entry]) => {
-      isVisible = Boolean(entry?.isIntersecting);
-      syncAutoplay();
-    }, { rootMargin: "96px 0px" });
-    observer.observe(element);
-    document.addEventListener("visibilitychange", syncAutoplay);
-    reducedMotion.addEventListener("change", syncAutoplay);
-    return () => {
-      if (timer) clearInterval(timer);
-      observer.disconnect();
-      document.removeEventListener("visibilitychange", syncAutoplay);
-      reducedMotion.removeEventListener("change", syncAutoplay);
-    };
-  }, [categories.length, paused]);
-
-  const onPointerDown = (e: React.PointerEvent) => {
-    const el = scrollerRef.current;
-    // Touch scrolling is handled natively by the horizontal overflow container.
-    // Capturing a pointer from a category button retargets pointerup and can
-    // suppress the button's click on mobile browsers.
-    if (!el || e.pointerType === "touch" || (e.target instanceof Element && e.target.closest("button"))) return;
-    dragRef.current = {
-      active: true,
-      startX: e.clientX,
-      scrollLeft: el.scrollLeft,
-      moved: false,
-      pointerId: e.pointerId,
-    };
-    pauseAuto();
-    el.setPointerCapture(e.pointerId);
-    _setIsDragging(true);
-  };
-
-  const onPointerMove = (e: React.PointerEvent) => {
-    if (!dragRef.current.active || dragRef.current.pointerId !== e.pointerId) return;
-    const el = scrollerRef.current;
-    if (!el) return;
-    const dx = e.clientX - dragRef.current.startX;
-    if (Math.abs(dx) > 4) dragRef.current.moved = true;
-    el.scrollLeft = dragRef.current.scrollLeft - dx;
-  };
-
-  const onPointerUp = (e: React.PointerEvent) => {
-    if (!dragRef.current.active || dragRef.current.pointerId !== e.pointerId) return;
-    const el = scrollerRef.current;
-    if (el) el.releasePointerCapture(e.pointerId);
-    dragRef.current.active = false;
-    _setIsDragging(false);
-  };
+  const apiSort = CATALOG_SORTS[query.sort].apiSort;
+  const skip = (query.page - 1) * query.size;
+  const awaitingAutoSelect = !spString && categories.length > 0;
 
   const modelQueryKey = JSON.stringify([
-    selectedCategory,
-    selectedSubcategory,
+    effCategory,
+    effSubcategory,
+    query.q,
+    query.sort,
+    query.page,
+    query.size,
     modelFetchAttempt,
   ]);
-  const loading = Boolean(selectedCategory) && modelsResult?.queryKey !== modelQueryKey;
+  const loading = modelsResult?.queryKey !== modelQueryKey;
   const currentModelsResult = modelsResult?.queryKey === modelQueryKey ? modelsResult : null;
   const gridItems = currentModelsResult?.items ?? [];
-  const categoryProjectsQueryKey = JSON.stringify([selectedCategory, selectedSubcategory, categoryProjectsAttempt]);
-  const currentCategoryProjectsResult = categoryProjectsResult?.queryKey === categoryProjectsQueryKey
-    ? categoryProjectsResult
-    : null;
-  const categoryProjects = currentCategoryProjectsResult?.projects ?? [];
-  const categoryProjectsLoading = Boolean(selectedCategory) && !currentCategoryProjectsResult;
-  const categoryProjectsError = currentCategoryProjectsResult?.error ?? null;
+  const totalModels = currentModelsResult?.total ?? 0;
+  const totalPages = catalogTotalPages(totalModels, query.size);
 
-  // Fetch fabrics when category/subcategory changes
+  // Fetch one server page of fabrics (+ total count) for the current view.
   useEffect(() => {
-    if (!selectedCategory) return;
+    if (awaitingAutoSelect) return;
 
     const controller = new AbortController();
+    const filterParams: Record<string, string> = {};
+    if (effCategory) filterParams.category_slug = effCategory;
+    if (effSubcategory) filterParams.subcategory = effSubcategory;
 
-    const params: Record<string, string> = {
-      category_slug: selectedCategory,
-    };
-    if (selectedSubcategory) {
-      params.subcategory = selectedSubcategory;
-    }
+    const itemsPromise = api.entities.CurtainModel.filter(filterParams, {
+      limit: query.size,
+      skip,
+      sort: apiSort,
+      search: query.q || undefined,
+      signal: controller.signal,
+    });
+    const countPromise = api.entities.CurtainModel.count(filterParams, {
+      search: query.q || undefined,
+      signal: controller.signal,
+    }).catch(() => null);
 
-    api.entities.CurtainModel.filter(params, { limit: 50, signal: controller.signal })
-      .then((items: unknown[]) => {
-        if (!controller.signal.aborted) {
-          const typedItems = items as Record<string, unknown>[];
-          const normalizedItems = typedItems.map((item) => ({
-            ...item,
-            image: item.image ?? null,
-            install_image: item.install_image ?? null,
-            color: item.color ?? null,
-            color_code: item.color_code ?? null,
-            fabric: item.fabric ?? null,
-            texture: item.texture ?? null,
-            material: item.material ?? null,
-            description: item.description ?? null,
-            category_slug: item.category_slug ?? null,
-            subcategory: item.subcategory ?? null,
-          }));
-          setModelsResult({
-            queryKey: modelQueryKey,
-            items: normalizedItems,
-            error: null,
-          });
-        }
+    Promise.all([itemsPromise, countPromise])
+      .then(([items, totalCount]) => {
+        if (controller.signal.aborted) return;
+        const normalizedItems = (items as Record<string, unknown>[]).map(normalizeModelItem);
+        const total =
+          typeof totalCount === "number"
+            ? totalCount
+            : normalizedItems.length < query.size
+              ? skip + normalizedItems.length
+              : skip + normalizedItems.length + 1;
+        setModelsResult({ queryKey: modelQueryKey, items: normalizedItems, total, error: null });
       })
       .catch((err: Error) => {
         if (!controller.signal.aborted) {
@@ -312,6 +302,7 @@ export default function InteractiveCatalogClient({
           setModelsResult({
             queryKey: modelQueryKey,
             items: [],
+            total: 0,
             error: "امکان بارگذاری پارچه‌ها وجود ندارد. لطفاً دوباره تلاش کنید.",
           });
         }
@@ -320,15 +311,79 @@ export default function InteractiveCatalogClient({
     return () => {
       controller.abort();
     };
-  }, [modelFetchAttempt, modelQueryKey, selectedCategory, selectedSubcategory]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [modelQueryKey, awaitingAutoSelect]);
 
-  // Fetch completed projects for the selected curtain category, independently
-  // from the currently selected fabric.
+  // Page beyond the end (e.g. after deletions/search): clamp via URL.
   useEffect(() => {
-    if (!selectedCategory) return;
+    if (!currentModelsResult || currentModelsResult.error || totalModels <= 0) return;
+    if (query.page > totalPages) {
+      navigate({ page: totalPages }, "replace");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentModelsResult, totalModels, totalPages, query.page]);
+
+  // Open model (?model=<id>): prefer the card already on this page, otherwise
+  // fetch the record so deep links/refreshes render the detail directly.
+  const modelInGrid = gridItems.find((m) => String(m.id) === query.model);
+  const fetchedForQuery =
+    fetchedModel?.key === query.model ? fetchedModel.model : undefined;
+  const selectedModel: Record<string, unknown> | null =
+    query.model ? modelInGrid ?? fetchedForQuery ?? null : null;
+  const modelFetchFailed = Boolean(
+    query.model && !selectedModel && fetchedModel?.key === query.model && fetchedModel.model === null,
+  );
+
+  useEffect(() => {
+    if (!query.model || modelInGrid || fetchedModel?.key === query.model) return;
+    const controller = new AbortController();
+    api.entities.CurtainModel.get(query.model, { signal: controller.signal })
+      .then((model) => {
+        if (!controller.signal.aborted) {
+          setFetchedModel({
+            key: query.model,
+            model: normalizeModelItem(model as Record<string, unknown>),
+          });
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFetchedModel({ key: query.model, model: null });
+      });
+    return () => {
+      controller.abort();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query.model, Boolean(modelInGrid), fetchedModel?.key]);
+
+  // Scroll the models section into view when a model is opened from the URL.
+  useEffect(() => {
+    if (!query.model) return;
+    const el = document.getElementById("catalog-models");
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, [query.model]);
+
+  const handleModelClick = useCallback(
+    (model: Record<string, unknown>) => {
+      navigate({ model: String(model.id) });
+    },
+    [navigate],
+  );
+
+  // Related projects for the selected category (independent of the fabric).
+  const categoryProjectsQueryKey = JSON.stringify([effCategory, effSubcategory, categoryProjectsAttempt]);
+  const currentCategoryProjectsResult =
+    categoryProjectsResult?.queryKey === categoryProjectsQueryKey ? categoryProjectsResult : null;
+  const categoryProjects = currentCategoryProjectsResult?.projects ?? [];
+  const categoryProjectsLoading = Boolean(effCategory) && !currentCategoryProjectsResult;
+  const categoryProjectsError = currentCategoryProjectsResult?.error ?? null;
+
+  useEffect(() => {
+    if (!effCategory) return;
 
     const controller = new AbortController();
-    getCategoryProjects(selectedCategory, selectedSubcategory || undefined, 20, controller.signal)
+    getCategoryProjects(effCategory, effSubcategory || undefined, 20, controller.signal)
       .then((projects) => {
         if (!controller.signal.aborted) {
           setCategoryProjectsResult({ queryKey: categoryProjectsQueryKey, projects, error: null });
@@ -347,20 +402,19 @@ export default function InteractiveCatalogClient({
     return () => {
       controller.abort();
     };
-  }, [selectedCategory, selectedSubcategory, categoryProjectsAttempt, categoryProjectsQueryKey]);
+  }, [categoryProjectsQueryKey, effCategory, effSubcategory]);
 
-  // Fetch related projects when model selected
+  // Projects related to the currently open fabric.
   const selectedModelId = selectedModel?.id ? String(selectedModel.id) : null;
-  const relatedProjects = relatedProjectsResult?.modelId === selectedModelId
-    ? relatedProjectsResult.projects
-    : [];
-  const relatedProjectsLoading = Boolean(selectedModelId) && relatedProjectsResult?.modelId !== selectedModelId;
+  const relatedProjects =
+    relatedProjectsResult?.modelId === selectedModelId ? relatedProjectsResult.projects : [];
+  const relatedProjectsLoading =
+    Boolean(selectedModelId) && relatedProjectsResult?.modelId !== selectedModelId;
 
   useEffect(() => {
     if (!selectedModelId) return;
 
     const controller = new AbortController();
-
     getCurtainModelRelatedProjects(selectedModelId, 6, controller.signal)
       .then((projects: RelatedProject[]) => {
         if (!controller.signal.aborted) setRelatedProjectsResult({ modelId: selectedModelId, projects });
@@ -377,119 +431,457 @@ export default function InteractiveCatalogClient({
     };
   }, [selectedModelId]);
 
-  const handleModelClick = useCallback(
-    (model: Record<string, unknown>) => {
-      setSelectedModel(model);
-      pauseAuto();
-    },
-    [pauseAuto],
+  const scrollToModels = useCallback(() => {
+    const el = document.getElementById("catalog-models");
+    if (!el) return;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    el.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+  }, []);
+
+  const rootHref = (slug: string) =>
+    catalogHref(searchParams, { category: slug, subcategory: null, model: null, page: null });
+  const subHref = (sub: string) =>
+    catalogHref(searchParams, { subcategory: sub, model: null, page: null });
+
+  const renderDesktopNav = () => (
+    <nav aria-label="دسته‌بندی‌های کاتالوگ" className="space-y-1">
+      <Link
+        href={allCategoriesHref}
+        prefetch={false}
+        aria-current={!effCategory ? "true" : undefined}
+        onClick={(e) => {
+          if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+          router.push(allCategoriesHref, { scroll: false });
+        }}
+        className={cn(
+          "flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 py-2 font-body text-sm transition-colors",
+          !effCategory
+            ? "bg-primary/10 font-bold text-primary"
+            : "text-foreground/80 hover:bg-secondary/50 hover:text-foreground",
+        )}
+      >
+        <span>همه دسته‌ها</span>
+        {initialTotalModels > 0 ? (
+          <span className="rounded-full border border-border/60 bg-background/60 px-2 py-0.5 text-xs text-muted-foreground">
+            {initialTotalModels.toLocaleString("fa-IR")} مدل
+          </span>
+        ) : null}
+      </Link>
+
+      {rootCategories.map((root) => {
+        const isActiveRoot = effCategory === root.slug;
+        const exactActive = isActiveRoot && !effSubcategory;
+        const count = initialCategoryCounts[root.slug] ?? 0;
+        return (
+          <div key={root.slug}>
+            <Link
+              href={rootHref(root.slug)}
+              prefetch={false}
+              aria-current={exactActive ? "true" : isActiveRoot ? "location" : undefined}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+                if (!exactActive) navigate({ category: root.slug, subcategory: null, model: null, page: null });
+              }}
+              className={cn(
+                "flex min-h-11 items-center justify-between gap-2 rounded-xl px-3 py-2 font-body text-sm transition-colors",
+                isActiveRoot
+                  ? "bg-primary/10 font-bold text-primary"
+                  : "text-foreground/80 hover:bg-secondary/50 hover:text-foreground",
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="truncate">{root.name}</span>
+                {exactActive ? (
+                  <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
+                    انتخاب شده
+                  </span>
+                ) : null}
+              </span>
+              {count > 0 ? (
+                <span className="shrink-0 rounded-full border border-border/60 bg-background/60 px-2 py-0.5 text-xs text-muted-foreground">
+                  {count.toLocaleString("fa-IR")}
+                </span>
+              ) : null}
+            </Link>
+
+            {isActiveRoot && activeSubcategories.length > 0 ? (
+              <div className="ms-3 mt-1 space-y-1 border-s border-border/60 ps-3">
+                <Link
+                  href={rootHref(root.slug)}
+                  prefetch={false}
+                  aria-current={!effSubcategory ? "true" : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+                    if (effSubcategory) navigate({ subcategory: null, model: null, page: null });
+                  }}
+                  className={cn(
+                    "flex min-h-10 items-center gap-2 rounded-lg px-2.5 py-1.5 font-body text-[13px] transition-colors",
+                    !effSubcategory
+                      ? "bg-primary/10 font-bold text-primary"
+                      : "text-foreground/75 hover:bg-secondary/50 hover:text-foreground",
+                  )}
+                >
+                  <span>همهٔ مدل‌های {root.name}</span>
+                </Link>
+                {activeSubcategories.map((sub) => {
+                  const subActive = effSubcategory === sub.slug;
+                  const subCount = initialSubcategoryCounts[root.slug]?.[sub.slug] ?? 0;
+                  return (
+                    <Link
+                      key={sub.slug}
+                      href={subHref(sub.slug)}
+                      prefetch={false}
+                      aria-current={subActive ? "true" : undefined}
+                      onClick={(e) => {
+                        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+                        if (!subActive) navigate({ subcategory: sub.slug, model: null, page: null });
+                      }}
+                      className={cn(
+                        "flex min-h-10 items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 font-body text-[13px] transition-colors",
+                        subActive
+                          ? "bg-primary/10 font-bold text-primary"
+                          : "text-foreground/75 hover:bg-secondary/50 hover:text-foreground",
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-1.5">
+                        <span className="truncate">{sub.name}</span>
+                        {subActive ? (
+                          <span className="shrink-0 rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-primary-foreground">
+                            انتخاب شده
+                          </span>
+                        ) : null}
+                      </span>
+                      {subCount > 0 ? (
+                        <span className="shrink-0 rounded-full border border-border/60 bg-background/60 px-2 py-0.5 text-xs text-muted-foreground">
+                          {subCount.toLocaleString("fa-IR")}
+                        </span>
+                      ) : null}
+                    </Link>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </nav>
   );
 
-  const clearSelection = useCallback(() => {
-    setSelectedModel(null);
-  }, []);
+  const renderMobileChips = () => (
+    <div className="lg:hidden">
+      <div
+        className="-mx-[var(--ds-gutter)] flex gap-2 overflow-x-auto px-[var(--ds-gutter)] pb-1 no-scrollbar"
+        aria-label="دسته‌بندی‌های کاتالوگ"
+      >
+        <Link
+          href={allCategoriesHref}
+          prefetch={false}
+          aria-current={!effCategory ? "true" : undefined}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+            router.push(allCategoriesHref, { scroll: false });
+          }}
+          className={cn(
+            "flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 font-body text-[13px] transition-colors",
+            !effCategory
+              ? "border-primary bg-primary font-bold text-primary-foreground"
+              : "border-border/70 bg-card text-foreground/80",
+          )}
+        >
+          همه دسته‌ها
+        </Link>
+        {rootCategories.map((root) => {
+          const isActive = effCategory === root.slug;
+          const count = initialCategoryCounts[root.slug] ?? 0;
+          return (
+            <Link
+              key={root.slug}
+              href={rootHref(root.slug)}
+              prefetch={false}
+              aria-current={isActive ? "true" : undefined}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+                navigate({ category: root.slug, subcategory: null, model: null, page: null });
+              }}
+              className={cn(
+                "flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 font-body text-[13px] transition-colors",
+                isActive
+                  ? "border-primary bg-primary font-bold text-primary-foreground"
+                  : "border-border/70 bg-card text-foreground/80",
+              )}
+            >
+              {isActive ? <Check className="h-3.5 w-3.5" aria-hidden /> : null}
+              {root.name}
+              {count > 0 ? (
+                <span className={cn("text-[11px]", isActive ? "text-primary-foreground/80" : "text-muted-foreground")}>
+                  {count.toLocaleString("fa-IR")}
+                </span>
+              ) : null}
+            </Link>
+          );
+        })}
+      </div>
+
+      {activeSubcategories.length > 0 ? (
+        <div className="-mx-[var(--ds-gutter)] mt-2 flex gap-2 overflow-x-auto px-[var(--ds-gutter)] pb-1 no-scrollbar" aria-label="زیردسته‌ها">
+          <Link
+            href={rootHref(effCategory)}
+            prefetch={false}
+            aria-current={!effSubcategory ? "true" : undefined}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+              navigate({ subcategory: null, model: null, page: null });
+            }}
+            className={cn(
+              "flex min-h-10 shrink-0 items-center rounded-full border px-3 py-1.5 font-body text-xs transition-colors",
+              !effSubcategory
+                ? "border-primary bg-primary/15 font-bold text-primary"
+                : "border-border/70 bg-card text-foreground/75",
+            )}
+          >
+            همهٔ مدل‌ها
+          </Link>
+          {activeSubcategories.map((sub) => {
+            const subActive = effSubcategory === sub.slug;
+            const subCount = initialSubcategoryCounts[effCategory]?.[sub.slug] ?? 0;
+            return (
+              <Link
+                key={sub.slug}
+                href={subHref(sub.slug)}
+                prefetch={false}
+                aria-current={subActive ? "true" : undefined}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+                  navigate({ subcategory: sub.slug, model: null, page: null });
+                }}
+                className={cn(
+                  "flex min-h-10 shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 font-body text-xs transition-colors",
+                  subActive
+                    ? "border-primary bg-primary/15 font-bold text-primary"
+                    : "border-border/70 bg-card text-foreground/75",
+                )}
+              >
+                {subActive ? <Check className="h-3 w-3" aria-hidden /> : null}
+                {sub.name}
+                {subCount > 0 ? <span className="text-[11px] text-muted-foreground">{subCount.toLocaleString("fa-IR")}</span> : null}
+              </Link>
+            );
+          })}
+        </div>
+      ) : null}
+    </div>
+  );
 
   if (catsLoading && !categories.length) {
     return <InteractiveCatalogSkeleton />;
   }
 
-  const renderModelsGrid = () => {
-    // When a model is selected, show model detail view
-    if (selectedModel) {
-      return (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="space-y-4"
+  const fa = (n: number) => n.toLocaleString("fa-IR");
+  const rangeFrom = totalModels === 0 ? 0 : skip + 1;
+  const rangeTo = skip + gridItems.length;
+  const hasActiveFilters = Boolean(query.q || effSubcategory);
+
+  const renderDetail = () => (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="ds-eyebrow">جزئیات مدل</p>
+          <h2 className="ds-title mt-1">
+            پارچهٔ «{selectedModel ? String(selectedModel.name || selectedModel.code || "") : "…"}»
+          </h2>
+        </div>
+        <Link
+          href={catalogHref(searchParams, { model: null })}
+          prefetch={false}
+          onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+            navigate({ model: null });
+          }}
+          className="ds-btn ds-btn--outline ds-btn--sm"
         >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="ds-eyebrow">جزئیات مدل</p>
-              <h2 className="ds-title mt-1">
-                پارچهٔ «{String(selectedModel?.name) || String(selectedModel?.code)}»
-              </h2>
-            </div>
-            <button
-              type="button"
-              onClick={clearSelection}
-              className="ds-btn ds-btn--outline ds-btn--sm"
-            >
-              <X className="h-4 w-4" aria-hidden />
-              بازگشت به لیست
-            </button>
-          </div>
+          <X className="h-4 w-4" aria-hidden />
+          بازگشت به لیست
+        </Link>
+      </div>
+
+      {selectedModel ? (
+        <>
           <CurtainPreview
             fabric={selectedModel as React.ComponentProps<typeof CurtainPreview>["fabric"]}
             publicMode
           />
-        </motion.div>
-      );
-    }
+          <div className="ds-panel p-4">
+            <h3 className="mb-4 font-display text-lg font-bold">پروژه‌های مرتبط</h3>
+            {relatedProjectsLoading ? (
+              <div className="space-y-3">
+                {[...Array(3)].map((_, i) => (
+                  <div key={i} className="h-20 animate-pulse rounded-xl bg-secondary/30" />
+                ))}
+              </div>
+            ) : relatedProjects.length === 0 ? (
+              <p className="py-4 text-center text-sm text-muted-foreground">پروژه مرتبطی یافت نشد</p>
+            ) : (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {relatedProjects.map((project) => (
+                  <Link
+                    key={project.id}
+                    href={`/projects/${encodeURIComponent(project.id)}?catalogCategory=${encodeURIComponent(effCategory)}${effSubcategory ? `&catalogSubcategory=${encodeURIComponent(effSubcategory)}` : ""}`}
+                    className="flex gap-3 rounded-xl p-3 transition-colors hover:bg-secondary/30"
+                  >
+                    <div className="relative h-20 w-20 flex-shrink-0 overflow-hidden rounded-lg bg-secondary/30">
+                      {project.cover_image ? (
+                        <OptimizedImage
+                          src={project.cover_image}
+                          alt={project.title as string}
+                          fill
+                          sizes="80px"
+                          className="object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center text-muted-foreground">
+                          <Layers className="h-5 w-5" aria-hidden />
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="line-clamp-2 font-body text-sm font-medium">{project.title}</p>
+                      {project.category_slug ? (
+                        <p className="mt-1 font-body text-xs text-muted-foreground">{project.category_slug}</p>
+                      ) : null}
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+        </>
+      ) : modelFetchFailed ? (
+        <div role="alert" className="ds-empty">
+          <p className="font-display text-base font-bold text-foreground">این پارچه پیدا نشد</p>
+          <p className="font-body text-sm text-muted-foreground">
+            ممکن است حذف شده باشد یا لینک ناقص باشد. به لیست برگردید و دوباره انتخاب کنید.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          {[...Array(2)].map((_, i) => (
+            <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-secondary/30" />
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
-    return (
-      <>
-        {/* Selected category header */}
-        {selectedCategoryInfo && (
-          <div className="mb-6 rounded-2xl border border-border/70 bg-card/45 p-4 sm:p-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="min-w-0">
-                <p className="ds-eyebrow">دستهٔ انتخاب‌شده</p>
-                <div className="mt-2 flex flex-wrap items-center gap-2.5">
-                  <h2 className="ds-title">
-                    {selectedCategoryInfo.name}
-                    {selectedCategoryInfo.isSub ? " (زیردسته)" : ""}
-                  </h2>
-                  {(categoryCounts[selectedCategory] ?? 0) > 0 ? (
-                    <span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 font-body text-xs text-primary">
-                      {(categoryCounts[selectedCategory] ?? 0).toLocaleString("fa-IR")} مدل
-                    </span>
-                  ) : null}
-                </div>
-                {selectedCategoryInfo.description ? (
-                  <p className="mt-2.5 max-w-2xl font-body text-sm leading-7 text-muted-foreground">
-                    {selectedCategoryInfo.description}
-                  </p>
+  const renderGrid = () => (
+    <>
+      {selectedCategoryInfo ? (
+        <div className="mb-5 rounded-2xl border border-border/70 bg-card/45 p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-0">
+              <p className="ds-eyebrow">دستهٔ انتخاب‌شده</p>
+              <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                <h2 className="ds-title">
+                  {selectedCategoryInfo.name}
+                  {selectedCategoryInfo.isSub ? " (زیردسته)" : ""}
+                </h2>
+                {(totalModels > 0 || (initialCategoryCounts[effCategory] ?? 0) > 0) ? (
+                  <span className="rounded-full border border-primary/25 bg-primary/10 px-2.5 py-1 font-body text-xs text-primary">
+                    {fa(totalModels || initialCategoryCounts[effCategory] || 0)} مدل
+                  </span>
                 ) : null}
               </div>
-              <a href={SITE_PHONE_HREF} className="ds-btn ds-btn--outline ds-btn--sm shrink-0">
-                <Phone className="h-3.5 w-3.5" aria-hidden />
-                تماس برای سفارش
-              </a>
+              {selectedCategoryInfo.description ? (
+                <p className="mt-2.5 max-w-2xl font-body text-sm leading-7 text-muted-foreground">
+                  {selectedCategoryInfo.description}
+                </p>
+              ) : null}
             </div>
+            <a href={SITE_PHONE_HREF} className="ds-btn ds-btn--outline ds-btn--sm shrink-0">
+              <Phone className="h-3.5 w-3.5" aria-hidden />
+              تماس برای سفارش
+            </a>
           </div>
-        )}
-
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="font-display text-base font-bold text-foreground">
-            {selectedCategoryInfo
-              ? `مدل‌های ${selectedCategoryInfo.name}`
-              : "دسته‌ای انتخاب نشده"}
-            {!loading && gridItems.length > 0 ? (
-              <span className="ms-2 font-body text-xs font-normal text-muted-foreground">
-                ({gridItems.length.toLocaleString("fa-IR")} مدل)
-              </span>
-            ) : null}
-          </h2>
         </div>
+      ) : null}
 
-        {loading ? (
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
-            {[...Array(8)].map((_, i) => (
-              <CatalogCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : currentModelsResult?.error ? (
-          <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
-            <p className="font-body text-sm text-destructive">{currentModelsResult.error}</p>
-            <button
-              type="button"
-              onClick={() => setModelFetchAttempt((attempt) => attempt + 1)}
-              className="mt-3 rounded-full border border-destructive px-4 py-2 text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
+      <CatalogToolbar
+        q={query.q}
+        sort={query.sort}
+        size={query.size}
+        placeholder={
+          selectedCategoryInfo
+            ? `جستجو در ${selectedCategoryInfo.name} با کد، نام یا رنگ…`
+            : "جستجو با کد، نام، رنگ یا بافت…"
+        }
+      />
+
+      <div className="mb-4 mt-3 flex flex-wrap items-center justify-between gap-2">
+        <p className="font-body text-xs text-muted-foreground" role="status">
+          {loading
+            ? "در حال بارگذاری پارچه‌ها…"
+            : totalModels > 0
+              ? `نمایش ${fa(rangeFrom)} تا ${fa(rangeTo)} از ${fa(totalModels)} مدل${totalPages > 1 ? ` · صفحه ${fa(query.page)} از ${fa(totalPages)}` : ""}`
+              : "مدلی برای نمایش نیست"}
+        </p>
+        {hasActiveFilters ? (
+          <Link
+            href={catalogHref(searchParams, { q: null, subcategory: null, page: null, model: null })}
+            prefetch={false}
+            onClick={(e) => {
+              if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+              navigate({ q: null, subcategory: null, page: null, model: null });
+            }}
+            className="inline-flex min-h-9 items-center gap-1 rounded-full border border-border/70 px-3 font-body text-xs text-foreground/80 transition-colors hover:border-primary/60 hover:text-primary"
+          >
+            <X className="h-3.5 w-3.5" aria-hidden />
+            پاک‌کردن جستجو و زیردسته
+          </Link>
+        ) : null}
+      </div>
+
+      {loading ? (
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4" aria-busy="true">
+          {[...Array(8)].map((_, i) => (
+            <div key={i} className="aspect-[4/5] animate-pulse rounded-2xl bg-secondary/30" />
+          ))}
+        </div>
+      ) : currentModelsResult?.error ? (
+        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-6 text-center">
+          <p className="font-body text-sm text-destructive">{currentModelsResult.error}</p>
+          <button
+            type="button"
+            onClick={() => setModelFetchAttempt((attempt) => attempt + 1)}
+            className="mt-3 rounded-full border border-destructive px-4 py-2 text-sm font-bold text-destructive transition-colors hover:bg-destructive/10"
+          >
+            دوباره تلاش کنید
+          </button>
+        </div>
+      ) : gridItems.length === 0 ? (
+        query.q ? (
+          <div className="ds-empty">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-card text-muted-foreground">
+              <Layers className="h-5 w-5" aria-hidden />
+            </span>
+            <p className="font-display text-base font-bold text-foreground">
+              نتیجه‌ای برای «{query.q}» پیدا نشد
+            </p>
+            <p className="max-w-sm font-body text-sm leading-7 text-muted-foreground">
+              کد پارچه را دقیق‌تر بنویسید یا جستجو را پاک کنید تا همهٔ مدل‌های این بخش نمایش داده شوند.
+            </p>
+            <Link
+              href={catalogHref(searchParams, { q: null, page: null })}
+              prefetch={false}
+              onClick={(e) => {
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault();
+                navigate({ q: null, page: null });
+              }}
+              className="ds-btn ds-btn--outline ds-btn--sm mt-2"
             >
-              دوباره تلاش کنید
-            </button>
+              پاک‌کردن جستجو
+            </Link>
           </div>
-        ) : gridItems.length === 0 ? (
+        ) : (
           <div className="ds-empty">
             <span className="flex h-12 w-12 items-center justify-center rounded-full border border-border bg-card text-muted-foreground">
               <Layers className="h-5 w-5" aria-hidden />
@@ -505,19 +897,21 @@ export default function InteractiveCatalogClient({
               مشاوره تلفنی
             </a>
           </div>
-        ) : (
-          <React.Fragment>
-            <ModelGrid
-              gridItems={gridItems}
-              selectedModel={selectedModel}
-              handleModelClick={handleModelClick}
-            />
-
-          </React.Fragment>
-        )}
-      </>
-    );
-  };
+        )
+      ) : (
+        <>
+          <ModelGrid gridItems={gridItems} selectedModel={selectedModel} handleModelClick={handleModelClick} />
+          <CatalogPagination
+            page={query.page}
+            totalPages={totalPages}
+            pathname="/catalog"
+            queryParams={Object.fromEntries(searchParams.entries())}
+            onNavigate={scrollToModels}
+          />
+        </>
+      )}
+    </>
+  );
 
   return (
     <div className="bg-background">
@@ -527,193 +921,44 @@ export default function InteractiveCatalogClient({
         eyebrow="کاتالوگ"
         title="پارچه‌ها و مدل‌ها"
         description="دسته‌ای را انتخاب کنید تا مدل‌ها، بافت و رنگ‌ها را ببینید. برای انتخاب دقیق‌تر، با ما مشورت کنید."
-        breadcrumbs={[{ label: "کاتالوگ" }]}
+        breadcrumbs={
+          selectedCategoryInfo
+            ? [{ label: "کاتالوگ", href: allCategoriesHref }, { label: selectedCategoryInfo.name }]
+            : [{ label: "کاتالوگ" }]
+        }
       />
 
       <div className="ds-container pt-6 sm:pt-8">
-        <div className="flex items-center gap-2.5 border-b border-border/60 pb-4">
-          <h2 className="ds-title text-base">دسته‌بندی‌ها</h2>
-          <span className="ds-meta">
-            {categories.length.toLocaleString("fa-IR")} دسته
-          </span>
-        </div>
-      </div>
-
-      <div className="ds-container mt-5">
-        <div className="relative">
-          <div
-            ref={scrollerRef}
-            dir="rtl"
-            className="-mx-[var(--ds-gutter)] flex snap-x snap-mandatory gap-3.5 overflow-x-auto px-[var(--ds-gutter)] pb-3 no-scrollbar sm:gap-4"
-            onPointerDown={onPointerDown}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerUp}
-            onPointerLeave={onPointerUp}
-            onPointerCancel={onPointerUp}
-          >
-            {categories.length === 0 ? (
-              categoriesError ? (
-                <div role="alert" className="flex min-w-full flex-col items-center gap-3 py-6 text-center">
-                  <p className="font-body text-sm text-destructive">بارگذاری دسته‌بندی‌ها انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.</p>
-                  <button type="button" onClick={() => void reloadCategories(true)} className="ds-btn ds-btn--outline ds-btn--sm">
-                    دوباره تلاش کنید
-                  </button>
-                </div>
-              ) : (
-                <p className="min-w-full py-6 text-center font-body text-sm text-muted-foreground">
-                  دسته‌بندی‌ای برای نمایش وجود ندارد.
-                </p>
-              )
-            ) : categories.map((cat, index) => {
-              const isActive =
-                (cat.isSub && cat.slug === selectedSubcategory) ||
-                (!cat.isSub && cat.slug === selectedCategory && !selectedSubcategory);
-              const count = categoryCounts[cat.slug] ?? 0;
-              return (
-                <button
-                  key={cat.slug}
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => {
-                    if (cat.isSub) {
-                      setSelectedSubcategory(cat.slug);
-                      setSelectedCategory(cat.parentSlug || "");
-                    } else {
-                      setSelectedCategory(cat.slug);
-                      setSelectedSubcategory("");
-                    }
-                    setSelectedModel(null);
-                    pauseAuto();
-                  }}
-                  className={cn(
-                    "group relative h-52 w-40 shrink-0 snap-start overflow-hidden rounded-2xl border text-right shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:h-60 sm:w-48",
-                    isActive
-                      ? "border-primary ring-2 ring-primary/40"
-                      : "border-border/70 hover:border-primary/50",
-                  )}
-                >
-                  {cat.image ? (
-                    <OptimizedImage
-                      src={cat.image}
-                      alt=""
-                      fill
-                      sizes="(max-width: 640px) 160px, 192px"
-                      className="object-cover transition-transform duration-700 group-hover:scale-105 motion-reduce:transform-none motion-reduce:transition-none"
-                    />
-                  ) : (
-                    <span className="absolute inset-0 grid place-items-center bg-gradient-to-br from-secondary via-card to-background" aria-hidden>
-                      <span className="font-display text-3xl font-black text-foreground/35">{cat.name.slice(0, 2)}</span>
-                    </span>
-                  )}
-                  <span className="ds-scrim" aria-hidden />
-                  <span className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3">
-                    <span className="ds-num rounded-full border border-foreground/15 bg-background/55 px-2 py-1 text-xs text-foreground/80 backdrop-blur">
-                      {String(index + 1).padStart(2, "0")}
-                    </span>
-                    {isActive ? (
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                        <Check className="h-3.5 w-3.5" aria-hidden />
-                      </span>
-                    ) : cat.isSub ? (
-                      <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/80 backdrop-blur">
-                        زیردسته
-                      </span>
-                    ) : count > 0 ? (
-                      <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/80 backdrop-blur">
-                        {count.toLocaleString("fa-IR")} مدل
-                      </span>
-                    ) : null}
-                  </span>
-                  <span className="absolute inset-x-0 bottom-0 block p-3.5 text-right">
-                    <span className={cn("block truncate font-display text-base font-bold leading-6", isActive ? "text-primary" : "text-foreground")}>
-                      {cat.name}
-                    </span>
-                    <span className="mt-1 inline-flex min-h-7 items-center gap-1 font-body text-xs text-primary">
-                      مشاهده مدل‌ها
-                      <ChevronLeft className="h-3 w-3 transition-transform duration-300 group-hover:-translate-x-0.5 motion-reduce:transform-none motion-reduce:transition-none" aria-hidden />
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
+        {categoriesError && categories.length === 0 ? (
+          <div role="alert" className="flex flex-col items-center gap-3 rounded-2xl border border-destructive/30 bg-destructive/5 py-8 text-center">
+            <p className="font-body text-sm text-destructive">بارگذاری دسته‌بندی‌ها انجام نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.</p>
+            <button type="button" onClick={() => void reloadCategories(true)} className="ds-btn ds-btn--outline ds-btn--sm">
+              دوباره تلاش کنید
+            </button>
           </div>
-          <div className="pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-l from-background to-transparent" />
-        </div>
+        ) : (
+          <div className="grid gap-6 pb-10 lg:grid-cols-[280px_minmax(0,1fr)]">
+            <aside className="hidden lg:block">
+              <div className="sticky top-[calc(var(--ds-header-h)+var(--ds-stories-h)+1.25rem)] rounded-2xl border border-border/70 bg-card/45 p-3">
+                <p className="ds-eyebrow px-2 pb-2">دسته‌بندی‌ها</p>
+                {renderDesktopNav()}
+              </div>
+            </aside>
+
+            <section id="catalog-models" className="min-w-0 scroll-mt-[calc(var(--ds-header-h)+var(--ds-stories-h)+1.5rem)]">
+              {renderMobileChips()}
+              <div className="mt-4 lg:mt-0">{query.model ? renderDetail() : renderGrid()}</div>
+            </section>
+          </div>
+        )}
       </div>
 
-      <div className="ds-container">
-
-      <div className={selectedModel ? "grid gap-6 pb-10 lg:grid-cols-[minmax(0,1fr)_380px]" : "grid gap-6 pb-10"}>
-        <div className="min-w-0">{renderModelsGrid()}</div>
-
-        {selectedModel && <aside className="space-y-4 lg:sticky lg:top-[calc(var(--ds-header-h)+var(--ds-stories-h)+1.25rem)] lg:self-start">
-          {selectedModel && (
-            <motion.div
-              initial={{ opacity: 0, x: 40 }}
-              animate={{ opacity: 1, x: 0 }}
-              className="ds-panel p-4"
-            >
-              <h3 className="font-display text-lg font-bold mb-4">پروژه‌های مرتبط</h3>
-              {relatedProjectsLoading ? (
-                <div className="space-y-3">
-                  {[...Array(3)].map((_, i) => (
-                    <div key={i} className="h-20 bg-secondary/30 rounded-xl animate-pulse" />
-                  ))}
-                </div>
-              ) : relatedProjects.length === 0 ? (
-                <p className="text-muted-foreground text-sm text-center py-4">پروژه مرتبطی یافت نشد</p>
-              ) : (
-                <div className="space-y-3 max-h-96 overflow-y-auto">
-                  {relatedProjects.map((project) => (
-                    <Link
-                      key={project.id}
-                      href={`/projects/${encodeURIComponent(project.id)}?catalogCategory=${encodeURIComponent(selectedCategory)}${selectedSubcategory ? `&catalogSubcategory=${encodeURIComponent(selectedSubcategory)}` : ""}`}
-                      className="flex gap-3 p-3 rounded-xl hover:bg-secondary/30 transition-colors"
-                    >
-                      <div className="relative w-20 h-20 flex-shrink-0 rounded-lg overflow-hidden bg-secondary/30">
-                        {project.cover_image ? (
-                          <OptimizedImage
-                            src={project.cover_image}
-                            alt={project.title as string}
-                            fill
-                            sizes="80px"
-                            className="object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-muted-foreground">
-                            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={1.5}
-                                d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"
-                              />
-                            </svg>
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-body text-sm font-medium line-clamp-2">{project.title}</p>
-                        {project.category_slug && (
-                          <p className="font-body text-xs text-muted-foreground mt-1">{project.category_slug}</p>
-                        )}
-                      </div>
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </motion.div>
-          )}
-        </aside>}
-      </div>
-      </div>
-
-      {selectedCategory && (
+      {effCategory && (
         <>
           <CategoryProjectsSlider
             projects={categoryProjects}
-            categorySlug={selectedCategory}
-            subcategory={selectedSubcategory || undefined}
+            categorySlug={effCategory}
+            subcategory={effSubcategory || undefined}
             loading={categoryProjectsLoading}
             error={categoryProjectsError}
             onRetry={() => setCategoryProjectsAttempt((attempt) => attempt + 1)}

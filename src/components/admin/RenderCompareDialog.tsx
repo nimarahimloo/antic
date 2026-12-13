@@ -36,11 +36,14 @@ function ImagePanel({
   alt,
   caption,
   accent,
+  unoptimized,
 }: {
   src: string;
   alt: string;
   caption: string;
   accent?: boolean;
+  /** Install renders are auth-guarded; skip the optimizer (see InstallReviewManager). */
+  unoptimized?: boolean;
 }) {
   return (
     <figure
@@ -61,6 +64,7 @@ function ImagePanel({
           alt={alt}
           fill
           priority
+          unoptimized={unoptimized}
           objectFit="contain"
           className=""
           sizes="(max-width: 768px) 100vw, 45vw"
@@ -126,6 +130,7 @@ export default function RenderCompareDialog({ model, onClose }: RenderCompareDia
                   alt={`رندر ${model.code}`}
                   caption="نمای تولیدشده از همین پارچه"
                   accent
+                  unoptimized
                 />
               ) : (
                 <figure className="rounded-xl border border-primary/40 bg-background p-2">

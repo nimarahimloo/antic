@@ -2,9 +2,11 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
-import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
+import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
 import { ArrowLeft, ChevronRight, ChevronLeft, Pause, Play } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { useMounted } from "@/hooks/useMounted";
 import { HeroImage } from "@/components/ui/image";
 
 const FALLBACK_SLIDES = [
@@ -51,9 +53,15 @@ function renderHeroTitle(title: string) {
 
 export default function HeroSlider({ initialSlides = [] }: { initialSlides?: HeroSlide[] }) {
   const { appPublicSettings } = useAuth();
-  const reduceMotion = useReducedMotion();
+  const reduceMotion = useReducedMotionSafe();
+  // Settings-driven slides apply only after mount: the first client render
+  // must match the server HTML (initialSlides / fallback), otherwise a fast
+  // settings response can change the hero text mid-hydration.
+  const mounted = useMounted();
   const slides = useMemo(() => {
-    const configured = appPublicSettings?.public_settings?.hero_slides || appPublicSettings?.public_settings?.heroSlides;
+    const configured = mounted
+      ? appPublicSettings?.public_settings?.hero_slides || appPublicSettings?.public_settings?.heroSlides
+      : undefined;
     const source = Array.isArray(configured) && configured.length ? configured : initialSlides;
 
     if (source.length) {
@@ -68,7 +76,7 @@ export default function HeroSlider({ initialSlides = [] }: { initialSlides?: Her
       if (normalized.length) return normalized;
     }
     return FALLBACK_SLIDES;
-  }, [appPublicSettings, initialSlides]);
+  }, [appPublicSettings, initialSlides, mounted]);
 
   const [selection, setSelection] = useState({ slideCount: slides.length, index: 0 });
   const [direction, setDirection] = useState(1);
@@ -153,7 +161,7 @@ export default function HeroSlider({ initialSlides = [] }: { initialSlides?: Her
         <motion.div
           key={index}
           custom={direction}
-          initial={reduceMotion ? false : { opacity: 0, scale: 1.05 }}
+          initial={mounted && !reduceMotion ? { opacity: 0, scale: 1.05 } : false}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 1 }}
           transition={{ duration: reduceMotion ? 0 : 1.2, ease: [0.16, 1, 0.3, 1] }}
@@ -197,7 +205,7 @@ export default function HeroSlider({ initialSlides = [] }: { initialSlides?: Her
 
       {slides.length > 1 && (
         <>
-          {!reduceMotion && !isCoarsePointer ? (
+          {mounted && !reduceMotion && !isCoarsePointer ? (
             <button
               type="button"
               onClick={() => setIsManuallyPaused((paused) => !paused)}

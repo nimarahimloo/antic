@@ -1,6 +1,7 @@
 "use client";
 
 import { useAuth } from "@/lib/AuthContext";
+import { useMounted } from "@/hooks/useMounted";
 import { HeroImage } from "@/components/ui/image";
 import { Container } from "@/components/ds";
 import { Breadcrumbs, type BreadcrumbItem } from "@/components/ds/Breadcrumbs";
@@ -32,10 +33,14 @@ export default function PageHero({
   imageSrc,
 }: PageHeroProps) {
   const { appPublicSettings } = useAuth();
-  const heroes =
-    appPublicSettings?.public_settings?.page_heroes ||
-    appPublicSettings?.public_settings?.pageHeroes ||
-    {};
+  // Page heroes from settings apply only after mount so the first client
+  // render matches the server HTML exactly (hydration-safe).
+  const mounted = useMounted();
+  const heroes = mounted
+    ? appPublicSettings?.public_settings?.page_heroes ||
+      appPublicSettings?.public_settings?.pageHeroes ||
+      {}
+    : {};
   const cfg = (heroes && heroes[pageKey]) || {};
   const image = String(imageSrc || cfg.image || "").trim();
   const eye = String(cfg.eyebrow || eyebrow || "").trim();

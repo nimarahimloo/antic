@@ -21,6 +21,8 @@ export type AIWorkspaceImageModel = {
   label: string;
   supportsReferences: boolean;
   maxReferences: number;
+  /** Lower is higher quality; used for quality-first automatic routing. */
+  qualityRank?: number;
 };
 
 export type AIWorkspaceProvider = {

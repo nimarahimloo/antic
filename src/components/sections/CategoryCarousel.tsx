@@ -10,7 +10,9 @@ import {
 } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { motion, type Variants } from "framer-motion";
+import { useReducedMotionSafe } from "@/hooks/useReducedMotionSafe";
+import { useMounted } from "@/hooks/useMounted";
 import { useCurtainCategories, type Category } from "@/hooks/useCurtainCategories";
 import { getRootCategories, parseSubs } from "@/lib/categoryTree";
 import { autoplayRailStep, scrollRailBy } from "@/lib/rtl-scroll";
@@ -75,7 +77,8 @@ export default function CategoryCarousel({
   const [isFocused, setIsFocused] = useState(false);
   const [isAutoPlayPaused, setIsAutoPlayPaused] = useState(false);
   const [scrollState, setScrollState] = useState({ prev: false, next: true });
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useReducedMotionSafe();
+  const mounted = useMounted();
   const scrollerId = "category-rail-scroller";
 
   const updateScrollState = useCallback(() => {
@@ -258,7 +261,7 @@ export default function CategoryCarousel({
               همه دسته‌ها
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden />
             </Link>
-            {!prefersReducedMotion ? (
+            {mounted && !prefersReducedMotion ? (
               <button
                 type="button"
                 onClick={() => setIsAutoPlayPaused((paused) => !paused)}

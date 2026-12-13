@@ -39,6 +39,9 @@ export const renderApi = {
   templateAllCategories() {
     return request("/render/template/all-categories", { method: "POST", body: {} });
   },
+  seedSourceTemplates() {
+    return request("/render/template/seed-source", { method: "POST", body: {} });
+  },
   stats() {
     return request("/render/stats");
   },

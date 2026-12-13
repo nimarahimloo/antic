@@ -31,13 +31,20 @@ export default function AccountLayout({
   const { user, isAuthenticated, isLoadingAuth, authChecked, logout } = useAuth();
   // Wait for auth restoration so we do not race with login navigation (same class of bug as AdminLayout).
   const isUser = Boolean(isAuthenticated && user && user.role !== "admin");
+  const isAdmin = Boolean(isAuthenticated && user?.role === "admin");
 
   useEffect(() => {
     if (!authChecked || isLoadingAuth) return;
+    // Admins have their own panel; sending them to /login would strand a
+    // fully authenticated session on the auth deep link.
+    if (isAdmin) {
+      router.replace("/admin");
+      return;
+    }
     if (!isUser) {
       router.replace(`/login?returnTo=${encodeURIComponent(pathname || "/account")}`);
     }
-  }, [authChecked, isLoadingAuth, isUser, pathname, router]);
+  }, [authChecked, isLoadingAuth, isAdmin, isUser, pathname, router]);
 
   if (!authChecked || isLoadingAuth) {
     return (
@@ -70,7 +77,7 @@ export default function AccountLayout({
           <SheetClose asChild>
             <button
               type="button"
-              className="p-2 rounded-lg text-muted-foreground hover:bg-secondary/50"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary/50"
               aria-label="بستن منو"
             >
               <X className="h-5 w-5" />
@@ -92,15 +99,24 @@ export default function AccountLayout({
 
         <ul className="space-y-1">
           {ACCOUNT_NAV.map((item) => {
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+            // Dashboard is the parent of every sub-route; highlight it only
+            // on the exact path or "داشبورد" would stay active everywhere.
+            // Normalize a trailing slash ("/account/") before comparing.
+            const currentPath =
+              pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+            const active =
+              item.href === "/account"
+                ? currentPath === item.href
+                : currentPath === item.href || currentPath.startsWith(`${item.href}/`);
             const Icon = item.icon;
             return (
               <li key={item.href}>
                 <Link
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   onClick={() => isMobile && setSidebarOpen(false)}
                   className={cn(
-                    "flex items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm transition-colors",
+                    "flex min-h-11 items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm transition-colors",
                     active
                       ? "bg-primary/10 text-primary font-semibold"
                       : "text-foreground/90 hover:bg-secondary/40 hover:text-foreground"
@@ -118,7 +134,7 @@ export default function AccountLayout({
           <button
             type="button"
             onClick={handleLogout}
-            className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm text-destructive transition-colors hover:bg-destructive/10"
+            className="flex min-h-11 w-full items-center gap-3 rounded-xl px-3 py-2.5 font-body text-sm text-destructive transition-colors hover:bg-destructive/10"
           >
             <LogOut className="h-5 w-5" />
             خروج
@@ -150,7 +166,7 @@ export default function AccountLayout({
         <SheetContent
           overlayClassName="lg:hidden"
           aria-labelledby="account-mobile-sidebar-title"
-          className="fixed inset-y-0 right-0 z-50 flex h-full w-64 flex-col border-l border-border/70 bg-card/30 p-0 shadow-lg outline-none lg:hidden"
+          className="fixed inset-y-0 right-0 z-50 flex h-full w-64 flex-col border-l border-border/70 bg-card p-0 shadow-lg outline-none lg:hidden"
         >
           <h2 id="account-mobile-sidebar-title" className="sr-only">منوی حساب کاربری</h2>
           {sidebarContents(true)}
@@ -161,7 +177,7 @@ export default function AccountLayout({
             <SheetTrigger asChild>
               <button
                 type="button"
-                className="lg:hidden p-2 rounded-lg text-muted-foreground hover:bg-secondary/50"
+                className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary/50 lg:hidden"
                 aria-label="باز کردن منوی حساب کاربری"
               >
                 <ChevronRight className="h-5 w-5" />

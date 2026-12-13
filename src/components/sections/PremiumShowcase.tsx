@@ -48,7 +48,7 @@ export default function PremiumShowcase({
           {items.map((item, index) => (
             <Link
               key={item.slug}
-              href={`/catalog?category=${item.slug}`}
+              href={`/catalog/?category=${item.slug}`}
               className="group relative overflow-hidden rounded-2xl border border-border/70 bg-card transition-colors duration-300 hover:border-primary/50"
             >
               <div className="ds-media aspect-[4/3]">

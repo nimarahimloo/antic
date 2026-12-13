@@ -31,6 +31,12 @@ export type AIImageModelInfo = {
   label: string;
   supportsReferences: boolean;
   maxReferences: number;
+  /**
+   * Output-quality order for automatic image routing. Lower is better.
+   * Ranks are global across providers so the best available free model is
+   * always attempted first, regardless of provider.
+   */
+  qualityRank: number;
 };
 
 export type AIProviderInfo = {
@@ -54,14 +60,6 @@ export type AIProviderInfo = {
 
 const CLOUDFLARE_MODELS: AIModelInfo[] = [
   {
-    id: "@cf/zai-org/glm-4.7-flash",
-    label: "GLM 4.7 Flash",
-    supportsTools: true,
-    freeTier: "quota-limited",
-    inputNeuronsPerMillion: 5_500,
-    outputNeuronsPerMillion: 36_400,
-  },
-  {
     id: "@cf/openai/gpt-oss-20b",
     label: "GPT-OSS 20B",
     supportsTools: true,
@@ -76,6 +74,18 @@ const CLOUDFLARE_MODELS: AIModelInfo[] = [
     freeTier: "quota-limited",
     inputNeuronsPerMillion: 31_818,
     outputNeuronsPerMillion: 68_182,
+  },
+  {
+    // Listed for discovery/manual selection only: GLM-4.7-Flash is served on
+    // Workers AI's OpenAI-compatible endpoint, not on the /ai/run REST route
+    // used by the Agents SDK provider below (which 404s for this model), so
+    // it must never be the automatic default.
+    id: "@cf/zai-org/glm-4.7-flash",
+    label: "GLM 4.7 Flash",
+    supportsTools: true,
+    freeTier: "quota-limited",
+    inputNeuronsPerMillion: 5_500,
+    outputNeuronsPerMillion: 36_400,
   },
 ];
 
@@ -196,13 +206,17 @@ const VERCEL_MODELS: AIModelInfo[] = [
   },
 ];
 
+// Automatic image routing is quality-first: the highest-quality free model is
+// attempted first and the next model is used only when it fails or is
+// unavailable. Keep the ranks aligned with the documented output quality of
+// each model, not with their speed or quota cost.
 const CLOUDFLARE_IMAGE_MODELS: AIImageModelInfo[] = [
-  { id: "@cf/black-forest-labs/flux-2-klein-4b", label: "FLUX.2 Klein 4B", supportsReferences: true, maxReferences: 4 },
-  { id: "@cf/black-forest-labs/flux-2-klein-9b", label: "FLUX.2 Klein 9B", supportsReferences: true, maxReferences: 4 },
-  { id: "@cf/black-forest-labs/flux-2-dev", label: "FLUX.2 Dev", supportsReferences: true, maxReferences: 4 },
+  { id: "@cf/black-forest-labs/flux-2-dev", label: "FLUX.2 Dev", supportsReferences: true, maxReferences: 4, qualityRank: 1 },
+  { id: "@cf/black-forest-labs/flux-2-klein-9b", label: "FLUX.2 Klein 9B", supportsReferences: true, maxReferences: 4, qualityRank: 2 },
+  { id: "@cf/black-forest-labs/flux-2-klein-4b", label: "FLUX.2 Klein 4B", supportsReferences: true, maxReferences: 4, qualityRank: 3 },
 ];
 const NVIDIA_IMAGE_MODELS: AIImageModelInfo[] = [
-  { id: "nvidia/cosmos3-nano", label: "Cosmos 3 Nano (Free Preview)", supportsReferences: false, maxReferences: 0 },
+  { id: "nvidia/cosmos3-nano", label: "Cosmos 3 Nano (Free Preview)", supportsReferences: false, maxReferences: 0, qualityRank: 4 },
 ];
 
 function enabled(name: string, defaultValue = false) {
@@ -493,14 +507,17 @@ export function getChatModel(providerId: AIProviderId, modelId: string): Languag
 
 export function getDefaultChatModel(providerId: AIProviderId = "cloudflare") {
   const provider = providerInfo(providerId);
-  // GLM-4.7-Flash has been verified against Workers AI's OpenAI-compatible
-  // endpoint: it returns function tool_calls and uses the lower neuron budget.
-  // Keep the larger GPT-OSS models available as explicit user selections.
-  return provider.models.find((m) => m.id === "@cf/zai-org/glm-4.7-flash")?.id ?? provider.models[0]?.id ?? "";
+  // GPT-OSS 20B is routed on the Workers AI REST (/ai/run) path used by the
+  // Agents SDK provider and supports tool calls at the lower neuron budget.
+  // GLM-4.7-Flash 404s on that route (OpenAI-compatible endpoint only), and
+  // GPT-OSS 120B stays available as an explicit user selection.
+  return provider.models.find((m) => m.id === "@cf/openai/gpt-oss-20b")?.id ?? provider.models[0]?.id ?? "";
 }
 
 export function getDefaultImageModel() {
-  return CLOUDFLARE_IMAGE_MODELS[0].id;
+  return [...CLOUDFLARE_IMAGE_MODELS].sort(
+    (a, b) => a.qualityRank - b.qualityRank,
+  )[0].id;
 }
 
 export function estimateChatNeurons(

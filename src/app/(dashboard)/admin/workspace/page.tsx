@@ -9,31 +9,67 @@ import {
 import { useChat } from "@ai-sdk/react";
 import {
   AlertCircle,
+  ArrowDown,
   Brain,
   Check,
   CircleCheck,
+  Copy,
   Download,
+  Edit2,
+  FileText,
+  History,
   ImagePlus,
+  KeyRound,
   Loader2,
   MessageSquarePlus,
   Mic,
-  Paperclip,
-  Send,
+  PanelRightClose,
+  PanelRightOpen,
+  Plus,
+  RectangleHorizontal,
+  RectangleVertical,
+  RefreshCw,
+  Search,
   Sparkles,
   Square,
   Trash2,
   Wrench,
   X,
-  Search,
-  Plus,
-  Edit2,
 } from "lucide-react";
 import { api, getAccessToken } from "@/api";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+} from "@/components/ui/sheet";
+import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { cn } from "@/lib/utils";
-import { downloadWorkspaceFile, PrivateImage, WorkspaceMessage } from "@/components/admin/ai-workspace/WorkspaceMessage";
+import {
+  downloadWorkspaceFile,
+  PrivateImage,
+  WorkspaceMessage,
+} from "@/components/admin/ai-workspace/WorkspaceMessage";
+import { WorkspaceSidebar } from "@/components/admin/ai-workspace/WorkspaceSidebar";
+import { ChatComposer } from "@/components/admin/ai-workspace/ChatComposer";
+import {
+  ACCEPTED_WORKSPACE_FILE_MIME_TYPES,
+  MAX_WORKSPACE_FILE_SIZE,
+  type PendingAttachment,
+  type WorkspaceTab,
+} from "@/components/admin/ai-workspace/types";
 import type {
   AIWorkspaceConversation,
   AIWorkspaceFile,
@@ -43,24 +79,8 @@ import type {
   AIMemoryTypeInfo,
 } from "@/types/ai-workspace";
 
-const ACCEPTED_FILE_TYPES = "image/jpeg,image/png,image/webp,image/gif,text/plain,text/markdown,text/csv,application/pdf,application/json";
-const ACCEPTED_FILE_MIME_TYPES = new Set(ACCEPTED_FILE_TYPES.split(","));
-const MAX_WORKSPACE_FILE_SIZE = 12 * 1024 * 1024;
-
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : "خطای پیش‌بینی‌نشده رخ داد.";
-}
-
-function formatTime(value?: string) {
-  if (!value) return "";
-  try {
-    return new Intl.DateTimeFormat("fa-IR", {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(value));
-  } catch {
-    return "";
-  }
 }
 
 function formatDate(value?: string) {
@@ -74,13 +94,79 @@ function formatDate(value?: string) {
   }
 }
 
-type PendingAttachment = {
-  key: string;
-  file: File;
-  preview?: string;
-};
+const CHAT_SUGGESTIONS = [
+  {
+    icon: Search,
+    title: "جستجو در کاتالوگ",
+    prompt: "مدل‌های شید مشکی موجود را پیدا کن و مشخصاتشان را مقایسه کن.",
+  },
+  {
+    icon: Sparkles,
+    title: "پیشنهاد برای فضای روشن",
+    prompt: "برای پذیرایی روشن با نور عصر چه پرده‌ای پیشنهاد می‌کنی؟",
+  },
+  {
+    icon: ImagePlus,
+    title: "ایدهٔ تصویری",
+    prompt: "یک ایدهٔ چیدمان برای پردهٔ کرم در اتاق نشیمن مینیمال بده.",
+  },
+  {
+    icon: Brain,
+    title: "راهنمای انتخاب",
+    prompt: "تفاوت پارچهٔ لینن و مخمل برای پردهٔ نورگیر چیست؟",
+  },
+] as const;
 
-type MemoryTab = "chat" | "images" | "memory" | "audio";
+const IMAGE_SUGGESTIONS = [
+  "پردهٔ شید مشکی در پذیرایی مینیمال با نور عصر",
+  "پردهٔ مخمل سبز در اتاق مطالعه با نور گرم",
+  "پارچهٔ لینن کرم با سایه‌های طبیعی روی پنجره",
+  "پردهٔ رول چوبی در دفتر کار مدرن",
+] as const;
+
+const IMAGE_SIZES = [
+  { width: 1024, height: 1024, label: "۱۰۲۴ مربع", icon: Square },
+  { width: 768, height: 768, label: "۷۶۸ مربع", icon: Square },
+  { width: 512, height: 512, label: "۵۱۲ مربع", icon: Square },
+  { width: 1024, height: 768, label: "افقی", icon: RectangleHorizontal },
+  { width: 768, height: 1024, label: "عمودی", icon: RectangleVertical },
+] as const;
+
+const MEMORY_CATEGORIES = [
+  { value: "curtain_catalog", label: "کاتالوگ پرده" },
+  { value: "shop_accessories", label: "فروشگاه اکسسوری" },
+  { value: "projects", label: "پروژه‌ها" },
+  { value: "user_preferences", label: "ترجیحات کاربر" },
+  { value: "installation", label: "نصب و راه‌اندازی" },
+  { value: "pricing", label: "قیمت‌گذاری" },
+  { value: "technical_specs", label: "مشخصات فنی" },
+  { value: "general", label: "عمومی" },
+] as const;
+
+const MEMORY_TYPE_ICONS = {
+  preference: Sparkles,
+  fact: Check,
+  project_context: Brain,
+  communication_style: MessageSquarePlus,
+  decision: CircleCheck,
+  correction: Wrench,
+} as const;
+
+const MEMORY_TYPE_TONES = {
+  preference: "bg-amber-500/10 text-amber-300",
+  fact: "bg-sky-500/10 text-sky-300",
+  project_context: "bg-emerald-500/10 text-emerald-300",
+  communication_style: "bg-purple-500/10 text-purple-300",
+  decision: "bg-teal-500/10 text-teal-300",
+  correction: "bg-rose-500/10 text-rose-300",
+} as const;
+
+const HEADER_TITLES: Record<WorkspaceTab, string> = {
+  chat: "گفتگوی جدید",
+  images: "استودیوی تصویر",
+  memory: "حافظهٔ دستیار",
+  audio: "گفتار به متن",
+};
 
 export default function AIWorkspacePage() {
   const transport = useMemo(
@@ -101,6 +187,7 @@ export default function AIWorkspacePage() {
     messages,
     setMessages,
     sendMessage,
+    regenerate,
     stop,
     status,
     error: chatError,
@@ -108,8 +195,8 @@ export default function AIWorkspacePage() {
   } = useChat({
     transport,
     onFinish: () => {
-      void refreshUsage();
-      void refreshConversations();
+      void refreshUsage().catch(() => {});
+      void refreshConversations().catch(() => {});
     },
   });
 
@@ -124,6 +211,13 @@ export default function AIWorkspacePage() {
   const [loadingConversation, setLoadingConversation] = useState(false);
   const [sendingFiles, setSendingFiles] = useState(false);
   const [workspaceError, setWorkspaceError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<WorkspaceTab>("chat");
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true);
+  const [showScrollButton, setShowScrollButton] = useState(false);
+  const [conversationToDelete, setConversationToDelete] =
+    useState<AIWorkspaceConversation | null>(null);
+
   const [imagePrompt, setImagePrompt] = useState("");
   const [selectedImageModel, setSelectedImageModel] = useState("auto");
   const [imageWidth, setImageWidth] = useState(1024);
@@ -133,17 +227,14 @@ export default function AIWorkspacePage() {
   const [generatingImage, setGeneratingImage] = useState(false);
   const [uploadingReferences, setUploadingReferences] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
+
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [audioTranscript, setAudioTranscript] = useState("");
   const [audioDuration, setAudioDuration] = useState<number | null>(null);
   const [transcribingAudio, setTranscribingAudio] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const referenceInputRef = useRef<HTMLInputElement>(null);
-  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const [audioCopied, setAudioCopied] = useState(false);
 
-  // Memory state
-  const [activeTab, setActiveTab] = useState<MemoryTab>("chat");
   const [memoryTypes, setMemoryTypes] = useState<AIMemoryTypeInfo[]>([]);
   const [memories, setMemories] = useState<AIWorkspaceMemory[]>([]);
   const [memoryTotal, setMemoryTotal] = useState(0);
@@ -163,53 +254,108 @@ export default function AIWorkspacePage() {
     importance: 3,
   });
   const [memoryFormError, setMemoryFormError] = useState<string | null>(null);
+  const [memoryToDelete, setMemoryToDelete] = useState<AIWorkspaceMemory | null>(null);
+  const [clearMemoriesOpen, setClearMemoriesOpen] = useState(false);
+
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const referenceInputRef = useRef<HTMLInputElement>(null);
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const chatContentRef = useRef<HTMLDivElement>(null);
+  const nearBottomRef = useRef(true);
+  const programmaticScrollRef = useRef(false);
+
+  const pinChatToBottom = useCallback((behavior: ScrollBehavior = "auto") => {
+    const element = chatScrollRef.current;
+    if (!element) return;
+    if (behavior !== "auto") {
+      element.scrollTo({ top: element.scrollHeight, behavior });
+      return;
+    }
+    const previous = element.scrollTop;
+    element.scrollTop = element.scrollHeight;
+    if (element.scrollTop !== previous) programmaticScrollRef.current = true;
+  }, []);
 
   const configuredProviders = useMemo(
     () => providers.filter((provider) => provider.configured),
     [providers],
   );
+
+  const chatModelProviders = useMemo(
+    () =>
+      configuredProviders.filter((provider) =>
+        provider.models.some((model) => model.supportsTools),
+      ),
+    [configuredProviders],
+  );
+
   // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const selectedModel = useMemo(() => {
     if (selectedModelKey === "auto") return null;
-    for (const provider of configuredProviders) {
+    for (const provider of chatModelProviders) {
       const model = provider.models.find(
         (item) => provider.id + "::" + item.id === selectedModelKey && item.supportsTools,
       );
       if (model) return { provider: provider.id, model: model.id };
     }
     return null;
-  }, [configuredProviders, selectedModelKey]);
+  }, [chatModelProviders, selectedModelKey]);
+
   const selectedModelDetails = selectedModel
     ? {
-        provider: configuredProviders.find((provider) => provider.id === selectedModel.provider),
-        model: configuredProviders
+        provider: chatModelProviders.find((provider) => provider.id === selectedModel.provider),
+        model: chatModelProviders
           .find((provider) => provider.id === selectedModel.provider)
           ?.models.find((model) => model.id === selectedModel.model),
       }
     : null;
+
   const isUnavailablePinnedModel = selectedModelKey !== "auto" && !selectedModel;
+
   const availableImageModels = useMemo(
-    () => configuredProviders.flatMap((provider) =>
-      provider.imageModels
-        .filter((model) => imageReferences.length === 0 || model.supportsReferences)
-        .map((model) => ({
-          provider: provider.id,
-          ...model,
-        })),
-    ),
+    () =>
+      configuredProviders
+        .flatMap((provider) =>
+          provider.imageModels
+            .filter((model) => imageReferences.length === 0 || model.supportsReferences)
+            .map((model) => ({
+              provider: provider.id,
+              providerLabel: provider.label,
+              ...model,
+            })),
+        )
+        .sort((a, b) => (a.qualityRank ?? 99) - (b.qualityRank ?? 99)),
     [configuredProviders, imageReferences.length],
   );
+
   const effectiveSelectedImageModel =
     selectedImageModel !== "auto" &&
     availableImageModels.some((model) => selectedImageModel === model.provider + "::" + model.id)
       ? selectedImageModel
       : "auto";
+
   const pinnedImageModel = availableImageModels.find(
     (model) => selectedImageModel === model.provider + "::" + model.id,
   );
-  const isUnavailablePinnedImageModel = selectedImageModel !== "auto" && effectiveSelectedImageModel === "auto";
+  const isUnavailablePinnedImageModel =
+    selectedImageModel !== "auto" && effectiveSelectedImageModel === "auto";
 
   const isStreaming = status === "submitted" || status === "streaming";
+  const currentConversation = conversations.find(
+    (conversation) => conversation.id === conversationId,
+  );
+
+  const headerTitle =
+    activeTab === "chat"
+      ? currentConversation?.title || HEADER_TITLES.chat
+      : HEADER_TITLES[activeTab];
+
+  const modelSummary = selectedModel && selectedModelDetails?.model
+    ? `${selectedModelDetails.provider?.label || selectedModel.provider} · ${selectedModelDetails.model.label}`
+    : isUnavailablePinnedModel
+      ? "مدل قبلی در دسترس نیست؛ خودکار فعال شد"
+      : "انتخاب خودکار کیفیت‌محور";
 
   async function refreshConversations() {
     const result = await api.ai.conversations();
@@ -227,41 +373,44 @@ export default function AIWorkspacePage() {
     setImageOutputs(result.files);
   }
 
-  const loadMemories = useCallback(async (append = false) => {
-    setMemoryLoading(true);
-    setMemoryError(null);
-    const offset = append ? memoryOffsetRef.current : 0;
-    try {
-      const result = await api.ai.memories({
-        type: memoryFilterType || undefined,
-        category: memoryFilterCategory || undefined,
-        search: memorySearch || undefined,
-        limit: 20,
-        offset,
-      });
-      if (append) {
-        setMemories((current) => [...current, ...result.memories]);
-      } else {
-        setMemories(result.memories);
+  const loadMemories = useCallback(
+    async (append = false) => {
+      setMemoryLoading(true);
+      setMemoryError(null);
+      const offset = append ? memoryOffsetRef.current : 0;
+      try {
+        const result = await api.ai.memories({
+          type: memoryFilterType || undefined,
+          category: memoryFilterCategory || undefined,
+          search: memorySearch || undefined,
+          limit: 20,
+          offset,
+        });
+        if (append) {
+          setMemories((current) => [...current, ...result.memories]);
+        } else {
+          setMemories(result.memories);
+        }
+        setMemoryTotal(result.total);
+        memoryOffsetRef.current = offset + result.memories.length;
+      } catch (err) {
+        setMemoryError(errorMessage(err));
+      } finally {
+        setMemoryLoading(false);
       }
-      setMemoryTotal(result.total);
-      memoryOffsetRef.current = offset + result.memories.length;
-    } catch (err) {
-      setMemoryError(errorMessage(err));
-    } finally {
-      setMemoryLoading(false);
-    }
-  }, [
-    memoryFilterType,
-    memoryFilterCategory,
-    memorySearch,
-    setMemoryLoading,
-    setMemoryError,
-    setMemories,
-    setMemoryTotal,
-  ]);
+    },
+    [
+      memoryFilterType,
+      memoryFilterCategory,
+      memorySearch,
+      setMemoryLoading,
+      setMemoryError,
+      setMemories,
+      setMemoryTotal,
+    ],
+  );
 
-// eslint-disable-next-line react-hooks/preserve-manual-memoization
+  // eslint-disable-next-line react-hooks/preserve-manual-memoization
   const createMemory = useCallback(async () => {
     setMemoryFormError(null);
     try {
@@ -271,7 +420,13 @@ export default function AIWorkspacePage() {
         deduplicate: true,
       });
       setShowMemoryForm(false);
-      setMemoryFormData({ type: "preference", category: "", content: "", confidence: 0.8, importance: 3 });
+      setMemoryFormData({
+        type: "preference",
+        category: "",
+        content: "",
+        confidence: 0.8,
+        importance: 3,
+      });
       await loadMemories(false);
     } catch (err) {
       setMemoryFormError(errorMessage(err));
@@ -284,7 +439,13 @@ export default function AIWorkspacePage() {
     try {
       await api.ai.updateMemory(editingMemory.id, memoryFormData);
       setEditingMemory(null);
-      setMemoryFormData({ type: "preference", category: "", content: "", confidence: 0.8, importance: 3 });
+      setMemoryFormData({
+        type: "preference",
+        category: "",
+        content: "",
+        confidence: 0.8,
+        importance: 3,
+      });
       await loadMemories(false);
     } catch (err) {
       setMemoryFormError(errorMessage(err));
@@ -298,59 +459,84 @@ export default function AIWorkspacePage() {
     setEditingMemory,
   ]);
 
-  const deleteMemory = useCallback(async (id: string) => {
-    if (!window.confirm("این خاطره حذف شود؟")) return;
-    try {
-      await api.ai.deleteMemory(id);
-      setMemories((current) => current.filter((m) => m.id !== id));
-      setMemoryTotal((current) => current - 1);
-    } catch (err) {
-      setMemoryError(errorMessage(err));
-    }
-  }, [setMemories, setMemoryTotal, setMemoryError]);
+  const deleteMemory = useCallback(
+    async (id: string) => {
+      try {
+        await api.ai.deleteMemory(id);
+        setMemories((current) => current.filter((memory) => memory.id !== id));
+        setMemoryTotal((current) => Math.max(0, current - 1));
+      } catch (err) {
+        setMemoryError(errorMessage(err));
+        throw err;
+      }
+    },
+    [setMemories, setMemoryTotal, setMemoryError],
+  );
 
   const clearAllMemories = useCallback(async () => {
-    if (!window.confirm("تمام خاطرات کاربر حذف می‌شوند. این عمل غیرقابل بازگشت است. ادامه دهید؟")) return;
     try {
       await api.ai.deleteAllMemories(true);
       setMemories([]);
       setMemoryTotal(0);
+      memoryOffsetRef.current = 0;
     } catch (err) {
       setMemoryError(errorMessage(err));
+      throw err;
     }
   }, [setMemories, setMemoryTotal, setMemoryError]);
 
-  const startEditMemory = useCallback((memory: AIWorkspaceMemory) => {
-    setEditingMemory(memory);
-    setMemoryFormData({
-      type: memory.type,
-      category: memory.category || "",
-      content: memory.content,
-      confidence: memory.confidence,
-      importance: memory.importance,
-    });
-    setShowMemoryForm(true);
-  }, [setEditingMemory, setMemoryFormData, setShowMemoryForm]);
+  const startEditMemory = useCallback(
+    (memory: AIWorkspaceMemory) => {
+      setEditingMemory(memory);
+      setMemoryFormData({
+        type: memory.type,
+        category: memory.category || "",
+        content: memory.content,
+        confidence: memory.confidence,
+        importance: memory.importance,
+      });
+      setShowMemoryForm(true);
+    },
+    [setEditingMemory, setMemoryFormData, setShowMemoryForm],
+  );
 
   const cancelMemoryForm = useCallback(() => {
     setShowMemoryForm(false);
     setEditingMemory(null);
-    setMemoryFormData({ type: "preference", category: "", content: "", confidence: 0.8, importance: 3 });
+    setMemoryFormData({
+      type: "preference",
+      category: "",
+      content: "",
+      confidence: 0.8,
+      importance: 3,
+    });
     setMemoryFormError(null);
   }, [setShowMemoryForm, setEditingMemory, setMemoryFormData, setMemoryFormError]);
 
   useEffect(() => {
     let active = true;
-    void Promise.all([api.ai.providers(), api.ai.conversations(), api.ai.usage(), api.ai.memoryTypes()])
+    void Promise.allSettled([
+      api.ai.providers(),
+      api.ai.conversations(),
+      api.ai.usage(),
+      api.ai.memoryTypes(),
+    ])
       .then(([providerResult, conversationResult, usageResult, memoryTypesResult]) => {
         if (!active) return;
-        setProviders(providerResult.providers);
-        setUsage(usageResult);
-        setConversations(conversationResult.conversations);
-        setMemoryTypes(memoryTypesResult.types);
-      })
-      .catch((err) => {
-        if (active) setWorkspaceError(errorMessage(err));
+        if (providerResult.status === "fulfilled") {
+          setProviders(providerResult.value.providers);
+        } else {
+          setWorkspaceError(errorMessage(providerResult.reason));
+        }
+        if (conversationResult.status === "fulfilled") {
+          setConversations(conversationResult.value.conversations);
+        }
+        if (usageResult.status === "fulfilled") {
+          setUsage(usageResult.value);
+        }
+        if (memoryTypesResult.status === "fulfilled") {
+          setMemoryTypes(memoryTypesResult.value.types);
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -361,17 +547,51 @@ export default function AIWorkspacePage() {
   }, []);
 
   useEffect(() => {
-    (async () => {
-      if (activeTab === "memory") {
-      memoryOffsetRef.current = 0;
-      loadMemories();
-      }
-    })();
+    if (activeTab !== "memory") return;
+    memoryOffsetRef.current = 0;
+    // Loading memories is the external synchronization this effect exists for.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadMemories();
   }, [activeTab, memoryFilterType, memoryFilterCategory, memorySearch, loadMemories]);
 
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: isStreaming ? "auto" : "smooth", block: "end" });
-  }, [messages, isStreaming]);
+    if (!nearBottomRef.current) return;
+    pinChatToBottom("auto");
+  }, [messages, isStreaming, pinChatToBottom]);
+
+  // Keep the viewport pinned while content grows asynchronously (streaming
+  // tokens, image previews, tool details). scrollIntoView alone fires before
+  // those layout changes, which used to leave the newest reply off-screen.
+  useEffect(() => {
+    if (activeTab !== "chat") return;
+    const scrollElement = chatScrollRef.current;
+    const contentElement = chatContentRef.current;
+    if (!scrollElement || !contentElement) return;
+
+    const observer = new ResizeObserver(() => {
+      if (!nearBottomRef.current) return;
+      pinChatToBottom("auto");
+    });
+    observer.observe(contentElement);
+    return () => observer.disconnect();
+  }, [activeTab, loading, loadingConversation, messages.length, pinChatToBottom]);
+
+  useEffect(() => {
+    if (activeTab !== "chat" || loading) return;
+    if (typeof window === "undefined" || window.innerWidth < 768) return;
+    const frame = window.requestAnimationFrame(() => textareaRef.current?.focus());
+    return () => window.cancelAnimationFrame(frame);
+  }, [activeTab, conversationId, loading]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const media = window.matchMedia("(min-width: 1280px)");
+    const closeOnDesktop = () => {
+      if (media.matches) setMobileSidebarOpen(false);
+    };
+    media.addEventListener("change", closeOnDesktop);
+    return () => media.removeEventListener("change", closeOnDesktop);
+  }, []);
 
   async function ensureConversation() {
     if (conversationId) return conversationId;
@@ -381,10 +601,54 @@ export default function AIWorkspacePage() {
     return result.conversation.id;
   }
 
+  function resetComposer() {
+    setInput("");
+    setAttachments((current) => {
+      current.forEach((item) => {
+        if (item.preview) URL.revokeObjectURL(item.preview);
+      });
+      return [];
+    });
+  }
+
+  function startNewChat() {
+    if (isStreaming) void stop();
+    setConversationId(null);
+    setSelectedModelKey("auto");
+    setMessages([]);
+    setImageReferences([]);
+    setImageOutputs([]);
+    setImagePrompt("");
+    setImageWidth(1024);
+    setImageHeight(1024);
+    setWorkspaceError(null);
+    setImageError(null);
+    setAudioError(null);
+    clearError();
+    setActiveTab("chat");
+    setMobileSidebarOpen(false);
+    setShowScrollButton(false);
+    nearBottomRef.current = true;
+    resetComposer();
+    if (typeof window !== "undefined" && window.innerWidth >= 768) {
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  }
+
   async function openConversation(id: string) {
+    if (id === conversationId) {
+      setActiveTab("chat");
+      setMobileSidebarOpen(false);
+      return;
+    }
+    if (isStreaming) void stop();
     setLoadingConversation(true);
     setWorkspaceError(null);
     setImageError(null);
+    setActiveTab("chat");
+    setMobileSidebarOpen(false);
+    nearBottomRef.current = true;
+    resetComposer();
     try {
       const result = await api.ai.conversation(id);
       setConversationId(result.conversation.id);
@@ -395,6 +659,7 @@ export default function AIWorkspacePage() {
           .slice(0, 4),
       );
       await refreshImages(result.conversation.id);
+      window.requestAnimationFrame(() => pinChatToBottom("auto"));
     } catch (err) {
       setWorkspaceError(errorMessage(err));
     } finally {
@@ -403,7 +668,6 @@ export default function AIWorkspacePage() {
   }
 
   async function removeConversation(id: string) {
-    if (!window.confirm("این گفتگو و فایل‌های خصوصی آن حذف شوند؟")) return;
     try {
       await api.ai.deleteConversation(id);
       const next = conversations.filter((conversation) => conversation.id !== id);
@@ -416,24 +680,41 @@ export default function AIWorkspacePage() {
       }
     } catch (err) {
       setWorkspaceError(errorMessage(err));
+      throw err;
     }
   }
 
-  function addAttachments(files: FileList | null) {
-    if (!files) return;
-    const candidates = [...files];
+  function addAttachments(files: FileList | File[]) {
+    const candidates = Array.from(files);
+    if (!candidates.length) return;
     const rejected = candidates.filter(
-      (file) => file.size > MAX_WORKSPACE_FILE_SIZE || !ACCEPTED_FILE_MIME_TYPES.has(file.type),
+      (file) =>
+        file.size > MAX_WORKSPACE_FILE_SIZE ||
+        !ACCEPTED_WORKSPACE_FILE_MIME_TYPES.has(file.type),
     );
+    const slots = Math.max(0, 4 - attachments.length);
+    const accepted = candidates
+      .filter(
+        (file) =>
+          file.size <= MAX_WORKSPACE_FILE_SIZE &&
+          ACCEPTED_WORKSPACE_FILE_MIME_TYPES.has(file.type),
+      )
+      .slice(0, slots);
+
     if (rejected.length) {
-      setWorkspaceError(`حداکثر حجم هر فایل ۱۲ مگابایت است و فقط فایل‌های تصویری، متنی، CSV، JSON و PDF پذیرفته می‌شوند.`);
+      setWorkspaceError(
+        "حداکثر حجم هر فایل ۱۲ مگابایت است و فقط تصویر، متن، CSV، JSON و PDF پذیرفته می‌شود.",
+      );
+    } else if (accepted.length < candidates.length) {
+      setWorkspaceError("حداکثر ۴ فایل می‌توانید به هر پیام پیوست کنید.");
+    } else {
+      setWorkspaceError(null);
     }
-    const next = candidates
-      .filter((file) => file.size <= MAX_WORKSPACE_FILE_SIZE && ACCEPTED_FILE_MIME_TYPES.has(file.type))
-      .slice(0, Math.max(0, 4 - attachments.length));
+
+    if (!accepted.length) return;
     setAttachments((current) => [
       ...current,
-      ...next.map((file) => ({
+      ...accepted.map((file) => ({
         key: `${file.name}-${file.lastModified}-${Math.random()}`,
         file,
         preview: file.type.startsWith("image/") ? URL.createObjectURL(file) : undefined,
@@ -452,9 +733,9 @@ export default function AIWorkspacePage() {
   async function submitChat(event: React.FormEvent) {
     event.preventDefault();
     const text = input.trim();
-    if ((!text && !attachments.length) || isStreaming) return;
-    if (!configuredProviders.length) {
-      setWorkspaceError("هیچ ارائه‌دهندهٔ Free پیکربندی نشده است.");
+    if ((!text && !attachments.length) || isStreaming || sendingFiles) return;
+    if (!chatModelProviders.length) {
+      setWorkspaceError("هیچ مدل گفتگوی Free پیکربندی نشده است.");
       return;
     }
 
@@ -479,17 +760,10 @@ export default function AIWorkspacePage() {
         });
       }
 
-      const parts = [
-        ...fileParts,
-        ...(text ? [{ type: "text" as const, text }] : []),
-      ];
-      setInput("");
-      setAttachments((current) => {
-        current.forEach((item) => {
-          if (item.preview) URL.revokeObjectURL(item.preview);
-        });
-        return [];
-      });
+      const parts = [...fileParts, ...(text ? [{ type: "text" as const, text }] : [])];
+      nearBottomRef.current = true;
+      setShowScrollButton(false);
+      resetComposer();
       await sendMessage(
         { role: "user", parts },
         {
@@ -508,18 +782,47 @@ export default function AIWorkspacePage() {
     }
   }
 
+  async function regenerateLast() {
+    if (isStreaming || !conversationId) return;
+    setWorkspaceError(null);
+    clearError();
+    try {
+      await regenerate({
+        body: {
+          conversationId,
+          ...(selectedModel
+            ? { provider: selectedModel.provider, model: selectedModel.model }
+            : {}),
+        },
+      });
+    } catch (err) {
+      setWorkspaceError(errorMessage(err));
+    }
+  }
+
   async function uploadReferences(files: FileList | null) {
-    const selectedFiles = files ? [...files] : [];
-    if (!selectedFiles.length) return;
-    if (uploadingReferences) return;
+    const selectedFiles = files ? Array.from(files) : [];
+    if (!selectedFiles.length || uploadingReferences) return;
     setImageError(null);
     setUploadingReferences(true);
+    const available = Math.max(0, 4 - imageReferences.length);
+    const images = selectedFiles.filter(
+      (file) => file.type.startsWith("image/") && file.size <= MAX_WORKSPACE_FILE_SIZE,
+    );
+    const selected = images.slice(0, available);
+    if (selected.length < selectedFiles.length) {
+      setImageError(
+        selectedFiles.length > available
+          ? "حداکثر ۴ تصویر مرجع مجاز است."
+          : "فقط تصویر تا حجم ۱۲ مگابایت پذیرفته می‌شود.",
+      );
+    }
+    if (!selected.length) {
+      setUploadingReferences(false);
+      return;
+    }
     try {
       const id = await ensureConversation();
-      const available = Math.max(0, 4 - imageReferences.length);
-      const selected = selectedFiles
-        .filter((file) => file.type.startsWith("image/"))
-        .slice(0, available);
       const uploaded: AIWorkspaceFile[] = [];
       for (const file of selected) {
         const result = await api.ai.uploadFile(file, id);
@@ -547,10 +850,12 @@ export default function AIWorkspacePage() {
       const result = await api.ai.generateImage({
         conversationId: id,
         prompt,
-        ...(effectiveSelectedImageModel !== "auto" ? {
-          provider: effectiveSelectedImageModel.split("::")[0] as AIWorkspaceProvider["id"],
-          model: effectiveSelectedImageModel.split("::").slice(1).join("::"),
-        } : {}),
+        ...(effectiveSelectedImageModel !== "auto"
+          ? {
+              provider: effectiveSelectedImageModel.split("::")[0] as AIWorkspaceProvider["id"],
+              model: effectiveSelectedImageModel.split("::").slice(1).join("::"),
+            }
+          : {}),
         referenceFileIds: imageReferences.map((file) => file.id),
         width: imageWidth,
         height: imageHeight,
@@ -559,7 +864,10 @@ export default function AIWorkspacePage() {
             ? crypto.randomUUID()
             : `image-${Date.now()}-${Math.random()}`,
       });
-      setImageOutputs((current) => [result.file, ...current.filter((file) => file.id !== result.file.id)]);
+      setImageOutputs((current) => [
+        result.file,
+        ...current.filter((file) => file.id !== result.file.id),
+      ]);
       await Promise.all([refreshUsage(), refreshImages(id)]);
     } catch (err) {
       setImageError(errorMessage(err));
@@ -568,12 +876,26 @@ export default function AIWorkspacePage() {
     }
   }
 
+  function selectImageAsReference(file: AIWorkspaceFile) {
+    if (imageReferences.length >= 4) {
+      setImageError("حداکثر ۴ تصویر مرجع مجاز است.");
+      return;
+    }
+    setImageReferences((current) => [...current, file]);
+    setImagePrompt(
+      (current) =>
+        current || "این تصویر را به‌عنوان مرجع، با حفظ سبک و جزئیات، ویرایش کن.",
+    );
+    setImageError(null);
+  }
+
   async function transcribeAudio() {
     if (!audioFile || transcribingAudio) return;
     setTranscribingAudio(true);
     setAudioError(null);
     setAudioTranscript("");
     setAudioDuration(null);
+    setAudioCopied(false);
     try {
       const result = await api.ai.transcribeAudio(audioFile, "fa");
       setAudioTranscript(result.text);
@@ -586,754 +908,771 @@ export default function AIWorkspacePage() {
     }
   }
 
+  function copyTranscript() {
+    if (!audioTranscript) return;
+    void navigator.clipboard
+      .writeText(audioTranscript)
+      .then(() => {
+        setAudioCopied(true);
+        window.setTimeout(() => setAudioCopied(false), 1800);
+      })
+      .catch(() => setAudioCopied(false));
+  }
+
+  function downloadTranscript() {
+    if (!audioTranscript) return;
+    const blob = new Blob([audioTranscript], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `transcript-${new Date().toISOString().slice(0, 10)}.txt`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleChatScroll(event: React.UIEvent<HTMLDivElement>) {
+    // Programmatic pins fire a scroll event after the content has already
+    // grown; consuming it here prevents the automatic pin from being
+    // mistaken for the user scrolling away from the newest message.
+    if (programmaticScrollRef.current) {
+      programmaticScrollRef.current = false;
+      nearBottomRef.current = true;
+      setShowScrollButton(false);
+      return;
+    }
+    const element = event.currentTarget;
+    const distance = element.scrollHeight - element.scrollTop - element.clientHeight;
+    nearBottomRef.current = distance < 120;
+    setShowScrollButton(distance > 220);
+  }
+
+  function scrollToBottom() {
+    nearBottomRef.current = true;
+    setShowScrollButton(false);
+    pinChatToBottom("smooth");
+  }
+
+  function applySuggestion(prompt: string) {
+    setInput(prompt);
+    setActiveTab("chat");
+    if (typeof window !== "undefined" && window.innerWidth >= 768) {
+      window.requestAnimationFrame(() => textareaRef.current?.focus());
+    }
+  }
+
+  const connectionMessage =
+    providers.find((provider) => provider.configurationMessage)?.configurationMessage ||
+    "هنوز هیچ ارائه‌دهنده‌ای متصل نیست.";
+
   if (loading) {
     return (
-      <div className="flex min-h-[70vh] items-center justify-center">
-        <div className="flex items-center gap-3 text-sm text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" />
-          در حال آماده‌سازی فضای کاری...
+      <div
+        className="-m-3 flex h-[calc(100dvh-3rem)] overflow-hidden bg-background lg:-m-4"
+        role="status"
+        aria-busy="true"
+        aria-label="در حال آماده‌سازی فضای کاری هوش مصنوعی"
+      >
+        <div className="hidden w-[292px] shrink-0 flex-col gap-3 border-l border-border/40 bg-card/20 p-3 xl:flex">
+          <div className="h-10 w-32 animate-pulse rounded-xl bg-secondary/60" />
+          <div className="h-10 w-full animate-pulse rounded-xl bg-secondary/40" />
+          <div className="mt-4 space-y-2">
+            {Array.from({ length: 6 }).map((_, index) => (
+              <div
+                key={index}
+                className="h-10 w-full animate-pulse rounded-lg bg-secondary/30"
+                style={{ opacity: 1 - index * 0.12 }}
+              />
+            ))}
+          </div>
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="flex h-14 items-center gap-3 border-b border-border/40 px-4">
+            <div className="h-7 w-7 animate-pulse rounded-lg bg-secondary/60" />
+            <div className="h-4 w-40 animate-pulse rounded bg-secondary/50" />
+          </div>
+          <div className="flex flex-1 items-center justify-center px-4">
+            <div className="w-full max-w-2xl text-center">
+              <div className="mx-auto h-14 w-14 animate-pulse rounded-2xl bg-primary/15" />
+              <div className="mx-auto mt-5 h-6 w-64 max-w-full animate-pulse rounded bg-secondary/50" />
+              <div className="mx-auto mt-3 h-4 w-80 max-w-full animate-pulse rounded bg-secondary/30" />
+              <div className="mt-8 grid gap-2 sm:grid-cols-2">
+                {Array.from({ length: 4 }).map((_, index) => (
+                  <div
+                    key={index}
+                    className="h-16 animate-pulse rounded-2xl border border-border/40 bg-card/30"
+                  />
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="mx-auto w-full max-w-3xl px-4 pb-5">
+            <div className="h-28 animate-pulse rounded-[26px] border border-border/40 bg-card/40" />
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mx-auto min-w-0 max-w-[1800px] space-y-5">
-      <header className="flex flex-col gap-4 rounded-2xl border border-secondary/50 bg-card p-5 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="font-display text-2xl font-black text-foreground">
-            فضای کاری هوش مصنوعی
-          </h1>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {usage ? (
-            <div className="rounded-xl border border-secondary/50 bg-background/40 px-3 py-2 text-xs text-muted-foreground">
-              امروز: {usage.used.chatRequests.toLocaleString("fa-IR")} گفتگو ·{" "}
-              {usage.used.imageRequests.toLocaleString("fa-IR")} تصویر ·{" "}
-              {usage.used.totalTokens.toLocaleString("fa-IR")} توکن
-            </div>
-          ) : null}
-          <Button
-            type="button"
-            disabled={isStreaming || sendingFiles}
-            onClick={() => {
-              setConversationId(null);
-              setSelectedModelKey("auto");
-              setMessages([]);
-              setImageReferences([]);
-              setImageOutputs([]);
-              setWorkspaceError(null);
-              clearError();
+    <div
+      dir="rtl"
+      className="-m-3 flex h-[calc(100dvh-3rem)] overflow-hidden bg-background lg:-m-4"
+    >
+      <input
+        ref={referenceInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/webp,image/gif"
+        multiple
+        className="hidden"
+        onChange={(event) => {
+          void uploadReferences(event.target.files);
+          event.target.value = "";
+        }}
+      />
+
+      {desktopSidebarOpen ? (
+        <aside className="hidden w-[292px] shrink-0 border-l border-border/40 xl:block">
+          <WorkspaceSidebar
+            tab={activeTab}
+            onTabChange={(tab) => {
+              setActiveTab(tab);
+              setMobileSidebarOpen(false);
             }}
-          >
-            <MessageSquarePlus className="h-4 w-4" />
-            گفتگوی جدید
-          </Button>
-        </div>
-      </header>
+            conversations={conversations}
+            activeConversationId={conversationId}
+            onSelectConversation={(id) => void openConversation(id)}
+            onDeleteConversation={(id) => {
+              const target = conversations.find((conversation) => conversation.id === id);
+              if (target) setConversationToDelete(target);
+            }}
+            onNewChat={startNewChat}
+            usage={usage}
+            configuredProviderCount={configuredProviders.length}
+            idPrefix="desktop"
+          />
+        </aside>
+      ) : null}
 
-
-      {workspaceError ? (
-        <div className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm text-destructive">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>{workspaceError}</span>
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <header className="relative z-20 flex h-14 shrink-0 items-center gap-1.5 border-b border-border/40 bg-background/85 px-2 backdrop-blur sm:px-4">
           <button
             type="button"
-            className="ml-auto"
-            onClick={() => setWorkspaceError(null)}
-            aria-label="بستن خطا"
+            onClick={() => setMobileSidebarOpen(true)}
+            className="flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-secondary hover:text-foreground xl:hidden"
+            aria-label="باز کردن تاریخچه و ابزارها"
           >
-            <X className="h-4 w-4" />
+            <History className="h-4.5 w-4.5" aria-hidden />
           </button>
-        </div>
-      ) : null}
+          <button
+            type="button"
+            onClick={() => setDesktopSidebarOpen((open) => !open)}
+            className="hidden h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-secondary hover:text-foreground xl:flex"
+            aria-label={
+              desktopSidebarOpen ? "جمع‌کردن نوار گفتگوها" : "باز کردن نوار گفتگوها"
+            }
+            aria-expanded={desktopSidebarOpen}
+          >
+            {desktopSidebarOpen ? (
+              <PanelRightClose className="h-4 w-4" aria-hidden />
+            ) : (
+              <PanelRightOpen className="h-4 w-4" aria-hidden />
+            )}
+          </button>
 
-      {!configuredProviders.length ? (
-        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5 text-sm leading-7 text-amber-200">
-          <strong className="block font-display text-base">اتصال ارائه‌دهنده لازم است.</strong>
-          <p>
-            {providers.find((provider) => provider.id === "cloudflare")?.configurationMessage ||
-              "هنوز هیچ ارائه‌دهنده‌ای متصل نیست."}{" "}
-            <Link href="/admin/model-connections" className="font-bold underline underline-offset-4 hover:text-amber-100">
-              مدیریت اتصال مدل‌ها و کلیدهای API
-            </Link>
-          </p>
-        </div>
-      ) : null}
+          <span className="hidden h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-[hsl(var(--gold-light))] via-[hsl(var(--gold))] to-[hsl(var(--gold-dark))] text-[hsl(var(--primary-foreground))] sm:grid xl:hidden">
+            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+          </span>
 
-      {/* Tab Navigation */}
-      <div className="grid grid-cols-2 gap-1 rounded-xl border border-secondary/50 bg-card p-1 sm:flex sm:gap-2" role="tablist">
-        <button
-          role="tab"
-          aria-selected={activeTab === "chat"}
-          onClick={() => setActiveTab("chat")}
-          className={cn(
-            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
-            activeTab === "chat"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <MessageSquarePlus className="inline h-4 w-4 mr-2" />
-          گفتگو
-        </button>
-        <button
-          role="tab"
-          aria-selected={activeTab === "images"}
-          onClick={() => setActiveTab("images")}
-          className={cn(
-            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
-            activeTab === "images"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <ImagePlus className="inline h-4 w-4 mr-2" />
-          استودیوی تصویر
-        </button>
-        <button
-          role="tab"
-          aria-selected={activeTab === "memory"}
-          onClick={() => setActiveTab("memory")}
-          className={cn(
-            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
-            activeTab === "memory"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Brain className="inline h-4 w-4 mr-2" />
-          حافظه
-        </button>
-        <button
-          role="tab"
-          aria-selected={activeTab === "audio"}
-          onClick={() => setActiveTab("audio")}
-          className={cn(
-            "min-h-11 min-w-0 flex-1 px-2 py-2 rounded-lg text-sm font-medium transition sm:px-4",
-            activeTab === "audio"
-              ? "bg-primary text-primary-foreground shadow-sm"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-        >
-          <Mic className="inline h-4 w-4 mr-2" />
-          گفتار به متن
-        </button>
-      </div>
+          <div className="min-w-0 flex-1">
+            <h1 className="max-w-[42vw] truncate font-display text-[13px] font-bold text-foreground sm:max-w-none sm:text-sm">
+              {headerTitle}
+            </h1>
+            <p className="hidden max-w-[44vw] truncate text-[10px] text-muted-foreground sm:block lg:max-w-md">
+              {activeTab === "chat" ? modelSummary : "همهٔ قابلیت‌ها فقط با مدل‌های Free"}
+            </p>
+          </div>
 
-      {activeTab === "chat" && (
-        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="order-2 flex min-w-0 max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-1">
-            <div className="border-b border-secondary/50 p-4">
-              <h2 className="font-display font-bold text-foreground">تاریخچهٔ گفتگوها</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                گفتگو و پیوست‌ها به‌صورت محلی و خصوصی نگهداری می‌شوند.
-              </p>
-            </div>
-            <div className="flex-1 space-y-1 overflow-y-auto p-2">
-              {conversations.length ? (
-                conversations.map((conversation) => (
-                  <div
-                    key={conversation.id}
-                    className={cn(
-                      "group flex items-center gap-1 rounded-xl border border-transparent transition-colors",
-                      conversation.id === conversationId
-                        ? "border-primary/20 bg-primary/10"
-                        : "hover:bg-secondary/40",
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => void openConversation(conversation.id)}
-                      className="min-w-0 flex-1 px-3 py-3 text-right"
-                    >
-                      <span className="block truncate text-sm font-semibold text-foreground">
-                        {conversation.title}
-                      </span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {conversation.messageCount || 0} پیام · {formatTime(conversation.updatedAt)}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void removeConversation(conversation.id)}
-                      className="mr-1 rounded-lg p-2 text-muted-foreground opacity-100 transition hover:bg-destructive/10 hover:text-destructive sm:opacity-0 sm:group-hover:opacity-100"
-                      aria-label={`حذف ${conversation.title}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ))
-              ) : (
-                <p className="p-4 text-center text-xs leading-6 text-muted-foreground">
-                  هنوز گفتگویی ندارید. اولین پیام، گفتگو را ایجاد می‌کند.
-                </p>
-              )}
-            </div>
-          </aside>
-
-          <section className="order-1 flex min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card xl:order-2">
-            <div className="flex flex-col gap-3 border-b border-secondary/50 p-4 sm:flex-row sm:items-center">
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span className="shrink-0 font-semibold">مدل گفتگو</span>
-                  <select
-                    value={selectedModel ? selectedModelKey : "auto"}
-                    onChange={(event) => setSelectedModelKey(event.target.value)}
-                    disabled={isStreaming || !configuredProviders.length}
-                    className="max-w-full rounded-lg border border-secondary bg-background px-3 py-2 text-xs text-foreground outline-none focus:border-primary"
-                    aria-label="انتخاب خودکار یا دستی مدل هوش مصنوعی"
-                  >
-                    <option value="auto">انتخاب خودکار و جابه‌جایی هنگام خطا</option>
-                    {configuredProviders.map((provider) => (
-                      <optgroup key={provider.id} label={provider.label}>
-                        {provider.models.filter((model) => model.supportsTools).map((model) => (
-                          <option key={provider.id + "::" + model.id} value={provider.id + "::" + model.id}>
+          {activeTab === "chat" ? (
+            <div className="flex shrink-0 items-center gap-1">
+              <Select
+                value={selectedModel ? selectedModelKey : "auto"}
+                onValueChange={setSelectedModelKey}
+                disabled={isStreaming || !chatModelProviders.length}
+              >
+                <SelectTrigger
+                  className="h-9 w-auto max-w-[150px] gap-1.5 rounded-full border-border/60 bg-card/60 px-2.5 text-[11px] text-foreground shadow-none focus:ring-1 sm:max-w-[240px] [&>span]:truncate"
+                  aria-label="انتخاب مدل گفتگو"
+                >
+                  <Sparkles className="h-3.5 w-3.5 shrink-0 text-primary" aria-hidden />
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent align="end" className="max-w-[min(92vw,320px)]">
+                  <SelectItem value="auto">
+                    <span className="flex items-center gap-1.5">
+                      <Sparkles className="h-3.5 w-3.5 text-primary" aria-hidden />
+                      انتخاب خودکار
+                    </span>
+                  </SelectItem>
+                  <SelectSeparator />
+                  {chatModelProviders.map((provider) => {
+                    const models = provider.models.filter((model) => model.supportsTools);
+                    if (!models.length) return null;
+                    return (
+                      <SelectGroup key={provider.id}>
+                        <SelectLabel>{provider.label}</SelectLabel>
+                        {models.map((model) => (
+                          <SelectItem
+                            key={provider.id + "::" + model.id}
+                            value={provider.id + "::" + model.id}
+                          >
                             {model.label}
-                          </option>
+                          </SelectItem>
                         ))}
-                      </optgroup>
+                      </SelectGroup>
+                    );
+                  })}
+                </SelectContent>
+              </Select>
+
+              <span className="hidden items-center gap-1 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-1 text-[10px] font-medium text-emerald-400 lg:flex">
+                <CircleCheck className="h-3 w-3" aria-hidden />
+                Free
+              </span>
+
+              <button
+                type="button"
+                onClick={startNewChat}
+                className="hidden h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition hover:bg-secondary hover:text-primary sm:flex"
+                aria-label="گفتگوی جدید"
+                title="گفتگوی جدید"
+              >
+                <MessageSquarePlus className="h-4 w-4" aria-hidden />
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setActiveTab("chat")}
+              className="flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border/60 bg-card/60 px-3 text-[11px] text-muted-foreground transition hover:border-primary/50 hover:text-primary"
+            >
+              <MessageSquarePlus className="h-3.5 w-3.5" aria-hidden />
+              بازگشت به گفتگو
+            </button>
+          )}
+        </header>
+
+        {workspaceError ? (
+          <div className="relative z-30 mx-2 mt-2 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] leading-5 text-destructive sm:mx-4">
+            <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+            <span className="min-w-0 flex-1">{workspaceError}</span>
+            <button
+              type="button"
+              onClick={() => setWorkspaceError(null)}
+              className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-destructive/80 hover:bg-destructive/10 hover:text-destructive"
+              aria-label="بستن خطا"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden />
+            </button>
+          </div>
+        ) : null}
+
+        {activeTab === "chat" ? (
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div className="relative min-h-0 flex-1">
+              <div
+                ref={chatScrollRef}
+                onScroll={handleChatScroll}
+                className="h-full overflow-y-auto overscroll-contain"
+              >
+                {loadingConversation ? (
+                  <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-8 sm:px-6">
+                    {Array.from({ length: 4 }).map((_, index) => (
+                      <div key={index} className="flex gap-3">
+                        <div className="h-8 w-8 animate-pulse rounded-xl bg-secondary/60" />
+                        <div className="flex-1 space-y-2">
+                          <div className="h-3 w-24 animate-pulse rounded bg-secondary/50" />
+                          <div className="h-4 w-full animate-pulse rounded bg-secondary/30" />
+                          <div className="h-4 w-4/5 animate-pulse rounded bg-secondary/25" />
+                        </div>
+                      </div>
                     ))}
-                  </select>
-                </label>
-                {selectedModel && selectedModelDetails?.provider && selectedModelDetails.model ? (
-                  <div className="rounded-lg border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
-                    <span className="block font-semibold">
-                      مدل ثابت · {selectedModelDetails.provider.label} · {selectedModelDetails.model.label}
-                    </span>
-                    <span className="mt-1 block text-xs text-muted-foreground">
-                      در حالت انتخاب دستی، این پیام به مدل دیگری منتقل نمی‌شود.
-                    </span>
+                  </div>
+                ) : messages.length ? (
+                  <div
+                    ref={chatContentRef}
+                    className="mx-auto w-full max-w-3xl px-3 py-2 sm:px-6 sm:py-4"
+                  >
+                    {messages.map((message, index) => (
+                      <WorkspaceMessage
+                        key={message.id}
+                        message={message}
+                        isLast={index === messages.length - 1}
+                        isStreaming={isStreaming}
+                        onRegenerate={
+                          index === messages.length - 1 && message.role === "assistant"
+                            ? () => void regenerateLast()
+                            : undefined
+                        }
+                      />
+                    ))}
+                    <div ref={messagesEndRef} className="h-2" />
                   </div>
                 ) : (
-                  <span className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs text-emerald-700">
-                    <CircleCheck className="h-3 w-3 fill-current" />
-                    <span>
-                      {isUnavailablePinnedModel
-                        ? "مدل قبلی در دسترس نیست؛ اکنون Auto فعال است"
-                        : "Auto · جابه‌جایی فقط بین providerهای آماده و مدل‌های مجاز"}
-                    </span>
-                  </span>
+                  <div className="flex min-h-full items-center justify-center px-4 py-8 sm:px-6">
+                    <div className="w-full max-w-2xl">
+                      <div className="mb-7 text-center">
+                        <span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-[hsl(var(--gold-light))] via-[hsl(var(--gold))] to-[hsl(var(--gold-dark))] text-[hsl(var(--primary-foreground))] shadow-[0_18px_50px_-20px_hsl(var(--gold)/0.75)]">
+                          <Sparkles className="h-6 w-6" aria-hidden />
+                        </span>
+                        <h2 className="mt-4 font-display text-2xl font-black text-foreground sm:text-3xl">
+                          در چه کاری کمکت کنم؟
+                        </h2>
+                        <p className="mx-auto mt-2 max-w-lg text-[13px] leading-7 text-muted-foreground">
+                          دربارهٔ پرده‌ها، پارچه‌ها، پروژه‌ها و اکسسوری‌ها بپرس؛ یا مستقیم سراغ ساخت تصویر برو.
+                        </p>
+                      </div>
+
+                      {!chatModelProviders.length ? (
+                        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.07] p-4 text-right sm:p-5">
+                          <div className="flex items-start gap-3">
+                            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-amber-500/10 text-amber-300">
+                              <KeyRound className="h-5 w-5" aria-hidden />
+                            </span>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-display text-sm font-bold text-foreground">
+                                اتصال یک ارائه‌دهنده لازم است
+                              </p>
+                              <p className="mt-1 text-[12px] leading-6 text-muted-foreground">
+                                {connectionMessage}
+                              </p>
+                              <Link
+                                href="/admin/model-connections"
+                                className="mt-3 inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/15 hover:text-amber-100"
+                              >
+                                <KeyRound className="h-3.5 w-3.5" aria-hidden />
+                                مدیریت اتصال مدل‌ها
+                              </Link>
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="grid gap-2 sm:grid-cols-2">
+                          {CHAT_SUGGESTIONS.map((suggestion) => {
+                            const Icon = suggestion.icon;
+                            return (
+                              <button
+                                key={suggestion.title}
+                                type="button"
+                                onClick={() => applySuggestion(suggestion.prompt)}
+                                className="group flex items-start gap-3 rounded-2xl border border-border/50 bg-card/40 p-3.5 text-right transition hover:border-primary/40 hover:bg-primary/[0.04]"
+                              >
+                                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-secondary/70 text-primary transition group-hover:bg-primary/10">
+                                  <Icon className="h-4 w-4" aria-hidden />
+                                </span>
+                                <span className="min-w-0">
+                                  <span className="block text-[12.5px] font-semibold text-foreground">
+                                    {suggestion.title}
+                                  </span>
+                                  <span className="mt-0.5 line-clamp-2 block text-[11px] leading-5 text-muted-foreground">
+                                    {suggestion.prompt}
+                                  </span>
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+
+                      <p className="mt-5 flex items-center justify-center gap-1.5 text-[10px] text-muted-foreground/70">
+                        <CircleCheck className="h-3 w-3 text-emerald-400" aria-hidden />
+                        فقط مدل‌های Free · پاسخ‌ها ممکن است نیاز به بازبینی داشته باشند
+                      </p>
+                    </div>
+                  </div>
                 )}
               </div>
-            </div>
 
-            <div className="flex-1 overflow-y-auto px-4">
-              {loadingConversation ? (
-                <div className="flex h-full items-center justify-center">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                </div>
-              ) : messages.length ? (
-                messages.map((message) => (
-                  <WorkspaceMessage key={message.id} message={message} />
-                ))
-              ) : (
-                <div className="flex h-full min-h-[420px] items-center justify-center p-8 text-center">
-                  <div className="max-w-lg">
-                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-                      <Sparkles className="h-7 w-7" />
-                    </div>
-                    <h3 className="mt-5 font-display text-xl font-bold text-foreground">
-                      از یک سؤال واقعی شروع کنید
-                    </h3>
-                    <p className="mt-2 text-sm leading-7 text-muted-foreground">
-                      مثلاً «مدل‌های شید مشکی موجود را پیدا کن»، «پروژه‌های ویلا را نشان بده» یا «برای پذیرایی روشن چه پرده‌ای مناسب است؟»
-                    </p>
-                  </div>
-                </div>
-              )}
-              <div ref={messagesEndRef} />
+              {showScrollButton ? (
+                <button
+                  type="button"
+                  onClick={scrollToBottom}
+                  className="absolute bottom-4 left-1/2 z-20 flex h-8 -translate-x-1/2 items-center gap-1.5 rounded-full border border-border/60 bg-card/95 px-3 text-[10px] text-muted-foreground shadow-lg backdrop-blur transition hover:border-primary/50 hover:text-primary"
+                >
+                  <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+                  آخرین پیام
+                </button>
+              ) : null}
             </div>
 
             {chatError ? (
-              <div className="mx-4 mb-2 flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{errorMessage(chatError)}</span>
+              <div className="mx-auto mb-1 flex w-full max-w-3xl items-start gap-2 px-3 text-[11px] text-destructive sm:px-6">
+                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+                <span className="min-w-0 flex-1">{errorMessage(chatError)}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearError();
+                    void regenerateLast();
+                  }}
+                  disabled={!conversationId}
+                  className="flex items-center gap-1 rounded-lg px-1.5 py-0.5 font-semibold hover:bg-destructive/10 disabled:opacity-50"
+                >
+                  <RefreshCw className="h-3 w-3" aria-hidden />
+                  تلاش دوباره
+                </button>
               </div>
             ) : null}
 
-            <form onSubmit={submitChat} className="border-t border-secondary/50 p-3 sm:p-4">
-              {attachments.length ? (
-                <div className="mb-3 flex flex-wrap gap-2">
-                  {attachments.map((attachment) => (
-                    <div
-                      key={attachment.key}
-                      className="flex items-center gap-2 rounded-xl border border-secondary/60 bg-background/60 py-1.5 pl-3 pr-1.5 text-xs"
-                    >
-                      {attachment.preview ? (
-                        <PrivateImage
-                          url={attachment.preview}
-                          alt={attachment.file.name}
-                          className="h-9 w-9 rounded-lg"
-                        />
-                      ) : (
-                        <Paperclip className="h-4 w-4 text-muted-foreground" />
-                      )}
-                      <span className="max-w-36 truncate">{attachment.file.name}</span>
-                      <button
-                        type="button"
-                        onClick={() => removeAttachment(attachment.key)}
-                        className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                        aria-label="حذف پیوست"
-                      >
-                        <X className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              <div className="flex flex-wrap items-end gap-2 rounded-2xl border border-secondary/60 bg-background/70 p-2 focus-within:border-primary/60">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={ACCEPTED_FILE_TYPES}
-                  multiple
-                  className="hidden"
-                  onChange={(event) => {
-                    addAttachments(event.target.files);
-                    event.target.value = "";
-                  }}
-                />
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={attachments.length >= 4 || isStreaming}
-                  className="min-h-11 min-w-11 shrink-0 rounded-xl p-2.5 text-muted-foreground transition hover:bg-secondary hover:text-foreground disabled:opacity-40"
-                  aria-label="افزودن پیوست"
-                >
-                  <Paperclip className="h-5 w-5" />
-                </button>
-                <textarea
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && !event.shiftKey) {
-                      event.preventDefault();
-                      event.currentTarget.form?.requestSubmit();
-                    }
-                  }}
-                  rows={2}
-                  placeholder="پیام خود را بنویسید؛ Enter برای ارسال و Shift+Enter برای خط جدید"
-                  className="max-h-40 min-h-12 min-w-0 flex-1 resize-none rounded-xl border border-secondary bg-card px-3 py-2 text-sm text-right text-foreground outline-none placeholder:text-muted-foreground"
-                  style={{ direction: "rtl", textAlign: "right" }}
-                />
-                {isStreaming ? (
-                  <Button type="button" variant="outline" onClick={() => stop()}>
-                    <Square className="h-4 w-4 fill-current" />
-                    توقف
-                  </Button>
-                ) : (
-                  <Button
-                    type="submit"
-                    disabled={(!input.trim() && !attachments.length) || sendingFiles || !configuredProviders.length}
+            <ChatComposer
+              input={input}
+              onInputChange={setInput}
+              onSubmit={submitChat}
+              attachments={attachments}
+              onAddFiles={addAttachments}
+              onRemoveAttachment={removeAttachment}
+              isStreaming={isStreaming}
+              sendingFiles={sendingFiles}
+              onStop={() => void stop()}
+              disabled={!chatModelProviders.length}
+              disabledMessage="برای شروع گفتگو، ابتدا یک ارائه‌دهندهٔ Free را در «اتصال مدل‌ها» متصل کنید."
+              textareaRef={textareaRef}
+            />
+          </div>
+        ) : null}
+
+        {activeTab === "images" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="mx-auto w-full max-w-6xl px-3 py-4 sm:px-6 sm:py-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                <p className="max-w-2xl text-[11px] leading-6 text-muted-foreground">
+                  تولید و ویرایش با چند مدل Free؛ انتخاب خودکار از باکیفیت‌ترین مدل شروع می‌کند و در صورت خطا به مدل بعدی می‌رود.
+                </p>
+                {usage ? (
+                  <span className="rounded-full border border-border/60 bg-card/50 px-3 py-1.5 text-[10px] text-muted-foreground">
+                    تصویر امروز:{" "}
+                    <strong className="text-foreground">
+                      {usage.used.imageRequests.toLocaleString("fa-IR")}
+                    </strong>{" "}
+                    از {usage.limits.imageCount.toLocaleString("fa-IR")}
+                  </span>
+                ) : null}
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-[minmax(0,380px)_minmax(0,1fr)] lg:gap-6">
+                <section className="h-fit rounded-3xl border border-border/50 bg-card/40 p-4 sm:p-5">
+                  <label
+                    htmlFor="image-prompt"
+                    className="mb-2 block text-xs font-semibold text-foreground"
                   >
-                    {sendingFiles ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : (
-                      <Send className="h-4 w-4" />
-                    )}
-                    ارسال
-                  </Button>
-                )}
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">
-                فایل‌های پیوست خصوصی هستند و فقط در پوشهٔ غیرعمومی backend ذخیره می‌شوند.
-              </p>
-            </form>
-          </section>
-
-
-        </div>
-      )}
-
-      {activeTab === "images" && (
-        <div className="w-full">
-          <section className="mx-auto flex w-full max-w-6xl flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
-            <div className="border-b border-secondary/50 p-4">
-              <div className="flex items-center gap-2">
-                <ImagePlus className="h-5 w-5 text-primary" />
-                <h2 className="font-display font-bold text-foreground">استودیوی تصویر</h2>
-              </div>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                FLUX.2 واقعی با حداکثر چهار تصویر مرجع خصوصی.
-              </p>
-            </div>
-
-            <div className="grid flex-1 gap-6 overflow-y-auto p-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)]">
-              <div className="space-y-4">
-                  <div>
-                    <label htmlFor="image-prompt" className="mb-2 block text-xs font-semibold text-foreground">
-                      درخواست تصویر
-                    </label>
+                    چه تصویری بسازیم؟
+                  </label>
                   <textarea
                     id="image-prompt"
                     value={imagePrompt}
                     onChange={(event) => setImagePrompt(event.target.value)}
                     rows={5}
                     placeholder="مثلاً: پردهٔ شید مشکی مینیمال در پذیرایی روشن با نور عصر"
-                    className="w-full resize-none rounded-xl border border-secondary/60 bg-background px-3 py-2 text-sm leading-6 text-foreground outline-none focus:border-primary"
-                    style={{ direction: "rtl", textAlign: "right" }}
+                    className="w-full resize-none rounded-2xl border border-border/60 bg-background/60 px-3.5 py-3 text-sm leading-7 text-foreground outline-none transition placeholder:text-muted-foreground/60 focus:border-primary/60"
                   />
-                </div>
 
-                <div className="space-y-3">
-                  <label className="block text-xs text-muted-foreground">
-                    مدل تصویر
-                    <select
-                      value={effectiveSelectedImageModel}
-                      onChange={(event) => setSelectedImageModel(event.target.value)}
-                      disabled={generatingImage}
-                      className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                    >
-                      <option value="auto">انتخاب خودکار با جایگزینی مدل</option>
-                      {availableImageModels.map((model) => (
-                        <option key={model.provider + "::" + model.id} value={model.provider + "::" + model.id}>
-                          {model.provider} · {model.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <p className="-mt-2 text-xs leading-5 text-muted-foreground">
-                    {isUnavailablePinnedImageModel
-                      ? "مدل قبلی در دسترس نیست؛ اکنون Auto فعال است."
-                      : effectiveSelectedImageModel === "auto"
-                        ? imageReferences.length
-                          ? "Auto: جابه‌جایی بین مدل‌های آماده‌ای که از تصویر مرجع پشتیبانی می‌کنند."
-                          : "Auto: جابه‌جایی بین مدل‌های تصویر آماده در صورت خطای provider."
-                        : `مدل ثابت · ${pinnedImageModel?.label || "مدل انتخابی"}؛ در صورت خطا به مدل دیگری منتقل نمی‌شود.`}
-                  </p>
-                  <label className="block text-xs text-muted-foreground">
-                    اندازه
-                    <select
-                      value={`${imageWidth}x${imageHeight}`}
-                      onChange={(event) => {
-                        const [width, height] = event.target.value.split("x").map(Number);
-                        setImageWidth(width);
-                        setImageHeight(height);
-                      }}
-                      className="mt-1 h-10 w-full rounded-xl border border-secondary/60 bg-background px-2 text-xs text-foreground outline-none focus:border-primary"
-                    >
-                      <option value="512x512">۵۱۲ × ۵۱۲</option>
-                      <option value="768x768">۷۶۸ × ۷۶۸</option>
-                      <option value="1024x1024">۱۰۲۴ × ۱۰۲۴</option>
-                      <option value="1024x768">۱۰۲۴ × ۷۶۸</option>
-                      <option value="768x1024">۷۶۸ × ۱۰۲۴</option>
-                    </select>
-                  </label>
-                </div>
-
-                <div>
-                  <div className="mb-2 flex items-center justify-between">
-                    <span className="text-xs font-semibold text-foreground">تصاویر مرجع</span>
-                    <span className="text-xs text-muted-foreground">
-                      {imageReferences.length} از ۴
-                    </span>
-                  </div>
-                  <input
-                    ref={referenceInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/gif"
-                    multiple
-                    className="hidden"
-                    onChange={(event) => {
-                      void uploadReferences(event.target.files);
-                      event.target.value = "";
-                    }}
-                  />
-                  <div className="grid grid-cols-4 gap-2">
-                    {imageReferences.map((file) => (
-                      <div key={file.id} className="group relative aspect-square overflow-hidden rounded-xl border border-secondary/60">
-                        <PrivateImage
-                          url={file.url}
-                          alt={file.name}
-                          className="h-full w-full"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setImageReferences((current) =>
-                              current.filter((reference) => reference.id !== file.id),
-                            )
-                          }
-                          className="absolute right-1 top-1 rounded-full bg-black/70 p-1 text-white opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100"
-                          aria-label="حذف تصویر مرجع"
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </div>
-                    ))}
-                    {imageReferences.length < 4 ? (
+                  <div className="mt-2 flex gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                    {IMAGE_SUGGESTIONS.map((suggestion) => (
                       <button
+                        key={suggestion}
                         type="button"
-                        onClick={() => referenceInputRef.current?.click()}
-                        className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-secondary/70 bg-background/40 text-muted-foreground transition hover:border-primary/60 hover:text-primary"
-                        aria-label="افزودن تصویر مرجع"
+                        onClick={() => setImagePrompt(suggestion)}
+                        className="shrink-0 rounded-full border border-border/50 bg-background/40 px-2.5 py-1 text-[10px] text-muted-foreground transition hover:border-primary/40 hover:text-primary"
                       >
-                        <ImagePlus className="h-5 w-5" />
+                        {suggestion.split(" در ")[0]}
                       </button>
-                    ) : null}
+                    ))}
                   </div>
-                </div>
 
-                {imageError ? (
-                  <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs leading-5 text-destructive">
-                    {imageError}
-                  </div>
-                ) : null}
-
-                <Button
-                  type="button"
-                  className="w-full"
-                  onClick={() => void generateImage()}
-                  disabled={
-                    generatingImage ||
-                    !imagePrompt.trim() ||
-                    !availableImageModels.length
-                  }
-                >
-                  {generatingImage ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Sparkles className="h-4 w-4" />
-                  )}
-                  {generatingImage ? "در حال تولید..." : "تولید تصویر"}
-                </Button>
-
-              </div>
-              <div className="min-w-0">
-                <div className="mb-2 flex items-center justify-between">
-                  <span className="text-xs font-semibold text-foreground">خروجی‌های اخیر</span>
-                  {imageOutputs.length ? (
-                    <span className="text-xs text-muted-foreground">
-                      {imageOutputs.length.toLocaleString("fa-IR")}
-                    </span>
-                  ) : null}
-                </div>
-                {imageOutputs.length ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {imageOutputs.map((file) => (
-                      <div
-                        key={file.id}
-                        className="group overflow-hidden rounded-xl border border-secondary/60 bg-background/40"
+                  <div className="mt-4 space-y-3">
+                    <label className="block text-[11px] text-muted-foreground">
+                      مدل تصویر
+                      <Select
+                        value={effectiveSelectedImageModel}
+                        onValueChange={setSelectedImageModel}
+                        disabled={generatingImage}
                       >
-                        <PrivateImage
-                          url={file.url}
-                          alt={file.prompt || "تصویر تولیدشده"}
-                          className="aspect-square w-full"
-                        />
-                        <div className="flex items-center justify-between p-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setImageReferences((current) =>
-                                current.length < 4 ? [...current, file] : current,
-                              );
-                              setImagePrompt((current) =>
-                                current ||
-                                "این تصویر را به‌عنوان مرجع، با حفظ سبک و جزئیات، ویرایش کن.",
-                              );
-                            }}
-                            className="text-xs text-primary hover:underline"
-                          >
-                            استفاده به‌عنوان مرجع
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => void downloadWorkspaceFile(file)}
-                            className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                            aria-label="دریافت تصویر"
-                          >
-                            <Download className="h-3.5 w-3.5" />
-                          </button>
-                        </div>
+                        <SelectTrigger className="mt-1 h-10 w-full rounded-xl text-xs">
+                          <SelectValue placeholder="انتخاب خودکار" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="auto">انتخاب خودکار</SelectItem>
+                          {availableImageModels.map((model) => (
+                            <SelectItem
+                              key={model.provider + "::" + model.id}
+                              value={model.provider + "::" + model.id}
+                            >
+                              {model.providerLabel} · {model.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                    <p className="-mt-1.5 text-[10px] leading-5 text-muted-foreground">
+                      {isUnavailablePinnedImageModel
+                        ? "مدل قبلی در دسترس نیست؛ اکنون Auto فعال است."
+                        : effectiveSelectedImageModel === "auto"
+                          ? availableImageModels.length
+                            ? `${imageReferences.length ? "Auto (فقط مدل‌های دارای پشتیبانی تصویر مرجع): " : "Auto: "}${availableImageModels
+                                .map((model) => model.label)
+                                .join(" → ")}`
+                            : "هیچ مدل تصویر Free متصل نیست."
+                          : `مدل ثابت · ${pinnedImageModel?.label || "مدل انتخابی"}؛ در صورت خطا به مدل دیگری منتقل نمی‌شود.`}
+                    </p>
+
+                    <div>
+                      <span className="mb-2 block text-[11px] text-muted-foreground">
+                        اندازهٔ خروجی
+                      </span>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {IMAGE_SIZES.map((size) => {
+                          const Icon = size.icon;
+                          const selected =
+                            imageWidth === size.width && imageHeight === size.height;
+                          return (
+                            <button
+                              key={`${size.width}x${size.height}`}
+                              type="button"
+                              onClick={() => {
+                                setImageWidth(size.width);
+                                setImageHeight(size.height);
+                              }}
+                              aria-pressed={selected}
+                              className={cn(
+                                "flex min-h-10 flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1.5 text-[9px] transition",
+                                selected
+                                  ? "border-primary/60 bg-primary/10 text-primary"
+                                  : "border-border/50 bg-background/40 text-muted-foreground hover:border-primary/30 hover:text-foreground",
+                              )}
+                            >
+                              <Icon className="h-3.5 w-3.5" aria-hidden />
+                              {size.label}
+                            </button>
+                          );
+                        })}
                       </div>
-                    ))}
+                    </div>
+
+                    <div>
+                      <div className="mb-2 flex items-center justify-between">
+                        <span className="text-[11px] font-semibold text-foreground">
+                          تصاویر مرجع
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {imageReferences.length.toLocaleString("fa-IR")} از ۴
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2">
+                        {imageReferences.map((file) => (
+                          <div
+                            key={file.id}
+                            className="group relative aspect-square overflow-hidden rounded-xl border border-border/60"
+                          >
+                            <PrivateImage
+                              url={file.url}
+                              alt={file.name}
+                              className="h-full w-full"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setImageReferences((current) =>
+                                  current.filter((reference) => reference.id !== file.id),
+                                )
+                              }
+                              className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/70 text-white opacity-100 transition hover:bg-destructive sm:opacity-0 sm:group-hover:opacity-100"
+                              aria-label="حذف تصویر مرجع"
+                            >
+                              <X className="h-3.5 w-3.5" aria-hidden />
+                            </button>
+                          </div>
+                        ))}
+                        {imageReferences.length < 4 ? (
+                          <button
+                            type="button"
+                            onClick={() => referenceInputRef.current?.click()}
+                            disabled={uploadingReferences}
+                            className="flex aspect-square items-center justify-center rounded-xl border border-dashed border-border/70 bg-background/40 text-muted-foreground transition hover:border-primary/50 hover:text-primary disabled:opacity-50"
+                            aria-label="افزودن تصویر مرجع"
+                          >
+                            {uploadingReferences ? (
+                              <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                            ) : (
+                              <ImagePlus className="h-4 w-4" aria-hidden />
+                            )}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
                   </div>
-                ) : (
-                  <div className="rounded-xl border border-dashed border-secondary/60 p-5 text-center text-xs leading-6 text-muted-foreground">
-                    <Check className="mx-auto mb-2 h-5 w-5 text-emerald-500" />
-                    خروجی‌های خصوصی این گفتگو اینجا نگهداری می‌شوند.
+
+                  {imageError ? (
+                    <div className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] leading-5 text-destructive">
+                      {imageError}
+                    </div>
+                  ) : null}
+
+                  <Button
+                    type="button"
+                    className="mt-4 h-11 w-full rounded-xl"
+                    onClick={() => void generateImage()}
+                    disabled={
+                      generatingImage || !imagePrompt.trim() || !availableImageModels.length
+                    }
+                  >
+                    {generatingImage ? (
+                      <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                    ) : (
+                      <Sparkles className="h-4 w-4" aria-hidden />
+                    )}
+                    {generatingImage ? "در حال ساخت تصویر…" : "تولید تصویر"}
+                  </Button>
+                  {!availableImageModels.length ? (
+                    <p className="mt-2 text-center text-[10px] text-muted-foreground">
+                      هیچ مدل تصویر Free متصل نیست.{" "}
+                      <Link
+                        href="/admin/model-connections"
+                        className="text-primary underline underline-offset-4"
+                      >
+                        اتصال مدل‌ها
+                      </Link>
+                    </p>
+                  ) : null}
+                </section>
+
+                <section className="min-w-0">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h3 className="font-display text-sm font-bold text-foreground">
+                      گالری این گفتگو
+                    </h3>
+                    <span className="text-[10px] text-muted-foreground">
+                      {imageOutputs.length.toLocaleString("fa-IR")} تصویر
+                    </span>
                   </div>
-                )}
+
+                  {imageOutputs.length || generatingImage ? (
+                    <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                      {generatingImage ? (
+                        <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl border border-primary/25 bg-primary/[0.04] text-primary">
+                          <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
+                          <span className="text-[10px]">در حال ساخت…</span>
+                        </div>
+                      ) : null}
+                      {imageOutputs.map((file) => (
+                        <figure
+                          key={file.id}
+                          className="group overflow-hidden rounded-2xl border border-border/50 bg-card/40"
+                        >
+                          <PrivateImage
+                            url={file.url}
+                            alt={file.prompt || "تصویر تولیدشده"}
+                            className="aspect-square w-full"
+                          />
+                          <figcaption className="space-y-2 p-2.5">
+                            <p className="line-clamp-1 text-[10px] text-muted-foreground" title={file.prompt || ""}>
+                              {file.prompt || "تصویر بدون توضیح"}
+                            </p>
+                            <div className="flex items-center justify-between gap-1">
+                              <button
+                                type="button"
+                                onClick={() => selectImageAsReference(file)}
+                                className="rounded-lg px-1.5 py-1 text-[10px] text-primary transition hover:bg-primary/10"
+                              >
+                                استفاده به‌عنوان مرجع
+                              </button>
+                              <div className="flex items-center gap-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => void downloadWorkspaceFile(file)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                                  aria-label="دریافت تصویر"
+                                >
+                                  <Download className="h-3.5 w-3.5" aria-hidden />
+                                </button>
+                              </div>
+                            </div>
+                            {file.provider || file.model ? (
+                              <p className="truncate text-[9px] text-muted-foreground/60" dir="ltr">
+                                {[file.provider, file.model].filter(Boolean).join(" · ")}
+                              </p>
+                            ) : null}
+                          </figcaption>
+                        </figure>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="flex min-h-[320px] flex-col items-center justify-center rounded-3xl border border-dashed border-border/60 bg-card/20 px-6 py-12 text-center">
+                      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-primary/10 text-primary">
+                        <ImagePlus className="h-6 w-6" aria-hidden />
+                      </span>
+                      <h4 className="mt-4 font-display text-sm font-bold text-foreground">
+                        هنوز تصویری ساخته نشده
+                      </h4>
+                      <p className="mt-2 max-w-sm text-[11px] leading-6 text-muted-foreground">
+                        یک درخواست بنویس و اولین تصویر را بساز. خروجی‌ها خصوصی می‌مانند و فقط در همین گفتگو دیده می‌شوند.
+                      </p>
+                    </div>
+                  )}
+                </section>
               </div>
             </div>
-          </section>
-        </div>
-      )}
-
-      {activeTab === "audio" && (
-        <section className="mx-auto w-full max-w-4xl space-y-5 rounded-2xl border border-secondary/50 bg-card p-5 sm:p-7">
-          <div className="flex items-start gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
-              <Mic className="h-6 w-6" />
-            </span>
-            <div>
-              <h2 className="font-display text-lg font-bold text-foreground">تبدیل گفتار فارسی به متن</h2>
-              <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                رونویسی فایل صوتی با Whisper روی Cloudflare Workers AI. فایل ذخیره نمی‌شود و پس از پایان درخواست از حافظه آزاد می‌شود.
-              </p>
-            </div>
           </div>
+        ) : null}
 
-          <div className="rounded-xl border border-amber-500/25 bg-amber-500/5 px-4 py-3 text-xs leading-6 text-muted-foreground">
-            این قابلیت به‌صورت پیش‌فرض خاموش است. برای فعال‌سازی، در backend مقدار AI_ENABLE_CLOUDFLARE=true و AI_ENABLE_WORKERS_AI_TRANSCRIPTION=true را تنظیم کنید. سقف پیش‌فرض هر فایل ۱۰ دقیقه، ۱۲ مگابایت و ۵ درخواست در روز برای هر کاربر است.
-          </div>
-
-          <div className="space-y-2">
-            <label htmlFor="workers-ai-audio" className="block text-sm font-semibold text-foreground">
-              انتخاب فایل صوتی
-            </label>
-            <input
-              id="workers-ai-audio"
-              type="file"
-              accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/webm,audio/ogg,audio/mp4,audio/m4a,audio/x-m4a,audio/flac,audio/aac"
-              onChange={(event) => {
-                const file = event.target.files?.[0] || null;
-                setAudioError(file && file.size > MAX_WORKSPACE_FILE_SIZE ? "حجم فایل صوتی نباید بیشتر از ۱۲ مگابایت باشد." : null);
-                setAudioTranscript("");
-                setAudioDuration(null);
-                setAudioFile(file);
-              }}
-              className="block w-full rounded-xl border border-secondary/60 bg-background px-3 py-3 text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-primary/10 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-primary"
-            />
-            {audioFile ? (
-              <p className="text-xs text-muted-foreground">
-                {audioFile.name} · {(audioFile.size / (1024 * 1024)).toFixed(2)} MB
-              </p>
-            ) : null}
-          </div>
-
-          {audioError ? (
-            <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm leading-6 text-destructive">
-              {audioError}
-            </div>
-          ) : null}
-
-          <Button
-            type="button"
-            onClick={() => void transcribeAudio()}
-            disabled={!audioFile || transcribingAudio || audioFile.size > 12 * 1024 * 1024}
-          >
-            {transcribingAudio ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mic className="h-4 w-4" />}
-            {transcribingAudio ? "در حال رونویسی..." : "تبدیل به متن"}
-          </Button>
-
-          {audioTranscript ? (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <h3 className="font-display font-semibold text-foreground">متن تشخیص‌داده‌شده</h3>
-                {audioDuration ? (
-                  <span className="text-xs text-muted-foreground">
-                    {Math.floor(audioDuration / 60)}:{String(audioDuration % 60).padStart(2, "0")}
+        {activeTab === "memory" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-5">
+            <div className="mx-auto grid max-w-6xl gap-4 lg:grid-cols-[300px_minmax(0,1fr)] lg:items-start">
+              <aside className="rounded-3xl border border-border/50 bg-card/40 p-3.5 sm:p-4">
+                <div className="flex items-start gap-2.5">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <Brain className="h-4.5 w-4.5" aria-hidden />
                   </span>
-                ) : null}
-              </div>
-              <textarea
-                readOnly
-                value={audioTranscript}
-                rows={10}
-                aria-label="متن رونویسی‌شده"
-                className="w-full resize-y rounded-xl border border-secondary/60 bg-background px-4 py-3 text-sm leading-7 text-foreground outline-none"
-                style={{ direction: "rtl", textAlign: "right" }}
-              />
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setInput(audioTranscript);
-                  setActiveTab("chat");
-                }}
-              >
-                افزودن متن به گفتگوی هوش مصنوعی
-              </Button>
-            </div>
-          ) : null}
-        </section>
-      )}
-
-      {activeTab === "memory" && (
-        <div className="grid min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] gap-4 xl:grid-cols-[280px_minmax(0,1fr)]">
-          <aside className="flex max-h-[760px] flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
-            <div className="border-b border-secondary/50 p-4">
-              <div className="flex items-center gap-2">
-                <Brain className="h-5 w-5 text-primary" />
-                <h2 className="font-display font-bold text-foreground">حافظه بلندمدت</h2>
-              </div>
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                اطلاعات ذخیره‌شده برای شخصی‌سازی پاسخ‌های دستیار. فقط برای شما قابل مشاهده است.
-              </p>
-            </div>
-
-            <div className="border-b border-secondary/50 p-3 space-y-3">
-              <div className="relative">
-                <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={memorySearch}
-                  onChange={(e) => {
-                    setMemorySearch(e.target.value);
-                  }}
-                  placeholder="جستجو در خاطرات..."
-                  className="w-full pl-10 pr-3 py-2 rounded-xl border border-secondary/60 bg-background text-sm text-foreground outline-none focus:border-primary placeholder:text-muted-foreground"
-                />
-              </div>
-              <div className="flex gap-2">
-                <Select
-                  value={memoryFilterType || "__all_types__"}
-                  onValueChange={(value) => setMemoryFilterType(value === "__all_types__" ? "" : value)}
-                >
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="نوع خاطره" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all_types__">همه انواع</SelectItem>
-                    {memoryTypes.map((type) => (
-                      <SelectItem key={type.value} value={type.value}>
-                        {type.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <Select
-                  value={memoryFilterCategory || "__all_categories__"}
-                  onValueChange={(value) => setMemoryFilterCategory(value === "__all_categories__" ? "" : value)}
-                >
-                  <SelectTrigger className="flex-1">
-                    <SelectValue placeholder="دسته‌بندی" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__all_categories__">همه دسته‌ها</SelectItem>
-                    <SelectItem value="curtain_catalog">کاتالوگ پرده</SelectItem>
-                    <SelectItem value="shop_accessories">فروشگاه اکسسوری</SelectItem>
-                    <SelectItem value="projects">پروژه‌ها</SelectItem>
-                    <SelectItem value="user_preferences">ترجیحات کاربر</SelectItem>
-                    <SelectItem value="installation">نصب و راه‌اندازی</SelectItem>
-                    <SelectItem value="pricing">قیمت‌گذاری</SelectItem>
-                    <SelectItem value="technical_specs">مشخصات فنی</SelectItem>
-                    <SelectItem value="general">عمومی</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            {showMemoryForm || editingMemory ? (
-              <div className="border-b border-secondary/50 p-3 space-y-3 max-h-[300px] overflow-y-auto">
-                <h4 className="font-semibold text-foreground">
-                  {editingMemory ? "ویرایش خاطره" : "افزودن خاطره جدید"}
-                </h4>
-                {memoryFormError && (
-                  <div className="rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                    {memoryFormError}
+                  <div className="min-w-0">
+                    <h2 className="font-display text-sm font-bold text-foreground">
+                      حافظهٔ بلندمدت
+                    </h2>
+                    <p className="mt-0.5 text-[10px] leading-5 text-muted-foreground">
+                      اطلاعاتی که برای شخصی‌سازی پاسخ‌ها ذخیره شده‌اند.
+                    </p>
                   </div>
-                )}
-                <div className="space-y-2">
-                  <label className="block text-xs text-muted-foreground">
-                    نوع
-                    <Select value={memoryFormData.type} onValueChange={(v) => setMemoryFormData((prev) => ({ ...prev, type: v as AIWorkspaceMemory["type"] }))}>
-                      <SelectTrigger className="mt-1 h-9 w-full">
-                        <SelectValue />
+                </div>
+
+                <div className="mt-3 space-y-2.5">
+                  <div className="relative">
+                    <Search
+                      className="pointer-events-none absolute right-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+                      aria-hidden
+                    />
+                    <input
+                      type="search"
+                      value={memorySearch}
+                      onChange={(event) => setMemorySearch(event.target.value)}
+                      placeholder="جستجو در خاطرات…"
+                      aria-label="جستجو در خاطرات"
+                      className="w-full rounded-xl border border-border/60 bg-background/60 py-2 pl-3 pr-9 text-xs text-foreground outline-none transition placeholder:text-muted-foreground/70 focus:border-primary/60"
+                    />
+                  </div>
+                  <div className="flex gap-1.5">
+                    <Select
+                      value={memoryFilterType || "__all_types__"}
+                      onValueChange={(value) =>
+                        setMemoryFilterType(value === "__all_types__" ? "" : value)
+                      }
+                    >
+                      <SelectTrigger
+                        className="h-9 min-w-0 flex-1 rounded-xl px-2 text-[10px] [&>span]:min-w-0 [&>span]:truncate"
+                        aria-label="فیلتر نوع خاطره"
+                      >
+                        <SelectValue placeholder="همه انواع" />
                       </SelectTrigger>
                       <SelectContent>
+                        <SelectItem value="__all_types__">همه انواع</SelectItem>
                         {memoryTypes.map((type) => (
                           <SelectItem key={type.value} value={type.value}>
                             {type.label}
@@ -1341,233 +1680,572 @@ export default function AIWorkspacePage() {
                         ))}
                       </SelectContent>
                     </Select>
-                  </label>
-                  <label className="block text-xs text-muted-foreground">
-                    دسته‌بندی
                     <Select
-                      value={memoryFormData.category || "__none__"}
-                      onValueChange={(value) => setMemoryFormData((prev) => ({ ...prev, category: value === "__none__" ? "" : value }))}
+                      value={memoryFilterCategory || "__all_categories__"}
+                      onValueChange={(value) =>
+                        setMemoryFilterCategory(value === "__all_categories__" ? "" : value)
+                      }
                     >
-                      <SelectTrigger className="mt-1 h-9 w-full">
-                        <SelectValue placeholder="انتخابی (اختیاری)" />
+                      <SelectTrigger
+                        className="h-9 min-w-0 flex-1 rounded-xl px-2 text-[10px] [&>span]:min-w-0 [&>span]:truncate"
+                        aria-label="فیلتر دسته‌بندی"
+                      >
+                        <SelectValue placeholder="همه دسته‌ها" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="__none__">بدون دسته‌بندی</SelectItem>
-                        <SelectItem value="curtain_catalog">کاتالوگ پرده</SelectItem>
-                        <SelectItem value="shop_accessories">فروشگاه اکسسوری</SelectItem>
-                        <SelectItem value="projects">پروژه‌ها</SelectItem>
-                        <SelectItem value="user_preferences">ترجیحات کاربر</SelectItem>
-                        <SelectItem value="installation">نصب و راه‌اندازی</SelectItem>
-                        <SelectItem value="pricing">قیمت‌گذاری</SelectItem>
-                        <SelectItem value="technical_specs">مشخصات فنی</SelectItem>
-                        <SelectItem value="general">عمومی</SelectItem>
+                        <SelectItem value="__all_categories__">همه دسته‌ها</SelectItem>
+                        {MEMORY_CATEGORIES.map((category) => (
+                          <SelectItem key={category.value} value={category.value}>
+                            {category.label}
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
-                  </label>
-                  <label className="block text-xs text-muted-foreground">
-                    محتوا
-                    <Textarea
-                      value={memoryFormData.content}
-                      onChange={(e) => setMemoryFormData((prev) => ({ ...prev, content: e.target.value }))}
-                      rows={4}
-                      placeholder="محتوای خاطره را اینجا بنویسید..."
-                      className="mt-1 w-full"
-                    />
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="block text-xs text-muted-foreground">
-                      اطمینان ({Math.round(memoryFormData.confidence * 100)}%)
-                      <input
-                        type="range"
-                        min="0"
-                        max="1"
-                        step="0.05"
-                        value={memoryFormData.confidence}
-                        onChange={(e) => setMemoryFormData((prev) => ({ ...prev, confidence: Number(e.target.value) }))}
-                        className="mt-1 w-full"
-                      />
-                    </label>
-                    <label className="block text-xs text-muted-foreground">
-                      اهمیت ({memoryFormData.importance}/5)
-                      <input
-                        type="range"
-                        min="1"
-                        max="5"
-                        step="1"
-                        value={memoryFormData.importance}
-                        onChange={(e) => setMemoryFormData((prev) => ({ ...prev, importance: Number(e.target.value) }))}
-                        className="mt-1 w-full"
-                      />
-                    </label>
-                  </div>
-                  <div className="flex flex-col gap-2 sm:flex-row">
-                    <Button
-                      className="min-h-11 w-full flex-1 sm:w-auto"
-                      onClick={editingMemory ? updateMemory : createMemory}
-                      disabled={!memoryFormData.content.trim()}
-                    >
-                      {editingMemory ? "ذخیره تغییرات" : "افزودن خاطره"}
-                    </Button>
-                    <Button variant="outline" className="min-h-11 w-full flex-1 sm:w-auto" onClick={cancelMemoryForm}>
-                      انصراف
-                    </Button>
                   </div>
                 </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setShowMemoryForm(true)}
-                className="w-full flex items-center justify-center gap-2 rounded-xl border border-dashed border-secondary/70 bg-background/40 px-3 py-2 text-sm text-muted-foreground transition hover:border-primary/60 hover:text-primary"
-              >
-                <Plus className="h-4 w-4" />
-                افزودن خاطره دستی
-              </button>
-            )}
 
-            {memoryError && (
-              <div className="m-3 p-3 rounded-xl border border-destructive/30 bg-destructive/10 text-xs text-destructive">
-                {memoryError}
-              </div>
-            )}
-
-            <div className="p-3 pt-0">
-              <button
-                type="button"
-                onClick={clearAllMemories}
-                disabled={memoryTotal === 0}
-                className="w-full flex items-center justify-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive transition hover:bg-destructive/20 disabled:opacity-40"
-              >
-                <Trash2 className="h-4 w-4" />
-                حذف تمام خاطرات ({memoryTotal})
-              </button>
-            </div>
-          </aside>
-
-          <section className="flex min-h-[520px] sm:min-h-[640px] xl:min-h-[720px] min-w-0 flex-col overflow-hidden rounded-2xl border border-secondary/50 bg-card">
-            <div className="border-b border-secondary/50 p-4">
-              <h2 className="font-display font-bold text-foreground">لیست خاطرات</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {memoryTotal} خاطره ذخیره‌شده است. اگرچه دستیار به‌طور خودکار خاطرات مرتبط را بازیابی می‌کند، می‌توانید اینجا آن‌ها را مدیریت کنید.
-              </p>
-            </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              {memoryLoading && memories.length === 0 ? (
-                <div className="flex h-64 items-center justify-center">
-                  <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                </div>
-              ) : memories.length ? (
-                <div className="space-y-3">
-                  {memories.map((memory) => {
-                    const typeInfo = memoryTypes.find((t) => t.value === memory.type);
-                    return (
-                      <div
-                        key={memory.id}
-                        className="group relative rounded-xl border border-secondary/50 bg-card p-4 transition hover:border-primary/30"
+                {showMemoryForm || editingMemory ? (
+                  <div className="mt-3 space-y-2.5 rounded-2xl border border-border/50 bg-background/40 p-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-bold text-foreground">
+                        {editingMemory ? "ویرایش خاطره" : "افزودن خاطره"}
+                      </h3>
+                      <button
+                        type="button"
+                        onClick={cancelMemoryForm}
+                        className="flex h-7 w-7 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
+                        aria-label="بستن فرم خاطره"
                       >
-                        <div className="flex items-start gap-3">
-                          <div
-                            className={cn(
-                              "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg",
-                              memory.type === "preference" && "bg-amber-100 text-amber-700",
-                              memory.type === "fact" && "bg-blue-100 text-blue-700",
-                              memory.type === "project_context" && "bg-green-100 text-green-700",
-                              memory.type === "communication_style" && "bg-purple-100 text-purple-700",
-                              memory.type === "decision" && "bg-emerald-100 text-emerald-700",
-                              memory.type === "correction" && "bg-red-100 text-red-700",
-                            )}
-                          >
-                            {memory.type === "preference" && <Sparkles className="h-4 w-4" />}
-                            {memory.type === "fact" && <Check className="h-4 w-4" />}
-                            {memory.type === "project_context" && <Brain className="h-4 w-4" />}
-                            {memory.type === "communication_style" && <MessageSquarePlus className="h-4 w-4" />}
-                            {memory.type === "decision" && <CircleCheck className="h-4 w-4" />}
-                            {memory.type === "correction" && <Wrench className="h-4 w-4" />}
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs [overflow-wrap:anywhere]">
-                              <span className="font-semibold text-foreground">{typeInfo?.label || memory.type}</span>
-                              {memory.category && (
-                                <span className="px-2 py-0.5 rounded-full bg-secondary/50 text-muted-foreground">
-                                  {memory.category}
-                                </span>
-                              )}
-                              <span className="text-muted-foreground">·</span>
-                              <span className="text-muted-foreground">
-                                اطمینان: {Math.round(memory.confidence * 100)}%
-                              </span>
-                              <span className="text-muted-foreground">·</span>
-                              <span className="text-muted-foreground">
-                                اهمیت: {memory.importance}/5
-                              </span>
-                            </div>
-                            <p className="mt-1 break-words text-sm leading-6 text-foreground whitespace-pre-wrap [overflow-wrap:anywhere]">{memory.content}</p>
-                            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                              <span>ایجاد: {formatDate(memory.createdAt)}</span>
-                              {memory.updatedAt !== memory.createdAt && (
-                                <>
-                                  <span>·</span>
-                                  <span>بروز: {formatDate(memory.updatedAt)}</span>
-                                </>
-                              )}
-                              {memory.expiresAt && (
-                                <>
-                                  <span>·</span>
-                                  <span className="text-amber-600">انقضا: {formatDate(memory.expiresAt)}</span>
-                                </>
-                              )}
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-1 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100">
-                            <button
-                              type="button"
-                              onClick={() => startEditMemory(memory)}
-                              className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground"
-                              aria-label="ویرایش خاطره"
-                            >
-                              <Edit2 className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => deleteMemory(memory.id)}
-                              className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                              aria-label="حذف خاطره"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
+                        <X className="h-3.5 w-3.5" aria-hidden />
+                      </button>
+                    </div>
+                    {memoryFormError ? (
+                      <div className="rounded-lg border border-destructive/30 bg-destructive/10 px-2 py-1.5 text-[10px] text-destructive">
+                        {memoryFormError}
                       </div>
-                    );
-                  })}
+                    ) : null}
+                    <label className="block text-[10px] text-muted-foreground">
+                      نوع
+                      <Select
+                        value={memoryFormData.type}
+                        onValueChange={(value) =>
+                          setMemoryFormData((previous) => ({
+                            ...previous,
+                            type: value as AIWorkspaceMemory["type"],
+                          }))
+                        }
+                      >
+                        <SelectTrigger className="mt-1 h-9 w-full rounded-lg text-[11px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {memoryTypes.map((type) => (
+                            <SelectItem key={type.value} value={type.value}>
+                              {type.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                    <label className="block text-[10px] text-muted-foreground">
+                      دسته‌بندی
+                      <Select
+                        value={memoryFormData.category || "__none__"}
+                        onValueChange={(value) =>
+                          setMemoryFormData((previous) => ({
+                            ...previous,
+                            category: value === "__none__" ? "" : value,
+                          }))
+                        }
+                      >
+                        <SelectTrigger className="mt-1 h-9 w-full rounded-lg text-[11px]">
+                          <SelectValue placeholder="اختیاری" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="__none__">بدون دسته‌بندی</SelectItem>
+                          {MEMORY_CATEGORIES.map((category) => (
+                            <SelectItem key={category.value} value={category.value}>
+                              {category.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </label>
+                    <label className="block text-[10px] text-muted-foreground">
+                      محتوا
+                      <Textarea
+                        value={memoryFormData.content}
+                        onChange={(event) =>
+                          setMemoryFormData((previous) => ({
+                            ...previous,
+                            content: event.target.value,
+                          }))
+                        }
+                        rows={4}
+                        placeholder="مثلاً: کاربر پرده‌های روشن و پارچهٔ لینن را ترجیح می‌دهد."
+                        className="mt-1 min-h-20 rounded-lg text-xs leading-6"
+                      />
+                    </label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block text-[10px] text-muted-foreground">
+                        اطمینان ({Math.round(memoryFormData.confidence * 100)}%)
+                        <input
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.05"
+                          value={memoryFormData.confidence}
+                          onChange={(event) =>
+                            setMemoryFormData((previous) => ({
+                              ...previous,
+                              confidence: Number(event.target.value),
+                            }))
+                          }
+                          className="mt-1 w-full accent-[hsl(var(--primary))]"
+                        />
+                      </label>
+                      <label className="block text-[10px] text-muted-foreground">
+                        اهمیت ({memoryFormData.importance}/5)
+                        <input
+                          type="range"
+                          min="1"
+                          max="5"
+                          step="1"
+                          value={memoryFormData.importance}
+                          onChange={(event) =>
+                            setMemoryFormData((previous) => ({
+                              ...previous,
+                              importance: Number(event.target.value),
+                            }))
+                          }
+                          className="mt-1 w-full accent-[hsl(var(--primary))]"
+                        />
+                      </label>
+                    </div>
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        className="h-9 flex-1 rounded-lg text-[11px]"
+                        onClick={editingMemory ? updateMemory : createMemory}
+                        disabled={!memoryFormData.content.trim()}
+                      >
+                        {editingMemory ? "ذخیره" : "افزودن"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="h-9 flex-1 rounded-lg text-[11px]"
+                        onClick={cancelMemoryForm}
+                      >
+                        انصراف
+                      </Button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setShowMemoryForm(true)}
+                    className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border/70 bg-background/40 px-3 py-2 text-[11px] text-muted-foreground transition hover:border-primary/50 hover:text-primary"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden />
+                    افزودن خاطره دستی
+                  </button>
+                )}
+
+                {memoryError ? (
+                  <div className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[10px] leading-5 text-destructive">
+                    {memoryError}
+                  </div>
+                ) : null}
+
+                <button
+                  type="button"
+                  onClick={() => setClearMemoriesOpen(true)}
+                  disabled={memoryTotal === 0}
+                  className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] text-destructive transition hover:bg-destructive/15 disabled:opacity-40"
+                >
+                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                  حذف تمام خاطرات ({memoryTotal.toLocaleString("fa-IR")})
+                </button>
+              </aside>
+
+              <section className="min-w-0 rounded-3xl border border-border/50 bg-card/40">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/50 p-3.5 sm:p-4">
+                  <div>
+                    <h2 className="font-display text-sm font-bold text-foreground">
+                      خاطرات ذخیره‌شده
+                    </h2>
+                    <p className="mt-0.5 text-[10px] text-muted-foreground">
+                      {memoryTotal.toLocaleString("fa-IR")} خاطره · دستیار مرتبط‌ها را خودکار بازیابی می‌کند.
+                    </p>
+                  </div>
+                  {memoryLoading ? (
+                    <Loader2 className="h-4 w-4 animate-spin text-primary" aria-hidden />
+                  ) : null}
                 </div>
-              ) : (
-                <div className="flex h-full min-h-[420px] items-center justify-center p-8 text-center">
-                  <div className="max-w-lg">
-                    <Brain className="mx-auto h-14 w-14 text-muted-foreground/30" />
-                    <h3 className="mt-4 font-display text-lg font-bold text-foreground">
-                      هنوز خاطره‌ای ذخیره نشده
-                    </h3>
-                    <p className="mt-2 text-sm leading-7 text-muted-foreground">
-                      دستیار به‌طور خودکار از گفتگوهای شما یاد می‌گیرد. همچنین می‌توانید با دکمه «افزودن خاطره دستی» اطلاعات مهم را ثبت کنید.
+
+                <div className="p-3 sm:p-4">
+                  {memoryLoading && memories.length === 0 ? (
+                    <div className="space-y-2">
+                      {Array.from({ length: 3 }).map((_, index) => (
+                        <div
+                          key={index}
+                          className="h-20 animate-pulse rounded-2xl border border-border/40 bg-background/30"
+                        />
+                      ))}
+                    </div>
+                  ) : memories.length ? (
+                    <div className="space-y-2.5">
+                      {memories.map((memory) => {
+                        const typeInfo = memoryTypes.find((type) => type.value === memory.type);
+                        const Icon = MEMORY_TYPE_ICONS[memory.type] || Sparkles;
+                        return (
+                          <article
+                            key={memory.id}
+                            className="group rounded-2xl border border-border/50 bg-background/35 p-3 transition hover:border-primary/30"
+                          >
+                            <div className="flex items-start gap-3">
+                              <span
+                                className={cn(
+                                  "grid h-8 w-8 shrink-0 place-items-center rounded-lg",
+                                  MEMORY_TYPE_TONES[memory.type] || "bg-secondary text-muted-foreground",
+                                )}
+                              >
+                                <Icon className="h-4 w-4" aria-hidden />
+                              </span>
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px]">
+                                  <span className="font-semibold text-foreground">
+                                    {typeInfo?.label || memory.type}
+                                  </span>
+                                  {memory.category ? (
+                                    <span className="rounded-full bg-secondary/60 px-1.5 py-0.5 text-muted-foreground">
+                                      {MEMORY_CATEGORIES.find(
+                                        (category) => category.value === memory.category,
+                                      )?.label || memory.category}
+                                    </span>
+                                  ) : null}
+                                  <span className="text-muted-foreground">
+                                    اطمینان {Math.round(memory.confidence * 100).toLocaleString("fa-IR")}%
+                                  </span>
+                                  <span className="text-muted-foreground">
+                                    اهمیت {memory.importance.toLocaleString("fa-IR")}/۵
+                                  </span>
+                                </div>
+                                <p className="mt-1 whitespace-pre-wrap break-words text-[12.5px] leading-6 text-foreground [overflow-wrap:anywhere]">
+                                  {memory.content}
+                                </p>
+                                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] text-muted-foreground/80">
+                                  <span>ایجاد: {formatDate(memory.createdAt)}</span>
+                                  {memory.updatedAt !== memory.createdAt ? (
+                                    <span>بروز: {formatDate(memory.updatedAt)}</span>
+                                  ) : null}
+                                  {memory.expiresAt ? (
+                                    <span className="text-amber-300">
+                                      انقضا: {formatDate(memory.expiresAt)}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              </div>
+                              <div className="flex shrink-0 items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                                <button
+                                  type="button"
+                                  onClick={() => startEditMemory(memory)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
+                                  aria-label="ویرایش خاطره"
+                                >
+                                  <Edit2 className="h-3.5 w-3.5" aria-hidden />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setMemoryToDelete(memory)}
+                                  className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  aria-label="حذف خاطره"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" aria-hidden />
+                                </button>
+                              </div>
+                            </div>
+                          </article>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="flex min-h-[320px] flex-col items-center justify-center px-6 py-10 text-center">
+                      <Brain className="h-12 w-12 text-muted-foreground/25" aria-hidden />
+                      <h3 className="mt-4 font-display text-base font-bold text-foreground">
+                        هنوز خاطره‌ای ذخیره نشده
+                      </h3>
+                      <p className="mt-2 max-w-md text-[11px] leading-6 text-muted-foreground">
+                        دستیار به‌طور خودکار از گفتگوها یاد می‌گیرد. می‌توانید اطلاعات مهم را هم دستی اضافه کنید.
+                      </p>
+                    </div>
+                  )}
+
+                  {memories.length && memoryTotal > memories.length && !memoryLoading ? (
+                    <button
+                      type="button"
+                      onClick={() => void loadMemories(true)}
+                      className="mx-auto mt-3 block w-full max-w-xs rounded-xl border border-border/50 bg-background/40 px-4 py-2 text-[11px] text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                    >
+                      بارگذاری بیشتر ({memories.length.toLocaleString("fa-IR")} از{" "}
+                      {memoryTotal.toLocaleString("fa-IR")})
+                    </button>
+                  ) : null}
+                </div>
+              </section>
+            </div>
+          </div>
+        ) : null}
+
+        {activeTab === "audio" ? (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 sm:p-6">
+            <div className="mx-auto max-w-2xl space-y-4">
+              <section className="rounded-3xl border border-border/50 bg-card/40 p-4 sm:p-6">
+                <div className="flex items-start gap-3">
+                  <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-primary/10 text-primary">
+                    <Mic className="h-5 w-5" aria-hidden />
+                  </span>
+                  <div>
+                    <h2 className="font-display text-base font-bold text-foreground">
+                      تبدیل گفتار فارسی به متن
+                    </h2>
+                    <p className="mt-1 text-[11px] leading-6 text-muted-foreground">
+                      رونویسی با Whisper روی Cloudflare Workers AI؛ فایل پس از پایان درخواست از حافظه آزاد می‌شود.
                     </p>
                   </div>
                 </div>
-              )}
 
-              {memories.length && memoryTotal > memories.length && !memoryLoading && (
-                <button
-                  type="button"
-                  onClick={() => loadMemories(true)}
-                  className="mt-4 mx-auto block w-full max-w-xs rounded-xl border border-secondary/50 bg-background/40 px-4 py-2 text-sm text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                <div className="mt-4 rounded-xl border border-amber-500/20 bg-amber-500/[0.04] px-3 py-2 text-[10px] leading-5 text-muted-foreground">
+                  این قابلیت پیش‌فرض خاموش است. برای فعال‌سازی، در backend مقدار{" "}
+                  <code dir="ltr" className="rounded bg-secondary px-1 font-mono text-[9px] text-foreground">
+                    AI_ENABLE_CLOUDFLARE=true
+                  </code>{" "}
+                  و{" "}
+                  <code dir="ltr" className="rounded bg-secondary px-1 font-mono text-[9px] text-foreground">
+                    AI_ENABLE_WORKERS_AI_TRANSCRIPTION=true
+                  </code>{" "}
+                  را تنظیم کنید. سقف: ۱۰ دقیقه، ۱۲ مگابایت و ۵ درخواست در روز.
+                </div>
+
+                <label
+                  htmlFor="workers-ai-audio"
+                  className="mt-4 flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-border/70 bg-background/40 px-4 py-8 text-center transition hover:border-primary/50"
                 >
-                  بارگذاری بیشتر ({memories.length} از {memoryTotal})
-                </button>
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-primary/10 text-primary">
+                    <Mic className="h-5 w-5" aria-hidden />
+                  </span>
+                  <span className="text-xs font-semibold text-foreground">
+                    {audioFile ? audioFile.name : "یک فایل صوتی انتخاب کنید"}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">
+                    MP3، WAV، M4A، OGG یا WebM · حداکثر ۱۲ مگابایت
+                  </span>
+                  <input
+                    id="workers-ai-audio"
+                    type="file"
+                    accept="audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/webm,audio/ogg,audio/mp4,audio/m4a,audio/x-m4a,audio/flac,audio/aac"
+                    className="sr-only"
+                    onChange={(event) => {
+                      const file = event.target.files?.[0] || null;
+                      setAudioError(
+                        file && file.size > MAX_WORKSPACE_FILE_SIZE
+                          ? "حجم فایل صوتی نباید بیشتر از ۱۲ مگابایت باشد."
+                          : null,
+                      );
+                      setAudioTranscript("");
+                      setAudioDuration(null);
+                      setAudioCopied(false);
+                      setAudioFile(file);
+                    }}
+                  />
+                </label>
+
+                {audioFile ? (
+                  <p className="mt-2 text-center text-[10px] text-muted-foreground">
+                    {audioFile.name} · {(audioFile.size / (1024 * 1024)).toFixed(2)} مگابایت
+                  </p>
+                ) : null}
+
+                {audioError ? (
+                  <div
+                    role="alert"
+                    className="mt-3 rounded-xl border border-destructive/30 bg-destructive/10 px-3 py-2 text-[11px] leading-5 text-destructive"
+                  >
+                    {audioError}
+                  </div>
+                ) : null}
+
+                <Button
+                  type="button"
+                  className="mt-4 h-11 w-full rounded-xl"
+                  onClick={() => void transcribeAudio()}
+                  disabled={!audioFile || transcribingAudio || audioFile.size > MAX_WORKSPACE_FILE_SIZE}
+                >
+                  {transcribingAudio ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                  ) : (
+                    <Mic className="h-4 w-4" aria-hidden />
+                  )}
+                  {transcribingAudio ? "در حال رونویسی…" : "تبدیل به متن"}
+                </Button>
+              </section>
+
+              {audioTranscript ? (
+                <section className="rounded-3xl border border-border/50 bg-card/40 p-4 sm:p-5">
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="font-display text-sm font-bold text-foreground">
+                      متن تشخیص‌داده‌شده
+                    </h3>
+                    <div className="flex items-center gap-1.5">
+                      {audioDuration ? (
+                        <span className="text-[10px] text-muted-foreground" dir="ltr">
+                          {Math.floor(audioDuration / 60)}:
+                          {String(audioDuration % 60).padStart(2, "0")}
+                        </span>
+                      ) : null}
+                      <button
+                        type="button"
+                        onClick={copyTranscript}
+                        className="flex h-8 items-center gap-1 rounded-lg border border-border/50 px-2 text-[10px] text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+                      >
+                        {audioCopied ? (
+                          <Check className="h-3 w-3 text-emerald-400" aria-hidden />
+                        ) : (
+                          <Copy className="h-3 w-3" aria-hidden />
+                        )}
+                        {audioCopied ? "کپی شد" : "کپی"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={downloadTranscript}
+                        className="flex h-8 w-8 items-center justify-center rounded-lg border border-border/50 text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+                        aria-label="دریافت متن"
+                      >
+                        <Download className="h-3 w-3" aria-hidden />
+                      </button>
+                    </div>
+                  </div>
+                  <textarea
+                    readOnly
+                    value={audioTranscript}
+                    rows={9}
+                    aria-label="متن رونویسی‌شده"
+                    className="w-full resize-y rounded-xl border border-border/60 bg-background/50 px-3.5 py-3 text-[13px] leading-7 text-foreground outline-none"
+                    style={{ direction: "rtl", textAlign: "right" }}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-3 h-10 w-full rounded-xl"
+                    onClick={() => {
+                      setInput(audioTranscript);
+                      setActiveTab("chat");
+                      if (typeof window !== "undefined" && window.innerWidth >= 768) {
+                        window.requestAnimationFrame(() => textareaRef.current?.focus());
+                      }
+                    }}
+                  >
+                    <FileText className="h-4 w-4" aria-hidden />
+                    افزودن متن به گفتگو
+                  </Button>
+                </section>
+              ) : (
+                <div className="flex min-h-[180px] flex-col items-center justify-center rounded-3xl border border-dashed border-border/50 bg-card/20 px-6 py-8 text-center">
+                  <FileText className="h-8 w-8 text-muted-foreground/30" aria-hidden />
+                  <p className="mt-3 text-[11px] leading-6 text-muted-foreground">
+                    متن رونویسی‌شده اینجا نمایش داده می‌شود.
+                  </p>
+                </div>
               )}
             </div>
-          </section>
-        </div>
-      )}
+          </div>
+        ) : null}
+      </div>
+
+      <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+        <SheetContent
+          className="fixed inset-y-0 right-0 z-50 flex w-[min(90vw,330px)] flex-col border-l border-border/60 bg-background p-0 shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right xl:hidden"
+          overlayClassName="xl:hidden"
+        >
+          <SheetTitle className="sr-only">تاریخچه و ابزارهای هوش مصنوعی</SheetTitle>
+          <SheetDescription className="sr-only">
+            گفتگوها، استودیوی تصویر، حافظه و گفتار به متن
+          </SheetDescription>
+          <WorkspaceSidebar
+            tab={activeTab}
+            onTabChange={(tab) => {
+              setActiveTab(tab);
+              setMobileSidebarOpen(false);
+            }}
+            conversations={conversations}
+            activeConversationId={conversationId}
+            onSelectConversation={(id) => void openConversation(id)}
+            onDeleteConversation={(id) => {
+              const target = conversations.find((conversation) => conversation.id === id);
+              if (target) setConversationToDelete(target);
+            }}
+            onNewChat={startNewChat}
+            usage={usage}
+            configuredProviderCount={configuredProviders.length}
+            onClose={() => setMobileSidebarOpen(false)}
+            idPrefix="mobile"
+          />
+        </SheetContent>
+      </Sheet>
+
+      <ConfirmationDialog
+        open={Boolean(conversationToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setConversationToDelete(null);
+        }}
+        title="حذف گفتگو"
+        description={
+          conversationToDelete
+            ? `گفتگوی «${conversationToDelete.title}» و فایل‌های خصوصی آن حذف می‌شوند. این عمل قابل بازگشت نیست.`
+            : ""
+        }
+        confirmLabel="حذف گفتگو"
+        cancelLabel="انصراف"
+        variant="destructive"
+        onConfirm={async () => {
+          if (conversationToDelete) {
+            await removeConversation(conversationToDelete.id);
+            setConversationToDelete(null);
+          }
+        }}
+        onCancel={() => setConversationToDelete(null)}
+      />
+
+      <ConfirmationDialog
+        open={Boolean(memoryToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setMemoryToDelete(null);
+        }}
+        title="حذف خاطره"
+        description={memoryToDelete ? memoryToDelete.content : ""}
+        confirmLabel="حذف خاطره"
+        cancelLabel="انصراف"
+        variant="destructive"
+        onConfirm={async () => {
+          if (memoryToDelete) {
+            await deleteMemory(memoryToDelete.id);
+            setMemoryToDelete(null);
+          }
+        }}
+        onCancel={() => setMemoryToDelete(null)}
+      />
+
+      <ConfirmationDialog
+        open={clearMemoriesOpen}
+        onOpenChange={setClearMemoriesOpen}
+        title="حذف تمام خاطرات"
+        description="تمام خاطرات ذخیره‌شدهٔ کاربر حذف می‌شوند. این عمل قابل بازگشت نیست."
+        confirmLabel="حذف همه"
+        cancelLabel="انصراف"
+        variant="destructive"
+        onConfirm={clearAllMemories}
+      />
     </div>
   );
 }

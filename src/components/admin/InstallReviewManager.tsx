@@ -29,6 +29,12 @@ interface CurtainModelRow {
   categorySlug?: string;
   subcategory?: string;
   fabric?: string;
+  updated_date?: string;
+}
+
+/** A render belongs to the review queue only while it awaits a decision. */
+function isQueueStatus(status?: string | null): boolean {
+  return !status || status === "pending";
 }
 
 export function InstallReviewManager() {
@@ -37,6 +43,7 @@ export function InstallReviewManager() {
   const [compare, setCompare] = useState<CurtainModelRow | null>(null);
   const [preview, setPreview] = useState<LightboxImage | null>(null);
   const [error, setError] = useState("");
+  const [failedInstalls, setFailedInstalls] = useState<Record<string, boolean>>({});
 
   // Confirmation dialogs for approve/reject/regenerate
   const {
@@ -58,16 +65,41 @@ export function InstallReviewManager() {
     handleCancel: handleRegenerateCancel,
   } = useConfirmation();
 
-  const reload = useCallback(() => {
-    api.entities.CurtainModel.list("-updated_date", 200)
-      .then((all) =>
-        setRows(
-          (Array.isArray(all) ? all : [])
-            .map((x) => x as CurtainModelRow)
-            .filter((m: CurtainModelRow) => Boolean(m.install_image))
-        )
-      )
-      .catch((err) => setError(apiErrorMessage(err)));
+  const reload = useCallback(async () => {
+    // Review queue = renders still awaiting a decision. Approved renders go
+    // live for customers and rejected ones stay hidden, so neither belongs
+    // in this list. The status-filtered query covers the whole queue; a
+    // recent-rows sweep merged in afterwards also surfaces legacy renders
+    // whose status was never set (null).
+    try {
+      const [pendingRes, recentRes] = await Promise.allSettled([
+        api.entities.CurtainModel.filter(
+          { install_status: "pending" },
+          { limit: 200, sort: "-updated_date" },
+        ),
+        api.entities.CurtainModel.list("-updated_date", 200),
+      ]);
+      if (pendingRes.status === "rejected" && recentRes.status === "rejected") {
+        throw recentRes.reason;
+      }
+      const byId = new Map<string, CurtainModelRow>();
+      const collect = (list: unknown) => {
+        const arr = (Array.isArray(list) ? list : []) as CurtainModelRow[];
+        for (const m of arr) {
+          if (!m?.id || !m.install_image || !isQueueStatus(m.install_status)) continue;
+          byId.set(m.id, m);
+        }
+      };
+      if (recentRes.status === "fulfilled") collect(recentRes.value);
+      if (pendingRes.status === "fulfilled") collect(pendingRes.value);
+      const sorted = [...byId.values()].sort((a, b) =>
+        String(b.updated_date ?? "").localeCompare(String(a.updated_date ?? "")),
+      );
+      setRows(sorted);
+      setError("");
+    } catch (err) {
+      setError(apiErrorMessage(err));
+    }
   }, []);
 
   const handleReload = useCallback(() => {
@@ -76,7 +108,7 @@ export function InstallReviewManager() {
   }, [reload]);
 
   useEffect(() => {
-    reload();
+    void reload(); // eslint-disable-line react-hooks/set-state-in-effect -- async fetch, state lands after await
   }, [reload]);
 
   // Refresh the queue when a batch generation finishes elsewhere on the page.
@@ -86,23 +118,34 @@ export function InstallReviewManager() {
     return () => window.removeEventListener("antic:install-batch-done", onBatchDone);
   }, [reload]);
 
-  const act = useCallback(async (id: string, task: () => Promise<void>) => {
-    setBusy(id);
-    setError("");
-    try {
-      await task();
-      await reload();
-    } catch (err) {
-      const message = apiErrorMessage(err);
-      setError(message);
-      throw err;
-    } finally {
-      setBusy(null);
-    }
-  }, [reload]);
+  const act = useCallback(
+    async (id: string, task: () => Promise<void>, opts?: { removeFromQueue?: boolean }) => {
+      setBusy(id);
+      setError("");
+      try {
+        await task();
+        if (opts?.removeFromQueue) {
+          // Leave the review queue immediately; the reload below confirms it
+          // against the server state.
+          setRows((prev) => (prev ? prev.filter((r) => r.id !== id) : prev));
+        }
+        await reload();
+      } catch (err) {
+        const message = apiErrorMessage(err);
+        setError(message);
+        adminToasts.error(message);
+        throw err;
+      } finally {
+        setBusy(null);
+      }
+    },
+    [reload],
+  );
 
   const setStatus = (m: CurtainModelRow, install_status: string) =>
-    act(m.id, () => api.entities.CurtainModel.update(m.id, { install_status }) as Promise<void>);
+    act(m.id, () => api.entities.CurtainModel.update(m.id, { install_status }) as Promise<void>, {
+      removeFromQueue: true,
+    });
 
   const regenerate = (m: CurtainModelRow) =>
     act(m.id, () => api.functions.invoke("generateInstallImage", { model_id: m.id, regenerate: true }) as Promise<void>);
@@ -120,7 +163,7 @@ export function InstallReviewManager() {
       await setStatus(m, "approved");
       adminToasts.approved("نمای نصب", m.code);
     } catch {
-      // act already exposes the actionable error in the panel.
+      // act surfaces the failure inline and with an error toast.
     }
   };
 
@@ -137,7 +180,7 @@ export function InstallReviewManager() {
       await setStatus(m, "rejected");
       adminToasts.rejected("نمای نصب", m.code);
     } catch {
-      // act already exposes the actionable error in the panel.
+      // act surfaces the failure inline and with an error toast.
     }
   };
 
@@ -154,7 +197,7 @@ export function InstallReviewManager() {
       await regenerate(m);
       adminToasts.regenerated("نمای نصب", m.code);
     } catch {
-      // act already exposes the actionable error in the panel.
+      // act surfaces the failure inline and with an error toast.
     }
   };
 
@@ -182,28 +225,44 @@ export function InstallReviewManager() {
           با پارچهٔ اصلی مقایسه می‌شود؛ فقط نماهای تأییدشده
           به مشتری نشان داده می‌شوند؛ تصمیم نهایی با شماست.
         </p>
-        <p className="text-xs text-muted-foreground">هنوز نمایی ساخته نشده است.</p>
+        <p className="text-xs text-muted-foreground">
+          نمای در انتظار بازبینی وجود ندارد. نماهای تأییدشده برای مشتریان نمایش داده می‌شوند،
+          ردشده‌ها مخفی می‌مانند و نماهای جدید پس از تولید اینجا در صف بازبینی ظاهر می‌شوند.
+        </p>
       </div>
     );
   }
 
   return (
     <div className="mt-6 rounded-2xl border border-secondary/60 bg-card p-5">
-      <span className="eyebrow mb-2 block">بازبینی نماهای تولیدشده</span>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <span className="eyebrow">بازبینی نماهای تولیدشده</span>
+        <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-0.5 font-body text-xs text-primary">
+          {rows.length.toLocaleString("fa-IR")} نمای در انتظار بازبینی
+        </span>
+      </div>
       <p className="mb-4 text-xs leading-6 text-muted-foreground">
-        هر نما از <strong>تصویر پارچهٔ همان مدل</strong> روی قالب سبز دسته ساخته می‌شود و اینجا با
-        پارچهٔ اصلی مقایسه می‌شود (تطابق طرح، رنگ، بافت و واقع‌گرایی). فقط نماهای تأییدشده به
-        مشتری نشان داده می‌شوند؛ تصمیم نهایی با شماست.
+        نماهای در انتظار بازبینی را با پارچهٔ اصلی مقایسه کنید (تطابق طرح، رنگ، بافت و واقع‌گرایی).
+        با <strong>تأیید</strong>، نما برای مشتریان نمایش داده می‌شود و از این لیست خارج می‌شود؛
+        با <strong>رد</strong>، مخفی می‌ماند و آن هم از لیست خارج می‌شود.
       </p>
       {error && <p className="mb-3 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-xs text-destructive">{error}</p>}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {rows.map((m) => {
           const [label, cls] = BADGE[m.install_status as keyof typeof BADGE] || [
-            "بازبینی‌نشده",
+            "در انتظار بازبینی",
             "border-secondary text-muted-foreground",
           ];
           const installImage = m.install_image;
           const fabricImage = m.image;
+          // Pending renders sit behind the backend auth guard (/uploads/
+          // install-*.jpg requires admin), so the Next image optimizer —
+          // which fetches server-side without the admin cookie — gets a
+          // 404 for exactly the renders awaiting review. Load the install
+          // thumb unoptimized (browser sends the cookie) and fall back to
+          // the fabric photo only if the file itself is missing.
+          const installFailed = Boolean(failedInstalls[m.id]);
+          const thumbSrc = installFailed && fabricImage ? fabricImage : installImage;
           return (
             <div key={m.id} className="rounded-xl border border-secondary/60 bg-background p-2">
               <div className="flex w-full gap-2">
@@ -212,7 +271,7 @@ export function InstallReviewManager() {
                     type="button"
                     onClick={() =>
                       setPreview({
-                        src: installImage,
+                        src: thumbSrc || installImage,
                         alt: `رندر ${m.code}`,
                         caption: `نمای تولیدشده · ${m.code}`,
                       })
@@ -222,10 +281,17 @@ export function InstallReviewManager() {
                     aria-label={`بزرگ‌نمایی نمای تولیدشده ${m.code}`}
                   >
                     <OptimizedImage
-                      src={installImage}
+                      key={installFailed ? "fabric-fallback" : "install"}
+                      src={thumbSrc}
                       alt={m.code}
                       width={400}
                       height={300}
+                      unoptimized={!installFailed}
+                      onError={() => {
+                        if (!installFailed && fabricImage) {
+                          setFailedInstalls((prev) => ({ ...prev, [m.id]: true }));
+                        }
+                      }}
                       className="aspect-[4/3] w-full rounded-lg object-cover transition-transform duration-300 hover:scale-[1.03]"
                     />
                   </button>

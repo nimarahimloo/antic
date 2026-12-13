@@ -1,7 +1,7 @@
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText } from "ai";
 import { prisma } from "../lib/prisma.js";
-import { getChatModel } from "./aiProviders.js";
+import { getChatModel, getDefaultChatModel } from "./aiProviders.js";
 import {
   createMemory,
   findSimilarMemory,
@@ -84,7 +84,7 @@ async function extractMemoriesFromMessages(
   if (conversationText.length < 50) return []; // Too little content
 
   try {
-    const model = getChatModel("cloudflare", "@cf/zai-org/glm-4.7-flash");
+    const model = getChatModel("cloudflare", getDefaultChatModel("cloudflare"));
     const result = await generateText({
       model,
       system: MEMORY_EXTRACTION_PROMPT,

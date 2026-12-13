@@ -25,6 +25,7 @@ import {
   SITE_WHATSAPP_URL,
 } from "@/lib/siteContact";
 import { useAuth } from "@/lib/AuthContext";
+import { useMounted } from "@/hooks/useMounted";
 import { ThumbnailImage } from "@/components/ui/image";
 
 const DEFAULT_LOGO = "/brand/mark.svg";
@@ -47,7 +48,10 @@ export default function Footer() {
   const { categories } = useCurtainCategories({ catalogOnly: true });
   const topCats = (categories || []).slice(0, 5);
   const { appPublicSettings } = useAuth();
-  const contactSettings = appPublicSettings?.public_settings as
+  // Settings-derived contact/logo apply after mount only (hydration-safe).
+  const mounted = useMounted();
+  const publicSettings = mounted ? appPublicSettings?.public_settings : undefined;
+  const contactSettings = publicSettings as
     | {
         contact?: {
           phone?: unknown;
@@ -73,8 +77,8 @@ export default function Footer() {
     ? toTelHref(configuredPhoneSecondary)
     : SITE_PHONE_SECONDARY_HREF;
   const logoSrc =
-    appPublicSettings?.public_settings?.logo_url ||
-    appPublicSettings?.public_settings?.logoUrl ||
+    publicSettings?.logo_url ||
+    publicSettings?.logoUrl ||
     DEFAULT_LOGO;
 
   return (
@@ -183,7 +187,7 @@ export default function Footer() {
               {topCats.map((c) => (
                 <li key={c.slug}>
                   <Link
-                    href={`/catalog?category=${c.slug}`}
+                    href={`/catalog/?category=${c.slug}`}
                     className="inline-flex min-h-11 items-center transition-colors hover:text-primary"
                   >
                     {c.name}

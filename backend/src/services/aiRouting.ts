@@ -29,6 +29,8 @@ export type AIRouteCandidate = {
   label: string;
   supportsReferences?: boolean;
   maxReferences?: number;
+  /** Image routes only: lower is a higher-quality free model. */
+  qualityRank?: number;
 };
 
 /* ─────────────────────────── circuit breaker ─────────────────────────── */
@@ -90,14 +92,20 @@ function recordBreakerFailure(providerId: AIProviderId, modelId: string) {
 /* ─────────────────────────── candidate selection ─────────────────────────── */
 
 /** Priority-ordered free-safe chat providers and gateways. Only explicitly
- *  enabled providers and their static free-model allowlists are eligible. */
+ *  enabled providers and their static free-model allowlists are eligible.
+ *
+ * Cloudflare Workers AI first (verified end-to-end: chat with tools, image
+ * generation, embeddings probes — the panel credential is validated at
+ * startup and again on save, so a dead token/account pair cannot silently
+ * become the Auto leg again). NVIDIA NIM is the always-available fallback;
+ * the circuit breaker skips any leg whose stream actually fails. */
 const CHAT_PROVIDER_PRIORITY: AIProviderId[] = [
   "cloudflare",
   "nvidia",
+  "vercel",
   "google",
   "groq",
   "openrouter",
-  "vercel",
 ];
 
 export { CHAT_PROVIDER_PRIORITY };
@@ -136,11 +144,13 @@ export function getChatCandidates({
   return candidates;
 }
 
-/** Free image routing: Cloudflare FLUX first, NVIDIA Cosmos text-to-image next.
+/** Free image routing is quality-first across providers: the best-ranked
+ * configured model is attempted first, then the next one on failure.
  * Reference-image editing only uses models that explicitly support references. */
 export function getImageCandidates({ requireReferences = false }: { requireReferences?: boolean } = {}): AIRouteCandidate[] {
   const providers = listAIProviders();
   const priority: AIProviderId[] = ["cloudflare", "nvidia"];
+  const providerOrder = new Map(priority.map((id, index) => [id, index]));
   const configured = new Map(providers.filter((p) => p.configured).map((p) => [p.id, p]));
   const candidates: AIRouteCandidate[] = [];
   for (const providerId of priority) {
@@ -155,9 +165,18 @@ export function getImageCandidates({ requireReferences = false }: { requireRefer
         label: `${providerId}:${imageModel.id}`,
         supportsReferences: imageModel.supportsReferences,
         maxReferences: imageModel.maxReferences,
+        qualityRank: imageModel.qualityRank,
       });
     }
   }
+  // Quality rank is global across providers; provider priority only breaks ties.
+  candidates.sort((a, b) => {
+    const rankDiff =
+      (a.qualityRank ?? Number.MAX_SAFE_INTEGER) -
+      (b.qualityRank ?? Number.MAX_SAFE_INTEGER);
+    if (rankDiff !== 0) return rankDiff;
+    return (providerOrder.get(a.providerId) ?? 99) - (providerOrder.get(b.providerId) ?? 99);
+  });
   return candidates;
 }
 

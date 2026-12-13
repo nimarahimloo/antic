@@ -138,7 +138,7 @@ export default function ProjectDetailPage({ projectId, categoryNames = {} }: Pro
   const catalogParams = new URLSearchParams();
   if (returnCategorySlug) catalogParams.set("category", returnCategorySlug);
   if (returnSubcategory) catalogParams.set("subcategory", returnSubcategory);
-  const catalogHref = `/catalog${catalogParams.size ? `?${catalogParams.toString()}` : ""}`;
+  const catalogHref = `/catalog/${catalogParams.size ? `?${catalogParams.toString()}` : ""}`;
   const projectDetailHref = (id: string) => {
     if (!catalogCategorySlug) return `/projects/${encodeURIComponent(id)}`;
     const query = new URLSearchParams({ catalogCategory: catalogCategorySlug });

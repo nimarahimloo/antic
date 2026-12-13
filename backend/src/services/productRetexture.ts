@@ -12,6 +12,7 @@ import fs from "fs";
 import path from "path";
 import { randomUUID } from "crypto";
 import { applyBrandWatermark } from "./brandWatermark.js";
+import { resolveUploadPath } from "../lib/uploadPaths.js";
 import { styleTileFactor, styleWarpFactor, isFlatStyle } from "../lib/curtainStyles.js";
 
 export type ProductRetextureInput = {
@@ -62,6 +63,8 @@ async function loadBuffer(src: string): Promise<Buffer> {
     return Buffer.from(await res.arrayBuffer());
   }
   if (src.startsWith("/uploads/")) {
+    const resolved = resolveUploadPath(src);
+    if (resolved && fs.existsSync(resolved)) return fs.readFileSync(resolved);
     const local = path.join(process.env.UPLOAD_DIR || "./uploads", path.basename(src));
     if (fs.existsSync(local)) return fs.readFileSync(local);
   }

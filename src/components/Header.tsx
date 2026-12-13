@@ -22,6 +22,7 @@ import {
   MessageCircle,
 } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
+import { useMounted } from "@/hooks/useMounted";
 import { openAuthModal } from "@/components/auth/AuthModalHost";
 import GlobalSearch from "@/components/GlobalSearch";
 import { PWAInstallButton } from "@/components/PWAInstallButton";
@@ -83,11 +84,14 @@ export default function Header() {
   const { user, isAuthenticated, appPublicSettings } = useAuth();
   const isAdmin = Boolean(isAuthenticated && user?.role === "admin");
   const isUser = Boolean(isAuthenticated && user && user.role !== "admin");
+  // Settings-derived logo/phone apply after mount only (hydration-safe).
+  const mounted = useMounted();
+  const publicSettings = mounted ? appPublicSettings?.public_settings : undefined;
   const logoSrc =
-    appPublicSettings?.public_settings?.logo_url ||
-    appPublicSettings?.public_settings?.logoUrl ||
+    publicSettings?.logo_url ||
+    publicSettings?.logoUrl ||
     DEFAULT_LOGO;
-  const contactSettings = appPublicSettings?.public_settings as
+  const contactSettings = publicSettings as
     | { contact?: { phone?: unknown; phone_display?: unknown } }
     | undefined;
   const rawPhone = String(contactSettings?.contact?.phone || "").replace(/[^\d+]/g, "");

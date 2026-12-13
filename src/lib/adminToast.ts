@@ -42,7 +42,7 @@ export function adminToast(
     return;
   }
   if (action === "delete") {
-    toast(customMessage || `${label}${name} حذف شد.`, { duration });
+    toast.warning(customMessage || `${label}${name} حذف شد.`, { duration });
     return;
   }
   if (action === "error") {
@@ -55,6 +55,10 @@ export function adminToast(
   }
   if (action === "success") {
     toast.success(customMessage || "عملیات با موفقیت انجام شد.", { duration });
+    return;
+  }
+  if (action === "info") {
+    toast.info(customMessage || entity, { duration });
     return;
   }
   toast(customMessage || entity, { duration });
@@ -79,7 +83,7 @@ export const adminToasts = {
 
   approved: (entity: string, detail?: string) => adminToast("success", { entity, detail, customMessage: `${entity || "مورد"}${detail ? ` «${detail}»` : ""} تأیید شد.` }),
 
-  rejected: (entity: string, detail?: string) => adminToast("info", { entity, detail, customMessage: `${entity || "مورد"}${detail ? ` «${detail}»` : ""} رد شد.` }),
+  rejected: (entity: string, detail?: string) => adminToast("warning", { entity, detail, customMessage: `${entity || "مورد"}${detail ? ` «${detail}»` : ""} رد شد.` }),
 
   regenerated: (entity: string, detail?: string) => adminToast("success", { entity, detail, customMessage: `${entity || "مورد"}${detail ? ` «${detail}»` : ""} مجدداً تولید شد.` }),
 

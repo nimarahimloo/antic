@@ -1,34 +1,33 @@
 /**
  * Ensure every CurtainCategory has a chroma RenderTemplate keyed by category.slug.
  * Never overwrites an admin-uploaded template that still has a valid image on disk.
+ *
+ * Priority for a missing template:
+ *  1) the bundled green source photo for the category (sourceTemplates.ts)
+ *  2) a procedural chroma template generated from its mechanism geometry
  */
-import fs from "fs";
 import path from "path";
 import { prisma } from "../lib/prisma.js";
+import { uploadFileExists } from "../lib/uploadPaths.js";
 import { resolveStyle, type CurtainStyleKey } from "../lib/curtainStyles.js";
 import { generateChromaTemplate } from "./templateGenerator.js";
+import { importSourceTemplate } from "./sourceTemplates.js";
 
 const uploadDir = process.env.UPLOAD_DIR || "./uploads";
 
-function localPathFromPublic(image: string | null | undefined): string | null {
-  if (!image) return null;
-  if (image.startsWith("/uploads/")) {
-    return path.join(path.resolve(uploadDir), path.basename(image));
-  }
-  if (!image.startsWith("http")) {
-    return path.join(path.resolve(uploadDir), path.basename(image));
-  }
-  return null;
+function fileExists(image: string | null | undefined): boolean {
+  return uploadFileExists(image);
 }
 
-function fileExists(image: string | null | undefined): boolean {
-  const p = localPathFromPublic(image);
-  if (!p) return Boolean(image);
-  try {
-    return fs.existsSync(p) && fs.statSync(p).size > 100;
-  } catch {
-    return false;
+async function upsertTemplate(slug: string, image: string) {
+  const existing = await prisma.renderTemplate.findFirst({
+    where: { style: slug },
+    orderBy: { updatedAt: "desc" },
+  });
+  if (existing) {
+    return prisma.renderTemplate.update({ where: { id: existing.id }, data: { image } });
   }
+  return prisma.renderTemplate.create({ data: { style: slug, image } });
 }
 
 export async function ensureCategoryTemplate(slug: string, _force = false) {
@@ -46,23 +45,22 @@ export async function ensureCategoryTemplate(slug: string, _force = false) {
     return existing;
   }
 
-  const mechanism = resolveStyle({
-    categorySlug: key,
-    subcategory: null,
-  }) as CurtainStyleKey;
+  const cat = await prisma.curtainCategory.findFirst({
+    where: { slug: key },
+    select: { mechanism: true },
+  });
+  const mechanism = (cat?.mechanism ||
+    resolveStyle({ categorySlug: key, subcategory: null })) as CurtainStyleKey;
 
-  const gen = await generateChromaTemplate(mechanism, path.resolve(uploadDir));
-
-  if (existing) {
-    return prisma.renderTemplate.update({
-      where: { id: existing.id },
-      data: { image: gen.publicPath },
-    });
+  // Bundled real green-window photo first (the photo library in
+  // public/images/templates); procedural geometry is only a fallback.
+  const sourced = await importSourceTemplate({ slug: key, mechanism });
+  if (sourced) {
+    return upsertTemplate(key, sourced.publicPath);
   }
 
-  return prisma.renderTemplate.create({
-    data: { style: key, image: gen.publicPath },
-  });
+  const gen = await generateChromaTemplate(mechanism, path.resolve(uploadDir));
+  return upsertTemplate(key, gen.publicPath);
 }
 
 export function ensureCategoryTemplateBackground(slug: string, force = false) {
@@ -71,12 +69,18 @@ export function ensureCategoryTemplateBackground(slug: string, force = false) {
   );
 }
 
-export async function ensureAllCategoryTemplates() {
+export interface CategoryTemplateReport {
+  slug: string;
+  status: string;
+  image?: string;
+}
+
+export async function ensureAllCategoryTemplates(): Promise<CategoryTemplateReport[]> {
   const cats = await prisma.curtainCategory.findMany({
     select: { slug: true, name: true, mechanism: true },
     orderBy: { order: "asc" },
   });
-  const report: { slug: string; status: string; image?: string }[] = [];
+  const report: CategoryTemplateReport[] = [];
   for (const c of cats) {
     if (!c.slug) continue;
     const before = await prisma.renderTemplate.findFirst({
@@ -97,6 +101,53 @@ export async function ensureAllCategoryTemplates() {
     } catch (e) {
       report.push({
         slug: c.slug,
+        status: `error: ${e instanceof Error ? e.message : String(e)}`,
+      });
+    }
+  }
+  return report;
+}
+
+/**
+ * Fill only the categories that have no usable template with their bundled
+ * green source photo. Existing admin uploads are never overwritten, and no
+ * procedural template is generated — categories without a matching source
+ * photo are reported as "no-source" so the admin can upload one manually.
+ */
+export async function seedMissingSourceTemplates(): Promise<CategoryTemplateReport[]> {
+  const cats = await prisma.curtainCategory.findMany({
+    select: { slug: true, name: true, mechanism: true },
+    orderBy: { order: "asc" },
+  });
+  const report: CategoryTemplateReport[] = [];
+  for (const c of cats) {
+    if (!c.slug) continue;
+    const slug = c.slug.toLowerCase();
+    const before = await prisma.renderTemplate.findFirst({
+      where: { style: slug },
+      orderBy: { updatedAt: "desc" },
+    });
+    if (before?.image && fileExists(before.image)) {
+      report.push({ slug, status: "kept", image: before.image });
+      continue;
+    }
+    try {
+      const mechanism =
+        c.mechanism || resolveStyle({ categorySlug: slug, subcategory: null });
+      const sourced = await importSourceTemplate({ slug, mechanism });
+      if (!sourced) {
+        report.push({ slug, status: "no-source" });
+        continue;
+      }
+      const row = await upsertTemplate(slug, sourced.publicPath);
+      report.push({
+        slug,
+        status: before ? "restored-from-source" : "seeded-from-source",
+        image: row.image,
+      });
+    } catch (e) {
+      report.push({
+        slug,
         status: `error: ${e instanceof Error ? e.message : String(e)}`,
       });
     }

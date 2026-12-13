@@ -8,9 +8,9 @@ import {
 
 export const WORKERS_AI_MODELS = {
   chat: [
-    "@cf/zai-org/glm-4.7-flash",
     "@cf/openai/gpt-oss-20b",
     "@cf/openai/gpt-oss-120b",
+    "@cf/zai-org/glm-4.7-flash",
   ],
   embeddings: "@cf/qwen/qwen3-embedding-0.6b",
   reranking: "@cf/baai/bge-reranker-base",

@@ -1,32 +1,26 @@
 import { Suspense } from "react";
-import { getCurtainCategories, getCategoryCounts, withTimeout } from "@/lib/server-data";
+import { getCurtainCategories, getModelCounts, withTimeout } from "@/lib/server-data";
 import InteractiveCatalogClient from "./InteractiveCatalogClient";
 import { InteractiveCatalogSkeleton } from "@/components/sections/InteractiveCatalogSkeletons";
 
-interface ServerCatalogProps {
-  initialCategory?: string;
-  initialSubcategory?: string;
-}
-
 /**
- * Server entry for /catalog — loads normalized categories once,
- * then hands a client island for interactive filtering.
+ * Server entry for /catalog — loads normalized categories and real fabric
+ * counts once, then hands a URL-driven client island for browsing. The
+ * selection itself (category/subcategory/search/page/model) lives in the
+ * query string and is read by the client via useSearchParams.
  */
-export default async function ServerCatalog({ initialCategory, initialSubcategory }: ServerCatalogProps) {
-  const [categories, categoryCounts] = await withTimeout(
-    Promise.all([
-      getCurtainCategories(true).catch(() => []),
-      getCategoryCounts().catch(() => ({})),
-    ]),
+export default async function ServerCatalog() {
+  const [categories, counts] = await withTimeout(
+    Promise.all([getCurtainCategories(true).catch(() => []), getModelCounts()]),
   );
 
   return (
     <Suspense fallback={<InteractiveCatalogSkeleton />}>
       <InteractiveCatalogClient
         initialCategories={categories}
-        initialCategory={initialCategory}
-        initialSubcategory={initialSubcategory}
-        initialCategoryCounts={categoryCounts}
+        initialCategoryCounts={counts.byCategory}
+        initialSubcategoryCounts={counts.bySubcategory}
+        initialTotalModels={counts.total}
       />
     </Suspense>
   );

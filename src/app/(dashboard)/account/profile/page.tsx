@@ -16,9 +16,10 @@ import {
   describedBy,
   useFocusSignal,
 } from "@/components/ui/field-error";
+import { isValidIranMobile, normalizeIranMobile } from "@/lib/phone";
 
 const inputCls =
-  "w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-sm text-foreground outline-none focus:border-primary";
+  "min-h-11 w-full rounded-xl border border-secondary bg-background px-4 py-2.5 font-body text-base text-foreground outline-none focus:border-primary sm:text-sm";
 
 export default function AccountProfilePage() {
   const { user, authChecked, initializeAuth } = useAuth();
@@ -66,6 +67,11 @@ export default function AccountProfilePage() {
     } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       errs.email = "آدرس ایمیل معتبر نیست؛ مثلاً name@example.com";
     }
+    // Mirror the backend rule (normalized 09xxxxxxxxx) so an invalid number
+    // is caught here instead of after a failed request.
+    if (phone.trim() && !isValidIranMobile(phone)) {
+      errs.phone = "شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود؛ مثلاً ۰۹۱۲۳۴۵۶۷۸۹";
+    }
     if (Object.keys(errs).length > 0) {
       setProfileErrors(errs);
       setProfileErrorNonce((n) => n + 1);
@@ -91,11 +97,16 @@ export default function AccountProfilePage() {
 
     setSaving(true);
     try {
+      // Always send the normalized value: "" clears the stored number on
+      // the backend, while omitting the key would silently keep it.
+      const normalizedPhone = normalizeIranMobile(phone);
       await api.account.updateProfile({
-        full_name: fullName,
-        phone: phone || undefined,
-        email: email || "",
+        full_name: fullName.trim(),
+        phone: normalizedPhone,
+        email: email.trim(),
       });
+      // Reflect exactly what was stored (e.g. Latin digits) in the form.
+      setPhone(normalizedPhone);
       await initializeAuth();
       adminToasts.updated("پروفایل");
     } catch (err) {
@@ -179,6 +190,9 @@ export default function AccountProfilePage() {
             profileErrors.email
               ? { fieldId: "profile-email", message: `ایمیل: ${profileErrors.email}` }
               : null,
+            profileErrors.phone
+              ? { fieldId: "profile-phone", message: `موبایل: ${profileErrors.phone}` }
+              : null,
           ].filter((item): item is { fieldId: string; message: string } => Boolean(item))}
         />
         <div>
@@ -212,7 +226,12 @@ export default function AccountProfilePage() {
             value={phone}
             onChange={(e) => setPhone(e.target.value)}
             placeholder="09xxxxxxxxx"
+            aria-invalid={profileErrors.phone ? true : undefined}
+            aria-describedby={describedBy(profileErrors.phone ? "profile-phone-error" : undefined)}
           />
+          {profileErrors.phone ? (
+            <FieldError id="profile-phone-error">{profileErrors.phone}</FieldError>
+          ) : null}
         </div>
         <div>
           <Label htmlFor="profile-email">ایمیل</Label>

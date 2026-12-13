@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ChevronDown, Globe, Images, LayoutTemplate, Upload, Loader2, Plus, Trash2, Palette, Image as ImageIcon, Image as LibImage, type LucideIcon } from "lucide-react";
+import { Suspense, useEffect, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { ChevronDown, Globe, Images, LayoutTemplate, Upload, Loader2, Plus, Trash2, Palette, SwatchBook, Image as ImageIcon, Image as LibImage, type LucideIcon } from "lucide-react";
 import { api } from "@/api";
 import { request } from "@/api/core";
 import { compressImage } from "@/lib/compressImage";
@@ -13,6 +14,7 @@ import AdminPageHeroes, {
   normalizePageHeroes,
   serializePageHeroes,
 } from "@/components/admin/AdminPageHeroes";
+import { HarmonyBackgroundManager } from "@/components/admin/HarmonyBackgroundManager";
 import { OptimizedImage } from "@/components/ui/image";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
@@ -73,15 +75,23 @@ function emptySlide() {
 
 // Settings are split into tabs so an admin never has to scroll through every
 // section to reach the one they need; the save bar stays visible at all times.
-type SettingsTab = "brand" | "home-hero" | "page-heroes" | "design" | "seo";
+// The active tab lives in ?tab= so sidebar/dashboard deep links (e.g. the
+// harmony backgrounds moved here from /admin/fabric-library) land directly
+// on the right section and refresh/back restore it.
+type SettingsTab = "brand" | "home-hero" | "page-heroes" | "design" | "harmony" | "seo";
 
 const SETTINGS_TABS: Array<{ key: SettingsTab; label: string; icon: LucideIcon }> = [
   { key: "brand", label: "لوگو", icon: ImageIcon },
   { key: "home-hero", label: "بنر صفحهٔ اصلی", icon: Images },
   { key: "page-heroes", label: "بنر صفحات داخلی", icon: LayoutTemplate },
   { key: "design", label: "رنگ و طراحی", icon: Palette },
+  { key: "harmony", label: "هارمونی بافت و رنگ", icon: SwatchBook },
   { key: "seo", label: "سئو و اشتراک‌گذاری", icon: Globe },
 ];
+
+function isSettingsTab(value: string | null): value is SettingsTab {
+  return SETTINGS_TABS.some((tab) => tab.key === value);
+}
 
 /** Convert a stored HSL triple ("221 83% 53%") to a #rrggbb value for color inputs. */
 function hslToHex(value: string): string {
@@ -194,8 +204,12 @@ function buildSettingsSnapshot(values: SettingsSnapshotValues): string {
   });
 }
 
-export default function AdminSettingsPage() {
+function AdminSettingsContent() {
   const { initializeAuth } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const tabParam = searchParams.get("tab");
   const [settingId, setSettingId] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState("");
   const [slides, setSlides] = useState(DEFAULT_SLIDES);
@@ -229,7 +243,26 @@ export default function AdminSettingsPage() {
   const [verificationGoogle, setVerificationGoogle] = useState("");
   const [verificationBing, setVerificationBing] = useState("");
   const [designTokens, setDesignTokens] = useState<Record<string, string>>({});
-  const [activeTab, setActiveTab] = useState<SettingsTab>("brand");
+  const [activeTab, setActiveTab] = useState<SettingsTab>(() =>
+    isSettingsTab(tabParam) ? tabParam : "brand",
+  );
+  // Deep links / back-forward change ?tab= without remounting: follow it.
+  const [syncedTabParam, setSyncedTabParam] = useState(tabParam);
+  if (tabParam !== syncedTabParam) {
+    setSyncedTabParam(tabParam);
+    if (isSettingsTab(tabParam)) setActiveTab(tabParam);
+    else if (tabParam === null) setActiveTab("brand");
+  }
+
+  const selectTab = (key: SettingsTab) => {
+    setActiveTab(key);
+    const params = new URLSearchParams(searchParams.toString());
+    if (key === "brand") params.delete("tab");
+    else params.set("tab", key);
+    const qs = params.toString();
+    const base = pathname.endsWith("/") ? pathname : `${pathname}/`;
+    router.replace(qs ? `${base}?${qs}` : base, { scroll: false });
+  };
   const [expandedSlide, setExpandedSlide] = useState(0);
   // Baseline snapshot captured after load (and after each save) so the sticky
   // save bar can warn about unsaved changes without tracking every setter.
@@ -560,7 +593,7 @@ export default function AdminSettingsPage() {
                 type="button"
                 role="tab"
                 aria-selected={selected}
-                onClick={() => setActiveTab(tab.key)}
+                onClick={() => selectTab(tab.key)}
                 className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border px-4 py-2.5 font-body text-xs font-bold transition-colors ${
                   selected
                     ? "border-primary bg-primary text-primary-foreground"
@@ -809,6 +842,8 @@ export default function AdminSettingsPage() {
             </div>
           </div>
         </div>
+      ) : activeTab === "harmony" ? (
+        <HarmonyBackgroundManager />
       ) : (
         <div className="space-y-4">
           <div className="rounded-2xl border border-secondary/60 bg-card p-4 sm:p-5">
@@ -909,7 +944,9 @@ export default function AdminSettingsPage() {
         </div>
       )}
 
-      {/* Always-visible save bar: status on the right, save action stays in reach. */}
+      {/* Always-visible save bar: status on the right, save action stays in reach.
+          Harmony backgrounds save per-card instead, so the bar is hidden there. */}
+      {activeTab !== "harmony" ? (
       <div className="sticky bottom-3 z-20 mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-secondary/60 bg-card/95 p-3 shadow-lg backdrop-blur sm:px-4">
         <div className="min-w-0 flex-1">
           {loadError || error ? (
@@ -948,6 +985,7 @@ export default function AdminSettingsPage() {
           {saving ? "در حال ذخیره…" : "ذخیره تنظیمات سایت"}
         </button>
       </div>
+      ) : null}
 
 
     {dialogState.open && dialogState.options && (
@@ -1000,5 +1038,20 @@ export default function AdminSettingsPage() {
       />
     )}
   </div>
+  );
+}
+
+export default function AdminSettingsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex flex-col items-center gap-3 py-16" role="status" aria-busy="true">
+          <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
+          <p className="font-body text-sm text-muted-foreground">در حال بارگذاری تنظیمات…</p>
+        </div>
+      }
+    >
+      <AdminSettingsContent />
+    </Suspense>
   );
 }

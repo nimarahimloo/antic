@@ -49,6 +49,7 @@ export interface EntityFilterOptions {
   sort?: string;
   sort_by?: string;
   limit?: number;
+  skip?: number;
   search?: string;
   q?: string;
   signal?: AbortSignal;

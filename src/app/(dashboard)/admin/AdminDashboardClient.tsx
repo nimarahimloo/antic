@@ -42,7 +42,7 @@ const QUICK_LINKS = [
   { href: "/admin/products", label: "محصولات فروشگاه", icon: ShoppingBag },
   { href: "/admin/projects", label: "نمونه‌های اجرا", icon: ClipboardList },
   { href: "/admin/collections", label: "مجموعه‌ها", icon: FolderOpen },
-  { href: "/admin/fabric-library", label: "هارمونی بافت و رنگ", icon: Palette },
+  { href: "/admin/settings/?tab=harmony", label: "هارمونی بافت و رنگ", icon: Palette },
   { href: "/admin/bulk-upload", label: "بارگذاری گروهی", icon: UploadCloud },
   { href: "/admin/media", label: "کتابخانه رسانه", icon: ImageIcon },
   { href: "/admin/workspace", label: "فضای کاری هوش مصنوعی", icon: Sparkles },

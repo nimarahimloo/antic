@@ -369,75 +369,34 @@ router.post("/template/from-category", requireAdmin, async (req: AuthedRequest, 
   }
 });
 
-/** Generate templates for ALL categories in DB */
+/**
+ * Fill missing category templates from the bundled green source photos
+ * (public/images/templates). Non-destructive: categories that already have
+ * a usable template keep it; nothing is regenerated procedurally.
+ */
+router.post("/template/seed-source", requireAdmin, async (_req: AuthedRequest, res) => {
+  try {
+    const { seedMissingSourceTemplates } = await import("../services/categoryTemplate.js");
+    const results = await seedMissingSourceTemplates();
+    const seeded = results.filter(
+      (r) => r.status === "seeded-from-source" || r.status === "restored-from-source",
+    ).length;
+    const kept = results.filter((r) => r.status === "kept").length;
+    res.json({ ok: true, seeded, kept, count: results.length, results });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
+/**
+ * Ensure every category has a template. Source photo first, procedural
+ * generation only as fallback; existing valid uploads are kept (this used
+ * to overwrite every template with a procedural one — don't).
+ */
 router.post("/template/all-categories", requireAdmin, async (_req: AuthedRequest, res) => {
   try {
-    const categories = await prisma.curtainCategory.findMany({ orderBy: { order: "asc" } });
-    const uploadDir = process.env.UPLOAD_DIR || "./uploads";
-    const results: unknown[] = [];
-    for (const cat of categories) {
-      const mechanism = resolveStyle({ categorySlug: cat.slug, subcategory: null }) as CurtainStyleKey;
-      const gen = await generateChromaTemplate(mechanism, path.resolve(uploadDir));
-      const existing = await prisma.renderTemplate.findFirst({
-        where: { style: cat.slug },
-        orderBy: { updatedAt: "desc" },
-      });
-      if (existing) {
-        await prisma.renderTemplate.update({
-          where: { id: existing.id },
-          data: { image: gen.publicPath },
-        });
-        try {
-          await syncMediaUsage("RenderTemplate", existing.id, {
-            image: gen.publicPath ? [gen.publicPath] : [],
-          });
-        } catch {
-          /* sync failures must not fail template generation */
-        }
-      } else {
-        const created = await prisma.renderTemplate.create({
-          data: { style: cat.slug, image: gen.publicPath },
-        });
-        try {
-          await syncMediaUsage("RenderTemplate", created.id, {
-            image: gen.publicPath ? [gen.publicPath] : [],
-          });
-        } catch {
-          /* sync failures must not fail template generation */
-        }
-      }
-
-      const mechExisting = await prisma.renderTemplate.findFirst({
-        where: { style: mechanism },
-        orderBy: { updatedAt: "desc" },
-      });
-      if (mechExisting) {
-        await prisma.renderTemplate.update({
-          where: { id: mechExisting.id },
-          data: { image: gen.publicPath },
-        });
-        try {
-          await syncMediaUsage("RenderTemplate", mechExisting.id, {
-            image: gen.publicPath ? [gen.publicPath] : [],
-          });
-        } catch {
-          /* sync failures must not fail template generation */
-        }
-      } else {
-        const mechCreated = await prisma.renderTemplate.create({
-          data: { style: mechanism, image: gen.publicPath },
-        });
-        try {
-          await syncMediaUsage("RenderTemplate", mechCreated.id, {
-            image: gen.publicPath ? [gen.publicPath] : [],
-          });
-        } catch {
-          /* sync failures must not fail template generation */
-        }
-      }
-
-      results.push({ slug: cat.slug, name: cat.name, mechanism, path: gen.publicPath });
-    }
+    const { ensureAllCategoryTemplates } = await import("../services/categoryTemplate.js");
+    const results = await ensureAllCategoryTemplates();
     res.json({ ok: true, count: results.length, results });
   } catch (err) {
     sendError(res, err);

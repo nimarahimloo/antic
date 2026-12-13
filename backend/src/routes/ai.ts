@@ -29,6 +29,7 @@ import {
   resolveCloudflareCredentials,
   saveProviderCredential,
   setStoredProviderEnabled,
+  validateCloudflareCredential,
 } from "../services/providerCredentials.js";
 import { fetchProviderLiveModels } from "../services/providerLiveModels.js";
 import { AI_SYSTEM_PROMPT, createAITools } from "../services/aiTools.js";
@@ -305,6 +306,18 @@ router.put("/providers/:id/credential", requireAdmin, async (req: AuthedRequest,
         : undefined;
     if (providerId === "cloudflare" && !accountId) {
       throw new HttpError(400, ErrorCode.PROVIDER_ERROR, "برای Cloudflare واردکردن Account ID همراه کلید لازم است.");
+    }
+    if (providerId === "cloudflare" && accountId) {
+      if (!/^[a-f0-9]{32}$/i.test(accountId)) {
+        throw new HttpError(400, ErrorCode.PROVIDER_ERROR, "Account ID کلودفلر باید یک شناسهٔ ۳۲ کاراکتری باشد؛ آن را از داشبورد Cloudflare بردارید.");
+      }
+      // Refuse to store a dead credential: a token that does not belong to
+      // this account (route-not-found 7003) or lacks Workers AI Read must
+      // surface here, not later as a silent chat/image failure.
+      const check = await validateCloudflareCredential(accountId, body.apiKey);
+      if (!check.ok) {
+        throw new HttpError(400, ErrorCode.PROVIDER_ERROR, "کلید یا Account ID کلودفلر معتبر نیست یا به Workers AI دسترسی ندارد؛ توکن باید مجوز Workers AI Read داشته باشد و متعلق به همان Account ID باشد.");
+      }
     }
 
     const { keyHint } = await saveProviderCredential({
@@ -1145,6 +1158,12 @@ router.post("/chat", async (req: AuthedRequest, res) => {
         "X-AI-Knowledge": siteKnowledgeContext ? "used" : "skipped",
       });
 
+      // A provider error inside the stream surfaces as an error part (the
+      // pipe itself resolves), so track it here: without this, failed
+      // streams were recorded as provider successes and the circuit breaker
+      // never learned to skip a broken provider/model in auto routing.
+      let streamFailed = false;
+
       // Use a generator that produces unique IDs per request by incorporating
     // a timestamp and random component. This avoids the issue where
     // createIdGenerator() resets its counter on each request.
@@ -1157,6 +1176,7 @@ router.post("/chat", async (req: AuthedRequest, res) => {
         originalMessages: uiMessages,
         generateMessageId: messageIdGenerator,
         onError: (error) => {
+          streamFailed = true;
           if (error && typeof error === 'object') {
             const err = error as Record<string, unknown>;
             console.error("AI workspace stream error", {
@@ -1170,6 +1190,7 @@ router.post("/chat", async (req: AuthedRequest, res) => {
           return "خطا در ارتباط با سرویس هوش مصنوعی. لطفاً دوباره تلاش کنید.";
         },
         onEnd: async ({ responseMessage, outcome, isAborted, isContinuation }) => {
+          if (outcome.status === "failed") streamFailed = true;
           try {
             const [usageData, providerMetadata] = await Promise.all([
               result.usage,
@@ -1270,8 +1291,14 @@ router.post("/chat", async (req: AuthedRequest, res) => {
             "X-Accel-Buffering": "no",
           },
         });
-        // Stream completed successfully.
-        recordProviderSuccess(providerId, modelId);
+        // The pipe resolving does not mean the provider succeeded: a failed
+        // stream still completes with an error part. Feed the breaker so
+        // auto routing stops selecting a broken provider/model.
+        if (streamFailed) {
+          recordProviderFailure(providerId, modelId);
+        } else {
+          recordProviderSuccess(providerId, modelId);
+        }
         return;
       } catch (streamError) {
         // If headers already sent, we are committed to this response and

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Upload, Trash2, Image as LibImage } from "lucide-react";
+import { Loader2, Upload, Trash2, Image as LibImage, WandSparkles } from "lucide-react";
 import { api } from "@/api";
 import { filterInstallCategories } from "@/lib/installCategories";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -127,6 +127,32 @@ export function RenderTemplateManager() {
     }
   };
 
+  const [seeding, setSeeding] = useState(false);
+  const handleSeedFromSource = async () => {
+    setSeeding(true);
+    setError("");
+    setOkMsg("");
+    try {
+      const res = (await api.render.seedSourceTemplates()) as {
+        seeded?: number;
+        kept?: number;
+        results?: Array<{ slug: string; status: string }>;
+      };
+      await reload();
+      const seededCount = res?.seeded ?? 0;
+      setOkMsg(
+        seededCount > 0
+          ? `${seededCount} دسته از تصاویر سبز سورس تکمیل شد.`
+          : "همه دسته‌ها قالب سبز دارند؛ چیزی برای تکمیل نبود.",
+      );
+      adminToasts.success(`قالب‌های سبز سورس: ${seededCount} دسته تکمیل شد.`);
+    } catch (e) {
+      setError(apiErrorMessage(e));
+    } finally {
+      setSeeding(false);
+    }
+  };
+
   const handleRemove = async (cat: CurtainCategoryItem) => {
     const confirmed = await confirm({
       title: "حذف قالب سبز",
@@ -169,11 +195,29 @@ export function RenderTemplateManager() {
         <span className="eyebrow mb-2 block">قالب سبز (chroma) — دسته‌های فنی</span>
         <p className="max-w-3xl break-words text-xs leading-6 text-muted-foreground">
           برای هر دسته یک <strong>عکس باکیفیت با ناحیه پارچه سبز chroma</strong> آپلود کنید (مثل رومن تاشو، زبرا نواری، پنل، کرکره).
-          بدون این آپلود، رندر مدل‌ها ضعیف یا کارتونی می‌شود. ساخت خودکار هندسی حذف شده است.
+          بدون این قالب، رندر مدل‌ها ضعیف یا کارتونی می‌شود. دسته‌های خالی را می‌توانید با تصاویر
+          سبز پنجره که در سورس پروژه موجود است، خودکار تکمیل کنید؛ قالب‌های موجود دست‌نخورده می‌مانند.
         </p>
-        <p className="mt-2 text-xs text-muted-foreground">
-          پوشش: <strong>{covered}/{installCats.length}</strong> دسته دارای قالب سبز آپلودشده
-        </p>
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <p className="text-xs text-muted-foreground">
+            پوشش: <strong>{covered}/{installCats.length}</strong> دسته دارای قالب سبز
+          </p>
+          {installCats.length > 0 && covered < installCats.length && (
+            <button
+              type="button"
+              onClick={() => void handleSeedFromSource()}
+              disabled={seeding}
+              className="inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-60"
+            >
+              {seeding ? (
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+              ) : (
+                <WandSparkles className="h-4 w-4" aria-hidden />
+              )}
+              تکمیل قالب‌های سبز از تصاویر سورس
+            </button>
+          )}
+        </div>
         <p className="mt-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-2 text-xs leading-5 text-muted-foreground">
           تصویر AI ممکن است سبز #00FF00 کاملاً تخت نسازد. پیش از استفاده، preview را از نظر ماسک سبز خالص، نبود سبزی روی قاب و لبه‌های تمیز بازبینی کنید؛ خروجی مدل جای اندازه‌گیری فیزیکی قالب را نمی‌گیرد.
         </p>
@@ -212,6 +256,11 @@ export function RenderTemplateManager() {
                         هنوز قالب سبز ندارد
                       </span>
                     </div>
+                  )}
+                  {hasImg && (
+                    <span className="absolute right-2 top-2 rounded-full bg-emerald-600/90 px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
+                      پرده سبز
+                    </span>
                   )}
                 </div>
                 <p className="mt-2 break-words text-xs font-bold text-foreground">{cat.name}</p>

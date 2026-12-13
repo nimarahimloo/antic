@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { api } from "@/api";
+import type { AccountRequest } from "@/api/account";
 import { apiErrorMessage } from "@/lib/apiError";
 
 const STATUS: Record<string, string> = {
@@ -13,7 +14,7 @@ const STATUS: Record<string, string> = {
 };
 
 export default function AccountRequestsPage() {
-  const [rows, setRows] = useState<Array<Record<string, unknown>>>([]);
+  const [rows, setRows] = useState<AccountRequest[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -81,7 +82,7 @@ export default function AccountRequestsPage() {
           </p>
         ) : (
           <ul className="divide-y divide-secondary/40">
-            {rows.map((r: Record<string, unknown>) => (
+            {rows.map((r) => (
               <li key={String(r.id)} className="px-4 py-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-body text-xs font-bold text-foreground">{String(r.name)}</p>

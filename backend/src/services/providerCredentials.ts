@@ -101,6 +101,26 @@ export async function initProviderCredentials(): Promise<number> {
       enabled: row.enabled,
     });
   }
+
+  // Non-blocking startup sanity check so a wrong Account ID / under-scoped
+  // token shows up in the server log immediately instead of as a route
+  // not-found (7003) deep inside the first chat/image request.
+  const cloudflare = resolveCloudflareCredentials();
+  if (cloudflare.accountId && cloudflare.apiToken) {
+    const { accountId, apiToken } = cloudflare;
+    void validateCloudflareCredential(accountId, apiToken).then((result) => {
+      if (result.ok) {
+        console.log(
+          `[ai-credentials] Cloudflare Workers AI credential valid for account ${accountId} (key hint ${maskKeyHint(apiToken)})`,
+        );
+      } else {
+        console.warn(
+          `[ai-credentials] Cloudflare Workers AI credential check failed (HTTP ${result.status ?? "network"}, code ${result.errorCode ?? "-"}): ${result.message ?? "unknown error"}. Verify the token has Workers AI Read permission and belongs to this Account ID in «اتصال مدل‌های AI».`,
+        );
+      }
+    });
+  }
+
   return cache.size;
 }
 
@@ -147,6 +167,53 @@ export function resolveCloudflareCredentials(): {
     accountId: stored?.accountId || envCloudflareAccountId(),
     apiToken: stored?.apiKey || envProviderApiKey("cloudflare"),
   };
+}
+
+export interface CloudflareValidation {
+  ok: boolean;
+  status?: number;
+  errorCode?: string | number;
+  message?: string;
+}
+
+/**
+ * Live-check a Cloudflare account/token pair against Workers AI without
+ * running inference (no quota cost): the models-search endpoint requires
+ * the token to belong to the account and hold Workers AI Read. Account API
+ * tokens (cfat_…) cannot use /user/tokens/verify, so this is the reliable
+ * probe for both token kinds. Never logs the token itself.
+ */
+export async function validateCloudflareCredential(
+  accountId: string,
+  apiToken: string,
+): Promise<CloudflareValidation> {
+  try {
+    const res = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${encodeURIComponent(accountId)}/ai/models/search?task=Text%20Generation&per_page=1`,
+      {
+        headers: { Authorization: `Bearer ${apiToken}` },
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+    if (res.ok) return { ok: true, status: res.status };
+    let errorCode: string | number | undefined;
+    let message: string | undefined;
+    try {
+      const payload = (await res.json()) as {
+        errors?: Array<{ code?: string | number; message?: string }>;
+      };
+      errorCode = payload.errors?.[0]?.code;
+      message = payload.errors?.[0]?.message;
+    } catch {
+      // Non-JSON error body: status alone is enough for diagnostics.
+    }
+    return { ok: false, status: res.status, errorCode, message };
+  } catch (error) {
+    return {
+      ok: false,
+      message: error instanceof Error ? error.message : "network error",
+    };
+  }
 }
 
 export async function saveProviderCredential(input: {

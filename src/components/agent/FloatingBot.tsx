@@ -76,6 +76,10 @@ interface FloatingBotProps {
   accentClass?: string;
   allowImage?: boolean;
   initialOpen?: boolean;
+  /** Prefilled composer text (e.g. a question typed in the homepage AI section). */
+  initialInput?: string;
+  /** Send `initialInput` once automatically right after the conversation loads. */
+  autoSendInitial?: boolean;
   onClose?: () => void;
 }
 
@@ -89,13 +93,15 @@ export default function FloatingBot({
   accentClass = "bg-primary text-primary-foreground",
   allowImage = false,
   initialOpen = false,
+  initialInput = "",
+  autoSendInitial = false,
   onClose,
 }: FloatingBotProps) {
   const [open, setOpen] = useState(initialOpen);
   const [expanded, setExpanded] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const [messages, setMessages] = useState<Message[]>([]);
-  const [input, setInput] = useState("");
+  const [input, setInput] = useState(initialInput);
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [pendingImage, setPendingImage] = useState<string | null>(null);
@@ -122,6 +128,8 @@ export default function FloatingBot({
   const inputId = `antic-bot-input-${baseId}`;
   const hintId = `antic-bot-hint-${baseId}`;
   const sendingRef = useRef(false);
+  const sendRef = useRef<(text?: string) => Promise<void>>(async () => {});
+  const autoSentRef = useRef(false);
   const allowReceiveSound = useRef(false);
   const bootstrapped = useRef(false);
   const localIdCounter = useRef(0);
@@ -258,13 +266,23 @@ export default function FloatingBot({
   useEffect(() => {
     if (!open) return;
     const timer = window.setTimeout(() => {
-      void ensureConversation().then(() => {
+      void ensureConversation().then((id) => {
         setTimeout(() => inputRef.current?.focus(), 200);
         scrollToEnd(false);
+        // Homepage AI section deep-link: send its question once, right after
+        // the conversation is ready. The ref guard keeps re-runs (the effect
+        // re-fires when conversationId changes) from double-sending.
+        if (id && autoSendInitial && !autoSentRef.current) {
+          const prompt = initialInput.trim();
+          if (prompt) {
+            autoSentRef.current = true;
+            void sendRef.current(prompt);
+          }
+        }
       });
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [open, ensureConversation, scrollToEnd]);
+  }, [open, ensureConversation, scrollToEnd, autoSendInitial, initialInput]);
 
   useEffect(() => {
     setChatSoundsMuted(muted);
@@ -395,6 +413,12 @@ export default function FloatingBot({
       setTimeout(() => inputRef.current?.focus(), 40);
     }
   };
+
+  // Latest-ref for `send` so the bootstrap effect (declared above) can call
+  // the current closure without making `send` an effect dependency.
+  useEffect(() => {
+    sendRef.current = send;
+  });
 
   const onKeyDown = (e: React.KeyboardEvent) => {
     // Don't send while an IME composition is in progress, and don't

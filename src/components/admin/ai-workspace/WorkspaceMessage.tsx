@@ -1,15 +1,28 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   isFileUIPart,
   isTextUIPart,
   isToolUIPart,
+  type FileUIPart,
   type UIMessage,
 } from "ai";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Bot, FileImage, Loader2, Paperclip, User, Wrench } from "lucide-react";
+import {
+  Bot,
+  Check,
+  Copy,
+  Download,
+  ExternalLink,
+  FileImage,
+  FileText,
+  Loader2,
+  Paperclip,
+  RefreshCw,
+  Wrench,
+} from "lucide-react";
 import { api } from "@/api";
 import { cn } from "@/lib/utils";
 import { OptimizedImage } from "@/components/ui/image";
@@ -65,7 +78,7 @@ export function PrivateImage({
           className,
         )}
       >
-        <FileImage className="h-6 w-6" />
+        <FileImage className="h-6 w-6" aria-hidden />
       </div>
     );
   }
@@ -76,8 +89,10 @@ export function PrivateImage({
           "flex items-center justify-center rounded-xl bg-secondary/30",
           className,
         )}
+        role="status"
+        aria-label="در حال بارگذاری تصویر"
       >
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden />
       </div>
     );
   }
@@ -114,147 +129,352 @@ type WorkspaceToolPart = {
   errorText?: string;
 };
 
+const TOOL_STATE_LABELS: Record<string, string> = {
+  "output-available": "انجام شد",
+  "output-error": "خطا",
+  "output-denied": "رد شد",
+  "input-available": "در حال اجرا",
+  "input-streaming": "در حال آماده‌سازی",
+};
+
 function ToolPart({ part }: { part: WorkspaceToolPart }) {
-  const state = part.state;
-  const status =
-    state === "output-available"
-      ? "انجام شد"
-      : state === "output-error" || state === "output-denied"
-        ? "خطا"
-        : state === "input-available"
-          ? "آمادهٔ اجرا"
-          : "در حال اجرا";
-  const details =
-    state === "output-available"
-      ? part.output
-      : state === "output-error"
-        ? part.errorText
-        : part.input;
+  const state = part.state || "";
+  const isDone = state === "output-available";
+  const isError = state === "output-error" || state === "output-denied";
+  const details = isDone
+    ? part.output
+    : state === "output-error"
+      ? part.errorText
+      : part.input;
   const toolName =
     part.toolName || part.type.replace(/^tool-/, "").replace(/^dynamic-tool$/, "tool");
 
   return (
-    <details dir="rtl" className="my-2 overflow-hidden rounded-xl border border-primary/20 bg-primary/5">
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs text-primary">
-        <Wrench className="h-3.5 w-3.5" />
-        <span className="font-semibold">{toolName}</span>
-        <span className="text-muted-foreground">· {status}</span>
+    <details
+      dir="rtl"
+      className={cn(
+        "my-2 overflow-hidden rounded-xl border",
+        isError
+          ? "border-destructive/25 bg-destructive/5"
+          : "border-primary/20 bg-primary/5",
+      )}
+    >
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-xs text-primary [&::-webkit-details-marker]:hidden">
+        <Wrench className="h-3.5 w-3.5" aria-hidden />
+        <span dir="ltr" className="truncate font-mono text-[11px]">
+          {toolName}
+        </span>
+        <span
+          className={cn(
+            "ms-auto flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px]",
+            isError
+              ? "bg-destructive/10 text-destructive"
+              : isDone
+                ? "bg-emerald-500/10 text-emerald-400"
+                : "bg-secondary/70 text-muted-foreground",
+          )}
+        >
+          {!isDone && !isError ? (
+            <Loader2 className="h-2.5 w-2.5 animate-spin" aria-hidden />
+          ) : null}
+          {TOOL_STATE_LABELS[state] || "در حال اجرا"}
+        </span>
       </summary>
       {details !== undefined ? (
-        <pre className="max-h-64 max-w-full overflow-auto whitespace-pre-wrap break-words border-t border-primary/15 bg-background px-3 py-2 text-sm font-mono text-right text-muted-foreground">
-          {JSON.stringify(details, null, 2)}
+        <pre className="max-h-64 max-w-full overflow-auto whitespace-pre-wrap break-words border-t border-primary/15 bg-background px-3 py-2 text-right font-mono text-[11px] leading-6 text-muted-foreground [overflow-wrap:anywhere]">
+          {typeof details === "string" ? details : JSON.stringify(details, null, 2)}
         </pre>
       ) : null}
     </details>
   );
 }
 
-export function WorkspaceMessage({ message }: { message: UIMessage }) {
-  const isUser = message.role === "user";
+function CopyMessageButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    },
+    [],
+  );
+
+  if (!text.trim()) return null;
+
   return (
-    <article
-      dir="rtl"
-      className={cn(
-        "flex min-w-0 gap-3 py-4",
-        isUser ? "justify-end" : "justify-start",
-      )}
+    <button
+      type="button"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+          timerRef.current = window.setTimeout(() => setCopied(false), 1800);
+        } catch {
+          setCopied(false);
+        }
+      }}
+      className="flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-[11px] text-muted-foreground transition hover:bg-secondary/60 hover:text-foreground"
+      aria-label={copied ? "کپی شد" : "کپی پاسخ"}
     >
-      <div
-        className={cn(
-          "mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full",
-          isUser
-            ? "bg-secondary text-secondary-foreground"
-            : "bg-primary/15 text-primary",
-        )}
-      >
-        {isUser ? <User className="h-4 w-4" /> : <Bot className="h-4 w-4" />}
+      {copied ? (
+        <Check className="h-3.5 w-3.5 text-emerald-400" aria-hidden />
+      ) : (
+        <Copy className="h-3.5 w-3.5" aria-hidden />
+      )}
+      {copied ? "کپی شد" : "کپی"}
+    </button>
+  );
+}
+
+function MessageFilePart({
+  part,
+  messageId,
+  index,
+}: {
+  part: FileUIPart;
+  messageId: string;
+  index: number;
+}) {
+  const fileId = fileIdFromUrl(part.url);
+  const isImage = part.mediaType.startsWith("image/");
+  return (
+    <div
+      key={`${messageId}-file-${index}`}
+      className="overflow-hidden rounded-2xl border border-border/50 bg-background/40"
+    >
+      {isImage ? (
+        <PrivateImage
+          url={part.url}
+          alt={part.filename || "پیوست تصویر"}
+          className="max-h-72 w-full max-w-sm rounded-none sm:min-w-64"
+        />
+      ) : null}
+      <div className="flex items-center justify-between gap-3 px-3 py-2 text-[11px]">
+        <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
+          {isImage ? (
+            <FileImage className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          ) : (
+            <FileText className="h-3.5 w-3.5 shrink-0" aria-hidden />
+          )}
+          <span className="truncate">{part.filename || "فایل پیوست"}</span>
+        </span>
+        {fileId ? (
+          <button
+            type="button"
+            onClick={() =>
+              void downloadWorkspaceFile({
+                id: fileId,
+                name: part.filename || "پیوست",
+                mimeType: part.mediaType,
+                size: 0,
+                url: part.url,
+                kind: "input",
+                createdAt: new Date().toISOString(),
+              })
+            }
+            className="flex shrink-0 items-center gap-1 text-primary hover:text-primary/80"
+          >
+            <Download className="h-3 w-3" aria-hidden />
+            دریافت
+          </button>
+        ) : null}
       </div>
-      <div
-        className={cn(
-          "min-w-0 max-w-[86%] flex-1 space-y-2 break-words rounded-2xl px-4 py-3 text-right [overflow-wrap:anywhere]",
-          isUser
-            ? "bg-secondary/70 text-foreground"
-            : "border border-secondary/50 bg-card text-card-foreground",
-        )}
+    </div>
+  );
+}
+
+export function WorkspaceMessage({
+  message,
+  isStreaming = false,
+  isLast = false,
+  onRegenerate,
+}: {
+  message: UIMessage;
+  isStreaming?: boolean;
+  isLast?: boolean;
+  onRegenerate?: () => void;
+}) {
+  const isUser = message.role === "user";
+  const isSystem = message.role === "system";
+  const text = message.parts
+    .filter(isTextUIPart)
+    .map((part) => part.text)
+    .join("\n\n");
+
+  if (isSystem) {
+    return (
+      <div className="py-2 text-center text-[11px] leading-6 text-muted-foreground">
+        {text || "پیام سیستمی"}
+      </div>
+    );
+  }
+
+  if (isUser) {
+    return (
+      <article
+        dir="rtl"
+        className="flex min-w-0 justify-end py-3"
+        aria-label="پیام شما"
       >
-        {message.parts.map((part, index) => {
-          if (isTextUIPart(part)) {
-            if (!part.text.trim()) return null;
-            if (isUser) {
+        <div className="flex min-w-0 max-w-[88%] flex-col items-end gap-2 rounded-3xl rounded-bl-md bg-secondary/70 px-4 py-3 text-right text-foreground shadow-sm sm:max-w-[80%]">
+          {message.parts.map((part, index) => {
+            if (isTextUIPart(part)) {
+              if (!part.text.trim()) return null;
               return (
                 <p
                   key={`${message.id}-text-${index}`}
-                  className="whitespace-pre-wrap break-words text-sm leading-7 [overflow-wrap:anywhere]"
+                  className="whitespace-pre-wrap break-words text-[14px] leading-7 [overflow-wrap:anywhere]"
                 >
                   {part.text}
                 </p>
               );
             }
-            return (
-              <div
-                key={`${message.id}-text-${index}`}
-                className="workspace-markdown min-w-0 text-sm leading-7 [overflow-wrap:anywhere] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:whitespace-pre-wrap [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
-              >
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{part.text}</ReactMarkdown>
-              </div>
-            );
-          }
 
-          if (isFileUIPart(part)) {
-            const fileId = fileIdFromUrl(part.url);
-            const isImage = part.mediaType.startsWith("image/");
-            return (
-              <div
-                key={`${message.id}-file-${index}`}
-                className="rounded-xl border border-secondary/50 bg-background/40 p-2"
-              >
-                {isImage ? (
-                  <PrivateImage
-                    url={part.url}
-                    alt={part.filename || "پیوست تصویر"}
-                    className="h-48 w-full max-w-sm rounded-lg"
-                  />
-                ) : null}
-                <div className="mt-2 flex items-center justify-between gap-3 text-xs">
-                  <span className="flex min-w-0 items-center gap-2 text-muted-foreground">
-                    <Paperclip className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{part.filename || "فایل پیوست"}</span>
-                  </span>
-                  {fileId ? (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void downloadWorkspaceFile({
-                          id: fileId,
-                          name: part.filename || "پیوست",
-                          mimeType: part.mediaType,
-                          size: 0,
-                          url: part.url,
-                          kind: "input",
-                          createdAt: new Date().toISOString(),
-                        })
-                      }
-                      className="text-primary hover:text-primary/80"
-                    >
-                      دریافت
-                    </button>
+            if (isFileUIPart(part)) {
+              return (
+                <MessageFilePart
+                  key={`${message.id}-file-${index}`}
+                  part={part}
+                  messageId={message.id}
+                  index={index}
+                />
+              );
+            }
+
+            return null;
+          })}
+        </div>
+      </article>
+    );
+  }
+
+  return (
+    <article
+      dir="rtl"
+      className="group/message flex min-w-0 gap-3 py-4"
+      aria-label="پاسخ دستیار"
+    >
+      <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-[hsl(var(--gold-light))] via-[hsl(var(--gold))] to-[hsl(var(--gold-dark))] text-[hsl(var(--primary-foreground))] shadow-[0_6px_20px_-10px_hsl(var(--gold)/0.8)]">
+        <Bot className="h-4 w-4" aria-hidden />
+      </span>
+
+      <div className="min-w-0 flex-1">
+        <div className="mb-1.5 flex items-center gap-2">
+          <span className="font-display text-xs font-bold text-foreground">
+            دستیار پرده
+          </span>
+          <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-medium text-emerald-400">
+            Free
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          {message.parts.map((part, index) => {
+            if (isTextUIPart(part)) {
+              if (!part.text.trim()) return null;
+              const isLastTextPart =
+                index ===
+                message.parts.reduce(
+                  (last, item, itemIndex) =>
+                    isTextUIPart(item) && item.text.trim() ? itemIndex : last,
+                  -1,
+                );
+              return (
+                <div
+                  key={`${message.id}-text-${index}`}
+                  className="workspace-markdown min-w-0 text-[15px] leading-8 [overflow-wrap:anywhere] [&_pre]:max-w-full [&_pre]:overflow-x-auto [&_pre]:whitespace-pre-wrap [&_table]:block [&_table]:max-w-full [&_table]:overflow-x-auto"
+                >
+                  <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                    {part.text}
+                  </ReactMarkdown>
+                  {isStreaming && isLast && isLastTextPart ? (
+                    <span
+                      className="ms-0.5 inline-block h-4 w-1.5 translate-y-0.5 animate-pulse rounded-full bg-primary align-middle motion-reduce:animate-none"
+                      aria-hidden
+                    />
                   ) : null}
                 </div>
-              </div>
-            );
-          }
+              );
+            }
 
-          if (isToolUIPart(part)) {
-            return (
-              <ToolPart
-                key={`${message.id}-tool-${index}`}
-                part={part as WorkspaceToolPart}
-              />
-            );
-          }
+            if (isFileUIPart(part)) {
+              return (
+                <MessageFilePart
+                  key={`${message.id}-file-${index}`}
+                  part={part}
+                  messageId={message.id}
+                  index={index}
+                />
+              );
+            }
 
-          return null;
-        })}
+            if (isToolUIPart(part)) {
+              return (
+                <ToolPart
+                  key={`${message.id}-tool-${index}`}
+                  part={part as WorkspaceToolPart}
+                />
+              );
+            }
+
+            if (part.type === "source-url") {
+              return (
+                <a
+                  key={`${message.id}-source-${index}`}
+                  href={part.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex min-h-8 items-center gap-1.5 rounded-lg border border-border/50 bg-background/40 px-2 py-1 text-[11px] text-muted-foreground transition hover:border-primary/40 hover:text-primary"
+                >
+                  <ExternalLink className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="truncate">{part.title || part.url}</span>
+                </a>
+              );
+            }
+
+            if (part.type === "source-document") {
+              return (
+                <span
+                  key={`${message.id}-source-doc-${index}`}
+                  className="flex min-h-8 items-center gap-1.5 rounded-lg border border-border/50 bg-background/40 px-2 py-1 text-[11px] text-muted-foreground"
+                >
+                  <Paperclip className="h-3 w-3 shrink-0" aria-hidden />
+                  <span className="truncate">{part.title || part.filename}</span>
+                </span>
+              );
+            }
+
+            return null;
+          })}
+        </div>
+
+        {isStreaming && isLast ? (
+          <div className="mt-2 flex items-center gap-2 text-[11px] text-muted-foreground">
+            <span className="flex gap-1" aria-hidden>
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:-0.3s]" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary/70 [animation-delay:-0.15s]" />
+              <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary/40" />
+            </span>
+            در حال نوشتن…
+          </div>
+        ) : (
+          <div className="mt-1.5 flex items-center gap-0.5 opacity-100 transition sm:opacity-0 sm:group-hover/message:opacity-100 sm:group-focus-within/message:opacity-100">
+            <CopyMessageButton text={text} />
+            {isLast && onRegenerate ? (
+              <button
+                type="button"
+                onClick={onRegenerate}
+                className="flex min-h-8 items-center gap-1.5 rounded-lg px-2 text-[11px] text-muted-foreground transition hover:bg-secondary/60 hover:text-foreground"
+                aria-label="تولید دوبارهٔ پاسخ"
+              >
+                <RefreshCw className="h-3.5 w-3.5" aria-hidden />
+                دوباره
+              </button>
+            ) : null}
+          </div>
+        )}
       </div>
     </article>
   );

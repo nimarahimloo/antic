@@ -7,6 +7,7 @@ import ContactCTA from "@/components/sections/ContactCTA";
 import { StoriesRail } from "@/components/stories/StoriesRail";
 import CollectionsSection from "@/components/sections/CollectionsSection";
 
+import AiAssistantSection from "@/components/sections/AiAssistantSection";
 import ShowroomSection from "@/components/sections/ShowroomSection";
 import NewsletterSection from "@/components/sections/NewsletterSection";
 import {
@@ -59,7 +60,7 @@ export default async function HomePage() {
   // preloading a fallback and replacing it after AuthProvider hydrates.
   const [catalogResult, settingsResult, storiesResult] = await Promise.allSettled([
     withTimeout(Promise.all([getCollections(true), getCurtainCategories(true)])),
-    withTimeout(getPublicSettings(), { timeoutMs: 1000 }),
+    withTimeout(getPublicSettings(), { timeoutMs: 2500 }),
     withTimeout(getStories(), { timeoutMs: 3000 }),
   ]);
 
@@ -86,6 +87,7 @@ export default async function HomePage() {
       <Suspense fallback={<CategoryCarouselSkeleton />}>
         <CategoryCarousel initialCategories={categories} />
       </Suspense>
+      <AiAssistantSection />
       <CollectionsSection collections={collections} />
       <Suspense fallback={<FabricLibrarySkeleton />}>
         <FabricLibrary initialCategories={categories} />

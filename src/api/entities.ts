@@ -17,7 +17,7 @@ export function createEntityApi<T = unknown>(name: string) {
     },
 
     async filter(filter: Record<string, unknown> = {}, options: EntityFilterOptions = {}): Promise<T[]> {
-      const { sort, sort_by, limit = 500, search, q: searchQ, signal } = options;
+      const { sort, sort_by, limit = 500, skip, search, q: searchQ, signal } = options;
       const sortBy = String(sort || sort_by || "-created_date");
       const searchStr = String(search || searchQ || "");
       const clean: Record<string, unknown> = {};
@@ -28,12 +28,13 @@ export function createEntityApi<T = unknown>(name: string) {
         clean[k] = v;
       }
       const params = new URLSearchParams({ sort_by: String(sortBy), limit: String(limit), filter: JSON.stringify(clean) });
+      if (skip && skip > 0) params.set("skip", String(Math.floor(skip)));
       if (searchStr) params.set("search", searchStr);
       return normalizeList(await request(`/entities/${name}?${params}`, { signal })) as T[];
     },
 
-    async get(id: string): Promise<T> {
-      return request(`/entities/${name}/${id}`);
+    async get(id: string, options: { signal?: AbortSignal } = {}): Promise<T> {
+      return request(`/entities/${name}/${id}`, { signal: options.signal });
     },
     async create(data: Record<string, unknown>): Promise<T> {
       return request(`/entities/${name}`, { method: "POST", body: data });
@@ -44,7 +45,10 @@ export function createEntityApi<T = unknown>(name: string) {
     async delete(id: string): Promise<void> {
       return request(`/entities/${name}/${id}`, { method: "DELETE" });
     },
-    async count(filter: Record<string, unknown> = {}): Promise<number> {
+    async count(
+      filter: Record<string, unknown> = {},
+      options: { search?: string; q?: string; signal?: AbortSignal } = {},
+    ): Promise<number> {
       const clean: Record<string, unknown> = {};
       for (const [k, v] of Object.entries(filter || {})) {
         if (k.startsWith("$") || (v !== null && typeof v === "object")) continue;
@@ -52,7 +56,9 @@ export function createEntityApi<T = unknown>(name: string) {
         clean[k] = v;
       }
       const q = new URLSearchParams({ filter: JSON.stringify(clean) });
-      const res = await request(`/entities/${name}/count?${q}`);
+      const searchStr = String(options.search || options.q || "");
+      if (searchStr) q.set("search", searchStr);
+      const res = await request(`/entities/${name}/count?${q}`, { signal: options.signal });
       return typeof res === "number" ? res : (res as { count: number }).count;
     },
     async bulkCreate(records: Record<string, unknown>[]) {

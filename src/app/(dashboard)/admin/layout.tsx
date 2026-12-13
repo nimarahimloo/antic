@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ClipboardList, FolderTree, Inbox, LayoutDashboard, Package, Search, ShoppingBag, Settings, LogOut, Menu, SlidersHorizontal, X, Sparkles, UploadCloud, Palette, FolderOpen, Image, Activity, KeyRound, PanelRightClose, PanelRightOpen } from "lucide-react";
+import { ClipboardList, FolderTree, Inbox, LayoutDashboard, Package, Search, ShoppingBag, Settings, LogOut, Menu, SlidersHorizontal, X, Sparkles, UploadCloud, FolderOpen, Image, Activity, KeyRound, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { cn } from "@/lib/utils";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
@@ -45,7 +45,6 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     heading: "کاتالوگ پارچه",
     items: [
       { label: "پارچه‌های کاتالوگ", href: "/admin/models", icon: Package },
-      { label: "هارمونی بافت و رنگ", href: "/admin/fabric-library", icon: Palette },
       { label: "بارگذاری گروهی", href: "/admin/bulk-upload", icon: UploadCloud },
     ],
   },

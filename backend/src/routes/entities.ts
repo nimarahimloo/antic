@@ -324,6 +324,37 @@ router.get("/:Entity/count", optionalAuth, async (req: AuthedRequest, res) => {
   }
 });
 
+/**
+ * Grouped fabric counts for the public catalog navigation.
+ * GET /entities/CurtainModel/category-counts
+ * → { total, byCategory: {slug: n}, bySubcategory: {slug: {subSlugOrEmpty: n}} }
+ * Registered before /:Entity/:id so "category-counts" is not treated as an id.
+ */
+router.get("/CurtainModel/category-counts", optionalAuth, async (_req: AuthedRequest, res) => {
+  try {
+    const [total, byCategoryRows, bySubcategoryRows] = await Promise.all([
+      prisma.curtainModel.count(),
+      prisma.curtainModel.groupBy({ by: ["categorySlug"], _count: { _all: true } }),
+      prisma.curtainModel.groupBy({
+        by: ["categorySlug", "subcategory"],
+        _count: { _all: true },
+      }),
+    ]);
+    const byCategory: Record<string, number> = {};
+    for (const row of byCategoryRows) {
+      byCategory[row.categorySlug] = row._count._all;
+    }
+    const bySubcategory: Record<string, Record<string, number>> = {};
+    for (const row of bySubcategoryRows) {
+      const bucket = (bySubcategory[row.categorySlug] ??= {});
+      bucket[row.subcategory ?? ""] = row._count._all;
+    }
+    res.json({ total, byCategory, bySubcategory });
+  } catch (err) {
+    sendError(res, err);
+  }
+});
+
 router.get("/:Entity", optionalAuth, async (req: AuthedRequest, res) => {
   try {
     const meta = getMeta(routeParam(req, "Entity"));

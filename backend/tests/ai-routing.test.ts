@@ -62,16 +62,17 @@ async function main() {
     }
   });
 
-  // 2. Cloudflare Workers AI is the primary chat provider
+  // 2. Cloudflare Workers AI is the primary chat provider (credential is
+  // validated live at startup and on save; NVIDIA is the fallback leg).
   check("Cloudflare is priority #1 in CHAT_PROVIDER_PRIORITY", () => {
     assert.strictEqual(CHAT_PROVIDER_PRIORITY[0], "cloudflare");
     assert.deepStrictEqual(CHAT_PROVIDER_PRIORITY, [
       "cloudflare",
       "nvidia",
+      "vercel",
       "google",
       "groq",
       "openrouter",
-      "vercel",
     ]);
   });
 
@@ -98,8 +99,8 @@ async function main() {
       assert.deepStrictEqual(
         route.candidates.map(({ providerId, modelId }) => [providerId, modelId]),
         [
-          ["groq", "openai/gpt-oss-120b"],
           ["vercel", "nvidia/nemotron-3.5-lightning-free"],
+          ["groq", "openai/gpt-oss-120b"],
         ],
       );
     } finally {
@@ -146,6 +147,58 @@ async function main() {
       else process.env.AI_ENABLE_NVIDIA = previousEnabled;
       if (previousKey === undefined) delete process.env.NVIDIA_API_KEY;
       else process.env.NVIDIA_API_KEY = previousKey;
+    }
+  });
+
+  // 4b. Automatic image routing is quality-first across all free providers.
+  check("Automatic image routing starts with the highest-quality free model", () => {
+    const previous = {
+      AI_ENABLE_CLOUDFLARE: process.env.AI_ENABLE_CLOUDFLARE,
+      CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID,
+      CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN,
+      AI_ENABLE_NVIDIA: process.env.AI_ENABLE_NVIDIA,
+      NVIDIA_API_KEY: process.env.NVIDIA_API_KEY,
+    };
+    process.env.AI_ENABLE_CLOUDFLARE = "true";
+    process.env.CLOUDFLARE_ACCOUNT_ID = "test-account";
+    process.env.CLOUDFLARE_API_TOKEN = "test-token";
+    process.env.AI_ENABLE_NVIDIA = "true";
+    process.env.NVIDIA_API_KEY = "test-key";
+    try {
+      const automatic = selectImageRoute();
+      assert.deepStrictEqual(
+        automatic.candidates.map(
+          (candidate) => `${candidate.providerId}:${candidate.modelId}`,
+        ),
+        [
+          "cloudflare:@cf/black-forest-labs/flux-2-dev",
+          "cloudflare:@cf/black-forest-labs/flux-2-klein-9b",
+          "cloudflare:@cf/black-forest-labs/flux-2-klein-4b",
+          "nvidia:nvidia/cosmos3-nano",
+        ],
+        "quality-first order should be Dev → Klein 9B → Klein 4B → Cosmos",
+      );
+      assert.strictEqual(
+        automatic.primary?.modelId,
+        "@cf/black-forest-labs/flux-2-dev",
+        "the highest-quality free model should be the primary route",
+      );
+
+      const withReferences = selectImageRoute({ requireReferences: true });
+      assert.deepStrictEqual(
+        withReferences.candidates.map((candidate) => candidate.modelId),
+        [
+          "@cf/black-forest-labs/flux-2-dev",
+          "@cf/black-forest-labs/flux-2-klein-9b",
+          "@cf/black-forest-labs/flux-2-klein-4b",
+        ],
+        "reference editing should keep the same quality-first FLUX order",
+      );
+    } finally {
+      for (const [name, value] of Object.entries(previous)) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
     }
   });
 
