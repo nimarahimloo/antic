@@ -338,23 +338,32 @@ if [[ "$HEALTH_OK" -eq 1 ]]; then
   if [[ -d /var/cache/nginx ]]; then
     find /var/cache/nginx -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
   fi
-  if [[ -n "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+  # Optional Cloudflare edge purge. Prefer a dedicated zone token
+  # (CLOUDFLARE_ZONE_API_TOKEN with Zone.Read + Zone.Cache Purge on this zone,
+  # optionally pinned via CLOUDFLARE_ZONE_ID); fall back to CLOUDFLARE_API_TOKEN.
+  # The Workers AI token normally has no zone access, and this site's DNS is
+  # DNS-only, so an inaccessible zone simply skips the purge — the nginx
+  # origin cache cleared above is the cache that actually serves traffic.
+  zone_token="${CLOUDFLARE_ZONE_API_TOKEN:-${CLOUDFLARE_API_TOKEN:-}}"
+  if [[ -n "$zone_token" || -n "${CLOUDFLARE_ZONE_ID:-}" ]]; then
     zone_name="$(printf '%s' "${NEXT_PUBLIC_SITE_URL:-https://pardehantic.ir}" | sed -E 's#^https?://##; s#[:/].*$##')"
-    zone_id="$(curl -fsS --max-time 20 -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/zones?name=$zone_name" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const d=JSON.parse(s);process.stdout.write((d.result&&d.result[0]&&d.result[0].id)||"")}catch{process.stdout.write("")}})' 2>/dev/null || true)"
-    if [[ -n "$zone_id" ]]; then
-      purge_payload="$(printf '{"files":["https://%s/*"]}' "$zone_name")"
+    zone_id="${CLOUDFLARE_ZONE_ID:-}"
+    if [[ -z "$zone_id" && -n "$zone_token" ]]; then
+      zone_id="$(curl -sS --max-time 20 -H "Authorization: Bearer $zone_token" "https://api.cloudflare.com/client/v4/zones?name=$zone_name" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const d=JSON.parse(s);process.stdout.write((d.result&&d.result[0]&&d.result[0].id)||"")}catch{process.stdout.write("")}})' 2>/dev/null || true)"
+    fi
+    if [[ -n "$zone_id" && -n "$zone_token" ]]; then
       purge_response="$(curl -sS --max-time 30 -X POST \
-        -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" \
+        -H "Authorization: Bearer $zone_token" \
         -H 'Content-Type: application/json' \
-        --data "$purge_payload" \
+        --data '{"purge_everything":true}' \
         "https://api.cloudflare.com/client/v4/zones/$zone_id/purge_cache" 2>&1 || true)"
       if printf '%s' "$purge_response" | grep -q '"success":true'; then
         echo "Cloudflare edge cache purged for $zone_name"
       else
-        echo "WARNING: Cloudflare cache purge failed: $purge_response" >&2
+        echo "WARNING: Cloudflare cache purge failed; the token needs Zone.Cache Purge permission on $zone_name. Response: $(printf '%s' "$purge_response" | head -c 200)" >&2
       fi
     else
-      echo "WARNING: Could not resolve the Cloudflare zone id; skipping the edge purge." >&2
+      echo "INFO: No Cloudflare zone accessible with the configured token; skipping edge purge (origin cache already cleared)."
     fi
   fi
 
