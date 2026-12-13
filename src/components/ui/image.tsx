@@ -45,7 +45,7 @@ export function OptimizedImage({
   height,
   sizes,
   priority = false,
-  quality = 85,
+  quality = 75,
   placeholder = "blur",
   blurDataURL,
   className,

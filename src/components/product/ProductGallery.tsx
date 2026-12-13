@@ -122,7 +122,7 @@ export default function ProductGallery({ images, focusUrl, productName, aspect =
               )}
               style={hovering ? { transformOrigin: `${origin.x}% ${origin.y}%` } : undefined}
               priority
-              quality={90}
+              quality={75}
             />
             {images.length > 1 ? (
               <span className="pointer-events-none absolute top-3 start-3 rounded-full bg-background/70 px-2.5 py-1 font-body text-[11px] text-foreground backdrop-blur-md">
@@ -234,7 +234,7 @@ export default function ProductGallery({ images, focusUrl, productName, aspect =
               sizes="(max-width: 768px) 100vw, 1024px"
               className="rounded-xl object-contain"
               priority
-              quality={90}
+              quality={75}
             />
           </div>
 

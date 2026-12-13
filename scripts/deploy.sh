@@ -265,6 +265,23 @@ if ! mv -- "$ROOT/$STAGING_DIST_DIR" "$ROOT/.next"; then
 fi
 NEW_BUILD_INSTALLED=1
 
+# Preserve the Next.js image-optimizer cache across deploys. The runtime
+# cache lives under standalone/<distDir>/cache/images and the distDir name
+# changes every release, so without this the optimizer regenerates every
+# image cold (1-2s each) for the first visitors after each deploy.
+if [[ "$PREVIOUS_BUILD_MOVED" -eq 1 && -d "$ROOT/$PREVIOUS_DIST_DIR/standalone" ]]; then
+  prev_image_cache="$(find "$ROOT/$PREVIOUS_DIST_DIR/standalone" -maxdepth 3 -type d -path "*/cache/images" | head -n 1)"
+  if [[ -n "$prev_image_cache" && -d "$prev_image_cache" ]]; then
+    new_image_cache="$ROOT/.next/standalone/$STAGING_DIST_DIR/cache/images"
+    mkdir -p "$new_image_cache"
+    if cp -a "$prev_image_cache/." "$new_image_cache/"; then
+      echo "Preserved $(find "$new_image_cache" -type f | wc -l) cached optimized images from the previous build."
+    else
+      echo "WARNING: could not copy the image cache from the previous build." >&2
+    fi
+  fi
+fi
+
 # Update the running processes only after both builds are ready. Keep failures
 # in the script's control flow so the rollback block below always gets a chance.
 DEPLOY_FAILURE=""
@@ -338,6 +355,10 @@ if [[ "$HEALTH_OK" -eq 1 ]]; then
   if [[ -d /var/cache/nginx ]]; then
     find /var/cache/nginx -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true
   fi
+  # Warm the image optimizer for key pages (best-effort; never fails deploy).
+  echo "==> Warm image optimizer cache"
+  node "$ROOT/scripts/warm-next-images.mjs" http://127.0.0.1:3000 ||
+    echo "WARNING: image warm-up failed; continuing." >&2
   # Optional Cloudflare edge purge. Prefer a dedicated zone token
   # (CLOUDFLARE_ZONE_API_TOKEN with Zone.Read + Zone.Cache Purge on this zone,
   # optionally pinned via CLOUDFLARE_ZONE_ID); fall back to CLOUDFLARE_API_TOKEN.
