@@ -221,14 +221,14 @@ git diff --quiet -- next-env.d.ts tsconfig.json ||
 
 [[ -s "$ROOT/$STAGING_DIST_DIR/standalone/server.js" ]] ||
   fail "Next.js build is missing standalone/server.js; live build was not replaced."
-[[ -s "$ROOT/$STAGING_DIST_DIR/standalone/.next/BUILD_ID" ]] ||
+[[ -s "$ROOT/$STAGING_DIST_DIR/standalone/$STAGING_DIST_DIR/BUILD_ID" ]] ||
   fail "Next.js standalone output is missing its BUILD_ID."
 [[ -d "$ROOT/$STAGING_DIST_DIR/static" ]] ||
   fail "Next.js build is missing static assets."
-[[ -d "$ROOT/$STAGING_DIST_DIR/standalone/.next" ]] ||
-  fail "Next.js standalone output is missing its .next directory."
-mkdir -p "$ROOT/$STAGING_DIST_DIR/standalone/.next/static" "$ROOT/$STAGING_DIST_DIR/standalone/public"
-cp -a "$ROOT/$STAGING_DIST_DIR/static/." "$ROOT/$STAGING_DIST_DIR/standalone/.next/static/"
+[[ -d "$ROOT/$STAGING_DIST_DIR/standalone/$STAGING_DIST_DIR" ]] ||
+  fail "Next.js standalone output is missing its dist directory."
+mkdir -p "$ROOT/$STAGING_DIST_DIR/standalone/$STAGING_DIST_DIR/static" "$ROOT/$STAGING_DIST_DIR/standalone/public"
+cp -a "$ROOT/$STAGING_DIST_DIR/static/." "$ROOT/$STAGING_DIST_DIR/standalone/$STAGING_DIST_DIR/static/"
 cp -a "$ROOT/public/." "$ROOT/$STAGING_DIST_DIR/standalone/public/"
 
 echo "==> Install, generate Prisma client, validate and build backend"
