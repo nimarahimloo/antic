@@ -192,6 +192,10 @@ cp -a "$ROOT/backend/.env" "$BACKUP_DIR/backend.env.$STAMP"
 pm2 save >/dev/null 2>&1 || true
 [[ ! -f /root/.pm2/dump.pm2 ]] || cp -a /root/.pm2/dump.pm2 "$BACKUP_DIR/dump.pm2.$STAMP"
 
+# The 077 above protects backup files only; builds must produce world-readable
+# output or the nginx worker (www-data) gets EACCES on .next/static.
+umask 022
+
 # Build Next.js into a separate directory. The currently served .next stays
 # intact until the new build and backend build both finish successfully.
 echo "==> Install and build frontend in staging directory"
@@ -246,6 +250,7 @@ bun run build
 cd "$ROOT"
 
 # Swap the validated build atomically on the same filesystem.
+chmod -R a+rX "$ROOT/$STAGING_DIST_DIR"
 echo "==> Activate validated frontend build"
 if [[ -e "$ROOT/.next" ]]; then
   mv -- "$ROOT/.next" "$ROOT/$PREVIOUS_DIST_DIR"
