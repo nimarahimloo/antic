@@ -180,7 +180,7 @@ export function GeneratingImageFrame({
           loading={priority ? "eager" : "lazy"}
           onError={() => setFailedSrc(src)}
           className={cn(
-            "absolute inset-0 h-full w-full object-cover transition-[opacity,filter] duration-[650ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+            "absolute inset-0 h-full w-full object-cover transition-[opacity,filter] [transition-duration:650ms] [transition-timing-function:cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
             generating
               ? "opacity-60 blur-[1.5px]"
               : revealed
