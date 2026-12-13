@@ -5,7 +5,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { Loader2, RefreshCw, Save, Sparkles, X } from "lucide-react";
 import { api, type Media } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
-import { OptimizedImage } from "@/components/ui/image";
+import { GeneratingImageFrame } from "@/components/ui/GeneratingImageFrame";
 
 const PROMPT_STORAGE_PREFIX = "antic.admin.ai-image-prompt.v1:";
 const MAX_PROMPT_LENGTH = 4_000;
@@ -218,16 +218,25 @@ export function AdminAIImageAssistant({
         {isGenerating ? "در حال تولید…" : isUsing ? "در حال ثبت…" : preview ? "بازطراحی تصویر" : "تولید با هوش مصنوعی"}
       </button>
 
+      {isGenerating && !preview && (
+        <div className="w-full max-w-sm overflow-hidden rounded-xl border border-primary/30 bg-card p-2">
+          <div className={`relative overflow-hidden rounded-lg bg-background ${previewAspectClass}`}>
+            <GeneratingImageFrame generating label="در حال تولید تصویر" className="absolute inset-0" />
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">در حال تولید…</p>
+        </div>
+      )}
+
       {preview && (
         <div className="w-full max-w-sm overflow-hidden rounded-xl border border-primary/30 bg-card p-2">
           <div className={`relative overflow-hidden rounded-lg bg-background ${previewAspectClass}`}>
-            <OptimizedImage
+            <GeneratingImageFrame
               src={preview.objectUrl}
               alt={`پیش‌نمایش خصوصی تصویر تولیدشده برای ${contextTitle}`}
-              fill
-              unoptimized
-              className="object-contain"
-              sizes="(max-width: 640px) 100vw, 360px"
+              generating={isGenerating}
+              label="در حال تولید تصویر"
+              className="absolute inset-0"
+              imgClassName="object-contain"
             />
           </div>
           <p className="mt-2 truncate text-xs text-muted-foreground" dir="ltr">
@@ -296,16 +305,24 @@ export function AdminAIImageAssistant({
             <p className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs leading-5 text-muted-foreground">
               تولید ممکن است از سهمیهٔ provider فعال استفاده کند. preview تا زمان انتخاب خصوصی می‌ماند؛ با «استفاده در این بخش» فایل از مسیر اعتبارسنجی Media به کتابخانهٔ عمومی سایت منتقل می‌شود.
             </p>
+            {isGenerating && !preview && (
+              <div className="mt-4 rounded-xl border border-primary/30 bg-background p-2">
+                <div className={`relative overflow-hidden rounded-lg bg-card ${previewAspectClass}`}>
+                  <GeneratingImageFrame generating label="در حال تولید تصویر" className="absolute inset-0" />
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">در حال تولید…</p>
+              </div>
+            )}
             {preview && (
               <div className="mt-4 rounded-xl border border-primary/30 bg-background p-2">
                 <div className={`relative overflow-hidden rounded-lg bg-card ${previewAspectClass}`}>
-                  <OptimizedImage
+                  <GeneratingImageFrame
                     src={preview.objectUrl}
                     alt={`پیش‌نمایش خصوصی تصویر تولیدشده برای ${contextTitle}`}
-                    fill
-                    unoptimized
-                    className="object-contain"
-                    sizes="(max-width: 640px) 100vw, 480px"
+                    generating={isGenerating}
+                    label="در حال تولید تصویر"
+                    className="absolute inset-0"
+                    imgClassName="object-contain"
                   />
                 </div>
                 <p className="mt-2 truncate text-xs text-muted-foreground" dir="ltr">

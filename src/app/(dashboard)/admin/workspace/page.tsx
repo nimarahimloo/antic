@@ -56,6 +56,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
+import { GeneratingImageFrame } from "@/components/ui/GeneratingImageFrame";
 import { cn } from "@/lib/utils";
 import {
   downloadWorkspaceFile,
@@ -1559,10 +1560,11 @@ export default function AIWorkspacePage() {
                   {imageOutputs.length || generatingImage ? (
                     <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
                       {generatingImage ? (
-                        <div className="flex aspect-square flex-col items-center justify-center gap-2 rounded-2xl border border-primary/25 bg-primary/[0.04] text-primary">
-                          <Loader2 className="h-6 w-6 animate-spin" aria-hidden />
-                          <span className="text-[10px]">در حال ساخت…</span>
-                        </div>
+                        <GeneratingImageFrame
+                          generating
+                          label="در حال ساخت تصویر"
+                          className="aspect-square rounded-2xl border border-primary/25 text-primary"
+                        />
                       ) : null}
                       {imageOutputs.map((file) => (
                         <figure

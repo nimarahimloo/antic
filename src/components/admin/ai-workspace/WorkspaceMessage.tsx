@@ -26,6 +26,7 @@ import {
 import { api } from "@/api";
 import { cn } from "@/lib/utils";
 import { OptimizedImage } from "@/components/ui/image";
+import { GeneratingImageFrame } from "@/components/ui/GeneratingImageFrame";
 import type { AIWorkspaceFile } from "@/types/ai-workspace";
 
 function fileIdFromUrl(url: string) {
@@ -83,17 +84,15 @@ export function PrivateImage({
     );
   }
   if (!src) {
+    // Callers without an explicit height/aspect (chat attachments) still
+    // need a visible tile while the bytes arrive.
+    const needsMinHeight = !/(^|\s)(h-\d|aspect-)/.test(className || "");
     return (
-      <div
-        className={cn(
-          "flex items-center justify-center rounded-xl bg-secondary/30",
-          className,
-        )}
-        role="status"
-        aria-label="در حال بارگذاری تصویر"
-      >
-        <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden />
-      </div>
+      <GeneratingImageFrame
+        generating
+        label="در حال بارگذاری تصویر"
+        className={cn(className, needsMinHeight && "min-h-40")}
+      />
     );
   }
   return (

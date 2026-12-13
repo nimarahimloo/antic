@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Check, Columns2, Loader2, RefreshCw, X } from "lucide-react";
 import RenderCompareDialog from "@/components/admin/RenderCompareDialog";
 import { OptimizedImage } from "@/components/ui/image";
+import { GeneratingImageFrame } from "@/components/ui/GeneratingImageFrame";
 import { ImageLightbox, type LightboxImage } from "@/components/ui/ImageLightbox";
 import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
@@ -276,7 +277,7 @@ export function InstallReviewManager() {
                         caption: `نمای تولیدشده · ${m.code}`,
                       })
                     }
-                    className="w-2/3 cursor-zoom-in overflow-hidden rounded-lg"
+                    className="relative w-2/3 cursor-zoom-in overflow-hidden rounded-lg"
                     title="بزرگ‌نمایی نمای تولیدشده"
                     aria-label={`بزرگ‌نمایی نمای تولیدشده ${m.code}`}
                   >
@@ -294,6 +295,14 @@ export function InstallReviewManager() {
                       }}
                       className="aspect-[4/3] w-full rounded-lg object-cover transition-transform duration-300 hover:scale-[1.03]"
                     />
+                    {busy === m.id ? (
+                      <GeneratingImageFrame
+                        generating
+                        bare
+                        label="در حال بازتولید نما"
+                        className="absolute inset-0 z-10 bg-black/20 backdrop-blur-[1px]"
+                      />
+                    ) : null}
                   </button>
                 ) : (
                   <div className="flex aspect-[4/3] w-2/3 items-center justify-center rounded-lg bg-secondary/20">
