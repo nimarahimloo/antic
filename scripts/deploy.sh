@@ -179,7 +179,7 @@ mkdir -p "$BACKUP_DIR"
 # Verify production prerequisites and take backups before database/schema work.
 echo "==> Pre-deploy PostgreSQL backup"
 umask 077
-pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$BACKUP_DIR/postgres-$STAMP.dump"
+pg_dump --format=custom --no-owner --no-acl "${DATABASE_URL%%?*}" > "$BACKUP_DIR/postgres-$STAMP.dump"
 [[ -s "$BACKUP_DIR/postgres-$STAMP.dump" ]] || fail "PostgreSQL backup is empty."
 
 echo "==> Backup deployment metadata and uploads"
