@@ -48,12 +48,19 @@ function sanitizeHeaderValue(value: string) {
   return String(value ?? "").replace(/[\r\n]+/g, " ").trim();
 }
 
+/** Sender address from env: CLOUDFLARE_EMAIL_FROM preferred, EMAIL_FROM/SMTP_FROM legacy fallbacks. */
+function configuredFromAddress(): string {
+  return sanitizeHeaderValue(
+    process.env.CLOUDFLARE_EMAIL_FROM || process.env.EMAIL_FROM || process.env.SMTP_FROM || "",
+  );
+}
+
 function getRequiredFromAddress(): string {
-  const from = process.env.CLOUDFLARE_EMAIL_FROM;
+  const from = configuredFromAddress();
   if (!from) {
-    throw new Error("CLOUDFLARE_EMAIL_FROM is required for sending email");
+    throw new Error("CLOUDFLARE_EMAIL_FROM (or EMAIL_FROM) is required for sending email");
   }
-  return sanitizeHeaderValue(from);
+  return from;
 }
 
 function hasSmtpIntent(): boolean {
@@ -65,14 +72,14 @@ function hasApiIntent(): boolean {
 }
 
 function cloudflareSmtpConfigured(): boolean {
-  return Boolean(process.env.CLOUDFLARE_SMTP_PASS && process.env.CLOUDFLARE_EMAIL_FROM);
+  return Boolean(process.env.CLOUDFLARE_SMTP_PASS && configuredFromAddress());
 }
 
 function cloudflareApiConfigured(): boolean {
   return Boolean(
     process.env.CLOUDFLARE_ACCOUNT_ID &&
       process.env.CLOUDFLARE_API_TOKEN &&
-      process.env.CLOUDFLARE_EMAIL_FROM
+      configuredFromAddress()
   );
 }
 
@@ -213,18 +220,18 @@ export async function sendMail(message: MailMessage): Promise<MailResult> {
   const subject = sanitizeHeaderValue(message.subject);
   const sanitizedMessage = { ...message, to, subject };
 
-  // Check for SMTP intent (SMTP_PASS set) - requires EMAIL_FROM
+  // Check for SMTP intent (SMTP_PASS set) - requires a sender address
   if (hasSmtpIntent()) {
-    if (!process.env.CLOUDFLARE_EMAIL_FROM) {
-      throw new Error("CLOUDFLARE_EMAIL_FROM is required when CLOUDFLARE_SMTP_PASS is set");
+    if (!configuredFromAddress()) {
+      throw new Error("CLOUDFLARE_EMAIL_FROM (or EMAIL_FROM) is required when CLOUDFLARE_SMTP_PASS is set");
     }
     return sendViaCloudflareSmtp(sanitizedMessage);
   }
 
-  // Check for API fallback intent (ACCOUNT_ID + API_TOKEN set) - requires EMAIL_FROM
+  // Check for API fallback intent (ACCOUNT_ID + API_TOKEN set) - requires a sender address
   if (hasApiIntent()) {
-    if (!process.env.CLOUDFLARE_EMAIL_FROM) {
-      throw new Error("CLOUDFLARE_EMAIL_FROM is required when CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are set");
+    if (!configuredFromAddress()) {
+      throw new Error("CLOUDFLARE_EMAIL_FROM (or EMAIL_FROM) is required when CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN are set");
     }
     return sendViaCloudflareApi(sanitizedMessage);
   }

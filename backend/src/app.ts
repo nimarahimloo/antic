@@ -47,10 +47,13 @@ function validateProductionConfig(): void {
   }
 
   // Email transport must be configured
+  const mailFrom =
+    process.env.CLOUDFLARE_EMAIL_FROM || process.env.EMAIL_FROM || process.env.SMTP_FROM;
   const hasEmailTransport =
-    (process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ||
-    (process.env.CLOUDFLARE_SMTP_USER && process.env.CLOUDFLARE_SMTP_PASS) ||
-    process.env.SMTP_HOST;
+    Boolean(mailFrom) &&
+    ((process.env.CLOUDFLARE_ACCOUNT_ID && process.env.CLOUDFLARE_API_TOKEN) ||
+      (process.env.CLOUDFLARE_SMTP_USER && process.env.CLOUDFLARE_SMTP_PASS) ||
+      process.env.SMTP_HOST);
   if (!hasEmailTransport) {
     warnings.push("No email transport configured (Cloudflare API, Cloudflare SMTP, or SMTP). Emails will only log to console.");
   }
@@ -61,8 +64,13 @@ function validateProductionConfig(): void {
   }
 
   // MCP Worker token
-  if (!process.env.MCP_WORKER_TOKEN) {
+  const mcpWorkerToken = process.env.MCP_WORKER_TOKEN?.trim();
+  if (!mcpWorkerToken) {
     warnings.push("MCP_WORKER_TOKEN not set. MCP Worker integration will fail.");
+  } else if (mcpWorkerToken === "replace-with-a-long-random-secret") {
+    warnings.push(
+      "MCP_WORKER_TOKEN is still the placeholder example value. Set a real shared secret in the backend env and as the MCP Worker secret (identical value on both sides)."
+    );
   }
 
   if (warnings.length) {
