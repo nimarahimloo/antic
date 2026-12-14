@@ -38,7 +38,7 @@ fi
 case "${DATABASE_URL:-}" in
   postgresql://*|postgres://*)
     command -v pg_dump >/dev/null || { echo "ERROR: install postgresql-client"; exit 1; }
-    pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$WORK/db/postgres.dump"
+    pg_dump --format=custom --no-owner --no-acl "${DATABASE_URL%%\?*}" > "$WORK/db/postgres.dump"
     [[ -s "$WORK/db/postgres.dump" ]] || { echo "ERROR: empty PostgreSQL dump"; exit 1; }
     ;;
   *)

@@ -63,7 +63,7 @@ with sqlite3.connect(sys.argv[1]) as db:
     if result != "ok":
         raise SystemExit(f"SQLite integrity check failed: {result}")
 PY
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc "SELECT 1" >/dev/null
+psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -Atqc "SELECT 1" >/dev/null
 
 echo "==> Creating independent pre-cutover backups"
 python3 - "$SOURCE" "$BACKUP_DIR/sqlite-source-$STAMP.db" <<'PY'
@@ -77,7 +77,7 @@ with sqlite3.connect(backup_path) as backup:
     if result != "ok":
         raise SystemExit(f"Pre-cutover SQLite backup integrity check failed: {result}")
 PY
-pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$BACKUP_DIR/postgres-before-$STAMP.dump"
+pg_dump --format=custom --no-owner --no-acl "${DATABASE_URL%%\?*}" > "$BACKUP_DIR/postgres-before-$STAMP.dump"
 [[ -s "$BACKUP_DIR/postgres-before-$STAMP.dump" ]] || { echo "PostgreSQL safety dump is empty." >&2; exit 1; }
 
 echo "==> Stopping API before taking the authoritative SQLite snapshot"
@@ -108,9 +108,9 @@ bunx prisma validate --schema=prisma/schema.prisma
 bunx prisma generate --schema=prisma/schema.prisma
 # Adopt a schema previously created by db push only if Prisma confirms exact parity.
 # Fresh PostgreSQL targets are initialized by migrate deploy below.
-APP_TABLE_COUNT="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+APP_TABLE_COUNT="$(psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -Atqc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations';")"
-MIGRATION_TABLE_EXISTS="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+MIGRATION_TABLE_EXISTS="$(psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -Atqc \
   "SELECT to_regclass(format('%I.%I', current_schema(), '_prisma_migrations')) IS NOT NULL;")"
 if [[ "$APP_TABLE_COUNT" -gt 0 && "$MIGRATION_TABLE_EXISTS" == "f" ]]; then
   echo "==> Existing PostgreSQL schema found; verifying exact Prisma schema parity"
@@ -125,7 +125,7 @@ echo "==> Importing SQLite rows into the empty PostgreSQL schema"
 python3 scripts/migrate-sqlite-to-postgres.py --source "$SNAPSHOT"
 
 echo "==> Verifying PostgreSQL connectivity and core table counts"
-psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -Atqc \
   "SELECT 'users=' || count(*) FROM \"User\"; SELECT 'curtain_models=' || count(*) FROM \"CurtainModel\"; SELECT 'projects=' || count(*) FROM \"Project\";"
 
 restart_api

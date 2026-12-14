@@ -29,7 +29,7 @@ mkdir -p "$BACKUP_DIR"
 chmod 700 "$BACKUP_DIR"
 umask 077
 echo "==> Safety backup of current PostgreSQL database"
-pg_dump --format=custom --no-owner --no-acl "$DATABASE_URL" > "$BACKUP_DIR/pre-restore-$STAMP.dump"
+pg_dump --format=custom --no-owner --no-acl "${DATABASE_URL%%\?*}" > "$BACKUP_DIR/pre-restore-$STAMP.dump"
 [[ -s "$BACKUP_DIR/pre-restore-$STAMP.dump" ]] || { echo "Safety backup failed." >&2; exit 1; }
 
 API_WAS_RUNNING=0
@@ -49,7 +49,7 @@ trap cleanup EXIT
 
 echo "==> Restoring $DUMP"
 pg_restore --clean --if-exists --no-owner --no-acl --exit-on-error --single-transaction \
-  --dbname "$DATABASE_URL" "$DUMP"
+  --dbname "${DATABASE_URL%%\?*}" "$DUMP"
 
 echo "==> Validating restored schema and adopting the PostgreSQL baseline when safe"
 cd "$ROOT/backend"
@@ -57,9 +57,9 @@ command -v bunx >/dev/null || { echo "Bun is required to validate Prisma migrati
 bunx prisma validate --schema=prisma/schema.prisma
 bunx prisma generate --schema=prisma/schema.prisma
 
-APP_TABLE_COUNT="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+APP_TABLE_COUNT="$(psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -Atqc \
   "SELECT count(*) FROM information_schema.tables WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' AND table_name <> '_prisma_migrations';")"
-MIGRATION_TABLE_EXISTS="$(psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -Atqc \
+MIGRATION_TABLE_EXISTS="$(psql "${DATABASE_URL%%\?*}" -v ON_ERROR_STOP=1 -Atqc \
   "SELECT to_regclass(format('%I.%I', current_schema(), '_prisma_migrations')) IS NOT NULL;")"
 if [[ "$APP_TABLE_COUNT" -gt 0 && "$MIGRATION_TABLE_EXISTS" == "f" ]]; then
   echo "==> Existing db-push schema found; verifying exact parity before adopting baseline"
