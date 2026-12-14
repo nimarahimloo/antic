@@ -15,6 +15,12 @@ LOG="${BACKUP_DIR}/backup.log"
 KEEP_DAYS="${ANTIC_BACKUP_KEEP_DAYS:-14}"
 BALE_API_BASE="${BALE_API_BASE:-https://tapi.bale.ai}"
 MAX_SEND=$((48 * 1024 * 1024))
+# Daily runs back up only the database/env (small). Full runs that include the
+# uploads directory happen on Fridays (Tehran) or when ANTIC_BACKUP_FULL=1.
+INCLUDE_UPLOADS=0
+if [[ "${ANTIC_BACKUP_FULL:-0}" == "1" || "$(date +%u)" == "5" ]]; then
+  INCLUDE_UPLOADS=1
+fi
 
 mkdir -p "$BACKUP_DIR"
 exec >>"$LOG" 2>&1
@@ -56,7 +62,7 @@ esac
 # env
 [[ -f "$ROOT/backend/.env" ]] && cp -a "$ROOT/backend/.env" "$WORK/env/backend.env" || true
 
-if [[ -d "$ROOT/backend/uploads" ]]; then
+if [[ "$INCLUDE_UPLOADS" == "1" && -d "$ROOT/backend/uploads" ]]; then
   if command -v rsync >/dev/null 2>&1; then
     rsync -a "$ROOT/backend/uploads/" "$WORK/uploads/" 2>/dev/null || true
   else
@@ -72,6 +78,7 @@ crontab -l >"$WORK/cron/root.crontab" 2>/dev/null || true
 {
   echo "created=${HUMAN} Tehran"
   echo "host=$(hostname)"
+  echo "mode=$([[ "$INCLUDE_UPLOADS" == "1" ]] && echo full || echo daily)"
   (cd "$ROOT" && git rev-parse HEAD 2>/dev/null || true)
 } >"$WORK/meta/info.txt"
 
@@ -164,5 +171,7 @@ else
 fi
 
 find "$BACKUP_DIR" -name 'antic-*.zip' -type f -mtime +"$KEEP_DAYS" ! -name 'latest.zip' -delete 2>/dev/null || true
+# Full archives (with uploads) are ~1GB each; keep at most ~a week of them.
+find "$BACKUP_DIR" -name 'antic-*.zip' -type f -size +48M -mtime +8 ! -name 'latest.zip' -delete 2>/dev/null || true
 find "$BACKUP_DIR" -name 'antic-bale-*.zip' -type f -mtime +"$KEEP_DAYS" -delete 2>/dev/null || true
 echo "==== ${HUMAN} backup done ===="
