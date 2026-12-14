@@ -20,7 +20,7 @@ const urls = new Set();
 for (const page of PAGES) {
   try {
     const html = await fetchText(BASE + page);
-    for (const m of html.matchAll(/\/_next\/image\?[^"'<>\s]+/g)) {
+    for (const m of html.matchAll(/\/_next\/image\/?\?[^"'<>\s]+/g)) {
       urls.add(m[0].replace(/&amp;/g, "&"));
       if (urls.size >= MAX_IMAGES) break;
     }
