@@ -79,18 +79,63 @@ interface SearchProductsOptions {
   signal?: AbortSignal;
 }
 
-async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
-  const useEdge = shouldUseEdgeApi(path);
-  const base = useEdge ? EDGE_API : API;
-  const res = await fetch(`${base}${path}`, {
-    signal,
-    credentials: useEdge ? "omit" : "same-origin",
-  });
+const EDGE_TIMEOUT_MS = 4000;
+
+function timeoutSignal(signal: AbortSignal | undefined, ms: number) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+  const onAbort = () => controller.abort();
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener("abort", onAbort, { once: true });
+  }
+  return {
+    signal: controller.signal,
+    cleanup: () => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+    },
+  };
+}
+
+function errorStatus(error: unknown): number | undefined {
+  if (typeof error !== "object" || error === null || !("status" in error)) return undefined;
+  const status = (error as { status?: unknown }).status;
+  return typeof status === "number" ? status : undefined;
+}
+
+async function request<T>(
+  base: string,
+  path: string,
+  signal: AbortSignal | undefined,
+  credentials: RequestCredentials,
+): Promise<T> {
+  const res = await fetch(`${base}${path}`, { signal, credentials });
   if (!res.ok) {
-    const t = await res.text().catch(() => "");
-    throw new Error(t || `Catalog error ${res.status}`);
+    const text = await res.text().catch(() => "");
+    const error = new Error(text || `Catalog error ${res.status}`) as Error & { status?: number };
+    error.status = res.status;
+    throw error;
   }
   return res.json();
+}
+
+async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  if (!shouldUseEdgeApi(path)) {
+    return request<T>(API, path, signal, "same-origin");
+  }
+
+  const edge = timeoutSignal(signal, EDGE_TIMEOUT_MS);
+  try {
+    return await request<T>(EDGE_API, path, edge.signal, "omit");
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    const status = errorStatus(error);
+    if (status !== undefined && status < 500) throw error;
+    return request<T>(API, path, signal, "same-origin");
+  } finally {
+    edge.cleanup();
+  }
 }
 
 export async function searchProducts({
