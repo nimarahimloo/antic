@@ -79,7 +79,7 @@ crontab -l >"$WORK/cron/root.crontab" 2>/dev/null || true
   cd "$BACKUP_DIR"
   zip -qr "$ARCHIVE" "work-${STAMP}"
 )
-cp -f "$ARCHIVE" "$LATEST"
+ln -f "$ARCHIVE" "$LATEST"
 SIZE=$(stat -c%s "$ARCHIVE")
 echo "archive=$ARCHIVE size=$SIZE"
 
