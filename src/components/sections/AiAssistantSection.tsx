@@ -4,8 +4,8 @@ import { useId, useState } from "react";
 import { Check, Send, Sparkles } from "lucide-react";
 
 /**
- * Homepage AI chat section. It does not duplicate the chat UI: submitting a
- * question (or tapping a suggestion) opens the shared customer assistant
+ * Contact-page AI chat section. It does not duplicate the chat UI: submitting
+ * a question (or tapping a suggestion) opens the shared customer assistant
  * (`CustomerAssistant`/`FloatingBot`, mounted in the public layout) with the
  * question pre-filled and sent automatically.
  */

@@ -15,6 +15,7 @@ import {
 } from "@/lib/siteContact";
 import PageHero from "@/components/PageHero";
 import ContactForm from "@/components/ContactForm";
+import AiAssistantSection from "@/components/sections/AiAssistantSection";
 
 function toTelHref(phone: string): string {
   const digits = phone.replace(/[^\d+]/g, "");
@@ -167,6 +168,8 @@ export function ContactPageContent({ contact }: ContactPageContentProps) {
           </div>
         </div>
       </section>
+
+      <AiAssistantSection />
     </div>
   );
 }

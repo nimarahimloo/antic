@@ -8,7 +8,6 @@ import { StoriesRail } from "@/components/stories/StoriesRail";
 import { STORIES_ENABLED } from "@/lib/stories";
 import CollectionsSection from "@/components/sections/CollectionsSection";
 
-import AiAssistantSection from "@/components/sections/AiAssistantSection";
 import ShowroomSection from "@/components/sections/ShowroomSection";
 import NewsletterSection from "@/components/sections/NewsletterSection";
 import {
@@ -88,7 +87,6 @@ export default async function HomePage() {
       <Suspense fallback={<CategoryCarouselSkeleton />}>
         <CategoryCarousel initialCategories={categories} />
       </Suspense>
-      <AiAssistantSection />
       <CollectionsSection collections={collections} />
       <Suspense fallback={<FabricLibrarySkeleton />}>
         <FabricLibrary initialCategories={categories} />
