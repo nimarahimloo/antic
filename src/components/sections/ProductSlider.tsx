@@ -143,8 +143,8 @@ export default function ProductSlider() {
         <div className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0 text-start">
             <p className="ds-eyebrow">فروشگاه</p>
-            <h2 id="product-rail-heading" className="ds-title mt-2">
-              <span className="text-gold-gradient">اکسسوری‌ها</span>ی منتخب
+            <h2 id="product-rail-heading" className="ds-title mt-2 text-white">
+              اکسسوری‌های منتخب
             </h2>
           </div>
           <div className="flex items-center gap-2">

@@ -38,19 +38,6 @@ const FALLBACK_SLIDES = [
 
 type HeroSlide = { space: string; title: string; subtitle: string; image: string };
 
-/** Hero title with the last word in antique-gold gradient (rest in bone). */
-function renderHeroTitle(title: string) {
-  const words = title.trim().split(/\s+/).filter(Boolean);
-  if (words.length <= 1) {
-    return <span className="text-gold-gradient">{title}</span>;
-  }
-  return (
-    <>
-      {words.slice(0, -1).join(" ")} <span className="text-gold-gradient">{words[words.length - 1]}</span>
-    </>
-  );
-}
-
 export default function HeroSlider({ initialSlides = [] }: { initialSlides?: HeroSlide[] }) {
   const { appPublicSettings } = useAuth();
   const reduceMotion = useReducedMotionSafe();
@@ -181,8 +168,8 @@ export default function HeroSlider({ initialSlides = [] }: { initialSlides?: Her
           transition={{ duration: reduceMotion ? 0 : 0.9, delay: reduceMotion ? 0 : 0.25, ease: [0.16, 1, 0.3, 1] }}
           className="max-w-2xl"
         >
-          <h2 className="font-display text-5xl font-black leading-[1.25] text-foreground lg:text-7xl">
-            {renderHeroTitle(slide.title)}
+          <h2 className="font-display text-5xl font-black leading-[1.25] text-white lg:text-7xl">
+            {slide.title}
           </h2>
           <p className="mx-auto mt-6 max-w-md font-body text-sm font-medium leading-8 text-foreground/90 lg:text-lg">
             {slide.subtitle}

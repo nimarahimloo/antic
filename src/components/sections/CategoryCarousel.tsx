@@ -218,8 +218,8 @@ export default function CategoryCarousel({
       >
         <div className="ds-container">
           <p className="ds-eyebrow">کاتالوگ</p>
-          <h2 id="category-rail-heading" className="ds-title mt-2">
-            دسته‌بندی <span className="text-gold-gradient">پرده‌ها</span>
+          <h2 id="category-rail-heading" className="ds-title mt-2 text-white">
+            دسته‌بندی پرده‌ها
           </h2>
           <div className="ds-empty mt-6" role="alert">
             <p className="font-display text-base font-bold text-foreground">
@@ -252,8 +252,8 @@ export default function CategoryCarousel({
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="ds-eyebrow">کاتالوگ</p>
-            <h2 id="category-rail-heading" className="ds-title mt-2">
-              دسته‌بندی <span className="text-gold-gradient">پرده‌ها</span>
+            <h2 id="category-rail-heading" className="ds-title mt-2 text-white">
+              دسته‌بندی پرده‌ها
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
