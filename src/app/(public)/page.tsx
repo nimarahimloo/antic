@@ -5,6 +5,7 @@ import FabricLibrary from "@/components/sections/FabricLibrary";
 import ProductSlider from "@/components/sections/ProductSlider";
 import ContactCTA from "@/components/sections/ContactCTA";
 import { StoriesRail } from "@/components/stories/StoriesRail";
+import { STORIES_ENABLED } from "@/lib/stories";
 import CollectionsSection from "@/components/sections/CollectionsSection";
 
 import AiAssistantSection from "@/components/sections/AiAssistantSection";
@@ -79,7 +80,7 @@ export default async function HomePage() {
   return (
     <div className="bg-background" dir="rtl">
       <div className="relative">
-        <StoriesRail initialStories={initialStories} overlay />
+        {STORIES_ENABLED ? <StoriesRail initialStories={initialStories} overlay /> : null}
         <Suspense fallback={<HeroSliderSkeleton />}>
           <HeroSlider initialSlides={initialHeroSlides} />
         </Suspense>

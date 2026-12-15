@@ -1,5 +1,5 @@
 import { cache } from "react";
-import type { StoryItem } from "@/lib/stories";
+import { STORIES_ENABLED, type StoryItem } from "@/lib/stories";
 import {
   SITE_PHONE,
   SITE_PHONE_DISPLAY,
@@ -564,6 +564,8 @@ export const getCollectionCategories = cache(async (collectionSlug: string) => {
 
 /** Instagram-mirrored stories for the homepage rail (backend syncs hourly). */
 export const getStories = cache(async (): Promise<StoryItem[]> => {
+  // Stories UI is temporarily disabled: skip the backend request entirely.
+  if (!STORIES_ENABLED) return [];
   try {
     const data = await fetchJson<{ stories?: StoryItem[] }>(`/api/stories`, ["stories"], 300);
     return Array.isArray(data.stories) ? data.stories : [];

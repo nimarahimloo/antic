@@ -8,7 +8,7 @@ import StoriesBar from "@/components/stories/StoriesBar";
 import RouteProgress from "@/components/RouteProgress";
 import PageScrollbar from "@/components/PageScrollbar";
 import ConsultationModal from "@/components/consultation/ConsultationModal";
-import type { StoryItem } from "@/lib/stories";
+import { STORIES_ENABLED, type StoryItem } from "@/lib/stories";
 import dynamic from "next/dynamic";
 
 const CustomerAssistant = dynamic(() => import("@/components/agent/CustomerAssistant"), { ssr: false });
@@ -37,7 +37,7 @@ export default function Layout({
       </a>
       <Header />
       <main id="main-content" className="flex-1 pt-[var(--ds-header-h)] pb-[calc(5rem+env(safe-area-inset-bottom))] focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2 md:pb-0" tabIndex={-1}>
-        <StoriesBar initialStories={initialStories} />
+        {STORIES_ENABLED ? <StoriesBar initialStories={initialStories} /> : null}
         {children}
       </main>
       <Footer />

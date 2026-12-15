@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useState } from "react";
 import { OptimizedImage } from "@/components/ui/image";
 import {
+  STORIES_ENABLED,
   fetchStories,
   loadStoryIds,
   saveStoryIds,
@@ -92,7 +93,7 @@ export function StoriesRail({ initialStories = null, stories: storiesProp = null
     });
   }, []);
 
-  if (!stories?.length) return null;
+  if (!STORIES_ENABLED || !stories?.length) return null;
 
   const username = stories[0]?.username || "پرده آنتیک";
 

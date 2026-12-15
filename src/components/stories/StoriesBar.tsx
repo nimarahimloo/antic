@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { StoriesRail, useStories } from "@/components/stories/StoriesRail";
-import type { StoryItem } from "@/lib/stories";
+import { STORIES_ENABLED, type StoryItem } from "@/lib/stories";
 import { cn } from "@/lib/utils";
 
 const HOME_PATH = "/";
@@ -28,7 +28,7 @@ export default function StoriesBar({
 }) {
   const pathname = usePathname();
   const stories = useStories(initialStories);
-  const show = pathname !== HOME_PATH && Boolean(stories?.length);
+  const show = STORIES_ENABLED && pathname !== HOME_PATH && Boolean(stories?.length);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [visible, setVisible] = useState(false);
 

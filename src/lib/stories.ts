@@ -4,6 +4,14 @@
  * backend keeps in sync with the brand Instagram account every hour.
  */
 
+/**
+ * Temporary kill switch for every public stories surface (homepage rail and
+ * the under-header bar). Backend routes and the hourly Instagram sync stay
+ * untouched, so story data is preserved; set NEXT_PUBLIC_STORIES_ENABLED=true
+ * and redeploy to bring the UI back.
+ */
+export const STORIES_ENABLED = process.env.NEXT_PUBLIC_STORIES_ENABLED === "true";
+
 export interface StoryItem {
   id: string;
   source: string;
@@ -70,8 +78,9 @@ export function saveStoryIds(key: "seen" | "liked", ids: string[]): void {
 
 const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "/api";
 
-/** Client-side fetch of the public stories feed. */
+/** Client-side fetch of the public stories feed. No-op while stories UI is disabled. */
 export async function fetchStories(signal?: AbortSignal): Promise<StoriesResponse> {
+  if (!STORIES_ENABLED) return { stories: [], username: null, avatarUrl: null };
   const res = await fetch(`${API_BASE}/stories`, {
     headers: { Accept: "application/json" },
     signal,
