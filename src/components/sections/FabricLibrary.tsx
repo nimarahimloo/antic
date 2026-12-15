@@ -4,90 +4,70 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { OptimizedImage } from "@/components/ui/image";
-import { useCurtainCategories, type Category } from "@/hooks/useCurtainCategories";
+import { useAuth } from "@/lib/AuthContext";
+import { useMounted } from "@/hooks/useMounted";
 
-const FALLBACK_META: Record<string, { name: string; blurb: string }> = {
-  cotton: {
+/**
+ * Homepage "texture & colour harmony" cards. These four fabrics are a fixed,
+ * standalone editorial set and deliberately have no relationship to the
+ * curtain category tree: no category fetch, no category links, and their
+ * background images live in SiteSetting (`harmony_backgrounds`), managed from
+ * admin settings.
+ */
+const HARMONY_FABRICS = [
+  {
+    slug: "cotton",
     name: "کتان",
-    blurb: "بافت طبیعی و مات؛ مناسب فضای روزمره و روشن.",
+    description: "بافت طبیعی و مات؛ مناسب فضای روزمره و روشن.",
+    image: "/images/migrated/b585b8cc6_generated_0defa845.jpg",
+    gradient: "linear-gradient(150deg, hsl(var(--gold) / 0.55), hsl(var(--secondary)))",
   },
-  silk: {
+  {
+    slug: "silk",
     name: "حریر",
-    blurb: "درخشش نرم و لطیف؛ برای پذیرایی و فضاهای رسمی.",
+    description: "درخشش نرم و لطیف؛ برای پذیرایی و فضاهای رسمی.",
+    image: "/images/migrated/54eb13e59_generated_65d4aa25.jpg",
+    gradient: "linear-gradient(150deg, hsl(var(--gold-light) / 0.65), hsl(var(--gold-dark)) 75%)",
   },
-  sheer: {
+  {
+    slug: "sheer",
     name: "تور",
-    blurb: "عبور نور و حفظ حریم؛ لایهٔ اول کنار پنجره.",
+    description: "عبور نور و حفظ حریم؛ لایهٔ اول کنار پنجره.",
+    image: "/images/migrated/74a24478c_generated_image.png",
+    gradient: "linear-gradient(150deg, hsl(var(--bone) / 0.55), hsl(var(--card)))",
   },
-  velvet: {
+  {
+    slug: "velvet",
     name: "مخمل",
-    blurb: "عمق رنگ و حس لوکس؛ برای تاریک‌کردن و جلوهٔ سنگین.",
+    description: "عمق رنگ و حس لوکس؛ برای تاریک‌کردن و جلوهٔ سنگین.",
+    image: "/images/migrated/e47e7a9fe_generated_7545d3f6.jpg",
+    gradient: "linear-gradient(150deg, hsl(var(--gold-dark)), hsl(var(--background)) 70%)",
   },
-};
+] as const;
 
-const PREFERRED_FABRIC_SLUGS = ["cotton", "silk", "sheer", "velvet"] as const;
-
-function fallbackGradient(slug: string): string {
-  switch (slug) {
-    case "velvet":
-      return "linear-gradient(150deg, hsl(var(--gold-dark)), hsl(var(--background)) 70%)";
-    case "sheer":
-      return "linear-gradient(150deg, hsl(var(--bone) / 0.55), hsl(var(--card)))";
-    case "silk":
-      return "linear-gradient(150deg, hsl(var(--gold-light) / 0.65), hsl(var(--gold-dark)) 75%)";
-    default:
-      return "linear-gradient(150deg, hsl(var(--gold) / 0.55), hsl(var(--secondary)))";
-  }
-}
+type HarmonyBackgrounds = Record<string, string>;
 
 export default function FabricLibrary({
-  initialCategories,
+  initialBackgrounds = null,
 }: {
-  initialCategories?: Category[];
-} = {}) {
-  const { categories, loading } = useCurtainCategories({
-    catalogOnly: true,
-    initialData: initialCategories,
-  });
+  initialBackgrounds?: HarmonyBackgrounds | null;
+}) {
+  const { appPublicSettings } = useAuth();
+  const mounted = useMounted();
 
   const items = useMemo(() => {
-    const list = Array.isArray(categories) ? categories : [];
-    const bySlug = new Map(list.map((c) => [String(c.slug).toLowerCase(), c]));
-    const preferred = PREFERRED_FABRIC_SLUGS.map((slug) => bySlug.get(slug)).filter(
-      Boolean,
-    ) as typeof list;
-    const withBg = list.filter(
-      (c) => c.backgroundImage && !preferred.some((p) => p.slug === c.slug),
-    );
-    const pool = [...preferred, ...withBg].slice(0, 4);
-
-    if (!pool.length) {
-      return PREFERRED_FABRIC_SLUGS.map((slug) => {
-        const fb = FALLBACK_META[slug];
-        return {
-          slug,
-          name: fb.name,
-          description: fb.blurb,
-          media: null as string | null,
-          gradient: fallbackGradient(slug),
-          href: `/projects/category/${encodeURIComponent(slug)}`,
-        };
-      });
-    }
-
-    return pool.map((cat) => {
-      const slug = String(cat.slug).toLowerCase();
-      const fb = FALLBACK_META[slug];
-      return {
-        slug: cat.slug,
-        name: cat.name || fb?.name || cat.slug,
-        description: (cat.description && String(cat.description).trim()) || fb?.blurb || "",
-        media: cat.backgroundImage || cat.image || null,
-        gradient: fallbackGradient(slug),
-        href: `/projects/category/${encodeURIComponent(cat.slug)}`,
-      };
-    });
-  }, [categories]);
+    const runtime = mounted
+      ? appPublicSettings?.public_settings?.harmony_backgrounds
+      : undefined;
+    const backgrounds: HarmonyBackgrounds = {
+      ...(initialBackgrounds || {}),
+      ...(runtime || {}),
+    };
+    return HARMONY_FABRICS.map((fabric) => ({
+      ...fabric,
+      media: backgrounds[fabric.slug] || fabric.image,
+    }));
+  }, [appPublicSettings, initialBackgrounds, mounted]);
 
   return (
     <section id="fabrics" className="ds-section ds-section--line" aria-labelledby="fabrics-heading">
@@ -109,16 +89,11 @@ export default function FabricLibrary({
         </div>
 
         <div className="grid grid-cols-2 gap-3.5 sm:gap-5 lg:grid-cols-4">
-          {loading &&
-            !categories?.length &&
-            [0, 1, 2, 3].map((i) => (
-              <div key={i} className="aspect-[3/4] animate-pulse rounded-2xl bg-secondary/40" />
-            ))}
           {items.map((item) => (
             <Link
               key={item.slug}
-              href={item.href}
-              aria-label={`مشاهده نمونه‌های ${item.name}`}
+              href="/projects"
+              aria-label={`مشاهده نمونه‌های اجراشده با بافت ${item.name}`}
               className="group relative overflow-hidden rounded-2xl border border-border/70 bg-card transition-colors duration-300 hover:border-primary/50"
             >
               <div className="ds-media aspect-[3/4]">
@@ -144,7 +119,7 @@ export default function FabricLibrary({
                     {item.description}
                   </p>
                   <span className="mt-3 inline-flex items-center gap-1.5 font-display text-xs font-bold text-primary">
-                    مشاهده نمونه‌ها
+                    نمونه‌های اجرا
                     <ArrowLeft className="h-3 w-3 transition-transform duration-300 group-hover:-translate-x-1" aria-hidden />
                   </span>
                 </div>

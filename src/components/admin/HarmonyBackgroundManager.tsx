@@ -6,14 +6,13 @@ import { api } from "@/api";
 import { apiErrorMessage } from "@/lib/apiError";
 import { adminToasts } from "@/lib/adminToast";
 import { Upload, Loader2, Image as ImageIcon, Palette, Image as LibImage } from "lucide-react";
-import { useCurtainCategories } from "@/hooks/useCurtainCategories";
 import { MediaPicker } from "@/components/media/MediaPicker";
 import { useConfirmation } from "@/hooks/useConfirmation";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { AdminAIImageAssistant } from "@/components/admin/AdminAIImageAssistant";
 import { buildHarmonyBackgroundPrompt } from "@/lib/adminImagePrompts";
 
-const HARMONY_SLUGS = ["cotton", "silk", "sheer", "velvet"];
+const HARMONY_SLUGS = ["cotton", "silk", "sheer", "velvet"] as const;
 
 const FALLBACK_NAMES: Record<string, string> = {
   cotton: "کتان",
@@ -24,37 +23,71 @@ const FALLBACK_NAMES: Record<string, string> = {
 
 const labelCls = "mb-1.5 block font-body text-xs text-muted-foreground";
 
+interface SiteSettingRecord {
+  id: string;
+  key?: string;
+  harmony_backgrounds?: Record<string, unknown>;
+  harmonyBackgrounds?: Record<string, unknown>;
+}
+
+function parseBackgrounds(record: SiteSettingRecord | null | undefined): Record<string, string> {
+  const raw = record?.harmony_backgrounds ?? record?.harmonyBackgrounds;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, string> = {};
+  for (const [slug, value] of Object.entries(raw)) {
+    if (typeof value === "string" && value.trim()) out[slug] = value.trim();
+  }
+  return out;
+}
+
 /**
- * Background manager for the four main fabric cards (cotton/silk/sheer/
- * velvet) in the homepage "هارمونی بافت و رنگ" section. Each card saves its
- * own CurtainCategory.backgroundImage independently of the SiteSetting
- * save bar; without an image the card falls back to the category image.
+ * Background manager for the four fabric cards in the homepage
+ * «هارمونی بافت و رنگ» section. These cards are a standalone editorial set:
+ * their backgrounds are stored in SiteSetting.harmonyBackgrounds and have no
+ * relationship to CurtainCategory rows.
  */
 export function HarmonyBackgroundManager() {
-  const { categories, loading: catsLoading } = useCurtainCategories();
   const [saving, setSaving] = useState<string | null>(null);
   const [uploading, setUploading] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [hints, setHints] = useState<Record<string, string>>({});
   const [pickerSlug, setPickerSlug] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [settingId, setSettingId] = useState<string | null>(null);
+  const [saved, setSaved] = useState<Record<string, string>>({});
+  const [formData, setFormData] = useState<Record<string, { backgroundImage: string }>>({});
 
   // Confirmation for save
   const { confirm, dialogState, handleConfirm, handleCancel } = useConfirmation();
 
-  // local state for form values
-  const [formData, setFormData] = useState<Record<string, { backgroundImage: string }>>({});
-
-  // Initialize form data from categories
+  // Load the SiteSetting row that owns the harmony backgrounds.
   useEffect(() => {
-    const initial: Record<string, { backgroundImage: string }> = {};
-    HARMONY_SLUGS.forEach((slug) => {
-      const cat = categories.find((c) => c.slug === slug);
-      initial[slug] = {
-        backgroundImage: cat?.backgroundImage || "",
-      };
-    });
-    setFormData(initial);
-  }, [categories]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const rows = (await api.entities.SiteSetting.list("-updated_date", 10)) as SiteSettingRecord[];
+        const main = rows.find((row) => row.key === "main") || rows[0] || null;
+        if (!main?.id) throw new Error("رکورد تنظیمات سایت یافت نشد؛ ابتدا تنظیمات سایت را ذخیره کنید.");
+        const backgrounds = parseBackgrounds(main);
+        if (cancelled) return;
+        setSettingId(main.id);
+        setSaved(backgrounds);
+        setFormData(
+          Object.fromEntries(
+            HARMONY_SLUGS.map((slug) => [slug, { backgroundImage: backgrounds[slug] || "" }]),
+          ),
+        );
+      } catch (e) {
+        if (!cancelled) setLoadError(apiErrorMessage(e));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const updateImage = (slug: string, value: string) => {
     setFormData((prev) => ({ ...prev, [slug]: { backgroundImage: value } }));
@@ -93,13 +126,15 @@ export function HarmonyBackgroundManager() {
 
     setSaving(slug);
     setErrors((prev) => ({ ...prev, [slug]: "" }));
-    const data = formData[slug];
     try {
-      const cat = categories.find((c) => c.slug === slug);
-      if (!cat) throw new Error("دسته یافت نشد");
-      await api.entities.CurtainCategory.update(cat.id, {
-        backgroundImage: data.backgroundImage || null,
-      });
+      if (!settingId) throw new Error("رکورد تنظیمات سایت یافت نشد؛ ابتدا تنظیمات سایت را ذخیره کنید.");
+      const next = { ...saved };
+      const url = formData[slug]?.backgroundImage.trim();
+      if (url) next[slug] = url;
+      else delete next[slug];
+
+      await api.entities.SiteSetting.update(settingId, { harmonyBackgrounds: next });
+      setSaved(next);
       adminToasts.updated("پس‌زمینه هارمونی", FALLBACK_NAMES[slug]);
       setHints((prev) => ({ ...prev, [slug]: "ذخیره شد." }));
     } catch (e) {
@@ -116,13 +151,18 @@ export function HarmonyBackgroundManager() {
         <p className="mt-1 font-body text-xs leading-6 text-muted-foreground">
           پس‌زمینهٔ کارت‌های چهار بافت اصلی (کتان، حریر، تور، مخمل) را از اینجا مدیریت کنید.
           تصویر آپلود کنید یا از کتابخانهٔ رسانه و دستیار هوش مصنوعی انتخاب کنید؛
-          بدون تصویر، کارت با تصویر خودِ دسته نمایش داده می‌شود.
+          بدون تصویر، کارت با تصویر پیش‌فرض خودش نمایش داده می‌شود. این بخش مستقل از
+          دسته‌بندی‌های پرده است.
         </p>
       </div>
 
-      {catsLoading ? (
+      {loading ? (
         <div className="flex justify-center py-20">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
+        </div>
+      ) : loadError ? (
+        <div className="rounded-2xl border border-destructive/40 bg-destructive/5 p-4 font-body text-sm text-destructive">
+          {loadError}
         </div>
       ) : (
         <div className="grid gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -138,7 +178,7 @@ export function HarmonyBackgroundManager() {
                   </div>
                   <div>
                     <h3 className="font-display text-lg font-bold text-foreground">{FALLBACK_NAMES[slug]}</h3>
-                    <p className="font-body text-xs text-muted-foreground">اسلاگ: {slug}</p>
+                    <p className="font-body text-xs text-muted-foreground">بافت مستقل از دسته‌بندی</p>
                   </div>
                 </div>
 

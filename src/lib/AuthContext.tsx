@@ -57,6 +57,8 @@ interface PublicSettings {
     pageHeroes?: Record<string, { image?: string; eyebrow?: string; title?: string; description?: string }>;
     hero_slides?: Array<{ space?: string; title?: string; subtitle?: string; image?: string }>;
     heroSlides?: Array<{ space?: string; title?: string; subtitle?: string; image?: string }>;
+    /** Homepage texture/colour cards, keyed by fabric slug (independent of categories). */
+    harmony_backgrounds?: Record<string, string>;
   };
 }
 

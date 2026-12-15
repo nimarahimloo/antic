@@ -474,6 +474,7 @@ app.get("/api/app/public-settings", async (_req, res) => {
   let logo_url: string | null = null;
   let hero_slides = DEFAULT_HERO;
   let page_heroes: Record<string, unknown> = {};
+  let harmony_backgrounds: Record<string, string> = {};
 
   try {
     const row = await prisma.siteSetting.findFirst({
@@ -485,6 +486,20 @@ app.get("/api/app/public-settings", async (_req, res) => {
       try {
         const ph = JSON.parse(row.pageHeroes);
         if (ph && typeof ph === "object") page_heroes = ph;
+      } catch {
+        /* */
+      }
+    }
+    if (row?.harmonyBackgrounds) {
+      try {
+        const parsed = JSON.parse(row.harmonyBackgrounds);
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          harmony_backgrounds = Object.fromEntries(
+            Object.entries(parsed as Record<string, unknown>)
+              .filter(([, value]) => typeof value === "string" && String(value).trim().length > 0)
+              .map(([slug, value]) => [slug, String(value).trim()]),
+          );
+        }
       } catch {
         /* */
       }
@@ -518,6 +533,7 @@ app.get("/api/app/public-settings", async (_req, res) => {
       logo_url,
       page_heroes,
       hero_slides,
+      harmony_backgrounds,
       ai: {
         design_consultant: "local-catalog",
         mcp: true,

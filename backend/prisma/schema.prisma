@@ -375,6 +375,9 @@ model SiteSetting {
   logoUrl    String?
   heroSlides String?
   pageHeroes String?
+  /// Homepage "texture & colour harmony" card backgrounds keyed by fabric slug.
+  /// This editorial section is independent of the curtain category tree.
+  harmonyBackgrounds String?
   /// Dynamic design tokens editable from the admin panel (e.g. { "--primary": "221 83% 53%" }).
   /// Applied as CSS custom properties on <html> for live theming without redeploys.
   designTokens  Json?   @default("{}")

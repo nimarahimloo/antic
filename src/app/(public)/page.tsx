@@ -26,6 +26,7 @@ import {
 } from "@/lib/server-data";
 
 type HeroSlide = { space: string; title: string; subtitle: string; image: string };
+type HarmonyBackgrounds = Record<string, string>;
 
 function normalizeHeroSlides(settings: unknown): HeroSlide[] {
   if (!settings || typeof settings !== "object") return [];
@@ -47,12 +48,30 @@ function normalizeHeroSlides(settings: unknown): HeroSlide[] {
     .filter((slide) => slide.image.length > 0);
 }
 
+/** Backgrounds for the homepage harmony cards; managed separately from categories. */
+function normalizeHarmonyBackgrounds(settings: unknown): HarmonyBackgrounds {
+  if (!settings || typeof settings !== "object") return {};
+  const publicSettings = (settings as Record<string, unknown>).public_settings;
+  if (!publicSettings || typeof publicSettings !== "object") return {};
+
+  const values = publicSettings as Record<string, unknown>;
+  const raw = values.harmony_backgrounds ?? values.harmonyBackgrounds;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+
+  const backgrounds: HarmonyBackgrounds = {};
+  for (const [slug, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof value === "string" && value.trim()) backgrounds[slug] = value.trim();
+  }
+  return backgrounds;
+}
+
 export const revalidate = 3600;
 
 export default async function HomePage() {
   let collections: Awaited<ReturnType<typeof getCollections>> = [];
   let categories: Awaited<ReturnType<typeof getCurtainCategories>> = [];
   let initialHeroSlides: HeroSlide[] = [];
+  let initialHarmonyBackgrounds: HarmonyBackgrounds = {};
   let initialStories: Awaited<ReturnType<typeof getStories>> = [];
 
   // Fetch the first hero slide alongside the page's existing ISR data. This
@@ -70,6 +89,7 @@ export default async function HomePage() {
 
   if (settingsResult.status === "fulfilled") {
     initialHeroSlides = normalizeHeroSlides(settingsResult.value);
+    initialHarmonyBackgrounds = normalizeHarmonyBackgrounds(settingsResult.value);
   }
 
   if (storiesResult.status === "fulfilled") {
@@ -89,7 +109,7 @@ export default async function HomePage() {
       </Suspense>
       <CollectionsSection collections={collections} />
       <Suspense fallback={<FabricLibrarySkeleton />}>
-        <FabricLibrary initialCategories={categories} />
+        <FabricLibrary initialBackgrounds={initialHarmonyBackgrounds} />
       </Suspense>
       <Suspense fallback={<ProductSliderSkeleton />}>
         <ProductSlider />
