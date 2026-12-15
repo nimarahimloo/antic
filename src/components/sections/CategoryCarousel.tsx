@@ -34,34 +34,15 @@ export default function CategoryCarousel({
   });
 
   const categories = useMemo(() => {
+    // Homepage rail shows parent categories only; subcategories stay reachable
+    // from each parent's catalog page.
     const roots = getRootCategories(allCats, { includeSpace: false });
-    const flat: Array<{
-      slug: string;
-      name: string;
-      image: string | null;
-      isSub?: boolean;
-      parentSlug?: string;
-      subCount?: number;
-    }> = [];
-    for (const root of roots) {
-      const subs = parseSubs(root.subcategories);
-      flat.push({
-        slug: root.slug,
-        name: root.name,
-        image: root.image || null,
-        subCount: subs.length,
-      });
-      for (const sub of subs) {
-        flat.push({
-          slug: sub.slug,
-          name: sub.name,
-          image: null,
-          isSub: true,
-          parentSlug: root.slug,
-        });
-      }
-    }
-    return flat;
+    return roots.map((root) => ({
+      slug: root.slug,
+      name: root.name,
+      image: root.image || null,
+      subCount: parseSubs(root.subcategories).length,
+    }));
   }, [allCats]);
 
   const scrollerRef = useRef<HTMLDivElement>(null);
@@ -218,8 +199,8 @@ export default function CategoryCarousel({
       >
         <div className="ds-container">
           <p className="ds-eyebrow">کاتالوگ</p>
-          <h2 id="category-rail-heading" className="ds-title mt-2 text-white">
-            دسته‌بندی پرده‌ها
+          <h2 id="category-rail-heading" className="ds-title mt-2">
+            دسته‌بندی <span className="text-gold-gradient">پرده‌ها</span>
           </h2>
           <div className="ds-empty mt-6" role="alert">
             <p className="font-display text-base font-bold text-foreground">
@@ -252,8 +233,8 @@ export default function CategoryCarousel({
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="ds-eyebrow">کاتالوگ</p>
-            <h2 id="category-rail-heading" className="ds-title mt-2 text-white">
-              دسته‌بندی پرده‌ها
+            <h2 id="category-rail-heading" className="ds-title mt-2">
+              دسته‌بندی <span className="text-gold-gradient">پرده‌ها</span>
             </h2>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
@@ -311,23 +292,17 @@ export default function CategoryCarousel({
         >
           {categories.map((category, index) => (
             <motion.div
-              key={`${category.parentSlug || "root"}-${category.slug}`}
+              key={category.slug}
               data-card
               custom={index}
               initial="hidden"
               animate="visible"
               variants={cardVariants}
               whileHover={prefersReducedMotion ? undefined : "hover"}
-              className={`group relative h-[15rem] w-[11.25rem] shrink-0 snap-start overflow-hidden rounded-2xl border bg-card shadow-sm transition-colors duration-300 hover:border-primary/50 sm:h-64 sm:w-[13rem] md:h-72 md:w-[14rem] lg:h-72 lg:w-[15rem] ${
-                category.isSub ? "border-border/45" : "border-border/70"
-              }`}
+              className="group relative h-[15rem] w-[11.25rem] shrink-0 snap-start overflow-hidden rounded-2xl border border-border/70 bg-card shadow-sm transition-colors duration-300 hover:border-primary/50 sm:h-64 sm:w-[13rem] md:h-72 md:w-[14rem] lg:h-72 lg:w-[15rem]"
             >
               <Link
-                href={
-                  category.isSub && category.parentSlug
-                    ? `/catalog/${encodeURIComponent(category.parentSlug)}/${encodeURIComponent(category.slug)}/`
-                    : `/catalog/${encodeURIComponent(category.slug)}/`
-                }
+                href={`/catalog/${encodeURIComponent(category.slug)}/`}
                 draggable={false}
                 aria-label={`مشاهده دسته ${category.name}`}
                 className="relative block h-full w-full"
@@ -349,11 +324,7 @@ export default function CategoryCarousel({
                   <span className="ds-num rounded-full border border-foreground/15 bg-background/55 px-2 py-1 text-xs text-foreground/80 backdrop-blur">
                     {String(index + 1).padStart(2, "0")}
                   </span>
-                  {category.isSub ? (
-                    <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/65 backdrop-blur">
-                      زیردسته
-                    </span>
-                  ) : category.subCount ? (
+                  {category.subCount ? (
                     <span className="rounded-full border border-border/60 bg-background/60 px-2 py-1 font-body text-xs text-foreground/65 backdrop-blur">
                       {category.subCount.toLocaleString("fa-IR")} زیردسته
                     </span>
